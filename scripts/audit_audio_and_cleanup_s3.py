@@ -191,10 +191,16 @@ SEED_SOURCES = {
         "File:Rain thunder steps.ogg",
         "File:Church people walking steps with reverb.ogg",
         "File:Leaf stick smacks (Gravity Sound).wav",
+        "File:Assorted gravel rock and stones.ogg",
+        "File:Forest track 2.ogg",
         "File:Queen Elizabeth II Funeral Procession, Windsor.wav",
     ],
     "city": [
         "File:Urban Street on a Rainy Afternoon.flac",
+        "File:Sunday in the city street noise3.ogg",
+        "File:Sunday in the city street noise2.ogg",
+        "File:Sunday in the city street noise1.ogg",
+        "File:Karlova 0001.ogg",
         "File:Flea market in the rain.ogg",
         "File:Sagetyrtle - citystreet3 (cc0) (freesound).mp3",
         "File:Tram sound in Lyon, France.ogg",
@@ -202,20 +208,30 @@ SEED_SOURCES = {
         "File:Río Quillcay con sonido urbano.wav",
     ],
     "fire": [
-        "File:Campfire sound ambience.ogg",
-        "File:WWS Bonfireburning.ogg",
         "File:Barbecue.ogg",
+        "File:Bones breaking wood fire ice crackling.ogg",
+        "File:WWS Bonfireburning.ogg",
         "File:Dry grass burning in open fireplace.ogg",
+        "File:Campfire sound ambience.ogg",
     ],
     "people": [
         "File:High school cafeteria.ogg",
+        "File:Cafe ambiance.ogg",
+        "File:20121112 TU Delft Library, quiet study room - general ambience - SoundCloud - el mar.ogg",
+        "File:Indoor swimming pool hall.ogg",
         "File:Restaurant ambience.ogg",
         "File:Ambient classroom mono.ogg",
-        "File:Indoor swimming pool hall.ogg",
+        "File:Shopping mall less crowded.ogg",
         "File:Luilak Delft - 2024-05-18.mp3",
         "File:Union Station Bay Concourse Ambience (Freesound).ogg",
-        "File:TTC Subway Line 2 Ambience - Dufferin to Ossington (Freesound).ogg",
-        "File:TTC Subway Line 1 Ambience - Dupont to St George (Freesound).ogg",
+    ],
+    "reserve": [
+        "File:245286 dbspin grunewald.wav",
+        "File:Forest lawn creek.ogg",
+        "File:Scary forest (Gravity Sound).wav",
+        "File:Leaves falling from the trees during autumn in the forest.wav",
+        "File:Getting set to record thunder.ogg",
+        "File:1 minute at the alexa mall in berlin.ogg",
     ],
 }
 
@@ -265,9 +281,22 @@ CATEGORY_MEMBERS = {
     "city": ["Category:Sounds created by people"],
 }
 
+# When one element runs out of unique recordings, borrow from the nearest
+# element instead of repeating a file.
+BORROW_ORDER = {
+    "city": ("rain", "water", "people", "fire"),
+    "fire": ("people", "city", "road"),
+    "fog": ("space", "water", "rain", "road"),
+    "people": ("city", "rain", "road"),
+    "rain": ("water", "city", "fog"),
+    "road": ("people", "fog", "space"),
+    "space": ("fog", "rain", "road"),
+    "water": ("rain", "city", "fog"),
+}
+
 # Content that does not belong in a silent sanctuary bed.
 BLOCKED_WORDS = (
-    "music", "musical", "song", "band", "choir", "opera", "orchestra", "piano",
+    "music", "musical", "song", "band", "opera", "orchestra", "piano",
     "guitar", "violin", "cello", "drum", "saxophone", "trumpet", "instrument",
     "instrumental", "speech", "interview", "podcast", "radio", "narration",
     "lecture", "laugh", "crying", "scream", "baby", "game", "jingle", "midi",
@@ -503,7 +532,7 @@ def is_usable(record: dict) -> bool:
 
 def score_for(family: str, record: dict) -> int:
     haystack = (record["title"] + " " + str(record.get("description", ""))).lower()
-    return sum(1 for word in SCORE_WORDS[family] if word in haystack)
+    return sum(1 for word in SCORE_WORDS.get(family, ()) if word in haystack)
 
 
 def candidate_titles(client: Commons, family: str) -> list[str]:
@@ -1056,13 +1085,28 @@ def main() -> int:
 
             def next_candidate(family: str) -> dict | None:
                 pool = pool_for(family)
-                while pool_cursor[family] < len(pool):
-                    candidate = pool[pool_cursor[family]]
-                    pool_cursor[family] += 1
+                index = pool_cursor.get(family, 0)
+                while index < len(pool):
+                    candidate = pool[index]
+                    index += 1
                     if candidate["title"] in used_sources:
                         continue
+                    pool_cursor[family] = index
                     return candidate
+                pool_cursor[family] = index
                 return None
+
+            def next_any_candidate(family: str) -> dict | None:
+                """Family sources first, then the nearest element, then the reserve."""
+                candidate = next_candidate(family)
+                if candidate is not None:
+                    return candidate
+                for other in BORROW_ORDER.get(family, ()):
+                    candidate = next_candidate(other)
+                    if candidate is not None:
+                        log(f"  {family}: borrowing a {other} recording")
+                        return candidate
+                return next_candidate("reserve")
 
             for track in track_registry():
                 key = audio_key(track)
@@ -1114,7 +1158,7 @@ def main() -> int:
                 best_result = None
                 last_error = "no unique clean source left"
                 for _ in range(MAX_CANDIDATES):
-                    candidate = next_candidate(family)
+                    candidate = next_any_candidate(family)
                     if candidate is None:
                         break
                     used_sources.add(candidate["title"])
@@ -1137,28 +1181,6 @@ def main() -> int:
                     if result["delta"] >= CLEAN_DELTA_TARGET:
                         break
 
-                if (best_result is None or best_result["delta"] < CLEAN_DELTA_TARGET) and metrics is not None:
-                    # Last resort: the very file we are replacing, rebuilt
-                    # through the same studio chain with the hum removed.
-                    log(f"{track}: no Commons take reached {CLEAN_DELTA_TARGET} dB, "
-                        f"cleaning the original recording")
-                    try:
-                        result = render_best(ffmpeg, ffprobe, originals[track], track, rendered)
-                    except (OSError, RuntimeError) as exc:
-                        last_error = str(exc)
-                        warn(f"{track}: self-clean failed ({exc})")
-                    else:
-                        log(f"{track}: self-clean measures delta {result['delta']:.2f} dB")
-                        if best_result is None or result["delta"] > best_result["delta"]:
-                            shutil.copyfile(rendered, best_file)
-                            best_choice = {
-                                "title": "собственная запись (студийная очистка)",
-                                "url": "",
-                                "license": "original take",
-                                "artist": "",
-                            }
-                            best_result = result
-
                 if best_choice is None or best_result is None:
                     warn(f"{track}: no usable replacement for '{family}' ({last_error})")
                     row["status"] = "ОСТАВЛЕН (нет замены)"
@@ -1174,6 +1196,7 @@ def main() -> int:
                     f"({result['duration']:.1f} s, offset {result['offset']:.2f} s)")
                 row["delta_after"] = result["delta"]
                 row["source"] = choice["title"] + " / " + choice["license"]
+                row["below_target"] = result["delta"] < CLEAN_DELTA_TARGET
                 if result["delta"] < CLEAN_DELTA_TARGET:
                     warn(f"{track}: best clean take is {result['delta']:.2f} dB, "
                          f"below the {CLEAN_DELTA_TARGET} dB target")
@@ -1217,6 +1240,7 @@ def main() -> int:
                         "duration": result["duration"],
                         "delta_before": None if metrics is None else metrics["delta"],
                         "delta_after": result["delta"],
+                        "below_target": result["delta"] < CLEAN_DELTA_TARGET,
                     })
                 else:
                     row["status"] = "БУДЕТ УДАЛЁН И ЗАМЕНЁН"
