@@ -992,7 +992,7 @@ def encode_720(src, out, start, bitrate_k):
         "-ss", format(start, ".3f"), "-t", format(DURATION, ".3f"), "-i", str(src),
         "-an", "-vf", video_filter(W720, H720),
         "-c:v", "libx264", "-profile:v", "high", "-level:v", "4.1",
-        "-preset", "slow",
+        "-preset", "medium",
         "-b:v", str(bitrate_k) + "k", "-maxrate", str(maxrate) + "k",
         "-bufsize", str(bufsize) + "k",
     ] + psychovisual_args() + [
@@ -1011,7 +1011,7 @@ def encode_1080(src, out, start, crf):
         "-ss", format(start, ".3f"), "-t", format(DURATION, ".3f"), "-i", str(src),
         "-an", "-vf", video_filter(W1080, H1080),
         "-c:v", "libx264", "-profile:v", "high", "-level:v", "4.2",
-        "-preset", "slow",
+        "-preset", "medium",
         "-crf", str(crf), "-maxrate", "6500k", "-bufsize", "12000k",
     ] + psychovisual_args() + [
         "-pix_fmt", "yuv420p", "-g", "30", "-keyint_min", "30", "-sc_threshold", "0",

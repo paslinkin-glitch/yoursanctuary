@@ -627,7 +627,7 @@ def upload(s3, path, key):
 # ---------------------------------------------------------------------------
 def write_report(rows):
     lines = []
-    lines.append("# Yoursanctuary вЂ” audio-v2: sixteen twin-peaks ambient tracks")
+    lines.append("# Yoursanctuary — audio-v2: sixteen twin-peaks ambient tracks")
     lines.append("")
     lines.append("Built on GitHub Actions (`ubuntu-latest`) by "
                  "`scripts/build_audio.py`. Every file is a seamless 24.0 s loop, "
@@ -643,14 +643,14 @@ def write_report(rows):
                      + " | " + row["track"]["title"] + " | " + row["source"]
                      + " | " + format(row["info"]["duration"], ".2f") + " s | "
                      + str(round(row["info"]["bit_rate"] / 1000.0)) + " kbps | "
-                     + (format(loud["i"], ".1f") if "i" in loud else "вЂ”") + " | "
-                     + (format(loud["tp"], ".1f") if "tp" in loud else "вЂ”") + " | "
+                     + (format(loud["i"], ".1f") if "i" in loud else "—") + " | "
+                     + (format(loud["tp"], ".1f") if "tp" in loud else "—") + " | "
                      + format(row["info"]["bytes"] / 1_000_000.0, ".2f") + " MB |")
     lines.append("")
     lines.append("Nature and piano beds are used only when a CC0 or public-domain "
                  "recording was found on Wikimedia Commons or the Internet "
                  "Archive; the rest is the layered FFmpeg synthesis (slow "
-                 "seventh chords, warm electric piano, 140вЂ“220 Hz double bass, "
+                 "seventh chords, warm electric piano, 140–220 Hz double bass, "
                  "velvet pads, surf, wind and rain).")
     lines.append("")
     (ROOT / "audio_catalog.md").write_text("\n".join(lines), encoding="utf-8")

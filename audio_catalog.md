@@ -1,4 +1,4 @@
-# Yoursanctuary вЂ” audio-v2: sixteen twin-peaks ambient tracks
+# Yoursanctuary — audio-v2: sixteen twin-peaks ambient tracks
 
 Built on GitHub Actions (`ubuntu-latest`) by `scripts/build_audio.py`. Every file is a seamless 24.0 s loop, 192 kbps, 44.1 kHz, stereo MP3 with a 2.0 s crossfade, `highpass=135`, `lowpass=7200` and `loudnorm=I=-19:TP=-3:LRA=7`.
 
@@ -21,4 +21,4 @@ Built on GitHub Actions (`ubuntu-latest`) by `scripts/build_audio.py`. Every fil
 | `tp-path-03` | path | North Road | synth | 24.00 s | 192 kbps | -19.9 | -6.7 | 0.58 MB |
 | `tp-path-04` | path | Light Through the Pass | synth | 24.00 s | 192 kbps | -19.8 | -8.2 | 0.58 MB |
 
-Nature and piano beds are used only when a CC0 or public-domain recording was found on Wikimedia Commons or the Internet Archive; the rest is the layered FFmpeg synthesis (slow seventh chords, warm electric piano, 140вЂ“220 Hz double bass, velvet pads, surf, wind and rain).
+Nature and piano beds are used only when a CC0 or public-domain recording was found on Wikimedia Commons or the Internet Archive; the rest is the layered FFmpeg synthesis (slow seventh chords, warm electric piano, 140–220 Hz double bass, velvet pads, surf, wind and rain).
