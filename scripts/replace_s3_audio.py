@@ -181,6 +181,8 @@ SYNTHETIC_MARKERS = (
     "test tone", "sine wave", "white noise", "pink noise", "brown noise",
     "noise generator", "frequency sweep", "calibration tone",
 )
+METADATA_CACHE: dict[str, dict] = {}
+SEARCH_CACHE: dict[str, list[dict]] = {}
 
 
 def log(message: str = "") -> None:
@@ -232,6 +234,8 @@ def http_json(url: str, attempts: int = 3) -> dict:
 
 
 def search_archive(query: str, rows: int = 50) -> list[dict]:
+    if query in SEARCH_CACHE:
+        return SEARCH_CACHE[query]
     params = [
         ("q", query),
         ("fl[]", "identifier"),
@@ -250,15 +254,21 @@ def search_archive(query: str, rows: int = 50) -> list[dict]:
         warn(str(exc))
         return []
     docs = payload.get("response", {}).get("docs", [])
-    return [doc for doc in docs if isinstance(doc, dict) and doc.get("identifier")]
+    result = [doc for doc in docs if isinstance(doc, dict) and doc.get("identifier")]
+    SEARCH_CACHE[query] = result
+    return result
 
 
 def metadata_for(identifier: str) -> dict:
+    if identifier in METADATA_CACHE:
+        return METADATA_CACHE[identifier]
     try:
-        return http_json(ARCHIVE_METADATA + urllib.parse.quote(identifier, safe=""))
+        payload = http_json(ARCHIVE_METADATA + urllib.parse.quote(identifier, safe=""))
     except RuntimeError as exc:
         warn(str(exc))
         return {}
+    METADATA_CACHE[identifier] = payload
+    return payload
 
 
 def looks_like_audio(name: str, fmt: str) -> bool:
@@ -358,7 +368,7 @@ def harvest_pool(family_name: str, family: dict) -> list[dict]:
                 continue
             pool.append(candidate)
             break
-        if inspected >= 30:
+        if inspected >= 24:
             break
 
     pool.sort(key=lambda row: (-row["score"], row["priority"], row["size"] or 10**12))
@@ -423,6 +433,27 @@ def probe(path: Path, ffprobe: str) -> dict:
     if not audio_stream:
         raise RuntimeError("no audio stream")
     return {"duration": duration, "stream": audio_stream}
+
+
+def decoded_duration(path: Path, ffmpeg: str) -> float:
+    """Measure the audio that is really present, not the header duration.
+
+    A ranged download of a long MP3 keeps the original Xing header, which may
+    claim the full length while only the first megabytes exist locally. The
+    decode walk tells the truth and keeps the loop window inside real audio.
+    """
+    result = run([
+        ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "info",
+        "-i", str(path), "-vn", "-f", "null", "-",
+    ], check=False)
+    matches = re.findall(r"time=(\d+):(\d+):([\d.]+)", result.stderr or "")
+    if not matches:
+        return 0.0
+    hours, minutes, seconds = matches[-1]
+    try:
+        return int(hours) * 3600 + int(minutes) * 60 + float(seconds)
+    except ValueError:
+        return 0.0
 
 
 def mean_volume(path: Path, start: float, seconds: float, ffmpeg: str) -> float:
@@ -635,6 +666,10 @@ def main() -> None:
                     errors.append(f"{candidate['identifier']}: {exc}")
                     source_files.pop(cache_key, None)
                     continue
+                decoded = decoded_duration(candidate_path, ffmpeg)
+                if decoded > 0:
+                    info["duration"] = min(info["duration"], decoded) \
+                        if info["duration"] > 0 else decoded
                 if info["duration"] < MIN_SOURCE_SECONDS:
                     errors.append(f"{candidate['identifier']}: only {info['duration']:.1f}s")
                     continue
