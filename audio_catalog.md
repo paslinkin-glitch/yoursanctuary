@@ -1,24 +1,16 @@
-# Yoursanctuary — audio-v2: sixteen twin-peaks ambient tracks
+# Yoursanctuary — audio-v2: eight real twin-peaks ambient recordings
 
-Built on GitHub Actions (`ubuntu-latest`) by `scripts/build_audio.py`. Every file is a seamless 24.0 s loop, 192 kbps, 44.1 kHz, stereo MP3 with a 2.0 s crossfade, `highpass=135`, `lowpass=7200` and `loudnorm=I=-19:TP=-3:LRA=7`.
+Built on GitHub Actions (`ubuntu-latest`) by `scripts/build_audio.py`. No synthesizer and no noise generator was used. Every track is a real, openly licensed instrumental recording, cut to a seamless 24.0 s loop with a 2.0 s crossfade, `highpass=150`, `lowpass=6800`, `loudnorm=I=-20:TP=-3:LRA=6`, 128 kbps, 44.1 kHz, stereo.
 
-| Track | Group | Title | Source | Duration | Bitrate | LUFS | True peak | Size |
-| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| `tp-shadow-01` | shadow | Wind Between the Pines | synth | 24.00 s | 192 kbps | -19.7 | -3.3 | 0.58 MB |
-| `tp-shadow-02` | shadow | Rain on Old Needles | synth | 24.00 s | 192 kbps | -20.0 | -7.4 | 0.58 MB |
-| `tp-shadow-03` | shadow | Forest Breath | synth | 24.00 s | 192 kbps | -19.8 | -7.0 | 0.58 MB |
-| `tp-shadow-04` | shadow | Dark Moss Rain | synth | 24.00 s | 192 kbps | -19.9 | -7.3 | 0.58 MB |
-| `tp-water-01` | water | Under the Dark Water | synth | 24.00 s | 192 kbps | -19.6 | -4.4 | 0.58 MB |
-| `tp-water-02` | water | River of Stones | synth | 24.00 s | 192 kbps | -19.8 | -5.2 | 0.58 MB |
-| `tp-water-03` | water | Ocean Without Shore | synth | 24.00 s | 192 kbps | -19.9 | -7.4 | 0.58 MB |
-| `tp-water-04` | water | Tide in the Gorge | synth | 24.00 s | 192 kbps | -19.9 | -7.7 | 0.58 MB |
-| `tp-calm-01` | calm | Warm Rain on Glass | synth | 24.00 s | 192 kbps | -20.0 | -6.0 | 0.58 MB |
-| `tp-calm-02` | calm | The Quiet Room | synth | 24.00 s | 192 kbps | -19.9 | -5.4 | 0.58 MB |
-| `tp-calm-03` | calm | Slow Light | synth | 24.00 s | 192 kbps | -19.9 | -7.5 | 0.58 MB |
-| `tp-calm-04` | calm | A Piano in the Fog | synth | 24.00 s | 192 kbps | -19.7 | -3.3 | 0.58 MB |
-| `tp-path-01` | path | Open Horizon | synth | 24.00 s | 192 kbps | -19.9 | -4.3 | 0.58 MB |
-| `tp-path-02` | path | Vibraphone Dawn | synth | 24.00 s | 192 kbps | -19.8 | -3.4 | 0.58 MB |
-| `tp-path-03` | path | North Road | synth | 24.00 s | 192 kbps | -19.9 | -6.7 | 0.58 MB |
-| `tp-path-04` | path | Light Through the Pass | synth | 24.00 s | 192 kbps | -19.8 | -8.2 | 0.58 MB |
+| # | ID | Track | Artist | Licence | Source | Section | Size | LUFS | True peak |
+| ---: | --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: |
+| 1 | `tp-01` | The Long Dark | Scott Buckley | CC BY 3.0 | Wikimedia Commons | 105.6 s | 385 KB | -20.4 | -7.6 |
+| 2 | `tp-02` | Meekness | Kai Engel | CC BY 4.0 | Wikimedia Commons | 40.9 s | 385 KB | -20.4 | -7.6 |
+| 3 | `tp-03` | The Dark Glow of the Mountains | Chris Zabriskie | CC BY 4.0 | Wikimedia Commons | 237.1 s | 385 KB | -20.4 | -10.2 |
+| 4 | `tp-04` | Spiritual Ambient | MusicLFiles | CC BY 4.0 | Wikimedia Commons | 44.6 s | 385 KB | -20.4 | -8.6 |
+| 5 | `tp-05` | Standard Jazz Bars | Jason Shaw / Audionautix | CC BY 3.0 | Wikimedia Commons | 40.1 s | 385 KB | -20.5 | -3.4 |
+| 6 | `tp-06` | Sidewalk Shade (slower) | Kevin MacLeod | CC BY 3.0 | Wikimedia Commons | 47.5 s | 385 KB | -20.4 | -6.0 |
+| 7 | `tp-07` | Meridian 1 | Thomas Park | Public Domain Mark 1.0 | Internet Archive | 87.5 s | 385 KB | -20.8 | -7.2 |
+| 8 | `tp-08` | Return 1 | Thomas Park | Public Domain Mark 1.0 | Internet Archive | 98.7 s | 385 KB | -20.6 | -3.7 |
 
-Nature and piano beds are used only when a CC0 or public-domain recording was found on Wikimedia Commons or the Internet Archive; the rest is the layered FFmpeg synthesis (slow seventh chords, warm electric piano, 140–220 Hz double bass, velvet pads, surf, wind and rain).
+Sources: [The Long Dark](https://commons.wikimedia.org/wiki/File:Scott_Buckley_%E2%80%93_The_Long_Dark_(Ambient_Neoclassical_Piano).ogg) · [Meekness](https://commons.wikimedia.org/wiki/File:Kai_Engel_-_02_-_Meekness.ogg) · [The Dark Glow of the Mountains](https://commons.wikimedia.org/wiki/File:Chris_Zabriskie_-_01_-_The_Dark_Glow_of_the_Mountains.ogg) · [Spiritual Ambient](https://commons.wikimedia.org/wiki/File:Spiritual_Ambient_by_MusicLFiles.ogg) · [Standard Jazz Bars](https://commons.wikimedia.org/wiki/File:Audionautix-com-ccby-standardjazzbars.mp3) · [Sidewalk Shade (slower)](https://commons.wikimedia.org/wiki/File:Sidewalk_Shade_-_slower_(ISRC_USUAN1200104).mp3) · [Meridian 1](https://archive.org/details/MeridianCall) · [Return 1](https://archive.org/details/ReturnToCardboardHotel)
