@@ -110,8 +110,9 @@ STAGE_LABEL = {
 STOP_WORDS = (
     "tourist", "tourists", "hiking", "camping", "people", "family", "city",
     "traffic", "car", "cars", "vehicle", "vehicles", "driving", "hotel",
-    "resort", "beach holiday", "swimming", "boat", "boats", "yacht",
-    "tropical", "urban", "crowd", "portrait", "selfie", "wedding",
+    "resort", "beach", "beach holiday", "vacation", "maldives", "swimming",
+    "boat", "boats", "yacht", "tropical", "urban", "crowd", "portrait",
+    "selfie", "wedding", "house", "village", "church", "castle",
 )
 
 GENERIC_BANNED = re.compile(
@@ -120,7 +121,8 @@ GENERIC_BANNED = re.compile(
     r"office|room|logo|trailer|screen|gameplay|minecraft|lecture|conference|"
     r"interview|news|advert|commercial|music\s+video|title|text|subtitle|"
     r"cartoon|animation|animated|greenscreen|fashion|model|wedding|tourist|"
-    r"tourists|hiking|camping|hotel|resort|swimming|boat|yacht|tropical)\b",
+    r"tourists|hiking|camping|hotel|resort|beach|vacation|maldives|swimming|"
+    r"boat|yacht|tropical|house|village|church|castle)\b",
     re.IGNORECASE,
 )
 HTML_TAG = re.compile(r"<[^>]+>")
@@ -230,25 +232,31 @@ BRIEFS = [
     ),
     _brief(
         "sc-08", "shadow", "shadow",
-        "Mist Rises in Blue Twilight",
-        "Mist rises in the blue twilight",
-        "Туман поднимается в синих сумерках",
-        ["blue twilight forest", "misty twilight woods", "evening forest mist"],
-        ["blue", "twilight", "mist", "forest", "woods", "evening", "rise", "tree"],
-        ["twilight", "mist", "forest", "woods"],
-        [("mist", "twilight"), ("blue", "forest"), ("evening", "mist")],
-        fallback=["blue hour forest", "twilight mist vertical"],
+        "Blue Mist in the Twilight Woods",
+        "Blue mist rises in the twilight woods",
+        "Синий туман поднимается в сумерках",
+        ["blue hour forest", "twilight mist woods", "evening forest fog",
+         "dark forest dusk"],
+        ["blue", "hour", "twilight", "mist", "fog", "forest", "woods",
+         "evening", "dusk", "dark", "tree", "trees"],
+        ["forest", "woods", "tree", "trees"],
+        [("mist", "twilight"), ("blue", "hour"), ("evening", "forest"),
+         ("dark", "woods")],
+        fallback=["misty forest evening", "blue twilight trees", "forest at nightfall"],
     ),
     _brief(
         "sc-09", "shadow", "shadow",
-        "Old Moss Covers the Fallen Trunks",
+        "Moss and the Fallen Trunks",
         "Old moss covers the fallen trunks",
         "Старый мох укрывает упавшие стволы",
-        ["fallen trees moss", "old forest trunks", "mossy fallen log"],
-        ["fallen", "trunk", "trunks", "log", "moss", "mossy", "forest", "old"],
-        ["moss", "trunk", "fallen", "forest"],
-        [("moss", "trunk"), ("fallen", "forest"), ("mossy", "log")],
-        fallback=["fallen log forest", "old trunks moss vertical"],
+        ["mossy forest floor", "fallen tree moss", "old tree trunk moss",
+         "forest moss rocks"],
+        ["moss", "mossy", "forest", "floor", "fallen", "trunk", "trunks",
+         "log", "logs", "rock", "rocks", "stone"],
+        ["moss", "mossy", "trunk", "log", "forest"],
+        [("moss", "forest"), ("moss", "trunk"), ("fallen", "tree"),
+         ("mossy", "log"), ("moss", "rocks")],
+        fallback=["moss covered logs", "mossy woods floor", "green moss forest"],
     ),
     _brief(
         "sc-10", "shadow", "shadow",
@@ -323,23 +331,28 @@ BRIEFS = [
         "Light Cuts Through the Dark Canopy",
         "Light cuts through the dark canopy",
         "Свет пробивает тёмные кроны деревьев",
-        ["light rays dark forest", "sun beams forest", "god rays trees"],
-        ["light", "rays", "sun", "sunbeams", "beams", "dark", "canopy", "forest", "trees"],
-        ["light", "ray", "canopy", "forest"],
-        [("light", "forest"), ("rays", "trees"), ("sun", "canopy")],
+        ["light rays dark forest", "sun beams forest", "god rays trees",
+         "sunlight through canopy"],
+        ["light", "rays", "ray", "sun", "sunlight", "sunbeams", "beams",
+         "beam", "shaft", "shafts", "dark", "canopy", "forest", "trees"],
+        ["light", "ray", "rays", "canopy", "forest"],
+        [("light", "forest"), ("rays", "trees"), ("sun", "canopy"),
+         ("sunlight", "forest")],
         is_surreal=True,
-        fallback=["sunlight through trees", "forest light beams vertical"],
+        fallback=["sun rays forest", "light through canopy", "sunbeams through trees"],
     ),
     _brief(
         "sc-17", "trickster_abyss", "water",
         "Storm Light Trembles on the Water",
         "Storm light trembles on the water",
         "Свет бури дрожит на воде",
-        ["stormy sea dusk", "dark sea light", "rough ocean evening"],
-        ["storm", "stormy", "light", "trembles", "water", "sea", "ocean", "dusk"],
+        ["stormy sea", "dark ocean storm", "rough sea night", "storm waves"],
+        ["storm", "stormy", "rough", "light", "trembles", "water", "sea",
+         "ocean", "dusk", "night", "dark"],
         ["storm", "sea", "ocean", "water"],
-        [("storm", "sea"), ("light", "water"), ("dark", "ocean")],
-        fallback=["stormy ocean dusk", "dark water light vertical"],
+        [("storm", "sea"), ("light", "water"), ("dark", "ocean"),
+         ("night", "waves"), ("rough", "sea")],
+        fallback=["dark sea waves", "ocean storm clouds", "night sea storm"],
     ),
     _brief(
         "sc-18", "trickster_abyss", "water",
@@ -389,14 +402,16 @@ BRIEFS = [
     ),
     _brief(
         "sc-22", "calm", "calm",
-        "Grey Clouds Move Without Sound",
+        "Grey Clouds Without Any Sound",
         "Grey clouds move without any sound",
         "Серые облака идут без звука",
-        ["overcast sky grey", "grey clouds sky", "cloudy sky calm"],
-        ["overcast", "grey", "gray", "cloud", "clouds", "sky", "calm", "soft"],
-        ["cloud", "sky", "grey"],
-        [("grey", "clouds"), ("overcast", "sky"), ("cloud", "calm")],
-        fallback=["grey sky clouds", "overcast clouds vertical"],
+        ["overcast sky", "grey clouds", "cloudy sky", "soft clouds sky"],
+        ["overcast", "grey", "gray", "cloud", "clouds", "cloudy", "sky",
+         "soft", "calm"],
+        ["cloud", "clouds", "cloudy", "sky"],
+        [("grey", "clouds"), ("overcast", "sky"), ("cloudy", "sky"),
+         ("grey", "sky")],
+        fallback=["grey sky timelapse", "overcast clouds sky", "clouds without sun"],
     ),
     _brief(
         "sc-23", "calm", "calm",
@@ -404,10 +419,13 @@ BRIEFS = [
         "Dawn opens slowly over the valley",
         "Рассвет медленно открывается над долиной",
         ["dawn valley", "sunrise valley mist", "morning valley light"],
-        ["dawn", "sunrise", "valley", "morning", "light", "mist", "calm", "open"],
+        ["dawn", "sunrise", "valley", "morning", "light", "mist", "calm",
+         "open", "lake", "water"],
         ["dawn", "valley", "sunrise"],
-        [("dawn", "valley"), ("sunrise", "mist"), ("morning", "light")],
-        fallback=["valley sunrise fog", "dawn over valley vertical"],
+        [("dawn", "valley"), ("sunrise", "mist"), ("morning", "light"),
+         ("sunrise", "lake"), ("dawn", "water")],
+        fallback=["valley sunrise fog", "dawn over valley vertical",
+                  "morning lake sunrise"],
     ),
     _brief(
         "sc-24", "calm", "water",
@@ -434,26 +452,33 @@ BRIEFS = [
     ),
     _brief(
         "sc-26", "path", "path",
-        "The Road Disappears Between the Trees",
-        "The road disappears between the trees",
-        "Дорога тихо исчезает между деревьями",
-        ["narrow road forest", "road through trees", "forest road"],
-        ["narrow", "road", "disappears", "between", "trees", "forest", "asphalt", "path"],
-        ["road", "trees", "forest"],
-        [("road", "trees"), ("narrow", "forest"), ("road", "path")],
-        fallback=["road into forest", "forest lane vertical"],
+        "A Narrow Road Enters the Trees",
+        "The narrow road enters the trees",
+        "Узкая дорога тихо входит в лес",
+        ["forest road", "narrow road forest", "road through trees",
+         "country road forest"],
+        ["narrow", "road", "lane", "forest", "trees", "tree", "woods",
+         "asphalt", "country"],
+        ["road", "lane", "forest", "trees"],
+        [("road", "trees"), ("road", "forest"), ("narrow", "road"),
+         ("lane", "trees")],
+        fallback=["road woods", "forest lane", "asphalt road trees"],
     ),
     _brief(
         "sc-27", "path", "path",
-        "A Mountain Pass Opens Into Cloud",
-        "A mountain pass opens into cloud",
-        "Горный перевал открывается в облако",
-        ["mountain pass clouds", "mountain road pass", "high pass valley"],
-        ["mountain", "pass", "cloud", "clouds", "valley", "high", "ridge", "opens"],
-        ["mountain", "pass", "valley"],
-        [("mountain", "pass"), ("pass", "cloud"), ("valley", "ridge")],
+        "A Mountain Valley Opens Into Cloud",
+        "A mountain valley opens into cloud",
+        "Горная долина открывается в облако",
+        ["mountain valley clouds", "mountain pass clouds", "alpine valley",
+         "mountain ridge clouds"],
+        ["mountain", "valley", "pass", "cloud", "clouds", "alpine", "ridge",
+         "high", "fog"],
+        ["mountain", "valley", "pass", "ridge"],
+        [("mountain", "valley"), ("mountain", "clouds"), ("alpine", "ridge"),
+         ("pass", "cloud")],
         is_finale=True,
-        fallback=["mountain pass fog", "high mountain valley vertical"],
+        fallback=["high mountain valley", "cloudy mountain pass",
+                  "mountain valley fog"],
     ),
     _brief(
         "sc-28", "path", "path",
@@ -461,11 +486,14 @@ BRIEFS = [
         "The horizon opens at first light",
         "Горизонт открывается в первом свете",
         ["dawn horizon", "sunrise horizon", "open horizon morning"],
-        ["horizon", "opens", "first", "light", "dawn", "sunrise", "morning", "open"],
+        ["horizon", "opens", "first", "light", "dawn", "sunrise", "morning",
+         "open", "lake", "water"],
         ["horizon", "dawn", "sunrise"],
-        [("dawn", "horizon"), ("sunrise", "light"), ("open", "horizon")],
+        [("dawn", "horizon"), ("sunrise", "light"), ("open", "horizon"),
+         ("sunrise", "lake"), ("dawn", "water")],
         is_finale=True,
-        fallback=["horizon sunrise sky", "open horizon vertical"],
+        fallback=["horizon sunrise sky", "open horizon vertical",
+                  "sunrise over lake"],
     ),
     _brief(
         "sc-29", "path", "path",
@@ -481,15 +509,19 @@ BRIEFS = [
     ),
     _brief(
         "sc-30", "path", "path",
-        "Sunrise Fills the Wide Open Valley",
+        "Sunrise Fills the Wide Valley",
         "Sunrise fills the wide open valley",
         "Рассвет наполняет широкую открытую долину",
-        ["sunrise valley wide", "open valley dawn", "morning valley horizon"],
-        ["sunrise", "fills", "wide", "open", "valley", "dawn", "morning", "horizon"],
-        ["sunrise", "valley", "open"],
-        [("sunrise", "valley"), ("open", "valley"), ("wide", "horizon")],
+        ["sunrise valley", "wide valley morning", "valley dawn light",
+         "sunrise mountains valley"],
+        ["sunrise", "fills", "wide", "open", "valley", "dawn", "morning",
+         "horizon", "light"],
+        ["sunrise", "valley", "dawn", "horizon"],
+        [("sunrise", "valley"), ("wide", "valley"), ("morning", "horizon"),
+         ("open", "valley")],
         is_finale=True,
-        fallback=["wide valley sunrise", "open valley morning vertical"],
+        fallback=["open valley sunrise", "morning valley horizon",
+                  "dawn over valley"],
     ),
 ]
 
@@ -648,7 +680,10 @@ def candidate_texts(hit):
     description_source = "api"
     parts = [part.strip() for part in TAG_SPLIT.split(tags) if part.strip()]
     if not title:
-        title = ", ".join(parts[:2]) if parts else tags
+        # Pixabay's video endpoint has no separate title for most clips. The
+        # first six tag phrases act as the candidate's tag-derived title; the
+        # description bucket still uses the complete tag string.
+        title = ", ".join(parts[:6]) if parts else tags
         title_source = "tags"
     if not description:
         description = tags
@@ -1267,8 +1302,9 @@ def write_report(catalog, built):
                  "`audio-v2/tp-*.mp3` tracks.")
     lines.append("")
     lines.append("Pixabay's Video API exposes tags; where a separate title or "
-                 "description is absent, those two buckets are scored on "
-                 "tag-derived text. No frames, posters or thumbnails were "
+                 "description is absent, the first six tag phrases act as the "
+                 "tag-derived title and the complete tag string as the "
+                 "description. No frames, posters or thumbnails were "
                  "downloaded or analysed.")
     lines.append("")
     lines.append("## Accepted scenes")
@@ -1405,9 +1441,10 @@ def main():
                       + str(candidate["width"]) + "x" + str(candidate["height"])
                       + " " + format(candidate["duration"], ".1f") + "s "
                       + _md(candidate["tags"], 100), flush=True)
-            if not accepted:
-                for candidate in rejected[:2]:
-                    print("    rejected: " + _md(candidate.get("tags"), 80)
+            if len(accepted) < 3:
+                for candidate in rejected[:8]:
+                    print("    rejected " + format(float(candidate.get("score") or 0), ".1f")
+                          + ": " + _md(candidate.get("tags"), 90)
                           + " -> " + _md(candidate.get("reason"), 80), flush=True)
         return 0
 
