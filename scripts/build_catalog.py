@@ -527,6 +527,28 @@ BRIEFS = [
 ]
 
 
+STAGE_FALLBACK = {
+    "shadow": [
+        "forest vertical", "fog forest vertical", "rain forest vertical",
+        "dark forest vertical", "pine forest vertical", "spruce forest vertical",
+        "moss forest vertical", "misty forest vertical",
+    ],
+    "trickster_abyss": [
+        "storm ocean vertical", "dark sea vertical", "ocean waves vertical",
+        "waterfall vertical", "river rapids vertical", "forest light vertical",
+        "canyon vertical",
+    ],
+    "calm": [
+        "lake reflection vertical", "calm lake vertical", "clouds sky vertical",
+        "valley sunrise vertical", "mist lake vertical", "still water vertical",
+    ],
+    "path": [
+        "forest path vertical", "forest road vertical", "mountain valley vertical",
+        "horizon sunrise vertical", "mountain pass vertical", "trail woods vertical",
+    ],
+}
+
+
 # ---------------------------------------------------------------------------
 # validation
 # ---------------------------------------------------------------------------
@@ -814,8 +836,13 @@ def pick_stream(hit):
 def candidates_for(brief):
     accepted = {}
     rejected = {}
-    queries = list(brief["queries"]) + list(brief["fallback"])
-    for qindex, term in enumerate(queries):
+    queries = []
+    for term in list(brief["queries"]) + list(brief["fallback"]):
+        if term not in queries:
+            queries.append(term)
+    qindex = 0
+    while qindex < len(queries):
+        term = queries[qindex]
         for page in range(1, SEARCH_PAGES + 1):
             order = "latest" if qindex % 2 else "popular"
             for hindex, hit in enumerate(search(term, page, order)):
@@ -880,6 +907,11 @@ def candidates_for(brief):
                     current = rejected.get(key)
                     if current is None or current["score"] < score:
                         rejected[key] = item
+        qindex += 1
+        if qindex == len(queries) and len(accepted) < 3:
+            for extra in STAGE_FALLBACK[brief["stage"]]:
+                if extra not in queries:
+                    queries.append(extra)
 
     accepted_list = sorted(accepted.values(), key=lambda item: (
         -item["score"], item["rank"], abs(item["duration"] - 12.0)))
