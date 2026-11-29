@@ -11,7 +11,6 @@
   var ENTRY_SWIPE = -45;
   var TAP_WINDOW_MS = 280;
   var MIST_CLEAR = 65;
-  var WHISPER_ONCE = true;
 
   var el = {};
   var state = {
@@ -26,7 +25,6 @@
     index: 0,
     mistIndex: 0,
     mistDone: false,
-    whisperShown: false,
     storyActive: false,
     holdStart: 0,
     holdTimer: 0,
@@ -43,9 +41,8 @@
     lockTimer: 0,
     tapTimer: 0,
     switchFlashTimer: 0,
-    lastWhisperPulse: 0,
     lastCyclePulse: 0,
-    depth: 1
+    finaleNoteKey: ''
   };
 
   var I18N = {
@@ -64,7 +61,6 @@
       iosStep: 'In Safari, tap Share, then “Add to Home Screen”, then “Add”.',
       iosOpen: 'Open in the browser',
       presence: 'quiet presences today',
-      whisper: 'The first circle is complete. Now the dream sinks deeper.',
       doorKicker: 'The door is closed',
       doorLine: 'Stay with what remains. It is enough.',
       timerNote: 'The space opens again in two hours.',
@@ -105,7 +101,6 @@
       iosStep: 'В Safari нажмите «Поделиться», затем «На экран «Домой»», затем «Добавить».',
       iosOpen: 'Открыть в браузере',
       presence: 'тихих присутствий сегодня',
-      whisper: 'Первый круг завершён. Теперь сон опускается глубже.',
       doorKicker: 'Дверь закрыта',
       doorLine: 'Побудь с тем, что осталось. Этого достаточно.',
       timerNote: 'Пространство откроется снова через два часа.',
@@ -196,6 +191,7 @@
   function isStandalone() {
     try {
       if (window.matchMedia('(display-mode: standalone)').matches) return true;
+      if (window.matchMedia('(display-mode: fullscreen)').matches) return true;
       return navigator.standalone === true;
     } catch (_) {
       return false;
@@ -262,7 +258,6 @@
       el.entryNote.hidden = !state.gift;
     }
     if (el.presenceLabel) el.presenceLabel.textContent = pack.presence;
-    if (el.whisperText && state.lang) updateWhisperText();
     if (el.finaleKicker) el.finaleKicker.textContent = pack.doorKicker;
     if (el.timerNote) el.timerNote.textContent = pack.timerNote;
     if (el.finaleArtNote) el.finaleArtNote.textContent = pack.artNote;
@@ -274,8 +269,7 @@
     if (el.installedSub) el.installedSub.textContent = pack.installedSub;
     if (el.installedBtn) el.installedBtn.textContent = pack.installedBtn;
     if (el.finaleNote) {
-      if (state.gift) el.finaleNote.textContent = pack.giftNote;
-      else if (!el.finaleNote.textContent) el.finaleNote.textContent = pack.cardNote;
+      if (state.finaleNoteKey) el.finaleNote.textContent = t(state.finaleNoteKey);
     }
     if (el.finaleLine) el.finaleLine.textContent = state.responseText || pack.doorLine;
     if (el.lockKicker) el.lockKicker.textContent = pack.lockKicker;
@@ -284,11 +278,6 @@
     renderEntryFooter();
     updateLockText();
     renderCard();
-  }
-
-  function updateWhisperText() {
-    var pack = I18N[state.lang] || I18N.en;
-    if (el.whisperText) el.whisperText.textContent = pack.whisper;
   }
 
   /* -------------------------------------------------------------- databases */
@@ -320,10 +309,18 @@
     return storageGet(DB_KEY) === 'pexels' ? 'pexels' : 'v1';
   }
 
+  function sceneTotal() {
+    var clips = state.session && state.session.clips ? state.session.clips : null;
+    if (clips && clips.length) return clips.length;
+    var list = state.db === 'pexels' ? pexelsClips() : (window.VIDEOS_DATA || []);
+    return list.length || 30;
+  }
+
   function renderEntryFooter() {
     if (!el.entryFooter) return;
     var pack = I18N[state.lang] || I18N.en;
-    var total = state.db === 'pexels' ? '030' : '010';
+    var total = String(sceneTotal());
+    while (total.length < 3) total = '0' + total;
     el.entryFooter.textContent = pack.archetype + ' • 01 / ' + total;
   }
 
@@ -356,11 +353,11 @@
     state.db = next;
     storageSet(DB_KEY, state.db);
     syncDbParam();
+    var clips = buildSession();
+    state.session = clips.length ? { clips: clips } : null;
     renderEntryFooter();
     flashPortal();
     pulse([5, 60, 5]);
-    var clips = buildSession();
-    state.session = clips.length ? { clips: clips } : null;
     if (clips.length) window.SanctuaryPlayer.warm(clips[0]);
     track('db_switch', { db: state.db });
   }
@@ -380,9 +377,7 @@
 
   function clipIsBed(clip) {
     if (!clip) return false;
-    return clip.soundCategory === 'shadow'
-      || clip.soundCategory === 'fog'
-      || clip.soundCategory === 'rain';
+    return clip.soundCategory === 'fog' || clip.soundCategory === 'rain';
   }
 
   function buildSession() {
@@ -456,7 +451,6 @@
     state.session = { clips: clips };
     state.index = 0;
     state.mistDone = false;
-    state.whisperShown = false;
     state.inside = true;
     state.finaleOpen = false;
     state.dwell = [];
@@ -501,7 +495,7 @@
     window.SanctuaryPlayer.show(clip, following, { fadeMs: fadeMs });
     window.SanctuaryAudio.unlock();
     window.SanctuaryAudio.setDepth(depthFor(index, clips.length));
-    window.SanctuaryAudio.play();
+    window.SanctuaryAudio.play(clip.soundCategory, clip.trackId);
 
     state.storyActive = false;
     if (el.stage) el.stage.classList.remove('is-story-active');
@@ -513,14 +507,6 @@
       updateCaption(clip);
     }
 
-    if (state.mistDone && index === state.mistIndex + 1 && !state.whisperShown && WHISPER_ONCE) {
-      scheduleWhisper(900);
-    }
-    if (index === state.mistIndex + 2 && state.whisperShown) {
-      hideWhisper();
-    }
-
-    resetIdle();
     track('frame', { index: index + 1, scene: clip.id, stage: clip.stage });
   }
 
@@ -571,7 +557,6 @@
 
   function startMist() {
     state.storyActive = true;
-    clearIdle();
     if (el.stage) el.stage.classList.add('is-story-active');
     window.SanctuaryAudio.setDepth(0.45);
     window.SanctuaryMist.start({
@@ -591,7 +576,8 @@
         window.SanctuaryMist.dissolve(850);
         window.setTimeout(function () {
           if (!state.inside) return;
-          hideWhisper();
+          state.storyActive = false;
+          if (el.stage) el.stage.classList.remove('is-story-active');
           cyclePulse();
           nextFrame({ fadeMs: 950 });
         }, 850 + 1800);
@@ -604,47 +590,7 @@
     });
   }
 
-  function scheduleWhisper(delay) {
-    if (state.whisperShown) return;
-    window.setTimeout(function () {
-      if (!state.inside || state.finaleOpen) return;
-      showWhisper();
-    }, delay);
-  }
-
-  function showWhisper() {
-    if (!el.whisper) return;
-    if (state.whisperShown) return;
-    state.whisperShown = true;
-    updateWhisperText();
-    el.whisper.classList.add('is-visible');
-    var time = nowMs();
-    if (time - state.lastWhisperPulse > 6000) {
-      state.lastWhisperPulse = time;
-      pulse(4);
-    }
-    window.setTimeout(hideWhisper, 5200);
-    track('cycle_whisper', {});
-  }
-
-  function hideWhisper() {
-    if (el.whisper) el.whisper.classList.remove('is-visible');
-  }
-
   /* ---------------------------------------------------------------- pulses */
-
-  function resetIdle() {
-    clearIdle();
-    state.idleTimer = window.setTimeout(function () {
-      if (el.stage) el.stage.classList.add('is-stupor');
-    }, 32000);
-  }
-
-  function clearIdle() {
-    window.clearTimeout(state.idleTimer);
-    state.idleTimer = 0;
-    if (el.stage) el.stage.classList.remove('is-stupor');
-  }
 
   function noteSwipe() {
     var time = nowMs();
@@ -658,12 +604,6 @@
 
   function tricksterPrick() {
     state.quickSwipes += 1;
-    if (el.stage) {
-      el.stage.classList.add('is-prick');
-      window.setTimeout(function () {
-        if (el.stage) el.stage.classList.remove('is-prick');
-      }, 260);
-    }
     window.SanctuaryAudio.setDepth(0.55);
     window.setTimeout(function () {
       if (state.inside && !state.finaleOpen) window.SanctuaryAudio.setDepth(depthFor(state.index, state.session ? state.session.clips.length : 0));
@@ -693,6 +633,7 @@
           var touch = event.changedTouches[0];
           if (state.pointer && touch.clientX - state.pointer.x > 70) unlockDoor();
         }
+        state.pointer = null;
         return;
       }
       if (!state.pointer) return;
@@ -835,18 +776,6 @@
       state.finalePointer = null;
     }, { passive: true });
 
-    on(el.entryLock, 'touchstart', function (event) {
-      if (!event.touches || !event.touches.length) return;
-      state.finalePointer = { x: event.touches[0].clientX, y: event.touches[0].clientY, at: nowMs() };
-    }, { passive: true });
-
-    on(el.entryLock, 'touchend', function (event) {
-      if (!state.finalePointer) return;
-      var end = event.changedTouches && event.changedTouches[0];
-      if (end && end.clientX - state.finalePointer.x > 70) unlockDoor();
-      state.finalePointer = null;
-    }, { passive: true });
-
     on(document, 'pointerdown', function () {
       window.SanctuaryAudio.unlock();
     }, { once: true, passive: true });
@@ -909,8 +838,6 @@
 
     window.SanctuaryPlayer.pause();
     window.SanctuaryAudio.stop();
-    clearIdle();
-    hideWhisper();
     if (window.SanctuaryMist.isActive()) window.SanctuaryMist.stop();
 
     if (!state.gift) {
@@ -934,6 +861,11 @@
     }
   }
 
+  function setFinaleNote(key) {
+    state.finaleNoteKey = key || '';
+    if (el.finaleNote) el.finaleNote.textContent = state.finaleNoteKey ? t(state.finaleNoteKey) : '';
+  }
+
   function showFinale() {
     if (!el.finale) return;
     el.finale.hidden = false;
@@ -942,7 +874,7 @@
     startLockTicker();
     if (el.finaleTime) el.finaleTime.hidden = !state.locked;
     if (el.restartBtn) el.restartBtn.hidden = state.locked;
-    if (el.finaleNote) el.finaleNote.textContent = state.gift ? t('giftNote') : t('cardNote');
+    setFinaleNote(state.gift ? 'giftNote' : 'cardNote');
     if (el.finaleKicker) el.finaleKicker.textContent = t('doorKicker');
     if (el.finaleLine) el.finaleLine.textContent = state.responseText;
   }
@@ -984,7 +916,7 @@
     } else {
       if (el.timerDigits) el.timerDigits.textContent = '0:00:00';
       if (el.restartBtn) el.restartBtn.hidden = false;
-      if (el.timerNote) el.timerNote.textContent = t('giftNote');
+      if (el.timerNote) el.timerNote.textContent = state.gift ? t('giftNote') : t('openNow');
     }
   }
 
@@ -998,8 +930,8 @@
     if (el.entryPortal) el.entryPortal.hidden = false;
     if (el.restartBtn) el.restartBtn.hidden = false;
     if (el.finaleTime) el.finaleTime.hidden = true;
-    if (el.timerNote) el.timerNote.textContent = t('giftNote');
-    if (el.finaleNote) el.finaleNote.textContent = t('openNow');
+    if (el.timerNote) el.timerNote.textContent = state.gift ? t('giftNote') : t('openNow');
+    setFinaleNote('openNow');
     renderLanguage();
     track('door_open', {});
   }
@@ -1031,7 +963,6 @@
     state.holds = 0;
     state.quickSwipes = 0;
     state.mistDone = false;
-    state.whisperShown = false;
     state.responseText = '';
     state.seed = Math.floor(Math.random() * 90000) + 1000;
     var clips = buildSession();
@@ -1110,7 +1041,6 @@
     spacedText(ctx, 'YOURSANCTUARY', w * 0.1, h * 0.84, 4.2, 'rgba(245,245,240,0.62)', '300 13px "JetBrains Mono", monospace');
 
     var number = cardNumber();
-    if (el.cardNumber) el.cardNumber.textContent = '№ ' + number;
     ctx.fillStyle = 'rgba(214,199,178,0.9)';
     ctx.font = '300 18px "JetBrains Mono", monospace';
     ctx.fillText('№ ' + number, w * 0.1, h * 0.895);
@@ -1188,6 +1118,7 @@
     }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(url).then(function () {
+        state.finaleNoteKey = '';
         if (el.finaleNote) el.finaleNote.textContent = state.lang === 'ru' ? 'Ссылка скопирована.' : 'The link is copied.';
       }).catch(noop);
     }
@@ -1196,9 +1127,23 @@
 
   /* ------------------------------------------------------------------ entry */
 
+  function requestFullscreen() {
+    try {
+      if (isStandalone()) return;
+      if (document.fullscreenElement || document.webkitFullscreenElement) return;
+      var root = document.documentElement;
+      if (!root) return;
+      var ask = root.requestFullscreen || root.webkitRequestFullscreen;
+      if (typeof ask !== 'function') return;
+      var result = ask.call(root, { navigationUI: 'hide' });
+      if (result && typeof result.catch === 'function') result.catch(noop);
+    } catch (_) {}
+  }
+
   function enter() {
     if (state.locked || state.inside) return;
     window.SanctuaryAudio.unlock();
+    requestFullscreen();
     if (el.iosSheet) el.iosSheet.hidden = true;
     if (!startSession()) {
       // No catalog: keep the entrance usable instead of a black screen.
@@ -1334,7 +1279,7 @@
       window.setTimeout(function () {
         if (!('serviceWorker' in navigator)) return;
         if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
-        navigator.serviceWorker.register('./sw.js?v=13').catch(noop);
+        navigator.serviceWorker.register('./sw.js?v=15').catch(noop);
       }, 2000);
     }, { once: true });
   }
@@ -1367,8 +1312,6 @@
     el.presenceLabel = byId('presenceLabel');
     el.caption = byId('caption');
     el.captionText = byId('captionText');
-    el.whisper = byId('whisper');
-    el.whisperText = byId('whisperText');
     el.finale = byId('finale');
     el.finaleKicker = byId('finaleKicker');
     el.finaleLine = byId('finaleLine');
@@ -1379,7 +1322,6 @@
     el.finaleNote = byId('finaleNote');
     el.cardButton = byId('cardButton');
     el.sessionCard = byId('sessionCard');
-    el.cardNumber = byId('cardNumber');
     el.giftBtn = byId('giftBtn');
     el.restartBtn = byId('restartBtn');
     el.lightbox = byId('lightbox');

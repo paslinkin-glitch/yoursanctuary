@@ -8,10 +8,11 @@
   var GROW_STEP = 0.045;
   var GROW_LIMIT = 1.05;
   var CLEAR_LINGER_MS = 850;
+  var SPRITE_SIZE = 128;
   var LAYERS = [
-    { count: 22, period: 19, drift: 12, alpha: 0.26 },
-    { count: 24, period: 25, drift: 28, alpha: 0.23 },
-    { count: 20, period: 33, drift: 12, alpha: 0.14 }
+    { count: 22, period: 19, drift: 12, alpha: 0.18 },
+    { count: 24, period: 25, drift: 28, alpha: 0.15 },
+    { count: 20, period: 33, drift: 12, alpha: 0.10 }
   ];
 
   var canvas = null;
@@ -21,6 +22,7 @@
   var fogCtx = null;
   var mask = null;
   var maskCtx = null;
+  var sprite = null;
   var width = 0;
   var height = 0;
   var dpr = 1;
@@ -48,7 +50,6 @@
     init: init,
     start: start,
     stop: stop,
-    clear: clear,
     dissolve: dissolve,
     isActive: isActive,
     progress: function () { return progress; }
@@ -69,7 +70,24 @@
     fogCtx = fog.getContext('2d');
     mask = document.createElement('canvas');
     maskCtx = mask.getContext('2d');
+    buildSprite();
     return api;
+  }
+
+  function buildSprite() {
+    sprite = document.createElement('canvas');
+    sprite.width = SPRITE_SIZE;
+    sprite.height = SPRITE_SIZE;
+    var paint = sprite.getContext('2d');
+    if (!paint) return;
+    var half = SPRITE_SIZE / 2;
+    var gradient = paint.createRadialGradient(half, half, 0, half, half, half);
+    gradient.addColorStop(0, 'rgba(255,255,255,1)');
+    gradient.addColorStop(0.42, 'rgba(255,255,255,0.62)');
+    gradient.addColorStop(0.72, 'rgba(255,255,255,0.26)');
+    gradient.addColorStop(1, 'rgba(255,255,255,0)');
+    paint.fillStyle = gradient;
+    paint.fillRect(0, 0, SPRITE_SIZE, SPRITE_SIZE);
   }
 
   function isActive() {
@@ -129,7 +147,7 @@
     if (!active) return;
     var seconds = (time - startedAt) / 1000;
     fogCtx.clearRect(0, 0, width, height);
-    fogCtx.fillStyle = 'rgba(255,255,255,0.44)';
+    fogCtx.fillStyle = 'rgba(255,255,255,0.18)';
     fogCtx.fillRect(0, 0, width, height);
 
     for (var i = 0; i < puffs.length; i += 1) {
@@ -140,16 +158,10 @@
       var cy = (puff.y + Math.cos(seconds * (Math.PI * 2 / layer.period) * 0.62 + puff.phase) *
         (layer.drift / height)) * height;
       var radius = puff.radius * Math.max(width, height);
-      var gradient = fogCtx.createRadialGradient(cx, cy, 0, cx, cy, radius);
-      gradient.addColorStop(0, 'rgba(255,255,255,' + puff.alpha + ')');
-      gradient.addColorStop(0.42, 'rgba(255,255,255,' + (puff.alpha * 0.62).toFixed(3) + ')');
-      gradient.addColorStop(0.72, 'rgba(255,255,255,' + (puff.alpha * 0.26).toFixed(3) + ')');
-      gradient.addColorStop(1, 'rgba(255,255,255,0)');
-      fogCtx.fillStyle = gradient;
-      fogCtx.beginPath();
-      fogCtx.arc(cx, cy, radius, 0, Math.PI * 2);
-      fogCtx.fill();
+      fogCtx.globalAlpha = puff.alpha;
+      fogCtx.drawImage(sprite, cx - radius, cy - radius, radius * 2, radius * 2);
     }
+    fogCtx.globalAlpha = 1;
 
     ctx.clearRect(0, 0, width, height);
     ctx.globalCompositeOperation = 'source-over';
@@ -377,19 +389,6 @@
     dissolveTimer = window.setTimeout(function () {
       stop();
     }, duration + 60);
-  }
-
-  function clear() {
-    if (!active) return;
-    cleared = true;
-    progress = 100;
-    stopGrowing();
-    if (typeof opt.onProgress === 'function') {
-      try { opt.onProgress(100); } catch (_) {}
-    }
-    if (typeof opt.onCleared === 'function') {
-      try { opt.onCleared(100); } catch (_) {}
-    }
   }
 
   function stop() {

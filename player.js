@@ -25,7 +25,7 @@
   var initiated = false;
   var warmTimer = 0;
   var handoffTimer = 0;
-  var coldTimer = 0;
+  var hiddenPaused = false;
 
   var api = {
     ready: false,
@@ -329,7 +329,6 @@
     pendingSeq = seq;
     nextSrc = src;
     if (incoming.classList.contains('is-outgoing')) {
-      window.clearTimeout(coldTimer);
       incoming.classList.remove('is-outgoing');
     }
     incoming.classList.remove('is-current');
@@ -383,6 +382,18 @@
       next: read(next)
     };
   }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      if (!current) return;
+      hiddenPaused = !current.paused;
+      pause();
+      return;
+    }
+    if (!hiddenPaused) return;
+    hiddenPaused = false;
+    resume();
+  });
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);

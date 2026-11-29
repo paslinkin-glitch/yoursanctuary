@@ -30,6 +30,7 @@
   "caption_en": "Green mist holds the sleeping forest",
   "caption_ru": "Зелёный туман хранит спящий лес",
   "soundCategory": "fog",
+  "trackId": "fog-01",
   "fileHash": "px-01-28716851",
   "score": 100.0
  },
@@ -64,6 +65,7 @@
   "caption_en": "Fog erases the edges of trees",
   "caption_ru": "Туман стирает края молчаливых деревьев",
   "soundCategory": "fog",
+  "trackId": "fog-02",
   "fileHash": "px-02-38839630",
   "score": 100.0
  },
@@ -98,6 +100,7 @@
   "caption_en": "Rain whispers along the ancient pine branches",
   "caption_ru": "Дождь шепчет по древним сосновым ветвям",
   "soundCategory": "rain",
+  "trackId": "rain-01",
   "fileHash": "px-03-30682768",
   "score": 100.0
  },
@@ -132,6 +135,7 @@
   "caption_en": "The forest breathes slowly under white fog",
   "caption_ru": "Лес медленно дышит под белым туманом",
   "soundCategory": "fog",
+  "trackId": "fog-03",
   "fileHash": "px-04-28462206",
   "score": 100.0
  },
@@ -146,8 +150,8 @@
   "url720": "https://s3.twcstorage.ru/digital-sanctuary/mp4-720-pexels/px-05-5873218.mp4",
   "size": 6244005,
   "size720": 2053921,
-  "stage": "trickster_abyss",
-  "archetype": "Trickster",
+  "stage": "shadow",
+  "archetype": "Shadow",
   "is_finale": false,
   "is_surreal": false,
   "source": "pexels",
@@ -166,6 +170,7 @@
   "caption_en": "A river finds its way through stones",
   "caption_ru": "Река находит дорогу между камнями",
   "soundCategory": "water",
+  "trackId": "water-01",
   "fileHash": "px-05-5873218",
   "score": 100.0
  },
@@ -200,6 +205,7 @@
   "caption_en": "Something older than the storm awakens",
   "caption_ru": "Что-то древнее просыпается вместе с бурей",
   "soundCategory": "water",
+  "trackId": "water-02",
   "fileHash": "px-06-27692774",
   "score": 100.0
  },
@@ -214,8 +220,8 @@
   "url720": "https://s3.twcstorage.ru/digital-sanctuary/mp4-720-pexels/px-07-36805605.mp4",
   "size": 5407196,
   "size720": 2094068,
-  "stage": "shadow",
-  "archetype": "Shadow",
+  "stage": "trickster_abyss",
+  "archetype": "Trickster",
   "is_finale": false,
   "is_surreal": false,
   "source": "pexels",
@@ -234,6 +240,7 @@
   "caption_en": "Light slips through the misty branches",
   "caption_ru": "Свет проскальзывает сквозь туманные ветви",
   "soundCategory": "fog",
+  "trackId": "fog-04",
   "fileHash": "px-07-36805605",
   "score": 100.0
  },
@@ -268,6 +275,7 @@
   "caption_en": "The waterfall falls without a single pause",
   "caption_ru": "Водопад падает без единой паузы",
   "soundCategory": "water",
+  "trackId": "water-03",
   "fileHash": "px-08-8859850",
   "score": 100.0
  },
@@ -302,6 +310,7 @@
   "caption_en": "Waves rise and forget their anger",
   "caption_ru": "Волны поднимаются и забывают свой гнев",
   "soundCategory": "water",
+  "trackId": "water-04",
   "fileHash": "px-09-28992162",
   "score": 100.0
  },
@@ -336,6 +345,7 @@
   "caption_en": "The lake holds the first warm light",
   "caption_ru": "Озеро держит первый тёплый свет",
   "soundCategory": "water",
+  "trackId": "water-01",
   "fileHash": "px-10-38952301",
   "score": 100.0
  },
@@ -350,8 +360,8 @@
   "url720": "https://s3.twcstorage.ru/digital-sanctuary/mp4-720-pexels/px-11-40323728.mp4",
   "size": 6171195,
   "size720": 2097533,
-  "stage": "shadow",
-  "archetype": "Shadow",
+  "stage": "calm",
+  "archetype": "Calm",
   "is_finale": false,
   "is_surreal": false,
   "source": "pexels",
@@ -370,6 +380,7 @@
   "caption_en": "Mist watches us between green leaves",
   "caption_ru": "Туман смотрит на нас сквозь листья",
   "soundCategory": "fog",
+  "trackId": "fog-05",
   "fileHash": "px-11-40323728",
   "score": 100.0
  },
@@ -404,6 +415,7 @@
   "caption_en": "Morning fog turns the forest into gold",
   "caption_ru": "Утренний туман превращает лес в золото",
   "soundCategory": "fog",
+  "trackId": "fog-01",
   "fileHash": "px-12-28903256",
   "score": 100.0
  },
@@ -438,6 +450,7 @@
   "caption_en": "Autumn leaves mark a quiet path",
   "caption_ru": "Осенние листья отмечают тихую тропу",
   "soundCategory": "road",
+  "trackId": "road-01",
   "fileHash": "px-13-31862745",
   "score": 100.0
  },
@@ -472,6 +485,7 @@
   "caption_en": "The sun sinks into the slow river",
   "caption_ru": "Солнце опускается в медленную реку",
   "soundCategory": "space",
+  "trackId": "space-01",
   "fileHash": "px-14-17701266",
   "score": 100.0
  },
@@ -486,8 +500,8 @@
   "url720": "https://s3.twcstorage.ru/digital-sanctuary/mp4-720-pexels/px-15-36687354.mp4",
   "size": 6206146,
   "size720": 2076048,
-  "stage": "shadow",
-  "archetype": "Shadow",
+  "stage": "path",
+  "archetype": "Path",
   "is_finale": false,
   "is_surreal": false,
   "source": "pexels",
@@ -506,6 +520,7 @@
   "caption_en": "Fog keeps the old path secret",
   "caption_ru": "Туман хранит тайну старой тропы",
   "soundCategory": "fog",
+  "trackId": "fog-02",
   "fileHash": "px-15-36687354",
   "score": 100.0
  },
@@ -540,6 +555,7 @@
   "caption_en": "The forest becomes an ocean of fog",
   "caption_ru": "Лес становится океаном из тумана",
   "soundCategory": "fog",
+  "trackId": "fog-03",
   "fileHash": "px-16-32039323",
   "score": 100.0
  },
@@ -554,8 +570,8 @@
   "url720": "https://s3.twcstorage.ru/digital-sanctuary/mp4-720-pexels/px-17-35319003.mp4",
   "size": 6193597,
   "size720": 2075726,
-  "stage": "calm",
-  "archetype": "Calm",
+  "stage": "shadow",
+  "archetype": "Shadow",
   "is_finale": false,
   "is_surreal": false,
   "source": "pexels",
@@ -574,6 +590,7 @@
   "caption_en": "Morning light finds the quiet trees",
   "caption_ru": "Утренний свет находит тихие деревья",
   "soundCategory": "fog",
+  "trackId": "fog-04",
   "fileHash": "px-17-35319003",
   "score": 100.0
  },
@@ -588,8 +605,8 @@
   "url720": "https://s3.twcstorage.ru/digital-sanctuary/mp4-720-pexels/px-18-16546157.mp4",
   "size": 6238253,
   "size720": 2066457,
-  "stage": "trickster_abyss",
-  "archetype": "Trickster",
+  "stage": "shadow",
+  "archetype": "Shadow",
   "is_finale": false,
   "is_surreal": false,
   "source": "pexels",
@@ -608,6 +625,7 @@
   "caption_en": "Green water falls into soft silence",
   "caption_ru": "Зелёная вода падает в мягкую тишину",
   "soundCategory": "water",
+  "trackId": "water-02",
   "fileHash": "px-18-16546157",
   "score": 100.0
  },
@@ -622,8 +640,8 @@
   "url720": "https://s3.twcstorage.ru/digital-sanctuary/mp4-720-pexels/px-19-16193169.mp4",
   "size": 6231486,
   "size720": 2079521,
-  "stage": "calm",
-  "archetype": "Calm",
+  "stage": "shadow",
+  "archetype": "Shadow",
   "is_finale": false,
   "is_surreal": false,
   "source": "pexels",
@@ -642,6 +660,7 @@
   "caption_en": "Stones hold the memory of waves",
   "caption_ru": "Камни хранят память о волнах",
   "soundCategory": "water",
+  "trackId": "water-03",
   "fileHash": "px-19-16193169",
   "score": 100.0
  },
@@ -656,8 +675,8 @@
   "url720": "https://s3.twcstorage.ru/digital-sanctuary/mp4-720-pexels/px-20-34461995.mp4",
   "size": 6172877,
   "size720": 2077747,
-  "stage": "path",
-  "archetype": "Path",
+  "stage": "shadow",
+  "archetype": "Shadow",
   "is_finale": false,
   "is_surreal": false,
   "source": "pexels",
@@ -676,6 +695,7 @@
   "caption_en": "The autumn path leads nowhere gently",
   "caption_ru": "Осенняя тропа мягко ведёт в никуда",
   "soundCategory": "road",
+  "trackId": "road-02",
   "fileHash": "px-20-34461995",
   "score": 100.0
  },
@@ -710,6 +730,7 @@
   "caption_en": "The great water speaks without words",
   "caption_ru": "Великая вода говорит без слов",
   "soundCategory": "water",
+  "trackId": "water-04",
   "fileHash": "px-21-20545943",
   "score": 100.0
  },
@@ -744,6 +765,7 @@
   "caption_en": "White waves break against dark stone",
   "caption_ru": "Белые волны разбиваются о тёмный камень",
   "soundCategory": "water",
+  "trackId": "water-01",
   "fileHash": "px-22-40384693",
   "score": 100.0
  },
@@ -758,8 +780,8 @@
   "url720": "https://s3.twcstorage.ru/digital-sanctuary/mp4-720-pexels/px-23-32995163.mp4",
   "size": 6123444,
   "size720": 2096616,
-  "stage": "calm",
-  "archetype": "Calm",
+  "stage": "trickster_abyss",
+  "archetype": "Trickster",
   "is_finale": false,
   "is_surreal": false,
   "source": "pexels",
@@ -778,6 +800,7 @@
   "caption_en": "The shoreline breathes beneath a pale sky",
   "caption_ru": "Берег дышит под бледным небом",
   "soundCategory": "water",
+  "trackId": "water-02",
   "fileHash": "px-23-32995163",
   "score": 100.0
  },
@@ -812,6 +835,7 @@
   "caption_en": "The sea keeps returning to the rocks",
   "caption_ru": "Море снова и снова возвращается к скалам",
   "soundCategory": "water",
+  "trackId": "water-03",
   "fileHash": "px-24-32282066",
   "score": 100.0
  },
@@ -845,7 +869,8 @@
   "tier": "1080",
   "caption_en": "A mountain lake mirrors the fog",
   "caption_ru": "Горное озеро тихо отражает белый туман",
-  "soundCategory": "fog",
+  "soundCategory": "water",
+  "trackId": "water-04",
   "fileHash": "px-25-32043628",
   "score": 100.0
  },
@@ -880,6 +905,7 @@
   "caption_en": "Waves settle along the ancient coastline",
   "caption_ru": "Волны стихают вдоль древней береговой линии",
   "soundCategory": "water",
+  "trackId": "water-01",
   "fileHash": "px-26-40346192",
   "score": 100.0
  },
@@ -894,8 +920,8 @@
   "url720": "https://s3.twcstorage.ru/digital-sanctuary/mp4-720-pexels/px-27-30830800.mp4",
   "size": 6195180,
   "size720": 2105513,
-  "stage": "path",
-  "archetype": "Path",
+  "stage": "calm",
+  "archetype": "Calm",
   "is_finale": false,
   "is_surreal": false,
   "source": "pexels",
@@ -914,6 +940,7 @@
   "caption_en": "The sea turns gold before night",
   "caption_ru": "Море становится золотым перед ночью",
   "soundCategory": "water",
+  "trackId": "water-02",
   "fileHash": "px-27-30830800",
   "score": 100.0
  },
@@ -948,6 +975,7 @@
   "caption_en": "One traveller walks the high trail",
   "caption_ru": "Один путник идёт по высокой тропе",
   "soundCategory": "road",
+  "trackId": "road-03",
   "fileHash": "px-28-26974682",
   "score": 100.0
  },
@@ -962,8 +990,8 @@
   "url720": "https://s3.twcstorage.ru/digital-sanctuary/mp4-720-pexels/px-29-27977624.mp4",
   "size": 5528041,
   "size720": 2084527,
-  "stage": "shadow",
-  "archetype": "Shadow",
+  "stage": "path",
+  "archetype": "Path",
   "is_finale": false,
   "is_surreal": false,
   "source": "pexels",
@@ -982,6 +1010,7 @@
   "caption_en": "Fog closes the forest like a door",
   "caption_ru": "Туман закрывает лес, словно дверь",
   "soundCategory": "fog",
+  "trackId": "fog-05",
   "fileHash": "px-29-27977624",
   "score": 100.0
  },
@@ -1016,6 +1045,7 @@
   "caption_en": "Seagulls carry the sky toward home",
   "caption_ru": "Чайки уносят небо к дому",
   "soundCategory": "water",
+  "trackId": "water-03",
   "fileHash": "px-30-38391515",
   "score": 100.0
  }

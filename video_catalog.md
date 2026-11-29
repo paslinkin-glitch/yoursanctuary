@@ -1,6 +1,6 @@
 # Yoursanctuary — fresh 30-scene vertical 4K catalog (v9)
 
-Built **2026-11-29 13:31 UTC** on GitHub Actions (`ubuntu-latest`). The catalog was rebuilt from scratch: `videos.json` and `videos-data.js` contain only the thirty new scenes `sc-01` … `sc-30`. The previous ten scenes live in `videos-archive.json` and `videos-data-archive.js`.
+Built **2026-11-29 13:31 UTC** on GitHub Actions (`ubuntu-latest`). The catalog was rebuilt from scratch: `videos.json` and `videos-data.js` contain only the thirty new scenes `sc-01` … `sc-30`. The obsolete ten-scene archive (`videos-archive.json`, `videos-data-archive.js`) was removed in v15.
 
 ## Acceptance matrix
 
@@ -15,7 +15,7 @@ Built **2026-11-29 13:31 UTC** on GitHub Actions (`ubuntu-latest`). The catalog 
 - Source: native vertical 4K only — `height >= 2160`, `height > width`, aspect `0.50..0.64`, duration `>= 9.0 s`.
 - Loop: `7.0 s` from `2.0 s`, `30 fps`, `-an`, lanczos, `-g 30 -keyint_min 30 -sc_threshold 0`, `+faststart`, `-aq-mode 2 -aq-strength 1.15 -deblock -1:-1`.
 - Delivery: `mp4-720-new/` two-pass 2400 kbps, `1.95–2.45 MB`; `mp4-1080-new/` CRF 16 cap 6500k, `<= 6.5 MB`.
-- `soundCategory` and `trackId` point at the sixteen `audio-v2/tp-*.mp3` tracks.
+- `soundCategory` and `trackId` point at the 30 live tracks in `audio/` (v15): every scene is matched to its own rain / fog / water / road / space bed.
 
 Pixabay's Video API exposes tags; where a separate title or description is absent, the first six tag phrases act as the tag-derived title and the complete tag string as the description. No frames, posters or thumbnails were downloaded or analysed.
 
@@ -23,36 +23,36 @@ Pixabay's Video API exposes tags; where a separate title or description is absen
 
 | # | ID | Stage | Sound | Track | Score | Source | 720 weight | 1080 weight | Caption EN |
 | ---: | --- | --- | --- | --- | ---: | --- | ---: | ---: | --- |
-| 1 | `sc-01` | Shadow | shadow | `tp-shadow-01` | 100.0 | 2160×3840 | 2.08 MB | 6.26 MB | Fog moves between the silent spruces |
-| 2 | `sc-02` | Shadow | shadow | `tp-shadow-02` | 100.0 | 2160×3840 | 2.09 MB | 6.20 MB | Low fog settles under dark pines |
-| 3 | `sc-03` | Shadow | shadow | `tp-shadow-03` | 96.0 | 2160×3840 | 2.10 MB | 6.22 MB | Rain falls through the black spruce |
-| 4 | `sc-04` | Shadow | shadow | `tp-shadow-04` | 96.0 | 2160×3840 | 2.09 MB | 6.28 MB | Moss keeps the forest floor quiet |
-| 5 | `sc-05` | Shadow | shadow | `tp-shadow-01` | 96.0 | 2160×3840 | 2.07 MB | 6.20 MB | Dusk gathers between the tall pines |
-| 6 | `sc-06` | Shadow | shadow | `tp-shadow-02` | 89.0 | 2160×3840 | 2.10 MB | 6.16 MB | Fog drifts through the dark woods |
-| 7 | `sc-07` | Shadow | shadow | `tp-shadow-03` | 100.0 | 2160×4096 | 2.10 MB | 6.26 MB | Cloud rests above the dark spruce |
-| 8 | `sc-08` | Shadow | shadow | `tp-shadow-04` | 89.0 | 2160×3840 | 2.08 MB | 6.27 MB | Blue mist rises in the twilight woods |
-| 9 | `sc-09` | Shadow | shadow | `tp-shadow-01` | 96.0 | 2160×3840 | 2.07 MB | 6.19 MB | Moss keeps the dark forest quiet |
-| 10 | `sc-15` | Trickster / Abyss | water | `tp-water-01` | 100.0 | 2160×3840 | 2.12 MB | 6.29 MB | Water falls through the dark forest |
-| 11 | `sc-11` | Trickster / Abyss | water | `tp-water-01` | 100.0 | 2160×3840 | 2.10 MB | 6.26 MB | The dark ocean rises without warning |
-| 12 | `sc-12` | Trickster / Abyss | water | `tp-water-02` | 96.0 | 2160×3840 | 2.09 MB | 6.07 MB | Waves break against the black cliffs |
-| 13 | `sc-13` | Trickster / Abyss | water | `tp-water-03` | 89.0 | 2160×3840 | 2.09 MB | 6.26 MB | A wild river cuts the stone |
-| 14 | `sc-14` | Trickster / Abyss | water | `tp-water-04` | 100.0 | 2160×3840 | 2.10 MB | 6.18 MB | A waterfall falls into the canyon |
-| 15 | `sc-10` | Shadow | shadow | `tp-shadow-02` | 96.0 | 2160×3840 | 2.10 MB | 6.07 MB | Dark trunks hold the silent forest |
-| 16 | `sc-16` | Trickster / Abyss | calm | `tp-calm-01` | 100.0 | 2160×3840 | 2.10 MB | 6.22 MB | Light cuts through the dark canopy |
-| 17 | `sc-17` | Trickster / Abyss | water | `tp-water-02` | 100.0 | 2160×3840 | 2.11 MB | 6.27 MB | Storm light trembles on the water |
-| 18 | `sc-18` | Trickster / Abyss | water | `tp-water-03` | 89.0 | 2160×3840 | 2.10 MB | 6.22 MB | The gorge breathes mist and thunder |
-| 19 | `sc-19` | Calm | water | `tp-water-04` | 89.0 | 2160×3840 | 2.09 MB | 6.25 MB | The lake holds the whole mountain |
-| 20 | `sc-20` | Calm | water | `tp-water-01` | 100.0 | 2160×3840 | 2.07 MB | 6.29 MB | The forest repeats itself in water |
-| 21 | `sc-21` | Calm | calm | `tp-calm-02` | 96.0 | 2160×3840 | 2.10 MB | 6.28 MB | Morning fog rests on the water |
-| 22 | `sc-22` | Calm | calm | `tp-calm-03` | 96.0 | 2160×3840 | 2.11 MB | 6.21 MB | Grey clouds move without any sound |
-| 23 | `sc-23` | Calm | calm | `tp-calm-04` | 100.0 | 2160×3840 | 2.12 MB | 6.29 MB | Dawn opens slowly over the valley |
-| 24 | `sc-24` | Calm | water | `tp-water-02` | 82.0 | 2160×3840 | 2.10 MB | 6.26 MB | Still water accepts the grey sky |
-| 25 | `sc-25` | Path | path | `tp-path-01` | 100.0 | 2160×3840 | 2.11 MB | 6.25 MB | A narrow trail enters the forest |
-| 26 | `sc-26` | Path | path | `tp-path-02` | 100.0 | 2160×3840 | 2.17 MB | 6.26 MB | The narrow road enters the trees |
-| 27 | `sc-27` | Path | path | `tp-path-03` | 96.0 | 2160×3840 | 2.08 MB | 6.25 MB | A mountain valley opens into cloud |
-| 28 | `sc-28` | Path | path | `tp-path-04` | 96.0 | 2160×3840 | 2.13 MB | 6.23 MB | The horizon opens at first light |
-| 29 | `sc-29` | Path | path | `tp-path-01` | 93.0 | 2160×3840 | 2.10 MB | 6.17 MB | The path fades into the fog |
-| 30 | `sc-30` | Path | path | `tp-path-02` | 82.0 | 2160×3840 | 2.09 MB | 6.16 MB | Sunrise fills the wide open valley |
+| 1 | `sc-01` | Shadow | fog | `fog-01` | 100.0 | 2160×3840 | 2.08 MB | 6.26 MB | Fog moves between the silent spruces |
+| 2 | `sc-02` | Shadow | fog | `fog-02` | 100.0 | 2160×3840 | 2.09 MB | 6.20 MB | Low fog settles under dark pines |
+| 3 | `sc-03` | Shadow | rain | `rain-01` | 96.0 | 2160×3840 | 2.10 MB | 6.22 MB | Rain falls through the black spruce |
+| 4 | `sc-04` | Shadow | fog | `fog-03` | 96.0 | 2160×3840 | 2.09 MB | 6.28 MB | Moss keeps the forest floor quiet |
+| 5 | `sc-05` | Shadow | fog | `fog-04` | 96.0 | 2160×3840 | 2.07 MB | 6.20 MB | Dusk gathers between the tall pines |
+| 6 | `sc-06` | Shadow | fog | `fog-05` | 89.0 | 2160×3840 | 2.10 MB | 6.16 MB | Fog drifts through the dark woods |
+| 7 | `sc-07` | Shadow | fog | `fog-01` | 100.0 | 2160×4096 | 2.10 MB | 6.26 MB | Cloud rests above the dark spruce |
+| 8 | `sc-08` | Shadow | fog | `fog-02` | 89.0 | 2160×3840 | 2.08 MB | 6.27 MB | Blue mist rises in the twilight woods |
+| 9 | `sc-09` | Shadow | fog | `fog-03` | 96.0 | 2160×3840 | 2.07 MB | 6.19 MB | Moss keeps the dark forest quiet |
+| 10 | `sc-15` | Trickster / Abyss | water | `water-01` | 100.0 | 2160×3840 | 2.12 MB | 6.29 MB | Water falls through the dark forest |
+| 11 | `sc-11` | Trickster / Abyss | water | `water-01` | 100.0 | 2160×3840 | 2.10 MB | 6.26 MB | The dark ocean rises without warning |
+| 12 | `sc-12` | Trickster / Abyss | water | `water-02` | 96.0 | 2160×3840 | 2.09 MB | 6.07 MB | Waves break against the black cliffs |
+| 13 | `sc-13` | Trickster / Abyss | water | `water-03` | 89.0 | 2160×3840 | 2.09 MB | 6.26 MB | A wild river cuts the stone |
+| 14 | `sc-14` | Trickster / Abyss | water | `water-04` | 100.0 | 2160×3840 | 2.10 MB | 6.18 MB | A waterfall falls into the canyon |
+| 15 | `sc-10` | Shadow | fog | `fog-04` | 96.0 | 2160×3840 | 2.10 MB | 6.07 MB | Dark trunks hold the silent forest |
+| 16 | `sc-16` | Trickster / Abyss | fog | `fog-05` | 100.0 | 2160×3840 | 2.10 MB | 6.22 MB | Light cuts through the dark canopy |
+| 17 | `sc-17` | Trickster / Abyss | water | `water-02` | 100.0 | 2160×3840 | 2.11 MB | 6.27 MB | Storm light trembles on the water |
+| 18 | `sc-18` | Trickster / Abyss | fog | `fog-03` | 89.0 | 2160×3840 | 2.10 MB | 6.22 MB | The gorge breathes mist and thunder |
+| 19 | `sc-19` | Calm | water | `water-03` | 89.0 | 2160×3840 | 2.09 MB | 6.25 MB | The lake holds the whole mountain |
+| 20 | `sc-20` | Calm | water | `water-04` | 100.0 | 2160×3840 | 2.07 MB | 6.29 MB | The forest repeats itself in water |
+| 21 | `sc-21` | Calm | fog | `fog-02` | 96.0 | 2160×3840 | 2.10 MB | 6.28 MB | Morning fog rests on the water |
+| 22 | `sc-22` | Calm | space | `space-01` | 96.0 | 2160×3840 | 2.11 MB | 6.21 MB | Grey clouds move without any sound |
+| 23 | `sc-23` | Calm | space | `space-02` | 100.0 | 2160×3840 | 2.12 MB | 6.29 MB | Dawn opens slowly over the valley |
+| 24 | `sc-24` | Calm | water | `water-01` | 82.0 | 2160×3840 | 2.10 MB | 6.26 MB | Still water accepts the grey sky |
+| 25 | `sc-25` | Path | road | `road-01` | 100.0 | 2160×3840 | 2.11 MB | 6.25 MB | A narrow trail enters the forest |
+| 26 | `sc-26` | Path | road | `road-02` | 100.0 | 2160×3840 | 2.17 MB | 6.26 MB | The narrow road enters the trees |
+| 27 | `sc-27` | Path | space | `space-03` | 96.0 | 2160×3840 | 2.08 MB | 6.25 MB | A mountain valley opens into cloud |
+| 28 | `sc-28` | Path | space | `space-01` | 96.0 | 2160×3840 | 2.13 MB | 6.23 MB | The horizon opens at first light |
+| 29 | `sc-29` | Path | road | `road-03` | 93.0 | 2160×3840 | 2.10 MB | 6.17 MB | The path fades into the fog |
+| 30 | `sc-30` | Path | space | `space-02` | 82.0 | 2160×3840 | 2.09 MB | 6.16 MB | Sunrise fills the wide open valley |
 
 ## Technical summary
 
