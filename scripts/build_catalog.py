@@ -82,6 +82,7 @@ TRIM_START = 2.0
 W720, H720 = 720, 1280
 W1080, H1080 = 1080, 1920
 MIN_SOURCE_HEIGHT = 2160
+MIN_SEARCH_HEIGHT = 3840
 MIN_SOURCE_SECONDS = 9.0
 MAX_SOURCE_SECONDS = 180.0
 RATIO_MIN = 0.50
@@ -632,7 +633,7 @@ def search(term, page, order):
         "video_type": "film",
         "category": "nature",
         "orientation": "vertical",
-        "min_height": str(MIN_SOURCE_HEIGHT),
+        "min_height": str(MIN_SEARCH_HEIGHT),
         "order": order,
         "safesearch": "true",
         "per_page": str(PER_PAGE),
