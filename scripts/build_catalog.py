@@ -111,9 +111,11 @@ STAGE_LABEL = {
 STOP_WORDS = (
     "tourist", "tourists", "hiking", "camping", "people", "family", "city",
     "traffic", "car", "cars", "vehicle", "vehicles", "driving", "hotel",
-    "resort", "beach", "beach holiday", "vacation", "maldives", "swimming",
+    "resort", "beach holiday", "vacation", "holiday", "maldives", "swimming",
     "boat", "boats", "yacht", "tropical", "urban", "crowd", "portrait",
     "selfie", "wedding", "house", "village", "church", "castle",
+    "animal", "animals", "turtle", "turtles", "bird", "birds", "whale",
+    "whales", "dolphin", "dolphins", "fish", "seal", "seals", "monochrome",
 )
 
 GENERIC_BANNED = re.compile(
@@ -122,8 +124,10 @@ GENERIC_BANNED = re.compile(
     r"office|room|logo|trailer|screen|gameplay|minecraft|lecture|conference|"
     r"interview|news|advert|commercial|music\s+video|title|text|subtitle|"
     r"cartoon|animation|animated|greenscreen|fashion|model|wedding|tourist|"
-    r"tourists|hiking|camping|hotel|resort|beach|vacation|maldives|swimming|"
-    r"boat|yacht|tropical|house|village|church|castle)\b",
+    r"tourists|hiking|camping|hotel|resort|vacation|holiday|maldives|swimming|"
+    r"boat|yacht|tropical|house|village|church|castle|animal|animals|turtle|"
+    r"turtles|bird|birds|whale|whales|dolphin|dolphins|fish|seal|seals|"
+    r"monochrome|black\s+and\s+white)\b",
     re.IGNORECASE,
 )
 HTML_TAG = re.compile(r"<[^>]+>")
@@ -132,7 +136,8 @@ TAG_SPLIT = re.compile(r"[,;/|]+")
 
 
 def _brief(bid, stage, sound, title, en, ru, queries, keywords, anchors,
-           combos, is_surreal=False, is_finale=False, fallback=None):
+           combos, is_surreal=False, is_finale=False, fallback=None,
+           require=None):
     return {
         "id": bid,
         "stage": stage,
@@ -145,6 +150,7 @@ def _brief(bid, stage, sound, title, en, ru, queries, keywords, anchors,
         "keywords": keywords,
         "anchors": anchors,
         "combos": combos,
+        "require": require or [],
         "is_surreal": is_surreal,
         "is_finale": is_finale,
     }
@@ -190,6 +196,8 @@ BRIEFS = [
         ["rain", "spruce", "forest", "tree"],
         [("rain", "forest"), ("rain", "spruce"), ("rainy", "coniferous")],
         fallback=["rain falling trees", "wet forest rain vertical"],
+        require=["forest", "woods", "woodland", "conifer", "coniferous",
+                 "spruce", "pine"],
     ),
     _brief(
         "sc-04", "shadow", "shadow",
@@ -250,6 +258,7 @@ BRIEFS = [
         [("mist", "twilight"), ("blue", "hour"), ("evening", "forest"),
          ("dark", "woods")],
         fallback=["misty forest evening", "blue twilight trees", "forest at nightfall"],
+        require=["mist", "fog", "twilight", "dusk", "evening", "nightfall"],
     ),
     _brief(
         "sc-09", "shadow", "shadow",
@@ -257,13 +266,15 @@ BRIEFS = [
         "Old moss covers the fallen trunks",
         "Старый мох укрывает упавшие стволы",
         ["mossy forest floor", "fallen tree moss", "old tree trunk moss",
-         "forest moss rocks"],
+         "forest moss rocks", "moss covered stones", "forest floor moss"],
         ["moss", "mossy", "forest", "floor", "fallen", "trunk", "trunks",
-         "log", "logs", "rock", "rocks", "stone"],
+         "log", "logs", "rock", "rocks", "stone", "covered"],
         ["moss", "mossy", "trunk", "log", "forest"],
         [("moss", "forest"), ("moss", "trunk"), ("fallen", "tree"),
          ("mossy", "log"), ("moss", "rocks")],
         fallback=["moss covered logs", "mossy woods floor", "green moss forest"],
+        require=["trunk", "trunks", "log", "logs", "fallen", "floor",
+                 "mossy", "covered"],
     ),
     _brief(
         "sc-10", "shadow", "shadow",
@@ -287,6 +298,7 @@ BRIEFS = [
         ["ocean", "sea", "wave"],
         [("dark", "ocean"), ("storm", "sea"), ("night", "waves")],
         fallback=["rough dark sea", "stormy ocean vertical"],
+        require=["storm", "stormy", "rough", "dark", "night", "black"],
     ),
     _brief(
         "sc-12", "trickster_abyss", "water",
@@ -362,6 +374,8 @@ BRIEFS = [
          ("night", "waves"), ("rough", "sea"), ("thunderstorm", "sea"),
          ("storm", "waves")],
         fallback=["dark sea waves", "ocean storm clouds", "night sea storm"],
+        require=["storm", "stormy", "rough", "dark", "night", "thunderstorm",
+                 "black"],
     ),
     _brief(
         "sc-18", "trickster_abyss", "water",
@@ -755,6 +769,10 @@ def score_candidate(hit, brief):
     if not any(has_word(combined, anchor) for anchor in brief["anchors"]):
         return 0.0, breakdown, "no_theme_anchor"
 
+    required = brief.get("require") or []
+    if required and not any(has_word(combined, word) for word in required):
+        return 0.0, breakdown, "missing_required_theme"
+
     matched = [word for word in brief["keywords"] if has_word(combined, word)]
     breakdown["matched"] = matched
     if len(matched) < 3:
@@ -864,7 +882,7 @@ def candidates_for(brief):
                 key = "pixabay:" + str(hit.get("id"))
                 tags = plain_text(hit.get("tags") or "")
                 duration = float(hit.get("duration") or 0.0)
-                if hit.get("id") in ARCHIVED_SOURCE_IDS:
+                if int(hit.get("id") or 0) in ARCHIVED_SOURCE_IDS:
                     if key not in rejected and key not in accepted:
                         rejected[key] = {
                             "key": key, "tags": tags, "duration": duration,
@@ -1240,7 +1258,46 @@ def assign_unique(plans):
                                + " accepted)")
     if len(chosen) != len(BRIEFS):
         raise RuntimeError("unique assignment covered " + str(len(chosen)) + "/30 scenes")
+    chosen = diversify(chosen, plans)
     print("unique assignment: 30 distinct Pixabay sources", flush=True)
+    return chosen
+
+
+def tag_signature(candidate):
+    tokens = WORD_SPLIT.split(str(candidate.get("tags") or "").lower())
+    return "|".join(sorted(set(token for token in tokens if token)))
+
+
+def diversify(chosen, plans):
+    """Avoid assigning two scenes with the same tag fingerprint."""
+    used_keys = set(candidate["key"] for candidate in chosen.values())
+    seen = {}
+    duplicates = []
+    for brief in BRIEFS:
+        candidate = chosen[brief["id"]]
+        signature = tag_signature(candidate)
+        if signature not in seen:
+            seen[signature] = brief["id"]
+        else:
+            duplicates.append(brief["id"])
+    replaced = 0
+    for brief_id in sorted(duplicates, key=lambda bid: -len(plans[bid]["accepted"])):
+        current = chosen[brief_id]
+        for alternative in plans[brief_id]["accepted"]:
+            if alternative["key"] in used_keys:
+                continue
+            signature = tag_signature(alternative)
+            if signature in seen:
+                continue
+            used_keys.discard(current["key"])
+            used_keys.add(alternative["key"])
+            chosen[brief_id] = alternative
+            seen[signature] = brief_id
+            replaced += 1
+            break
+    if replaced:
+        print("diversity pass: " + str(replaced)
+              + " duplicate tag fingerprints replaced", flush=True)
     return chosen
 
 
