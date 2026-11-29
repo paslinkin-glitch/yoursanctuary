@@ -65,10 +65,11 @@ DURATION = 7.0
 START_LONG = 2.0
 FPS = 30
 TARGET_720_BITRATE = 2400
-MAX_SOURCE_BYTES = 900_000_000
+MAX_SOURCE_BYTES = 2_600_000_000
 REQUEST_TIMEOUT = 180
 PAGE_LIMIT = 6_000_000
 RATE_LIMIT_SECONDS = 1.2
+PAGE_BLOCKED = [False]
 
 STAGE_ARCH = {
     "shadow": "Shadow",
@@ -469,9 +470,13 @@ def http_get(url, limit, kind):
 
 
 def fetch_page(vid):
+    if PAGE_BLOCKED[0]:
+        return "", 403
     result = http_get(PAGE_URL.format(vid=vid), PAGE_LIMIT, "page")
     print("  page " + vid + ": HTTP " + str(result["status"])
           + ", " + str(len(result["body"])) + " bytes", flush=True)
+    if result["status"] in (401, 403, 429):
+        PAGE_BLOCKED[0] = True
     if result["status"] != 200 or not result["body"]:
         return "", result["status"]
     text = result["body"].decode("utf-8", "ignore")
@@ -586,8 +591,8 @@ def parse_candidates(text):
 def download_endpoints(vid):
     base = DOWNLOAD_URL.format(vid=vid)
     return [
-        base + "?fps=30&h=1920&w=1080",
         base,
+        base + "?fps=30&h=1080&w=1920",
         "https://www.pexels.com/video/" + vid + "/download/",
     ]
 
@@ -674,6 +679,7 @@ def stream_download(url, path):
     throttle()
     request = urllib.request.Request(url, headers=headers_for("video"))
     written = 0
+    mark = 0
     try:
         with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
             content_type = (response.headers.get("Content-Type") or "").lower()
@@ -691,6 +697,10 @@ def stream_download(url, path):
                     if written > MAX_SOURCE_BYTES:
                         raise RuntimeError("master exceeded the size ceiling")
                     handle.write(chunk)
+                    if written - mark >= 256 * 1024 * 1024:
+                        mark = written
+                        print("  ... " + format(written / 1_000_000.0, ".0f")
+                              + " MB", flush=True)
     except Exception:
         part.unlink(missing_ok=True)
         raise
@@ -853,7 +863,12 @@ def fetch_source(item):
         try:
             print("  candidate " + str(index) + "/" + str(len(info["candidates"]))
                   + ": " + candidate["url"][:180], flush=True)
-            written = stream_download(candidate["url"], target)
+            written = with_retries(
+                "download " + item["vid"],
+                lambda _attempt: stream_download(candidate["url"], target),
+                attempts=2,
+                base=8.0,
+            )
             probe = ffprobe(target)
             if probe["duration"] < 1.0:
                 raise RuntimeError("master has no usable duration: "
