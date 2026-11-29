@@ -5,11 +5,11 @@
   var BUCKET = 'twcstorage.ru';
   var STORAGE = 'https://s3.' + BUCKET + '/digital-sanctuary/audio/';
 
-  var MUSIC_GAIN = 0.30;
-  var HIGHPASS_HZ = 135;
+  var MUSIC_GAIN = 0.28;
+  var HIGHPASS_HZ = 175;
   var HIGHPASS_Q = 0.75;
-  var FADE_OUT_SECONDS = 0.5;
-  var FADE_IN_SECONDS = 0.6;
+  var FADE_OUT_SECONDS = 0.65;
+  var FADE_IN_SECONDS = 0.75;
   var SAME_CATEGORY_LIMIT = 3;
   var ANTI_REPEAT = 16;
   var CACHE_LIMIT = 8;
@@ -107,9 +107,7 @@
   function unlock() {
     var context = ensureContext();
     if (!context) return false;
-    try {
-      if (context.state === 'suspended') context.resume();
-    } catch (_) {}
+    if (context.state === 'suspended') resumeContext();
     if (!unlocked) {
       try {
         var silence = context.createBuffer(1, 1, context.sampleRate);
@@ -123,6 +121,14 @@
     return true;
   }
 
+  function resumeContext() {
+    if (!ctx || ctx.state !== 'suspended') return;
+    try {
+      var attempt = ctx.resume();
+      if (attempt && typeof attempt.catch === 'function') attempt.catch(function () {});
+    } catch (_) {}
+  }
+
   function targetGain() {
     return MUSIC_GAIN * (hold ? HOLD_LEVEL : 1) * depth;
   }
@@ -134,7 +140,7 @@
     try {
       bus.gain.cancelScheduledValues(now);
       bus.gain.setValueAtTime(Math.max(0.0001, bus.gain.value), now);
-      bus.gain.linearRampToValueAtTime(target, now + (seconds || DEPTH_RAMP));
+      bus.gain.exponentialRampToValueAtTime(target, now + (seconds || DEPTH_RAMP));
     } catch (_) {}
   }
 
@@ -233,13 +239,19 @@
       var now = ctx.currentTime;
       current.gain.gain.cancelScheduledValues(now);
       current.gain.gain.setValueAtTime(Math.max(0.0001, current.gain.gain.value), now);
-      current.gain.gain.linearRampToValueAtTime(0.0001, now + FADE_OUT_SECONDS);
+      current.gain.gain.exponentialRampToValueAtTime(0.0001, now + FADE_OUT_SECONDS);
       current.source.stop(now + FADE_OUT_SECONDS + 0.02);
     } catch (_) {}
   }
 
-  function startVoice(id, category, buffer, request) {
+  function startVoice(id, category, buffer, request, previous) {
     if (!ctx || request !== token) return;
+    if (ctx.state === 'suspended') {
+      ctx.resume().then(function () {
+        if (request === token) startVoice(id, category, buffer, request, previous);
+      }).catch(function () {});
+      return;
+    }
     var source = ctx.createBufferSource();
     source.buffer = buffer;
     source.loop = true;
@@ -251,19 +263,28 @@
     try {
       source.start(now);
     } catch (_) {
+      try { source.disconnect(); } catch (_) {}
+      try { gain.disconnect(); } catch (_) {}
       return;
     }
+    if (previous) fadeOut(previous);
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(1, now + FADE_IN_SECONDS);
+    gain.gain.exponentialRampToValueAtTime(1, now + FADE_IN_SECONDS);
     voice = { id: id, category: category, source: source, gain: gain };
     active = true;
     activeCategory = category;
   }
 
-  function loadVoice(id, category, request) {
+  function loadVoice(id, category, request, previous) {
     loadBuffer(urlFor(id)).then(function (buffer) {
       if (request !== token) return;
-      startVoice(id, category, buffer, request);
+      if (ctx && ctx.state === 'suspended') {
+        ctx.resume().then(function () {
+          if (request === token) startVoice(id, category, buffer, request, previous);
+        }).catch(function () {});
+        return;
+      }
+      startVoice(id, category, buffer, request, previous);
     }).catch(function () {
       if (request !== token) return;
       var fallback = chooseFromPool(poolFor(category), id);
@@ -271,7 +292,13 @@
       remember(fallback);
       loadBuffer(urlFor(fallback)).then(function (buffer) {
         if (request !== token) return;
-        startVoice(fallback, category, buffer, request);
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().then(function () {
+            if (request === token) startVoice(fallback, category, buffer, request, previous);
+          }).catch(function () {});
+          return;
+        }
+        startVoice(fallback, category, buffer, request, previous);
       }).catch(function () {});
     });
   }
@@ -300,9 +327,7 @@
     sameCategoryFrames = 1;
     var request = ++token;
     var previous = voice;
-    voice = null;
-    if (previous) fadeOut(previous);
-    loadVoice(id, wantedCategory, request);
+    loadVoice(id, wantedCategory, request, previous);
   }
 
   function stop() {
@@ -316,12 +341,16 @@
     sameCategoryFrames = 0;
   }
 
+  document.addEventListener('touchstart', resumeContext, { passive: true });
+  document.addEventListener('pointerdown', resumeContext, { passive: true });
+  document.addEventListener('keydown', resumeContext);
+
   document.addEventListener('visibilitychange', function () {
     if (!ctx) return;
     if (document.hidden) {
       try { ctx.suspend(); } catch (_) {}
     } else if (unlocked) {
-      try { ctx.resume(); } catch (_) {}
+      resumeContext();
     }
   });
 })();

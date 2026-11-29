@@ -623,38 +623,51 @@
 
   function bindGestures() {
     on(el.entry, 'touchstart', function (event) {
+      if (!state.locked) return;
       if (!event.touches || !event.touches.length) return;
       state.pointer = { x: event.touches[0].clientX, y: event.touches[0].clientY, at: nowMs() };
     }, { passive: true });
 
     on(el.entry, 'touchend', function (event) {
-      if (state.locked) {
-        if (event.changedTouches && event.changedTouches.length) {
-          var touch = event.changedTouches[0];
-          if (state.pointer && touch.clientX - state.pointer.x > 70) unlockDoor();
-        }
-        state.pointer = null;
-        return;
-      }
-      if (!state.pointer) return;
-      var end = event.changedTouches && event.changedTouches[0];
-      if (!end) return;
-      var dy = end.clientY - state.pointer.y;
-      var dt = nowMs() - state.pointer.at;
+      if (!state.locked || !state.pointer) return;
+      var start = state.pointer;
       state.pointer = null;
-      if (dy < ENTRY_SWIPE && dt < 900) enter();
+      var end = event.changedTouches && event.changedTouches[0];
+      if (end && end.clientX - start.x > 70) unlockDoor();
     }, { passive: true });
 
-    on(el.entry, 'mousedown', function (event) {
-      state.pointer = { x: event.clientX, y: event.clientY, at: nowMs() };
-    });
-    on(el.entry, 'mouseup', function (event) {
-      if (!state.pointer || state.locked) return;
-      var dy = event.clientY - state.pointer.y;
-      var dt = nowMs() - state.pointer.at;
-      state.pointer = null;
-      if (dy < ENTRY_SWIPE && dt < 900) enter();
-    });
+    if (el.entryPortal) {
+      on(el.entryPortal, 'touchstart', function (event) {
+        if (state.locked) return;
+        if (!event.touches || !event.touches.length) return;
+        state.pointer = { x: event.touches[0].clientX, y: event.touches[0].clientY, at: nowMs() };
+      }, { passive: true });
+
+      on(el.entryPortal, 'touchend', function (event) {
+        if (state.locked || !state.pointer) return;
+        var end = event.changedTouches && event.changedTouches[0];
+        if (!end) {
+          state.pointer = null;
+          return;
+        }
+        var dy = end.clientY - state.pointer.y;
+        var dt = nowMs() - state.pointer.at;
+        state.pointer = null;
+        if (dy < ENTRY_SWIPE && dt < 900) enter();
+      }, { passive: true });
+
+      on(el.entryPortal, 'mousedown', function (event) {
+        if (state.locked) return;
+        state.pointer = { x: event.clientX, y: event.clientY, at: nowMs() };
+      });
+      on(el.entryPortal, 'mouseup', function (event) {
+        if (!state.pointer || state.locked) return;
+        var dy = event.clientY - state.pointer.y;
+        var dt = nowMs() - state.pointer.at;
+        state.pointer = null;
+        if (dy < ENTRY_SWIPE && dt < 900) enter();
+      });
+    }
 
     on(el.stage, 'touchstart', function (event) {
       if (!state.inside || state.finaleOpen || state.storyActive || window.SanctuaryMist.isActive()) return;
@@ -1279,7 +1292,7 @@
       window.setTimeout(function () {
         if (!('serviceWorker' in navigator)) return;
         if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
-        navigator.serviceWorker.register('./sw.js?v=15').catch(noop);
+        navigator.serviceWorker.register('./sw.js?v=16').catch(noop);
       }, 2000);
     }, { once: true });
   }

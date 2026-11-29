@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * Yoursanctuary v15 — headless audit.
+ * Yoursanctuary v16 — headless audit.
  * node scripts/check_v15.js [--online]
  *
  * Static: catalogs, audio registry, scene↔sound mapping, stages, buttons,
@@ -69,13 +69,13 @@ check(
   ),
   TRACKS.join(',')
 );
-check('audio: MUSIC_GAIN = 0.30', constant('MUSIC_GAIN') === 0.3, String(constant('MUSIC_GAIN')));
-check('audio: highpass = 135 Hz', constant('HIGHPASS_HZ') === 135, String(constant('HIGHPASS_HZ')));
+check('audio: MUSIC_GAIN = 0.28', constant('MUSIC_GAIN') === 0.28, String(constant('MUSIC_GAIN')));
+check('audio: highpass = 175 Hz', constant('HIGHPASS_HZ') === 175, String(constant('HIGHPASS_HZ')));
 check('audio: highpass Q = 0.75', constant('HIGHPASS_Q') === 0.75, String(constant('HIGHPASS_Q')));
 check('audio: SAME_CATEGORY_LIMIT = 3', constant('SAME_CATEGORY_LIMIT') === 3);
 check('audio: ANTI_REPEAT = 16', constant('ANTI_REPEAT') === 16);
-check('audio: fade out 500 ms', constant('FADE_OUT_SECONDS') === 0.5);
-check('audio: fade in 600 ms', constant('FADE_IN_SECONDS') === 0.6);
+check('audio: fade out 650 ms', constant('FADE_OUT_SECONDS') === 0.65);
+check('audio: fade in 750 ms', constant('FADE_IN_SECONDS') === 0.75);
 check('audio: hold level 45%', constant('HOLD_LEVEL') === 0.45);
 check("audio: filter is a highpass BiquadFilterNode", /filter\.type = 'highpass'/.test(audioSrc));
 check('audio: bus → highpass → destination', /bus\.connect\(filter\)/.test(audioSrc) && /filter\.connect\(ctx\.destination\)/.test(audioSrc));
@@ -84,6 +84,25 @@ check('audio: no createMediaElementSource', !/createMediaElementSource/.test(aud
 check('audio: no oscillator', !/createOscillator/.test(audioSrc));
 check('audio: no compressor', !/DynamicsCompressor/.test(audioSrc));
 check('audio: no background preload of the next track', !/preload|warmNext|prefetch/i.test(audioSrc));
+check('audio: all envelopes are exponential', /exponentialRampToValueAtTime/.test(audioSrc) && !/linearRampToValueAtTime/.test(audioSrc));
+check(
+  'audio: a suspended context is resumed before any start',
+  (audioSrc.match(/ctx\.state === 'suspended'/g) || []).length >= 2 &&
+    (audioSrc.match(/ctx\.resume\(\)\.then/g) || []).length >= 2
+);
+check(
+  'audio: the old voice is held until the new buffer is ready',
+  /loadVoice\(id, wantedCategory, request, previous\)/.test(audioSrc) &&
+    audioSrc.indexOf('if (previous) fadeOut(previous);') > audioSrc.indexOf('function startVoice') &&
+    (audioSrc.match(/function play\(category, trackId\)[\s\S]*?\n  \}/) || [''])[0].indexOf('fadeOut') === -1
+);
+check(
+  'audio: gestures resume a blocked context without once',
+  /document\.addEventListener\('touchstart', resumeContext, \{ passive: true \}\)/.test(audioSrc) &&
+    /document\.addEventListener\('pointerdown', resumeContext, \{ passive: true \}\)/.test(audioSrc) &&
+    /document\.addEventListener\('keydown', resumeContext\)/.test(audioSrc) &&
+    !/resumeContext, \{ once: true \}/.test(audioSrc)
+);
 check('audio: TRACK_ALIASES has the 14 legacy ids', Object.keys(ALIASES).length === 14, String(Object.keys(ALIASES).length));
 
 const SCENE_WORDS = {
@@ -127,8 +146,27 @@ check(
   'PEXELS: strict order 01 → 30',
   PX.every((clip, index) => clip.order === index + 1)
 );
+check(
+  'V1: strict order 1 → 30',
+  V1.every((clip, index) => clip.order === index + 1)
+);
+check('V1: sc-10 keeps the 15th frame', V1[14].id === 'sc-10', V1[14].id);
 const V1_JSON = JSON.parse(read('videos.json'));
 check('V1: videos.json mirrors videos-data.js', JSON.stringify(V1_JSON) === JSON.stringify(V1));
+
+const EXPECTED_CAPTIONS = {
+  'sc-02': 'Низкий туман стелется под тёмными соснами',
+  'sc-04': 'Мох укрывает лесную землю тишиной',
+  'sc-22': 'Серые облака плывут беззвучно',
+  'sc-27': 'Горная долина уходит в облака',
+  'sc-28': 'Горизонт открывается на первом свете',
+  'px-03-30682768': 'Дождь тихо шепчет в сосновых ветвях'
+};
+const ALL_CLIPS = V1.concat(PX);
+Object.keys(EXPECTED_CAPTIONS).forEach((id) => {
+  const clip = ALL_CLIPS.find((item) => item.id === id);
+  check('caption: ' + id + ' refined', Boolean(clip) && clip.caption_ru === EXPECTED_CAPTIONS[id], clip ? clip.caption_ru : 'missing');
+});
 const catalogReport = read('video_catalog.md');
 check('V1: catalog report was moved off the legacy tp-* tracks', !/tp-(shadow|water|calm|path)/.test(catalogReport));
 check(
@@ -170,8 +208,8 @@ check('css: dead .is-stupor / .is-prick removed', !/is-stupor|is-prick/.test(css
 check('html: viewport-fit=cover', /name="viewport"[^>]*viewport-fit=cover/.test(html));
 check('html: apple-mobile-web-app-capable', /name="apple-mobile-web-app-capable" content="yes"/.test(html));
 check('html: black-translucent status bar', /name="apple-mobile-web-app-status-bar-style" content="black-translucent"/.test(html));
-check('html: every asset carries ?v=15', (html.match(/\?v=15/g) || []).length >= 8, String((html.match(/\?v=15/g) || []).length));
-check('html: no stale ?v=13', !/\?v=13/.test(html) && !/\?v=13/.test(appSrc) && !/\?v=13/.test(swSrc));
+check('html: every asset carries ?v=16', (html.match(/\?v=16/g) || []).length >= 8, String((html.match(/\?v=16/g) || []).length));
+check('html: no stale ?v=13 or ?v=15', !/\?v=13/.test(html) && !/\?v=13/.test(appSrc) && !/\?v=13/.test(swSrc) && !/\?v=15/.test(html) && !/\?v=15/.test(appSrc) && !/\?v=15/.test(swSrc));
 
 check('manifest: display fullscreen', manifest.display === 'fullscreen', manifest.display);
 check(
@@ -210,6 +248,22 @@ check('fullscreen: webkit prefix handled', /webkitRequestFullscreen/.test(appSrc
 check('fullscreen: silent catch', /catch \(_\) \{\}/.test(appSrc) && /\.catch\(noop\)/.test(appSrc));
 check('fullscreen: skipped in standalone', /if \(isStandalone\(\)\) return;/.test(appSrc));
 
+const entryTouchEnd = (appSrc.match(/on\(el\.entry, 'touchend',[\s\S]*?\}, \{ passive: true \}\);/) || [''])[0];
+const portalTouchEnd = (appSrc.match(/on\(el\.entryPortal, 'touchend',[\s\S]*?\}, \{ passive: true \}\);/) || [''])[0];
+check(
+  'app: entry root keeps only the locked right swipe',
+  entryTouchEnd.indexOf('unlockDoor()') !== -1 && entryTouchEnd.indexOf('enter()') === -1,
+  entryTouchEnd
+);
+check(
+  'app: entrance up-swipe is bound to #entryPortal',
+  /on\(el\.entryPortal, 'touchstart'/.test(appSrc) &&
+    portalTouchEnd.indexOf('ENTRY_SWIPE') !== -1 &&
+    portalTouchEnd.indexOf('dt < 900') !== -1 &&
+    portalTouchEnd.indexOf('enter()') !== -1,
+  portalTouchEnd
+);
+
 check('player: visibilitychange auto-pause', /visibilitychange/.test(read('player.js')));
 check('player: hidden tab pauses video', /if \(document\.hidden\)[\s\S]*?pause\(\)/.test(read('player.js')));
 check('player: returning resumes video', /hiddenPaused[\s\S]*?resume\(\)/.test(read('player.js')));
@@ -222,14 +276,14 @@ check('mist: base fill rgba(255,255,255,0.18)', /rgba\(255,255,255,0\.18\)/.test
 check('mist: layer alphas 0.18 / 0.15 / 0.10', /alpha: 0\.18/.test(mistSrc) && /alpha: 0\.15/.test(mistSrc) && /alpha: 0\.10/.test(mistSrc));
 check('mist: unused clear() removed', !/clear: clear/.test(mistSrc) && !/function clear\(/.test(mistSrc));
 
-check('sw: cache bumped to v15', /var CACHE = 'sanctuary-shell-v15'/.test(swSrc));
+check('sw: cache bumped to v16', /var CACHE = 'sanctuary-shell-v16'/.test(swSrc));
 const shell = Array.from(swSrc.matchAll(/'\.\/([^']*)'/g), (m) => m[1].split('?')[0]).filter(Boolean);
 check(
   'sw: every shell file exists',
   shell.every((file) => fs.existsSync(path.join(ROOT, file))),
   shell.filter((file) => !fs.existsSync(path.join(ROOT, file))).join(',')
 );
-check('sw: shell entries are v15', shell.length > 0 && !/'\.\/[^']*\?v=(?!15)/.test(swSrc));
+check('sw: shell entries are v16', shell.length > 0 && !/'\.\/[^']*\?v=(?!16)/.test(swSrc));
 
 /* ------------------------------------------------------------------- runtime */
 
@@ -431,6 +485,9 @@ function createHarness(options) {
   };
 
   const storage = new Map();
+  if (opts.storage) {
+    Object.keys(opts.storage).forEach((key) => storage.set(key, String(opts.storage[key])));
+  }
   const localStorage = {
     getItem: (key) => (storage.has(key) ? storage.get(key) : null),
     setItem: (key, value) => storage.set(key, String(value)),
@@ -628,13 +685,41 @@ function swipeUp(harness) {
   stage.fire('touchend', { changedTouches: [{ clientX: 195, clientY: 470 }] });
 }
 
-async function runV1Flow() {
-  const harness = createHarness({});
-  const entry = harness.element('entry');
-  const stage = harness.element('stage');
+function swipeEntry(harness) {
+  const portal = harness.element('entryPortal');
+  portal.fire('touchstart', { touches: [{ clientX: 195, clientY: 700 }] });
+  portal.fire('touchend', { changedTouches: [{ clientX: 195, clientY: 560 }] });
+}
 
+async function runEntryGateFlow() {
+  const idle = createHarness({});
+  const entry = idle.element('entry');
   entry.fire('touchstart', { touches: [{ clientX: 195, clientY: 700 }] });
   entry.fire('touchend', { changedTouches: [{ clientX: 195, clientY: 560 }] });
+  await wait(40);
+  check('entry: an up-swipe outside the portal does not open the session', idle.showCalls.length === 0, String(idle.showCalls.length));
+  swipeEntry(idle);
+  await wait(40);
+  check('entry: an up-swipe on the portal opens the session', idle.showCalls.length === 1, String(idle.showCalls.length));
+  idle.cleanup();
+
+  const locked = createHarness({ storage: { 'sanctuary.door.until': Date.now() + 3600000 } });
+  check('entry: the closed door is restored from storage', locked.element('entryLock').hidden === false);
+  check('entry: the portal is hidden behind the closed door', locked.element('entryPortal').hidden === true);
+  const lockedEntry = locked.element('entry');
+  lockedEntry.fire('touchstart', { touches: [{ clientX: 100, clientY: 600 }] });
+  lockedEntry.fire('touchend', { changedTouches: [{ clientX: 220, clientY: 600 }] });
+  await wait(40);
+  check('entry: a right swipe on the locked entrance opens the door', locked.element('entryLock').hidden === true, String(locked.element('entryLock').hidden));
+  check('entry: the right swipe does not start the session', locked.showCalls.length === 0, String(locked.showCalls.length));
+  locked.cleanup();
+}
+
+async function runV1Flow() {
+  const harness = createHarness({});
+  const stage = harness.element('stage');
+
+  swipeEntry(harness);
   await wait(60);
   check('v1: upward swipe on the entrance opens the session', harness.showCalls.length === 1, String(harness.showCalls.length));
   check(
@@ -737,6 +822,10 @@ async function runAudioEngine() {
         this.value = next;
         this.schedule.push(['ramp', next, time]);
       },
+      exponentialRampToValueAtTime(next, time) {
+        this.value = next;
+        this.schedule.push(['exp', next, time]);
+      },
       cancelScheduledValues() {
         this.schedule.push(['cancel']);
       }
@@ -803,8 +892,8 @@ async function runAudioEngine() {
   const filter = created.filters[0];
   const bus = created.gains[0];
   check('audio engine: one highpass filter is built', created.filters.length === 1 && filter.type === 'highpass');
-  check('audio engine: cutoff 135 Hz / Q 0.75', filter.frequency.value === 135 && filter.Q.value === 0.75);
-  check('audio engine: bus gain is 0.30', bus.gain.value === 0.3);
+  check('audio engine: cutoff 175 Hz / Q 0.75', filter.frequency.value === 175 && filter.Q.value === 0.75);
+  check('audio engine: bus gain is 0.28', bus.gain.value === 0.28);
   created.sources.length = 0;
 
   api.play('fog', 'fog-01');
@@ -813,8 +902,8 @@ async function runAudioEngine() {
   check('audio engine: exactly one request per frame, no prefetch', created.urls.length === 1, String(created.urls.length));
   check('audio engine: the source loops', created.sources.length === 1 && created.sources[0].loop === true);
   check(
-    'audio engine: voice attack ramps to full in 600 ms',
-    created.gains[1].gain.schedule.some((call) => call[0] === 'ramp' && call[1] === 1 && Math.abs(call[2] - 0.6) < 1e-9)
+    'audio engine: voice attack is exponential to full in 750 ms',
+    created.gains[1].gain.schedule.some((call) => call[0] === 'exp' && call[1] === 1 && Math.abs(call[2] - 0.75) < 1e-9)
   );
   check('audio engine: current track is fog-01', api.current() === 'fog-01');
 
@@ -825,12 +914,17 @@ async function runAudioEngine() {
   check('audio engine: same category holds one voice for three frames', created.sources.length === 1, String(created.sources.length));
 
   api.play('fog', 'fog-04');
+  check('audio engine: the old voice keeps playing while the buffer loads', created.sources[0].stopped === 0);
   await flush();
   check('audio engine: the fourth same-category frame crossfades', created.sources.length === 2 && api.current() === 'fog-04');
   check(
-    'audio engine: the old voice fades out over 500 ms and stops',
-    created.sources[0].stopped === 1 && Math.abs(created.sources[0].stopAt - 0.52) < 1e-9,
+    'audio engine: the old voice fades out exponentially over 650 ms and stops',
+    created.sources[0].stopped === 1 && Math.abs(created.sources[0].stopAt - 0.67) < 1e-9,
     String(created.sources[0].stopAt)
+  );
+  check(
+    'audio engine: the release reaches the 0.0001 floor',
+    created.gains[1].gain.schedule.some((call) => call[0] === 'exp' && call[1] === 0.0001 && Math.abs(call[2] - 0.65) < 1e-9)
   );
 
   api.play('water', 'water-02');
@@ -847,17 +941,111 @@ async function runAudioEngine() {
   );
 
   api.setHold(true);
-  check('audio engine: hold ducks the bus to 45%', Math.abs(bus.gain.value - 0.135) < 1e-9, String(bus.gain.value));
+  check('audio engine: hold ducks the bus to 45%', Math.abs(bus.gain.value - 0.126) < 1e-9, String(bus.gain.value));
   api.setHold(false);
   api.setDepth(0.45);
-  check('audio engine: mist depth 45%', Math.abs(bus.gain.value - 0.135) < 1e-9, String(bus.gain.value));
+  check('audio engine: mist depth 45%', Math.abs(bus.gain.value - 0.126) < 1e-9, String(bus.gain.value));
   api.setDepth(1);
-  check('audio engine: depth restored to full', Math.abs(bus.gain.value - 0.3) < 1e-9, String(bus.gain.value));
+  check('audio engine: depth restored to full', Math.abs(bus.gain.value - 0.28) < 1e-9, String(bus.gain.value));
 
   const live = created.sources[created.sources.length - 1];
   api.stop();
   check('audio engine: stop fades and stops the live voice', live.stopped === 1);
   check('audio engine: stopped state reports no track', api.current() === '');
+}
+
+async function runSuspendedAudioEngine() {
+  const created = { sources: [], resumes: [] };
+  function param(value) {
+    return {
+      value,
+      setValueAtTime(next) { this.value = next; },
+      linearRampToValueAtTime(next) { this.value = next; },
+      exponentialRampToValueAtTime(next) { this.value = next; },
+      cancelScheduledValues() {}
+    };
+  }
+  let current = null;
+  function context() {
+    return {
+      state: 'running',
+      currentTime: 0,
+      sampleRate: 44100,
+      destination: {},
+      createGain() {
+        return { gain: param(1), connect() { return this; }, disconnect() {} };
+      },
+      createBiquadFilter() {
+        return { type: '', frequency: param(350), Q: param(1), connect() { return this; }, disconnect() {} };
+      },
+      createBufferSource() {
+        const node = {
+          buffer: null,
+          loop: false,
+          connect() { return this; },
+          start() { created.sources.push(node); },
+          stop() {}
+        };
+        return node;
+      },
+      createBuffer() { return {}; },
+      decodeAudioData(bytes, resolve) { resolve({ duration: 4 }); },
+      resume() {
+        return new Promise((resolve) => {
+          created.resumes.push({ resolve, context: this });
+        });
+      },
+      suspend() {}
+    };
+  }
+  const listeners = {};
+  const sandbox = {
+    document: {
+      hidden: false,
+      addEventListener(type, handler) { listeners[type] = handler; }
+    },
+    fetch() {
+      return Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) });
+    },
+    Promise,
+    Map,
+    Set,
+    Math,
+    Number,
+    String,
+    Boolean,
+    isFinite
+  };
+  sandbox.window = sandbox;
+  sandbox.window.AudioContext = function () {
+    current = context();
+    return current;
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(audioSrc, sandbox);
+  const api = sandbox.window.SanctuaryAudio;
+
+  api.unlock();
+  created.sources.length = 0;
+  current.state = 'suspended';
+  api.play('fog', 'fog-01');
+  await flush();
+  check('audio engine: no voice starts while the context is suspended', created.sources.length === 0, String(created.sources.length));
+  check('audio engine: starting a voice resumes the suspended context', created.resumes.length === 1, String(created.resumes.length));
+  if (created.resumes.length) {
+    current.state = 'running';
+    created.resumes.shift().resolve();
+  }
+  await flush();
+  check('audio engine: the voice starts after the resume resolves', created.sources.length === 1, String(created.sources.length));
+
+  current.state = 'suspended';
+  listeners.touchstart();
+  check('audio engine: touchstart restores a suspended context', created.resumes.length === 1, String(created.resumes.length));
+  listeners.pointerdown();
+  check('audio engine: pointerdown restores a suspended context', created.resumes.length === 2, String(created.resumes.length));
+  listeners.keydown();
+  check('audio engine: keydown restores a suspended context', created.resumes.length === 3, String(created.resumes.length));
 }
 
 async function runPexelsFlow() {
@@ -1023,6 +1211,8 @@ async function runOnlineHeadCheck() {
   check('audio: fetch base points at the verified bucket', /s3\.' \+ BUCKET \+ '\/digital-sanctuary\/audio\//.test(audioSrc));
 
   await runAudioEngine();
+  await runSuspendedAudioEngine();
+  await runEntryGateFlow();
   await runPexelsFlow();
   await runV1Flow();
   await runGiftFlow();
@@ -1042,7 +1232,7 @@ async function runOnlineHeadCheck() {
     failures.forEach((failure) => console.log('FAIL ' + failure));
     process.exitCode = 1;
   } else {
-    console.log('all v15 checks passed');
+    console.log('all v16 checks passed');
   }
 })().catch((error) => {
   console.error('HARNESS CRASH', error && error.stack ? error.stack : error);
