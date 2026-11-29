@@ -504,31 +504,40 @@ def resolve_spec(spec, used_keys):
 # Download and FFmpeg mastering
 # ---------------------------------------------------------------------------
 def download(url, path, max_bytes=MAX_SOURCE_BYTES):
-    request = urllib.request.Request(url, headers={
-        "User-Agent": USER_AGENT,
-        "Accept": "*/*",
-    })
     part = path.with_suffix(path.suffix + ".part")
-    written = 0
-    with urllib.request.urlopen(request, timeout=180) as response, open(part, "wb") as handle:
-        length = int(response.headers.get("Content-Length") or 0)
-        if length > max_bytes:
-            raise RuntimeError("file is too heavy: " + str(length))
-        while True:
-            chunk = response.read(512 * 1024)
-            if not chunk:
-                break
-            written += len(chunk)
-            if written > max_bytes:
-                handle.close()
+    last_error = None
+    for attempt in range(3):
+        written = 0
+        try:
+            request = urllib.request.Request(url, headers={
+                "User-Agent": USER_AGENT,
+                "Accept": "*/*",
+            })
+            with urllib.request.urlopen(request, timeout=180) as response, open(part, "wb") as handle:
+                length = int(response.headers.get("Content-Length") or 0)
+                if length > max_bytes:
+                    raise RuntimeError("file is too heavy: " + str(length))
+                while True:
+                    chunk = response.read(512 * 1024)
+                    if not chunk:
+                        break
+                    written += len(chunk)
+                    if written > max_bytes:
+                        handle.close()
+                        part.unlink(missing_ok=True)
+                        raise RuntimeError("file exceeded the size ceiling")
+                    handle.write(chunk)
+            if written < 100_000:
                 part.unlink(missing_ok=True)
-                raise RuntimeError("file exceeded the size ceiling")
-            handle.write(chunk)
-    if written < 100_000:
-        part.unlink(missing_ok=True)
-        raise RuntimeError("download truncated at " + str(written) + " bytes")
-    part.replace(path)
-    return written
+                raise RuntimeError("download truncated at " + str(written) + " bytes")
+            part.replace(path)
+            return written
+        except Exception as error:
+            last_error = error
+            part.unlink(missing_ok=True)
+            if attempt < 2:
+                time.sleep(5 * (attempt + 1))
+    raise RuntimeError("download failed: " + str(last_error))
 
 
 def ffprobe(path):
