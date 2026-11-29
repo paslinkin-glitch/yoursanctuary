@@ -1214,6 +1214,8 @@
     on(el.enterBtn, 'click', function (event) {
       if (event) event.preventDefault();
       if (state.locked || state.inside) return;
+      // The sound must start inside the gesture itself, not inside the tap timer.
+      window.SanctuaryAudio.unlock();
       // A second tap inside the window turns the single tap into a database
       // switch instead of an entrance.
       if (state.tapTimer) {
