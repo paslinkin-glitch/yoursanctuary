@@ -111,7 +111,7 @@ STAGE_LABEL = {
 STOP_WORDS = (
     "tourist", "tourists", "hiking", "camping", "people", "family", "city",
     "traffic", "car", "cars", "vehicle", "vehicles", "driving", "hotel",
-    "resort", "beach holiday", "vacation", "holiday", "maldives", "swimming",
+    "resort", "beach holiday", "maldives", "swimming",
     "boat", "boats", "yacht", "tropical", "urban", "crowd", "portrait",
     "selfie", "wedding", "house", "village", "church", "castle",
     "animal", "animals", "turtle", "turtles", "bird", "birds", "whale",
@@ -124,7 +124,7 @@ GENERIC_BANNED = re.compile(
     r"office|room|logo|trailer|screen|gameplay|minecraft|lecture|conference|"
     r"interview|news|advert|commercial|music\s+video|title|text|subtitle|"
     r"cartoon|animation|animated|greenscreen|fashion|model|wedding|tourist|"
-    r"tourists|hiking|camping|hotel|resort|vacation|holiday|maldives|swimming|"
+    r"tourists|hiking|camping|hotel|resort|maldives|swimming|"
     r"boat|yacht|tropical|house|village|church|castle|animal|animals|turtle|"
     r"turtles|bird|birds|whale|whales|dolphin|dolphins|fish|seal|seals|"
     r"monochrome|black\s+and\s+white)\b",
@@ -262,19 +262,18 @@ BRIEFS = [
     ),
     _brief(
         "sc-09", "shadow", "shadow",
-        "Moss and the Fallen Trunks",
-        "Old moss covers the fallen trunks",
-        "Старый мох укрывает упавшие стволы",
-        ["mossy forest floor", "fallen tree moss", "old tree trunk moss",
-         "forest moss rocks", "moss covered stones", "forest floor moss"],
-        ["moss", "mossy", "forest", "floor", "fallen", "trunk", "trunks",
-         "log", "logs", "rock", "rocks", "stone", "covered"],
-        ["moss", "mossy", "trunk", "log", "forest"],
-        [("moss", "forest"), ("moss", "trunk"), ("fallen", "tree"),
-         ("mossy", "log"), ("moss", "rocks")],
+        "Moss Keeps the Dark Forest Quiet",
+        "Moss keeps the dark forest quiet",
+        "Мох бережно хранит лесную тишину",
+        ["mossy forest floor", "moss covered stones", "forest moss rocks",
+         "green moss forest", "mossy woods floor"],
+        ["moss", "mossy", "forest", "floor", "rock", "rocks", "stone",
+         "green", "fern", "covered", "water"],
+        ["moss", "mossy", "forest"],
+        [("moss", "forest"), ("moss", "stone"), ("moss", "rocks"),
+         ("mossy", "green"), ("moss", "water")],
         fallback=["moss covered logs", "mossy woods floor", "green moss forest"],
-        require=["trunk", "trunks", "log", "logs", "fallen", "floor",
-                 "mossy", "covered"],
+        require=["moss", "mossy"],
     ),
     _brief(
         "sc-10", "shadow", "shadow",
@@ -293,10 +292,13 @@ BRIEFS = [
         "The Dark Ocean Rises",
         "The dark ocean rises without warning",
         "Тёмный океан поднимается без предупреждения",
-        ["dark storm ocean", "night ocean waves", "black sea storm"],
-        ["dark", "storm", "ocean", "sea", "wave", "waves", "night", "black"],
+        ["dark storm ocean", "night ocean waves", "black sea storm",
+         "dark ocean", "black sea"],
+        ["dark", "storm", "ocean", "sea", "wave", "waves", "night", "black",
+         "water", "clouds"],
         ["ocean", "sea", "wave"],
-        [("dark", "ocean"), ("storm", "sea"), ("night", "waves")],
+        [("dark", "ocean"), ("storm", "sea"), ("night", "waves"),
+         ("black", "sea")],
         fallback=["rough dark sea", "stormy ocean vertical"],
         require=["storm", "stormy", "rough", "dark", "night", "black"],
     ),
