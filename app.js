@@ -820,8 +820,6 @@
     window.SanctuaryMist.start({
       onGesturePrime: function () {
         window.SanctuaryAudio.unlock();
-        var clip = state.session && state.session.clips[state.index];
-        if (clip) window.SanctuaryAudio.play();
       },
       onStart: function () {
         track('mist_start', { frame: state.index + 1 });
