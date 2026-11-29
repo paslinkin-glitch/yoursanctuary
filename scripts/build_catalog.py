@@ -586,8 +586,9 @@ STAGE_FALLBACK = {
     ],
     "trickster_abyss": [
         "storm ocean vertical", "dark sea vertical", "ocean waves vertical",
-        "waterfall vertical", "river rapids vertical", "forest light vertical",
-        "canyon vertical",
+        "storm sea", "ocean storm", "rough ocean", "night ocean",
+        "dark waves", "black sea", "waterfall vertical", "river rapids vertical",
+        "forest light vertical", "canyon vertical",
     ],
     "calm": [
         "lake reflection vertical", "calm lake vertical", "clouds sky vertical",
@@ -1246,7 +1247,7 @@ def accept_source(brief, candidate, used_sources):
     return (source_path, probe), ""
 
 
-def plan_all():
+def plan_all(strict=True):
     plans = {}
     for brief in BRIEFS:
         candidates, rejected = candidates_for(brief)
@@ -1254,7 +1255,13 @@ def plan_all():
         print("  " + brief["id"] + ": " + str(len(candidates)) + " candidates >= "
               + str(MIN_SCORE) + ", " + str(len(rejected))
               + " rejected by metadata", flush=True)
-    chosen = assign_unique(plans)
+    try:
+        chosen = assign_unique(plans)
+    except Exception as error:
+        if strict:
+            raise
+        print("matching failed: " + str(error), flush=True)
+        chosen = {}
     return plans, chosen
 
 
@@ -1614,14 +1621,17 @@ def main():
 
     if args.dry_run:
         print("dry run: " + str(len(BRIEFS)) + " briefs, text metadata only", flush=True)
-        plans, chosen = plan_all()
+        plans, chosen = plan_all(strict=False)
         for brief in BRIEFS:
             accepted = plans[brief["id"]]["accepted"]
             rejected = plans[brief["id"]]["rejected"]
+            assigned = chosen.get(brief["id"])
             print(brief["id"] + " " + brief["stage"] + " -> "
                   + str(len(accepted)) + " accepted, " + str(len(rejected))
-                  + " rejected; assigned " + chosen[brief["id"]]["key"], flush=True)
-            print("    " + _md(chosen[brief["id"]].get("tags"), 110), flush=True)
+                  + " rejected; assigned "
+                  + (assigned["key"] if assigned else "NONE"), flush=True)
+            if assigned:
+                print("    " + _md(assigned.get("tags"), 110), flush=True)
             for candidate in accepted[:3]:
                 print("    " + format(candidate["score"], ".1f") + " "
                       + str(candidate["width"]) + "x" + str(candidate["height"])
