@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * Yoursanctuary v18 — headless audit.
+ * Yoursanctuary v19 — headless audit.
  * node scripts/check_v15.js [--online]
  *
  * Static: catalogs, audio registry, scene↔sound mapping, stages, buttons,
@@ -60,17 +60,17 @@ const waterPoolBlock = audioSrc.match(/CATEGORY_POOLS\.water = \[([^\]]*)\];/);
 const WATER_POOL = waterPoolBlock
   ? Array.from(waterPoolBlock[1].matchAll(/'([a-z]+-\d+)'/g), (m) => m[1])
   : [];
-const CLEAN_WATER = ['rain-01', 'rain-03', 'fog-01', 'fog-02'];
+const CLEAN_WATER = ['water-01', 'water-02', 'water-03', 'water-04'];
 
 function constant(name) {
   const m = audioSrc.match(new RegExp(name + '\\s*=\\s*(-?[0-9.]+)'));
   return m ? Number(m[1]) : NaN;
 }
 
-check('audio: registry holds 26 live tracks', TRACKS.length === 26, 'got ' + TRACKS.length);
+check('audio: registry holds 30 live tracks', TRACKS.length === 30, 'got ' + TRACKS.length);
 check(
-  'audio: the four humming water files are excluded from playback',
-  ['water-01', 'water-02', 'water-03', 'water-04'].every((id) => LIVE_AUDIO_TRACKS.indexOf(id) === -1),
+  'audio: the four rebuilt water files are back in the registry',
+  ['water-01', 'water-02', 'water-03', 'water-04'].every((id) => LIVE_AUDIO_TRACKS.indexOf(id) !== -1),
   LIVE_AUDIO_TRACKS.filter((id) => id.indexOf('water-') === 0).join(',')
 );
 check(
@@ -113,14 +113,19 @@ check(
     /boxCut\.gain\.value = BOX_CUT_GAIN/.test(audioSrc)
 );
 check(
-  'audio: CATEGORY_POOLS.water uses only clean rain/fog tracks',
+  'audio: CATEGORY_POOLS.water is the four rebuilt water tracks',
   JSON.stringify(WATER_POOL) === JSON.stringify(CLEAN_WATER),
   JSON.stringify(WATER_POOL)
 );
 check(
-  'audio: water aliases point at clean rain/fog tracks',
-  ['water-01', 'water-02', 'water-03', 'water-04'].every((id) => CLEAN_WATER.indexOf(ALIASES[id]) !== -1),
-  ['water-01', 'water-02', 'water-03', 'water-04'].map((id) => id + '=' + ALIASES[id]).join(',')
+  'audio: legacy water-05..08 aliases fold onto the rebuilt water tracks',
+  ['water-05', 'water-06', 'water-07', 'water-08'].every((id) => CLEAN_WATER.indexOf(ALIASES[id]) !== -1) &&
+    ['water-01', 'water-02', 'water-03', 'water-04'].every((id) => !ALIASES[id]),
+  ['water-05', 'water-06', 'water-07', 'water-08'].map((id) => id + '=' + ALIASES[id]).join(',')
+);
+check(
+  'audio: every track URL carries the v19 cache-busting suffix',
+  /var CACHE_QUERY = '\?v=19';/.test(audioSrc) && /\.mp3' \+ CACHE_QUERY/.test(audioSrc)
 );
 check('audio: no <audio> element', !/<audio/i.test(audioSrc));
 check('audio: no createMediaElementSource', !/createMediaElementSource/.test(audioSrc));
@@ -171,7 +176,7 @@ check(
     /document\.addEventListener\('keydown', resumeContext\)/.test(audioSrc) &&
     !/resumeContext, \{ once: true \}/.test(audioSrc)
 );
-check('audio: TRACK_ALIASES has 18 ids', Object.keys(ALIASES).length === 18, String(Object.keys(ALIASES).length));
+check('audio: TRACK_ALIASES has 14 ids', Object.keys(ALIASES).length === 14, String(Object.keys(ALIASES).length));
 
 const SCENE_WORDS = {
   rain: ['rain', 'raindrop', 'drizzle'],
@@ -277,10 +282,10 @@ check('css: dead .is-stupor / .is-prick removed', !/is-stupor|is-prick/.test(css
 check('html: viewport-fit=cover', /name="viewport"[^>]*viewport-fit=cover/.test(html));
 check('html: apple-mobile-web-app-capable', /name="apple-mobile-web-app-capable" content="yes"/.test(html));
 check('html: black-translucent status bar', /name="apple-mobile-web-app-status-bar-style" content="black-translucent"/.test(html));
-check('html: every asset carries ?v=18', (html.match(/\?v=18/g) || []).length >= 8, String((html.match(/\?v=18/g) || []).length));
+check('html: every asset carries ?v=19', (html.match(/\?v=19/g) || []).length >= 8, String((html.match(/\?v=19/g) || []).length));
 check(
-  'html: no stale ?v=13, ?v=15, ?v=16 or ?v=17',
-  [html, appSrc, swSrc].every((source) => !/\?v=(13|15|16|17)/.test(source))
+  'html: no stale ?v=13, ?v=15, ?v=16, ?v=17 or ?v=18',
+  [html, appSrc, swSrc].every((source) => !/\?v=(13|15|16|17|18)/.test(source))
 );
 check(
   'html: the static footer names V1 and the 30-scene count',
@@ -387,14 +392,14 @@ check('mist: base fill rgba(255,255,255,0.18)', /rgba\(255,255,255,0\.18\)/.test
 check('mist: layer alphas 0.18 / 0.15 / 0.10', /alpha: 0\.18/.test(mistSrc) && /alpha: 0\.15/.test(mistSrc) && /alpha: 0\.10/.test(mistSrc));
 check('mist: unused clear() removed', !/clear: clear/.test(mistSrc) && !/function clear\(/.test(mistSrc));
 
-check('sw: cache bumped to v18', /var CACHE = 'sanctuary-shell-v18'/.test(swSrc));
+check('sw: cache bumped to v19', /var CACHE = 'sanctuary-shell-v19'/.test(swSrc));
 const shell = Array.from(swSrc.matchAll(/'\.\/([^']*)'/g), (m) => m[1].split('?')[0]).filter(Boolean);
 check(
   'sw: every shell file exists',
   shell.every((file) => fs.existsSync(path.join(ROOT, file))),
   shell.filter((file) => !fs.existsSync(path.join(ROOT, file))).join(',')
 );
-check('sw: shell entries are v18', shell.length > 0 && !/'\.\/[^']*\?v=(?!18)/.test(swSrc));
+check('sw: shell entries are v19', shell.length > 0 && !/'\.\/[^']*\?v=(?!19)/.test(swSrc));
 
 /* ------------------------------------------------------------------- runtime */
 
@@ -1056,7 +1061,7 @@ async function runAudioEngine() {
   );
   check('audio engine: bus gain is 0.28', bus.gain.value === 0.28);
 
-  check('audio engine: the mapped S3 file is the one fetched', created.urls[0] === 'https://s3.twcstorage.ru/digital-sanctuary/audio/fog-01.mp3', String(created.urls[0]));
+  check('audio engine: the mapped S3 file is the one fetched', created.urls[0] === 'https://s3.twcstorage.ru/digital-sanctuary/audio/fog-01.mp3?v=19', String(created.urls[0]));
   check('audio engine: exactly one request per frame, no prefetch', created.urls.length === 1, String(created.urls.length));
   check('audio engine: the source loops', created.sources.length === 1 && created.sources[0].loop === true);
   check(
@@ -1089,14 +1094,14 @@ async function runAudioEngine() {
   api.play('water', 'water-02');
   await flush();
   check(
-    'audio engine: a water frame is redirected to a clean track',
-    created.sources.length === 3 && api.current() === 'rain-01',
+    'audio engine: a water frame plays the rebuilt water track',
+    created.sources.length === 3 && api.current() === 'water-02',
     api.current()
   );
   check(
-    'audio engine: no water-01..04 file is ever fetched',
-    created.urls.every((url) => !/water-0[1-4]\.mp3$/.test(url)),
-    created.urls.join(',')
+    'audio engine: the rebuilt water file is fetched with the v19 query',
+    created.urls[created.urls.length - 1] === 'https://s3.twcstorage.ru/digital-sanctuary/audio/water-02.mp3?v=19',
+    created.urls[created.urls.length - 1]
   );
 
   api.play('fog', 'fog-07');
@@ -1104,7 +1109,7 @@ async function runAudioEngine() {
   check('audio engine: a legacy alias resolves to a real file', api.current() === 'fog-02', api.current());
   check(
     'audio engine: the alias fetches the aliased URL',
-    created.urls[created.urls.length - 1] === 'https://s3.twcstorage.ru/digital-sanctuary/audio/fog-02.mp3',
+    created.urls[created.urls.length - 1] === 'https://s3.twcstorage.ru/digital-sanctuary/audio/fog-02.mp3?v=19',
     created.urls[created.urls.length - 1]
   );
 
@@ -1240,8 +1245,8 @@ async function runSuspendedAudioEngine() {
   }
   await flush();
   check(
-    "audio engine: the voice starts after the interrupted resume on a clean water track",
-    created.sources.length === 2 && api.current() === 'rain-01',
+    "audio engine: the voice starts after the interrupted resume on the rebuilt water track",
+    created.sources.length === 2 && api.current() === 'water-02',
     String(created.sources.length) + ' ' + api.current()
   );
 
@@ -1455,7 +1460,7 @@ async function runOnlineHeadCheck() {
     failures.forEach((failure) => console.log('FAIL ' + failure));
     process.exitCode = 1;
   } else {
-    console.log('all v18 checks passed');
+    console.log('all v19 checks passed');
   }
 })().catch((error) => {
   console.error('HARNESS CRASH', error && error.stack ? error.stack : error);

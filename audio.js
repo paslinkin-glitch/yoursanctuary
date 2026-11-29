@@ -4,6 +4,7 @@
 
   var BUCKET = 'twcstorage.ru';
   var STORAGE = 'https://s3.' + BUCKET + '/digital-sanctuary/audio/';
+  var CACHE_QUERY = '?v=19';
 
   var MUSIC_GAIN = 0.28;
   var HIGHPASS_HZ = 210;
@@ -27,7 +28,8 @@
     'people-01', 'people-02', 'people-03',
     'rain-01', 'rain-02', 'rain-03', 'rain-04',
     'road-01', 'road-02', 'road-03', 'road-04',
-    'space-01', 'space-02', 'space-03'
+    'space-01', 'space-02', 'space-03',
+    'water-01', 'water-02', 'water-03', 'water-04'
   ];
 
   var TRACK_ALIASES = {
@@ -41,14 +43,10 @@
     'road-06': 'road-02',
     'space-04': 'space-01',
     'space-05': 'space-02',
-    'water-01': 'rain-01',
-    'water-02': 'rain-03',
-    'water-03': 'fog-01',
-    'water-04': 'fog-02',
-    'water-05': 'rain-01',
-    'water-06': 'rain-03',
-    'water-07': 'fog-01',
-    'water-08': 'fog-02'
+    'water-05': 'water-01',
+    'water-06': 'water-02',
+    'water-07': 'water-03',
+    'water-08': 'water-04'
   };
 
   var TRACK_CATEGORY = {};
@@ -61,7 +59,7 @@
     if (!CATEGORY_POOLS[trackCategory]) CATEGORY_POOLS[trackCategory] = [];
     CATEGORY_POOLS[trackCategory].push(trackId);
   }
-  CATEGORY_POOLS.water = ['rain-01', 'rain-03', 'fog-01', 'fog-02'];
+  CATEGORY_POOLS.water = ['water-01', 'water-02', 'water-03', 'water-04'];
 
   var ctx = null;
   var bus = null;
@@ -232,7 +230,7 @@
   }
 
   function urlFor(name) {
-    return STORAGE + name + '.mp3';
+    return STORAGE + name + '.mp3' + CACHE_QUERY;
   }
 
   function cachePut(url, buffer) {
