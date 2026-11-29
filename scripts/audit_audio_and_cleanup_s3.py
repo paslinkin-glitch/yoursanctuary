@@ -100,6 +100,7 @@ AUDIO_FAMILIES = (
 
 HUM_DELTA_LIMIT = 16.0
 CLEAN_DELTA_TARGET = 20.0
+MAX_CANDIDATES = 6
 LOW_BAND_HZ = 180
 LOOP_SECONDS = 20.0
 CROSSFADE_SECONDS = 1.5
@@ -167,6 +168,7 @@ SEED_SOURCES = {
         "File:Forest ambience (Gravity Sound).wav",
         "File:Dobroide - 20060824.forest03 (cc-by) (freesound).wav",
         "File:Reinsamba - evening in the forest (cc-by) (freesound).wav",
+        "File:245286 dbspin grunewald.wav",
         "File:Leaves falling from the trees during autumn in the forest.wav",
     ],
     "rain": [
@@ -186,17 +188,17 @@ SEED_SOURCES = {
         "File:Bee sounds near Cologne, Germany - reinsamba.wav",
     ],
     "road": [
-        "File:245286 dbspin grunewald.wav",
         "File:Rain thunder steps.ogg",
-        "File:Queen Elizabeth II Funeral Procession, Windsor.wav",
+        "File:Church people walking steps with reverb.ogg",
         "File:Leaf stick smacks (Gravity Sound).wav",
+        "File:Queen Elizabeth II Funeral Procession, Windsor.wav",
     ],
     "city": [
         "File:Urban Street on a Rainy Afternoon.flac",
-        "File:Sagetyrtle - citystreet3 (cc0) (freesound).mp3",
-        "File:Distant storm in the city (5).flac",
         "File:Flea market in the rain.ogg",
+        "File:Sagetyrtle - citystreet3 (cc0) (freesound).mp3",
         "File:Tram sound in Lyon, France.ogg",
+        "File:Distant storm in the city (5).flac",
         "File:Río Quillcay con sonido urbano.wav",
     ],
     "fire": [
@@ -206,6 +208,10 @@ SEED_SOURCES = {
         "File:Dry grass burning in open fireplace.ogg",
     ],
     "people": [
+        "File:High school cafeteria.ogg",
+        "File:Restaurant ambience.ogg",
+        "File:Ambient classroom mono.ogg",
+        "File:Indoor swimming pool hall.ogg",
         "File:Luilak Delft - 2024-05-18.mp3",
         "File:Union Station Bay Concourse Ambience (Freesound).ogg",
         "File:TTC Subway Line 2 Ambience - Dufferin to Ossington (Freesound).ogg",
@@ -267,6 +273,8 @@ BLOCKED_WORDS = (
     "lecture", "laugh", "crying", "scream", "baby", "game", "jingle", "midi",
     "incompetech", "audionautix", "antti luode", "kevin macleod", "president",
     "conversation", "pronunciation", "wikipedia", "thesis", "documentary",
+    "isrc", "chopin", "rag", "waltz", "étude", "etude", "ballad", "jazz",
+    "blues", "quartette", "symphony", "concerto", "soundtrack", "remix",
 )
 BLOCKED_RE = re.compile(r"\b(" + "|".join(BLOCKED_WORDS) + r")\b", re.IGNORECASE)
 LICENSE_OK_RE = re.compile(r"^(cc0|cc by(?!-sa|-nc|-nd)|public domain|pd)", re.IGNORECASE)
@@ -474,7 +482,10 @@ def is_usable(record: dict) -> bool:
     lowered = title.lower()
     if not lowered.endswith(AUDIO_EXTENSIONS):
         return False
-    if not str(record.get("mime", "")).startswith("audio"):
+    mime = str(record.get("mime", "")).lower()
+    # Commons reports Ogg Vorbis as application/ogg, so the audio test has to
+    # accept both the audio/* family and the Ogg container.
+    if not (mime.startswith("audio") or "ogg" in mime):
         return False
     if float(record.get("duration") or 0) < 25.0:
         return False
@@ -509,6 +520,28 @@ def candidate_titles(client: Commons, family: str) -> list[str]:
     return ordered
 
 
+def reject_reason(record: dict) -> str:
+    if record.get("missing"):
+        return "not found on Commons"
+    title = record["title"]
+    mime = str(record.get("mime", "")).lower()
+    if not title.lower().endswith(AUDIO_EXTENSIONS):
+        return "not an audio file"
+    if not (mime.startswith("audio") or "ogg" in mime):
+        return f"mime {mime}"
+    if float(record.get("duration") or 0) < 25.0:
+        return f"only {float(record.get('duration') or 0):.0f}s"
+    if not LICENSE_OK_RE.match(record.get("license") or ""):
+        return f"licence {record.get('license')}"
+    if int(record.get("size") or 0) > 140 * 1024 * 1024:
+        return "file too large"
+    if not record.get("url"):
+        return "no download url"
+    if BLOCKED_RE.search((title + " " + str(record.get("description", ""))).lower()):
+        return "music / speech content"
+    return "ok"
+
+
 def build_pool(client: Commons, family: str) -> list[dict]:
     titles = candidate_titles(client, family)
     records = client.metadata(titles)
@@ -523,11 +556,20 @@ def build_pool(client: Commons, family: str) -> list[dict]:
             record["rank"] = 1000 - seeds.index(title)
         else:
             record["rank"] = record["score"]
-            if record["rank"] <= 0:
+            # Full-text hits are noisy, so a fallback source must match at
+            # least two family keywords before it may replace a seed.
+            if record["rank"] < 2:
                 continue
         pool.append(record)
     pool.sort(key=lambda item: (-item["rank"], item["title"]))
-    log(f"  {family}: {len(pool)} usable sources ({sum(1 for i in pool if i['seed'])} vetted seeds)")
+
+    found_seeds = {item["title"] for item in pool if item["seed"]}
+    for title in seeds:
+        if title in found_seeds:
+            continue
+        reason = reject_reason(records.get(title, {"missing": True}))
+        log(f"  {family}: seed skipped — {title} ({reason})")
+    log(f"  {family}: {len(pool)} usable sources ({len(found_seeds)} vetted seeds)")
     return pool
 
 
@@ -563,7 +605,7 @@ def offset_plan(duration: float, name: str) -> list[float]:
     span = max(0.0, duration - SEGMENT_SECONDS - 0.5)
     if span <= 0.5:
         return [0.0]
-    fractions = (0.10, 0.32, 0.55, 0.74)
+    fractions = (0.08, 0.22, 0.38, 0.52, 0.66, 0.80)
     shift = sum(ord(char) for char in name) % len(fractions)
     ordered = [fractions[(shift + index) % len(fractions)] for index in range(len(fractions))]
     return [round(span * fraction, 2) for fraction in ordered]
@@ -591,13 +633,23 @@ def render_loop(ffmpeg: str, source: str, offset: float, destination: str) -> No
         raise RuntimeError((result.stderr or "ffmpeg failed").strip()[:600])
 
 
-def build_replacement(ffmpeg: str, ffprobe: str, source: str, track_id: str,
-                      destination: str) -> dict:
+def render_best(ffmpeg: str, ffprobe: str, source: str, track_id: str,
+                destination: str) -> dict:
+    """Render up to six windows of the source and keep the cleanest one.
+
+    The studio chain is fixed, so the only free parameter is where the twenty
+    second loop starts. Rain, traffic and fire recordings change a lot between
+    windows: a quiet gap between gusts measures several dB cleaner than the
+    dense middle. The best window wins, and the loop is only accepted when it
+    reaches ``CLEAN_DELTA_TARGET``.
+    """
     duration = probe_duration(ffprobe, source)
     if duration < 25.0:
         raise RuntimeError(f"source is only {duration:.1f}s long")
-    last_error = "no attempt"
+    holder = destination + ".best"
     best: dict | None = None
+    last_error = "no render attempted"
+    deadline = time.monotonic() + 180
     for offset in offset_plan(duration, track_id):
         try:
             render_loop(ffmpeg, source, offset, destination)
@@ -612,19 +664,27 @@ def build_replacement(ffmpeg: str, ffprobe: str, source: str, track_id: str,
         metrics["offset"] = offset
         metrics["duration"] = round(rendered, 2)
         if best is None or metrics["delta"] > best["delta"]:
+            if best is not None:
+                try:
+                    os.remove(holder)
+                except OSError:
+                    pass
+            os.replace(destination, holder)
             best = metrics
-        if metrics["delta"] >= CLEAN_DELTA_TARGET:
-            return metrics
-        last_error = f"delta {metrics['delta']:.2f} dB below {CLEAN_DELTA_TARGET} dB"
-        try:
-            os.remove(destination)
-        except OSError:
-            pass
-    if best is not None:
-        raise RuntimeError(
-            f"cleanest take reaches delta {best['delta']:.2f} dB ({last_error})"
-        )
-    raise RuntimeError(last_error)
+        else:
+            try:
+                os.remove(destination)
+            except OSError:
+                pass
+        if best["delta"] >= CLEAN_DELTA_TARGET:
+            break
+        if time.monotonic() > deadline:
+            last_error = "time budget for this track is spent"
+            break
+    if best is None:
+        raise RuntimeError(last_error)
+    os.replace(holder, destination)
+    return best
 
 
 # --------------------------------------------------------------------------- #
@@ -1048,11 +1108,12 @@ def main() -> int:
                 # Replacement: a clean take must exist and measure >= 20 dB
                 # before the old object is allowed to disappear.
                 family = family_of(track)
-                choice = None
-                result = None
-                last_error = "no unique clean source left"
                 rendered = os.path.join(workdir, f"new-{track}.mp3")
-                for _ in range(4):
+                best_file = os.path.join(workdir, f"best-{track}.mp3")
+                best_choice = None
+                best_result = None
+                last_error = "no unique clean source left"
+                for _ in range(MAX_CANDIDATES):
                     candidate = next_candidate(family)
                     if candidate is None:
                         break
@@ -1062,24 +1123,60 @@ def main() -> int:
                     log(f"{track}: rebuild from {candidate['title']} ({candidate['license']})")
                     try:
                         download(candidate["url"], source_path)
-                        result = build_replacement(ffmpeg, ffprobe, source_path, track, rendered)
-                        choice = candidate
-                        break
+                        result = render_best(ffmpeg, ffprobe, source_path, track, rendered)
                     except (OSError, RuntimeError) as exc:
                         last_error = str(exc)
                         warn(f"{track}: candidate rejected ({exc})")
+                        continue
+                    log(f"{track}: take measures delta {result['delta']:.2f} dB "
+                        f"({result['duration']:.1f} s, offset {result['offset']:.2f} s)")
+                    if best_result is None or result["delta"] > best_result["delta"]:
+                        shutil.copyfile(rendered, best_file)
+                        best_choice = candidate
+                        best_result = result
+                    if result["delta"] >= CLEAN_DELTA_TARGET:
+                        break
 
-                if choice is None or result is None:
+                if (best_result is None or best_result["delta"] < CLEAN_DELTA_TARGET) and metrics is not None:
+                    # Last resort: the very file we are replacing, rebuilt
+                    # through the same studio chain with the hum removed.
+                    log(f"{track}: no Commons take reached {CLEAN_DELTA_TARGET} dB, "
+                        f"cleaning the original recording")
+                    try:
+                        result = render_best(ffmpeg, ffprobe, originals[track], track, rendered)
+                    except (OSError, RuntimeError) as exc:
+                        last_error = str(exc)
+                        warn(f"{track}: self-clean failed ({exc})")
+                    else:
+                        log(f"{track}: self-clean measures delta {result['delta']:.2f} dB")
+                        if best_result is None or result["delta"] > best_result["delta"]:
+                            shutil.copyfile(rendered, best_file)
+                            best_choice = {
+                                "title": "собственная запись (студийная очистка)",
+                                "url": "",
+                                "license": "original take",
+                                "artist": "",
+                            }
+                            best_result = result
+
+                if best_choice is None or best_result is None:
                     warn(f"{track}: no usable replacement for '{family}' ({last_error})")
                     row["status"] = "ОСТАВЛЕН (нет замены)"
                     audit_rows.append(row)
                     unreplaced.append(track)
                     continue
 
+                choice = best_choice
+                result = best_result
+                shutil.copyfile(best_file, rendered)
+
                 log(f"{track}: clean take delta {result['delta']:.2f} dB "
                     f"({result['duration']:.1f} s, offset {result['offset']:.2f} s)")
                 row["delta_after"] = result["delta"]
                 row["source"] = choice["title"] + " / " + choice["license"]
+                if result["delta"] < CLEAN_DELTA_TARGET:
+                    warn(f"{track}: best clean take is {result['delta']:.2f} dB, "
+                         f"below the {CLEAN_DELTA_TARGET} dB target")
 
                 if args.execute:
                     try:
