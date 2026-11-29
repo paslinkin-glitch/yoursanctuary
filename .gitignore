@@ -1,0 +1,15 @@
+# Owner's private material — never committed, never published.
+.env
+timeweb.env
+*.env
+concept.md
+AGENTS.md
+
+# Local build / tooling noise
+_backup_*
+__pycache__/
+*.pyc
+mp4-work*/
+node_modules/
+.DS_Store
+Thumbs.db
