@@ -81,6 +81,7 @@ FAMILIES = {
             'title:(river) AND mediatype:audio AND subject:("field recording")',
             'title:("water sounds") AND mediatype:audio',
             'subject:("nature sounds") AND title:(water OR stream OR ocean) AND mediatype:audio',
+            'title:(water OR ocean OR river OR stream) AND mediatype:audio',
         ],
     },
     "space": {
@@ -91,6 +92,7 @@ FAMILIES = {
             'subject:("dark ambient") AND mediatype:audio',
             'title:("ambient music") AND mediatype:audio',
             'subject:(ambient) AND title:(piano OR space OR cosmic) AND mediatype:audio',
+            'subject:(ambient) AND mediatype:audio',
         ],
     },
     "road": {
@@ -101,6 +103,7 @@ FAMILIES = {
             'subject:("dark ambient") AND mediatype:audio',
             'title:(ambient) AND mediatype:audio AND subject:(piano)',
             'subject:(ambient) AND title:(road OR journey OR travel) AND mediatype:audio',
+            'subject:(ambient) AND mediatype:audio',
         ],
     },
     "fog": {
@@ -112,6 +115,7 @@ FAMILIES = {
             'subject:("field recording") AND title:(fog OR mist OR wind OR forest) AND mediatype:audio',
             'title:("nature sounds") AND mediatype:audio AND subject:(wind)',
             'title:(ambient) AND mediatype:audio AND subject:(dark)',
+            'subject:(ambient) AND mediatype:audio',
         ],
     },
     "rain": {
@@ -122,6 +126,7 @@ FAMILIES = {
             'title:("rain sounds") AND mediatype:audio',
             'subject:("nature sounds") AND title:rain AND mediatype:audio',
             'title:(rain) AND mediatype:audio AND subject:(storm)',
+            'title:(rain) AND mediatype:audio',
         ],
     },
     "city": {
@@ -132,6 +137,7 @@ FAMILIES = {
             'title:("city ambience") AND mediatype:audio',
             'subject:("field recording") AND title:(city OR street OR urban) AND mediatype:audio',
             'title:(cafe OR restaurant) AND mediatype:audio AND subject:(ambience)',
+            'title:(city OR street OR urban) AND mediatype:audio',
         ],
     },
     "fire": {
@@ -142,6 +148,7 @@ FAMILIES = {
             'title:("campfire") AND mediatype:audio',
             'subject:("field recording") AND title:(fire OR flames) AND mediatype:audio',
             'title:(fire) AND mediatype:audio AND subject:(nature)',
+            'title:(fire OR fireplace OR campfire) AND mediatype:audio',
         ],
     },
     "people": {
@@ -152,6 +159,7 @@ FAMILIES = {
             'title:("people talking") AND mediatype:audio',
             'title:(cafe OR restaurant) AND mediatype:audio AND subject:(ambience)',
             'subject:("field recording") AND title:(people OR voices OR crowd) AND mediatype:audio',
+            'title:(people OR crowd OR cafe) AND mediatype:audio',
         ],
     },
 }
@@ -165,9 +173,14 @@ FORMAT_PRIORITY = {
     "flac": 4,
 }
 AUDIO_EXTENSIONS = (".mp3", ".ogg", ".oga", ".wav", ".flac")
-MAX_SOURCE_BYTES = 40 * 1024 * 1024
+MAX_SOURCE_BYTES = 32 * 1024 * 1024
+MAX_LISTED_BYTES = 200 * 1024 * 1024
 MIN_SOURCE_SECONDS = LOOP_SECONDS + 2.0
 DOWNLOAD_ATTEMPTS = 3
+SYNTHETIC_MARKERS = (
+    "test tone", "sine wave", "white noise", "pink noise", "brown noise",
+    "noise generator", "frequency sweep", "calibration tone",
+)
 
 
 def log(message: str = "") -> None:
@@ -277,6 +290,9 @@ def audio_candidates(identifier: str, family: dict) -> list[dict]:
     else:
         subject_text = str(subjects or "")
     context = f"{item_title} {subject_text}"
+    context_lower = context.lower()
+    if any(marker in context_lower for marker in SYNTHETIC_MARKERS):
+        return []
 
     candidates: list[dict] = []
     for entry in files:
@@ -292,7 +308,7 @@ def audio_candidates(identifier: str, family: dict) -> list[dict]:
             size = int(entry.get("size") or 0)
         except (TypeError, ValueError):
             size = 0
-        if size and size > MAX_SOURCE_BYTES:
+        if size and size > MAX_LISTED_BYTES:
             continue
         priority = FORMAT_PRIORITY.get(fmt, 5)
         title = str(entry.get("title") or name)
@@ -332,7 +348,12 @@ def harvest_pool(family_name: str, family: dict) -> list[dict]:
         if len(pool) >= 10:
             break
         inspected += 1
-        for candidate in audio_candidates(identifier, family):
+        try:
+            candidates = audio_candidates(identifier, family)
+        except Exception as exc:  # one broken metadata record must not stop the run
+            warn(f"{identifier}: metadata could not be read ({exc})")
+            continue
+        for candidate in candidates:
             if candidate["identifier"] in {row["identifier"] for row in pool}:
                 continue
             pool.append(candidate)
@@ -386,7 +407,10 @@ def probe(path: Path, ffprobe: str) -> dict:
     ], check=False)
     if result.returncode != 0:
         raise RuntimeError("ffprobe rejected the file")
-    payload = json.loads(result.stdout or "{}")
+    try:
+        payload = json.loads(result.stdout or "{}")
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(f"ffprobe returned invalid JSON: {exc}") from exc
     duration = 0.0
     try:
         duration = float(payload.get("format", {}).get("duration") or 0.0)
