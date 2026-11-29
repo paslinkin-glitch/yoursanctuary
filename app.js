@@ -44,6 +44,7 @@
     footerTapAt: 0,
     depth: 1,
     switchFlashTimer: 0,
+    footerFlashTimer: 0,
     lastCyclePulse: 0,
     finaleNoteKey: ''
   };
@@ -91,7 +92,7 @@
       brand: 'YOURSANCTUARY',
       subtitle: 'ПУТЕШЕСТВИЕ ОБРАТНО К СЕБЕ',
       meta: 'ВНУТРЕННИЕ ЛАНДШАФТЫ • ЦИКЛ I',
-      prompt: 'КОСНИТЕСЬ, ЧТОБЫ ВОЙТИ В ПРОСТРАНСТВО',
+      prompt: 'КОСНИТЕСЬ, ЧТОБЫ ВОЙТИ',
       swipe: '↑ СВАЙП ↑',
       portalLabel: 'Коснитесь, чтобы войти в пространство',
       archetype: 'АРХЕТИП ВЕЛИКОЙ МАТЕРИ',
@@ -310,9 +311,25 @@
     if (!el.entryFooter) return;
     var pack = I18N[state.lang] || I18N.en;
     var total = String(sceneTotal());
-    var database = state.db === 'pexels' ? 'PEXELS' : 'V1';
     while (total.length < 3) total = '0' + total;
-    el.entryFooter.textContent = pack.archetype + ' • ' + database + ' • 01 / ' + total;
+    el.entryFooter.textContent = pack.archetype + ' • ';
+    var count = document.createElement('span');
+    count.className = 'entry-footer-count';
+    count.textContent = '01 / ' + total;
+    el.entryFooter.appendChild(count);
+  }
+
+  function flashFooterCount() {
+    if (!el.entryFooter) return;
+    var count = el.entryFooter.querySelector('.entry-footer-count');
+    if (!count) return;
+    count.classList.remove('is-lit');
+    void count.offsetWidth;
+    count.classList.add('is-lit');
+    window.clearTimeout(state.footerFlashTimer);
+    state.footerFlashTimer = window.setTimeout(function () {
+      count.classList.remove('is-lit');
+    }, 1500);
   }
 
   function syncDbParam() {
@@ -347,6 +364,7 @@
     var clips = buildSession();
     state.session = clips.length ? { clips: clips } : null;
     renderEntryFooter();
+    flashFooterCount();
     flashPortal();
     pulse([5, 60, 5]);
     if (clips.length) window.SanctuaryPlayer.warm(clips[0]);
@@ -1273,7 +1291,7 @@
       window.setTimeout(function () {
         if (!('serviceWorker' in navigator)) return;
         if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
-        navigator.serviceWorker.register('./sw.js?v=21').catch(noop);
+        navigator.serviceWorker.register('./sw.js?v=23').catch(noop);
       }, 2000);
     }, { once: true });
   }
