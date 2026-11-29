@@ -29,12 +29,12 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="icon" href="./favicon.ico">
-  <link rel="manifest" href="./manifest.json?v=24">
+  <link rel="manifest" href="./manifest.json?v=26">
   <link rel="preconnect" href="https://s3.twcstorage.ru" crossorigin>
   <link rel="dns-prefetch" href="https://s3.twcstorage.ru">
-  <link rel="preload" as="image" href="./assets/entry-bay-4k.webp?v=24" type="image/webp" media="(min-width: 768px), (min-resolution: 2dppx)" fetchpriority="high">
-  <link rel="preload" as="image" href="./assets/entry-bay.jpg?v=24" media="(max-width: 767.98px) and (max-resolution: 1.99dppx)" fetchpriority="high">
-  <link rel="stylesheet" href="./style.css?v=24">
+  <link rel="preload" as="image" href="./assets/entry-bay-4k.webp?v=26" type="image/webp" media="(min-width: 768px), (min-resolution: 2dppx)" fetchpriority="high">
+  <link rel="preload" as="image" href="./assets/entry-bay.jpg?v=26" media="(max-width: 767.98px) and (max-resolution: 1.99dppx)" fetchpriority="high">
+  <link rel="stylesheet" href="./style.css?v=26">
 </head>
 <body>
   <main class="stage" id="stage" aria-label="Yoursanctuary — a quiet vertical space">
@@ -59,20 +59,24 @@
         </div>
         <div class="stage-controls-row">
           <button class="stage-audio" id="stageAudioBtn" type="button" aria-label="Mute or unmute ambient sound" aria-pressed="false">
-            <svg class="stage-audio-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-              <path d="M1 8h2.1L4.6 4l2.3 8 2.1-6 1.6 2H15"></path>
-            </svg>
+            <span class="eq-bars" id="eqBars" aria-hidden="true">
+              <span></span><span></span><span></span><span></span>
+            </span>
             <span class="stage-audio-label" id="stageAudioLabel">AUDIO • NATURAL REVERBERATION</span>
           </button>
           <span class="stage-reticle" id="stageReticle" aria-hidden="true">
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <circle cx="12" cy="12" r="9.2"></circle>
-              <line x1="12" y1="2.8" x2="12" y2="21.2"></line>
-              <line x1="2.8" y1="12" x2="5.8" y2="12"></line>
-              <line x1="18.2" y1="12" x2="21.2" y2="12"></line>
+            <svg viewBox="0 0 22 22" aria-hidden="true" focusable="false">
+              <g class="reticle-ring">
+                <circle cx="11" cy="11" r="9.4"></circle>
+                <line x1="11" y1="1.9" x2="11" y2="4.7"></line>
+                <line x1="11" y1="17.3" x2="11" y2="20.1"></line>
+                <line x1="1.9" y1="11" x2="4.7" y2="11"></line>
+                <line x1="17.3" y1="11" x2="20.1" y2="11"></line>
+              </g>
+              <line class="reticle-axis" x1="11" y1="5.4" x2="11" y2="16.6"></line>
             </svg>
           </span>
-          <span class="stage-hold-hint" id="stageHoldHint">HOLD TO PAUSE</span>
+          <button class="stage-hold-hint" id="stageHoldHint" type="button" aria-pressed="false">HOLD TO PAUSE</button>
         </div>
       </div>
     </div>
@@ -127,6 +131,13 @@
       <p class="entry-note" id="entryNote" hidden></p>
     </div>
 
+    <button class="entry-install" id="installBtn" type="button" hidden>INSTALL APP</button>
+    <div class="entry-install-sheet" id="installSheet" hidden>
+      <p class="entry-install-title" id="installSheetTitle">Install Yoursanctuary</p>
+      <p class="entry-install-step" id="installSheetStep">Open the browser menu and choose “Install app” or “Add to Home screen”.</p>
+      <button class="entry-install-close" id="installSheetClose" type="button">CLOSE</button>
+    </div>
+
     <p class="entry-footer" id="entryFooter">IN SILENCE NOW • 1,248</p>
   </section>
 
@@ -173,11 +184,11 @@
     <button class="installed-btn" id="installedBtn" type="button">Open the sanctuary</button>
   </section>
 
-  <script src="./videos-data.js?v=24"></script>
-  <script src="./videos-pexels.js?v=24"></script>
-  <script src="./player.js?v=24"></script>
-  <script src="./mist.js?v=24"></script>
-  <script src="./audio.js?v=24"></script>
-  <script src="./app.js?v=24"></script>
+  <script src="./videos-data.js?v=26"></script>
+  <script src="./videos-pexels.js?v=26"></script>
+  <script src="./player.js?v=26"></script>
+  <script src="./mist.js?v=26"></script>
+  <script src="./audio.js?v=26"></script>
+  <script src="./app.js?v=26"></script>
 </body>
 </html>

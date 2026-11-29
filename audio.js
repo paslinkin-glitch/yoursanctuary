@@ -78,10 +78,13 @@
   var recent = [];
   var bufferCache = new Map();
   var unlocked = false;
+  var uiPaused = false;
 
   var api = {
     unlock: unlock,
     play: play,
+    pause: pause,
+    resume: resume,
     setHold: setHold,
     setDepth: setDepth,
     stop: stop,
@@ -145,12 +148,27 @@
   }
 
   function resumeContext() {
-    if (!ctx) return;
+    if (!ctx || uiPaused) return;
     if (ctx.state !== 'suspended' && ctx.state !== 'interrupted') return;
     try {
       var attempt = ctx.resume();
       if (attempt && typeof attempt.catch === 'function') attempt.catch(function () {});
     } catch (_) {}
+  }
+
+  function pause() {
+    if (!ctx) return;
+    uiPaused = true;
+    try { ctx.suspend(); } catch (_) {}
+  }
+
+  function resume() {
+    uiPaused = false;
+    if (!ctx) {
+      unlock();
+      return;
+    }
+    resumeContext();
   }
 
   function targetGain() {
@@ -367,6 +385,7 @@
   }
 
   function play(category, trackId) {
+    uiPaused = false;
     if (!ctx || !unlocked) {
       if (!unlock()) return;
     }
@@ -396,6 +415,7 @@
 
   function stop() {
     token += 1;
+    uiPaused = false;
     var previousVoices = liveVoices.slice();
     var v;
     for (v = 0; v < previousVoices.length; v += 1) retireVoice(previousVoices[v]);
@@ -424,8 +444,9 @@
   document.addEventListener('visibilitychange', function () {
     if (!ctx) return;
     if (document.hidden) {
+      if (uiPaused) return;
       try { ctx.suspend(); } catch (_) {}
-    } else if (unlocked && (ctx.state === 'suspended' || ctx.state === 'interrupted')) {
+    } else if (!uiPaused && unlocked && (ctx.state === 'suspended' || ctx.state === 'interrupted')) {
       resumeContext();
     }
   });

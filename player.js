@@ -36,6 +36,7 @@
     setRate: setRate,
     pause: pause,
     resume: resume,
+    active: active,
     duration: duration,
     level: level,
     snapshot: snapshot
@@ -353,6 +354,10 @@
 
   function resume() {
     if (current) play(current);
+  }
+
+  function active() {
+    return current;
   }
 
   function duration() {

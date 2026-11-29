@@ -1,4 +1,4 @@
-/* Yoursanctuary вЂ” styles. */
+/* Yoursanctuary — styles. */
 
 @font-face{font-family:'Cormorant Garamond';font-style:italic;font-weight:300;font-display:swap;src:url(./fonts/cormorant-garamond-300-italic-0.woff2) format('woff2');unicode-range:U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F}
 @font-face{font-family:'Cormorant Garamond';font-style:italic;font-weight:300;font-display:swap;src:url(./fonts/cormorant-garamond-300-italic-1.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
@@ -340,37 +340,99 @@ button {
   opacity: 0.44;
 }
 
-.stage-audio-icon {
+.eq-bars {
   flex: 0 0 auto;
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 2px;
   width: 13px;
   height: 13px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.1;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  overflow: hidden;
 }
 
-.stage-audio.is-muted .stage-audio-icon {
-  stroke: rgba(245, 245, 240, 0.4);
+.eq-bars > span {
+  flex: 1 1 0;
+  width: 2px;
+  height: 100%;
+  background: currentColor;
+  border-radius: 1px;
+  transform: scaleY(0.34);
+  transform-origin: 50% 100%;
+  animation: eqPulse 1.08s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.eq-bars > span:nth-child(1) {
+  animation-duration: 1.02s;
+  animation-delay: -0.42s;
+}
+
+.eq-bars > span:nth-child(2) {
+  animation-duration: 0.86s;
+  animation-delay: -0.18s;
+}
+
+.eq-bars > span:nth-child(3) {
+  animation-duration: 1.18s;
+  animation-delay: -0.64s;
+}
+
+.eq-bars > span:nth-child(4) {
+  animation-duration: 0.94s;
+  animation-delay: -0.06s;
+}
+
+@keyframes eqPulse {
+  0%, 100% { transform: scaleY(0.28); opacity: 0.58; }
+  32% { transform: scaleY(1); opacity: 1; }
+  58% { transform: scaleY(0.56); opacity: 0.78; }
+  78% { transform: scaleY(0.82); opacity: 0.92; }
+}
+
+.stage-audio.is-muted .eq-bars > span {
+  animation-play-state: paused;
+  transform: scaleY(0.18);
+  opacity: 0.32;
+}
+
+.stage.is-paused .eq-bars > span {
+  animation-play-state: paused;
+  opacity: 0.54;
 }
 
 .stage-reticle {
   flex: 0 0 auto;
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   color: rgba(245, 245, 240, 0.78);
   transition: transform 380ms var(--ease), color 380ms var(--ease);
 }
 
 .stage-reticle svg {
-  width: 100%;
-  height: 100%;
+  display: block;
+  width: 22px;
+  height: 22px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 0.85;
+  stroke-width: 0.75;
+  stroke-linecap: round;
+}
+
+.reticle-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: portalSpin 24s linear infinite;
+}
+
+.reticle-axis {
+  stroke: rgba(245, 245, 240, 0.9);
+}
+
+.stage.is-paused .reticle-ring {
+  animation-play-state: paused;
 }
 
 .stage-reticle.is-holding {
@@ -380,6 +442,7 @@ button {
 
 .stage-hold-hint {
   flex: 0 0 auto;
+  padding: 4px 0;
   color: #F5F5F0;
   opacity: 0.62;
   font-family: var(--mono);
@@ -391,6 +454,22 @@ button {
   text-transform: uppercase;
   white-space: nowrap;
   text-shadow: 0 1px 12px rgba(6, 6, 7, 0.6);
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: color 320ms var(--ease), opacity 320ms var(--ease);
+}
+
+.stage-hold-hint:hover,
+.stage-hold-hint:focus-visible {
+  opacity: 0.92;
+}
+
+.stage-hold-hint.is-paused {
+  color: var(--gold);
+  opacity: 0.96;
+  text-shadow: 0 0 14px rgba(201, 169, 110, 0.42);
 }
 
 @media (max-width: 560px) {
@@ -454,7 +533,7 @@ button {
   inset: -2%;
   z-index: 0;
   background-color: #0a0a0d;
-  background-image: url("./assets/entry-bay.jpg?v=24");
+  background-image: url("./assets/entry-bay.jpg?v=26");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -467,12 +546,12 @@ button {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=24") 1x,
-      url("./assets/entry-bay.jpg?v=24") 1x
+      url("./assets/entry-bay-4k.webp?v=26") 1x,
+      url("./assets/entry-bay.jpg?v=26") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=24") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=24") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=26") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=26") type("image/jpeg")
     );
   }
 }
@@ -738,6 +817,81 @@ button {
   text-shadow: 0 1px 16px rgba(7, 7, 9, 0.6);
 }
 
+.entry-install {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 auto;
+  margin: 0 auto clamp(0.5rem, 1.4dvh, 0.9rem);
+  padding: 0.3em 0.1em;
+  color: rgba(245, 245, 240, 0.9);
+  font-family: var(--mono);
+  font-weight: 300;
+  font-size: 0.56rem;
+  letter-spacing: 0.2em;
+  line-height: 1.5;
+  text-align: center;
+  text-transform: uppercase;
+  opacity: 0.72;
+  border-bottom: 1px solid rgba(214, 199, 178, 0.24);
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: opacity 400ms var(--ease), color 400ms var(--ease), border-color 400ms var(--ease);
+}
+
+.entry-install:hover,
+.entry-install:focus-visible {
+  color: #F5F5F0;
+  opacity: 1;
+  border-bottom-color: rgba(214, 199, 178, 0.56);
+}
+
+.entry-install-sheet {
+  position: relative;
+  z-index: 2;
+  width: min(86vw, 22rem);
+  margin: 0 auto clamp(0.7rem, 2dvh, 1.1rem);
+  padding: 0.95rem 1.05rem;
+  border: 1px solid var(--hairline-soft);
+  border-radius: 12px;
+  background: rgba(12, 12, 14, 0.9);
+  text-align: center;
+}
+
+.entry-install-title {
+  margin: 0 0 0.35rem;
+  color: var(--silk);
+  font-family: var(--serif);
+  font-weight: 300;
+  font-size: 0.95rem;
+  line-height: 1.3;
+}
+
+.entry-install-step {
+  margin: 0 0 0.7rem;
+  color: var(--silk-dim);
+  font-family: var(--sans);
+  font-size: 0.7rem;
+  line-height: 1.55;
+}
+
+.entry-install-close {
+  padding: 0.2em 0.1em;
+  color: var(--champagne);
+  font-family: var(--mono);
+  font-size: 0.52rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  border-bottom: 1px solid rgba(214, 199, 178, 0.32);
+  transition: color 320ms var(--ease), border-color 320ms var(--ease);
+}
+
+.entry-install-close:hover,
+.entry-install-close:focus-visible {
+  color: var(--silk);
+  border-bottom-color: rgba(214, 199, 178, 0.6);
+}
+
 .entry-footer {
   position: relative;
   z-index: 2;
@@ -754,11 +908,28 @@ button {
   touch-action: manipulation;
   -webkit-user-select: none;
   user-select: none;
+  transition: color 520ms var(--ease), text-shadow 520ms var(--ease);
+}
+
+.entry-footer.is-db-flash {
+  color: var(--gold);
+  text-shadow: 0 0 16px rgba(201, 169, 110, 0.46);
 }
 
 .entry-footer-count {
   color: inherit;
+  display: inline-block;
   transition: color 420ms var(--ease), text-shadow 420ms var(--ease);
+  will-change: opacity;
+}
+
+.entry-footer-count.is-live {
+  animation: presencePulse 450ms ease-out;
+}
+
+@keyframes presencePulse {
+  from { opacity: 0.45; }
+  to { opacity: 1; }
 }
 
 .entry-footer-count.is-switched {
@@ -866,15 +1037,10 @@ button {
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
-  color: #1A1D1B;
-  background:
-    linear-gradient(180deg,
-      rgba(234, 231, 224, 0.7) 0%,
-      rgba(234, 231, 224, 0.24) 20%,
-      rgba(234, 231, 224, 0.1) 52%,
-      rgba(234, 231, 224, 0.46) 80%,
-      rgba(234, 231, 224, 0.86) 100%),
-    #EAE7E0 url("./assets/finale-dawn.jpg?v=24") center center / cover no-repeat;
+  color: #F5F5F0;
+  background: rgba(14, 16, 15, 0.52);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
 }
 
 .finale-inner {
@@ -901,29 +1067,31 @@ button {
 
 .finale-brand {
   margin: 0;
-  color: #1A1D1B;
+  color: #F5F5F0;
   font-family: var(--serif);
   font-weight: 400;
   font-size: clamp(0.82rem, 3.4vw, 0.98rem);
   letter-spacing: 0.22em;
   line-height: 1;
   text-indent: 0.08em;
+  text-shadow: 0 1px 22px rgba(6, 6, 7, 0.6);
 }
 
 .finale-cycle {
   margin: 0;
-  color: rgba(26, 29, 27, 0.62);
+  color: rgba(245, 245, 240, 0.6);
   font-family: var(--mono);
   font-weight: 300;
   font-size: 0.54rem;
   letter-spacing: 0.2em;
   line-height: 1.4;
   text-transform: uppercase;
+  text-shadow: 0 1px 18px rgba(6, 6, 7, 0.55);
 }
 
 .finale-title {
   margin: clamp(18px, 3.6dvh, 30px) 0 0;
-  color: #1A1D1B;
+  color: #F5F5F0;
   font-family: var(--serif);
   font-weight: 400;
   font-size: clamp(1.35rem, 5.6vw, 1.95rem);
@@ -932,6 +1100,7 @@ button {
   text-transform: uppercase;
   text-wrap: balance;
   text-indent: 0.06em;
+  text-shadow: 0 2px 30px rgba(6, 6, 7, 0.62);
 }
 
 .finale-paper-card {
@@ -1021,13 +1190,14 @@ button {
 .finale-echo {
   margin: clamp(18px, 3.4dvh, 28px) auto 0;
   max-width: 26ch;
-  color: #1A1D1B;
+  color: #F5F5F0;
   font-family: var(--serif);
   font-weight: 300;
   font-style: italic;
   font-size: clamp(0.95rem, 3.7vw, 1.12rem);
   line-height: 1.45;
   text-wrap: balance;
+  text-shadow: 0 1px 24px rgba(6, 6, 7, 0.6);
 }
 
 .finale-door-block {
@@ -1040,18 +1210,19 @@ button {
 
 .finale-door-label {
   margin: 0;
-  color: rgba(26, 29, 27, 0.58);
+  color: rgba(245, 245, 240, 0.6);
   font-family: var(--mono);
   font-weight: 300;
   font-size: 0.52rem;
   letter-spacing: 0.2em;
   line-height: 1.5;
   text-transform: uppercase;
+  text-shadow: 0 1px 18px rgba(6, 6, 7, 0.55);
 }
 
 .finale-timer {
   margin: 0;
-  color: #1A1D1B;
+  color: #F5F5F0;
   font-family: var(--mono);
   font-weight: 300;
   font-size: clamp(1.6rem, 6.6vw, 2.05rem);
@@ -1062,16 +1233,18 @@ button {
   touch-action: manipulation;
   -webkit-user-select: none;
   user-select: none;
+  text-shadow: 0 2px 26px rgba(6, 6, 7, 0.62);
 }
 
 .finale-note {
   margin: 2px 0 0;
   max-width: 32ch;
-  color: rgba(26, 29, 27, 0.56);
+  color: rgba(245, 245, 240, 0.58);
   font-family: var(--sans);
   font-weight: 300;
   font-size: 0.62rem;
   line-height: 1.5;
+  text-shadow: 0 1px 18px rgba(6, 6, 7, 0.5);
 }
 
 .finale-actions {
@@ -1085,8 +1258,8 @@ button {
 .finale-gift,
 .finale-restart {
   padding: 6px 2px;
-  border-bottom: 1px solid rgba(26, 29, 27, 0.28);
-  color: rgba(26, 29, 27, 0.78);
+  border-bottom: 1px solid rgba(245, 245, 240, 0.34);
+  color: rgba(245, 245, 240, 0.82);
   font-family: var(--sans);
   font-size: 0.66rem;
   font-weight: 400;
@@ -1097,8 +1270,8 @@ button {
 
 .finale-gift:hover,
 .finale-restart:hover {
-  color: #1A1D1B;
-  border-bottom-color: #1A1D1B;
+  color: #F5F5F0;
+  border-bottom-color: #F5F5F0;
 }
 
 /* --------------------------------------------------------------- lightbox */
@@ -1264,7 +1437,7 @@ button {
     position: absolute;
     inset: -12%;
     z-index: 0;
-    background: #070709 url("./assets/entry-bay.jpg?v=24") center center / cover no-repeat;
+    background: #070709 url("./assets/entry-bay.jpg?v=26") center center / cover no-repeat;
     filter: blur(38px) brightness(0.26) saturate(0.85);
     pointer-events: none;
   }
@@ -1343,6 +1516,16 @@ button {
   .entry-footer {
     letter-spacing: 0.14em;
   }
+
+  .entry-install {
+    margin-bottom: 0.35rem;
+    font-size: 0.52rem;
+  }
+
+  .entry-install-sheet {
+    margin-bottom: 0.5rem;
+    padding: 0.75rem 0.85rem;
+  }
 }
 
 @media (max-width: 359px) {
@@ -1369,7 +1552,10 @@ button {
   .entry-bg,
   .portal-ring-outer,
   .portal-arrow,
-  .portal-btn.is-switched::after {
+  .portal-btn.is-switched::after,
+  .eq-bars > span,
+  .reticle-ring,
+  .entry-footer-count.is-live {
     animation: none !important;
   }
 }
