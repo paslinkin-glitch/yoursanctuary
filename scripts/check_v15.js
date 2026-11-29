@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * Yoursanctuary v16 — headless audit.
+ * Yoursanctuary v17 — headless audit.
  * node scripts/check_v15.js [--online]
  *
  * Static: catalogs, audio registry, scene↔sound mapping, stages, buttons,
@@ -89,6 +89,18 @@ check(
   'audio: a suspended context is resumed before any start',
   (audioSrc.match(/ctx\.state === 'suspended'/g) || []).length >= 2 &&
     (audioSrc.match(/ctx\.resume\(\)\.then/g) || []).length >= 2
+);
+check('audio: iOS interrupted state is handled everywhere', (audioSrc.match(/'interrupted'/g) || []).length >= 5, String((audioSrc.match(/'interrupted'/g) || []).length));
+check(
+  'audio: play() unlocks the context as insurance',
+  /if \(!ctx \|\| !unlocked\) \{[\s\S]{0,40}if \(!unlock\(\)\) return;/.test(audioSrc)
+);
+check('audio: rampBus ignores changes below 0.0005', /Math\.abs\(bus\.gain\.value - target\) < 0\.0005/.test(audioSrc));
+check('audio: startVoice re-syncs the bus gain', /bus\.gain\.setValueAtTime\(Math\.max\(0\.0001, targetGain\(\)\), now\)/.test(audioSrc));
+check(
+  'audio: stop resets hold and depth and ramps the bus back in 400 ms',
+  /hold = false;[\s\S]{0,24}depth = 1;/.test(audioSrc) &&
+    /exponentialRampToValueAtTime\(MUSIC_GAIN, now \+ 0\.4\)/.test(audioSrc)
 );
 check(
   'audio: the old voice is held until the new buffer is ready',
@@ -208,8 +220,8 @@ check('css: dead .is-stupor / .is-prick removed', !/is-stupor|is-prick/.test(css
 check('html: viewport-fit=cover', /name="viewport"[^>]*viewport-fit=cover/.test(html));
 check('html: apple-mobile-web-app-capable', /name="apple-mobile-web-app-capable" content="yes"/.test(html));
 check('html: black-translucent status bar', /name="apple-mobile-web-app-status-bar-style" content="black-translucent"/.test(html));
-check('html: every asset carries ?v=16', (html.match(/\?v=16/g) || []).length >= 8, String((html.match(/\?v=16/g) || []).length));
-check('html: no stale ?v=13 or ?v=15', !/\?v=13/.test(html) && !/\?v=13/.test(appSrc) && !/\?v=13/.test(swSrc) && !/\?v=15/.test(html) && !/\?v=15/.test(appSrc) && !/\?v=15/.test(swSrc));
+check('html: every asset carries ?v=17', (html.match(/\?v=17/g) || []).length >= 8, String((html.match(/\?v=17/g) || []).length));
+check('html: no stale ?v=13, ?v=15 or ?v=16', !/\?v=13/.test(html) && !/\?v=13/.test(appSrc) && !/\?v=13/.test(swSrc) && !/\?v=15/.test(html) && !/\?v=15/.test(appSrc) && !/\?v=15/.test(swSrc) && !/\?v=16/.test(html) && !/\?v=16/.test(appSrc) && !/\?v=16/.test(swSrc));
 
 check('manifest: display fullscreen', manifest.display === 'fullscreen', manifest.display);
 check(
@@ -264,6 +276,41 @@ check(
   portalTouchEnd
 );
 
+check('app: TAP_WINDOW_MS = 420', /var TAP_WINDOW_MS = 420;/.test(appSrc));
+check(
+  'app: #enterBtn uses one pointerup handler',
+  /bindPointerTap\(el\.enterBtn/.test(appSrc) &&
+    /on\(node, 'pointerup'/.test(appSrc) &&
+    !/on\(el\.enterBtn, 'click'/.test(appSrc)
+);
+check(
+  'app: synthetic duplicate pointerups are folded',
+  /if \(at - lastAt < 90 && Math\.abs\(x - lastX\) < 14 && Math\.abs\(y - lastY\) < 14\) return;/.test(appSrc)
+);
+check(
+  'app: a double tap on #enterBtn switches the database',
+  /bindPointerTap\(el\.enterBtn[\s\S]*?state\.tapTimer && at - state\.lastTapAt <= TAP_WINDOW_MS[\s\S]*?switchDatabase\(\)/.test(appSrc)
+);
+check(
+  'app: a double tap on #entryFooter switches the database',
+  /bindPointerTap\(el\.entryFooter[\s\S]*?at - state\.footerTapAt <= TAP_WINDOW_MS[\s\S]*?switchDatabase\(\)/.test(appSrc)
+);
+check(
+  'app: the footer names the active database',
+  /state\.db === 'pexels' \? 'PEXELS' : 'V1'/.test(appSrc) &&
+    /pack\.archetype \+ ' • ' \+ database \+ ' • 01 \/ '/.test(appSrc)
+);
+check('app: depth is sent only when it changes', /if \(nextDepth === state\.depth\) return;/.test(appSrc));
+check(
+  'css: the portal and footer opt out of double-tap zoom',
+  ['.entry-portal', '.portal-btn', '.entry-footer'].every((selector) => {
+    const block = css.match(new RegExp(selector.replace('.', '\\.') + ' \\{[\\s\\S]*?\\}')) || [''];
+    return block[0].indexOf('touch-action: manipulation;') !== -1 &&
+      block[0].indexOf('user-select: none;') !== -1 &&
+      block[0].indexOf('-webkit-user-select: none;') !== -1;
+  })
+);
+
 check('player: visibilitychange auto-pause', /visibilitychange/.test(read('player.js')));
 check('player: hidden tab pauses video', /if \(document\.hidden\)[\s\S]*?pause\(\)/.test(read('player.js')));
 check('player: returning resumes video', /hiddenPaused[\s\S]*?resume\(\)/.test(read('player.js')));
@@ -276,14 +323,14 @@ check('mist: base fill rgba(255,255,255,0.18)', /rgba\(255,255,255,0\.18\)/.test
 check('mist: layer alphas 0.18 / 0.15 / 0.10', /alpha: 0\.18/.test(mistSrc) && /alpha: 0\.15/.test(mistSrc) && /alpha: 0\.10/.test(mistSrc));
 check('mist: unused clear() removed', !/clear: clear/.test(mistSrc) && !/function clear\(/.test(mistSrc));
 
-check('sw: cache bumped to v16', /var CACHE = 'sanctuary-shell-v16'/.test(swSrc));
+check('sw: cache bumped to v17', /var CACHE = 'sanctuary-shell-v17'/.test(swSrc));
 const shell = Array.from(swSrc.matchAll(/'\.\/([^']*)'/g), (m) => m[1].split('?')[0]).filter(Boolean);
 check(
   'sw: every shell file exists',
   shell.every((file) => fs.existsSync(path.join(ROOT, file))),
   shell.filter((file) => !fs.existsSync(path.join(ROOT, file))).join(',')
 );
-check('sw: shell entries are v16', shell.length > 0 && !/'\.\/[^']*\?v=(?!16)/.test(swSrc));
+check('sw: shell entries are v17', shell.length > 0 && !/'\.\/[^']*\?v=(?!17)/.test(swSrc));
 
 /* ------------------------------------------------------------------- runtime */
 
@@ -713,6 +760,16 @@ async function runEntryGateFlow() {
   check('entry: a right swipe on the locked entrance opens the door', locked.element('entryLock').hidden === true, String(locked.element('entryLock').hidden));
   check('entry: the right swipe does not start the session', locked.showCalls.length === 0, String(locked.showCalls.length));
   locked.cleanup();
+
+  const duplicate = createHarness({});
+  const duplicateButton = duplicate.element('enterBtn');
+  duplicateButton.fire('pointerup', { clientX: 195, clientY: 700 });
+  duplicateButton.fire('pointerup', { clientX: 195, clientY: 700 });
+  await wait(200);
+  check('entry: a synthetic duplicate does not switch the database', (duplicate.sandbox.localStorage.getItem('sanctuary.db') || 'v1') === 'v1' && duplicate.showCalls.length === 0);
+  await wait(320);
+  check('entry: the synthetic duplicate is folded into one tap', duplicate.showCalls.length === 1, String(duplicate.showCalls.length));
+  duplicate.cleanup();
 }
 
 async function runV1Flow() {
@@ -888,16 +945,16 @@ async function runAudioEngine() {
   vm.runInContext(audioSrc, sandbox);
   const api = sandbox.window.SanctuaryAudio;
 
-  api.unlock();
+  api.play('fog', 'fog-01');
+  await flush();
+  created.sources.shift();
   const filter = created.filters[0];
   const bus = created.gains[0];
+  check('audio engine: play() unlocks the context without a separate unlock', api.isUnlocked() === true && created.filters.length === 1);
   check('audio engine: one highpass filter is built', created.filters.length === 1 && filter.type === 'highpass');
   check('audio engine: cutoff 175 Hz / Q 0.75', filter.frequency.value === 175 && filter.Q.value === 0.75);
   check('audio engine: bus gain is 0.28', bus.gain.value === 0.28);
-  created.sources.length = 0;
 
-  api.play('fog', 'fog-01');
-  await flush();
   check('audio engine: the mapped S3 file is the one fetched', created.urls[0] === 'https://s3.twcstorage.ru/digital-sanctuary/audio/fog-01.mp3', String(created.urls[0]));
   check('audio engine: exactly one request per frame, no prefetch', created.urls.length === 1, String(created.urls.length));
   check('audio engine: the source loops', created.sources.length === 1 && created.sources[0].loop === true);
@@ -912,6 +969,7 @@ async function runAudioEngine() {
   api.play('fog', 'fog-03');
   await flush();
   check('audio engine: same category holds one voice for three frames', created.sources.length === 1, String(created.sources.length));
+  check('audio engine: three frames of one category cost one request', created.urls.length === 1, String(created.urls.length));
 
   api.play('fog', 'fog-04');
   check('audio engine: the old voice keeps playing while the buffer loads', created.sources[0].stopped === 0);
@@ -948,10 +1006,22 @@ async function runAudioEngine() {
   api.setDepth(1);
   check('audio engine: depth restored to full', Math.abs(bus.gain.value - 0.28) < 1e-9, String(bus.gain.value));
 
+  const scheduled = bus.gain.schedule.length;
+  api.setDepth(1);
+  check('audio engine: repeated depth updates do not reschedule the bus', bus.gain.schedule.length === scheduled, String(bus.gain.schedule.length - scheduled));
+
+  api.setHold(true);
+  check('audio engine: hold ducks the bus before the finale', Math.abs(bus.gain.value - 0.126) < 1e-9, String(bus.gain.value));
   const live = created.sources[created.sources.length - 1];
   api.stop();
   check('audio engine: stop fades and stops the live voice', live.stopped === 1);
   check('audio engine: stopped state reports no track', api.current() === '');
+  check(
+    'audio engine: stop ramps the bus back to MUSIC_GAIN over 400 ms',
+    Math.abs(bus.gain.value - 0.28) < 1e-9 &&
+      bus.gain.schedule.some((call) => call[0] === 'exp' && Math.abs(call[1] - 0.28) < 1e-9 && Math.abs(call[2] - 0.4) < 1e-9),
+    String(bus.gain.value)
+  );
 }
 
 async function runSuspendedAudioEngine() {
@@ -1039,6 +1109,22 @@ async function runSuspendedAudioEngine() {
   await flush();
   check('audio engine: the voice starts after the resume resolves', created.sources.length === 1, String(created.sources.length));
 
+  current.state = 'interrupted';
+  api.play('water', 'water-02');
+  await flush();
+  check("audio engine: iOS 'interrupted' blocks the start", created.sources.length === 1, String(created.sources.length));
+  check("audio engine: iOS 'interrupted' asks for a resume", created.resumes.length === 1, String(created.resumes.length));
+  if (created.resumes.length) {
+    current.state = 'running';
+    created.resumes.shift().resolve();
+  }
+  await flush();
+  check(
+    "audio engine: the voice starts after the interrupted resume",
+    created.sources.length === 2 && api.current() === 'water-02',
+    String(created.sources.length) + ' ' + api.current()
+  );
+
   current.state = 'suspended';
   listeners.touchstart();
   check('audio engine: touchstart restores a suspended context', created.resumes.length === 1, String(created.resumes.length));
@@ -1072,13 +1158,30 @@ async function runPexelsFlow() {
   harness.element('installBtn').fire('click');
   check('flow: install button calls prompt()', prompted === 1, String(prompted));
 
-  enterBtn.fire('click');
-  enterBtn.fire('click');
+  enterBtn.fire('pointerup', { clientX: 195, clientY: 700 });
+  await wait(140);
+  enterBtn.fire('pointerup', { clientX: 195, clientY: 700 });
   check('flow: double tap switches to PEXELS', /pexels/.test(harness.sandbox.localStorage.getItem('sanctuary.db') || ''), String(harness.sandbox.localStorage.getItem('sanctuary.db')));
-  check('flow: counter stays 01 / 030 on PEXELS', /01 \/ 030/.test(entryFooter.textContent), entryFooter.textContent);
+  check('flow: the golden ring confirms the switch', enterBtn.classList.contains('is-switched'));
+  check('flow: footer shows PEXELS', /PEXELS • 01 \/ 030/.test(entryFooter.textContent), entryFooter.textContent);
 
-  enterBtn.fire('click');
-  await wait(340);
+  entryFooter.fire('pointerup', { clientX: 195, clientY: 820 });
+  await wait(140);
+  entryFooter.fire('pointerup', { clientX: 195, clientY: 820 });
+  check('flow: double tap on the footer switches back to V1', (harness.sandbox.localStorage.getItem('sanctuary.db') || '') === 'v1', String(harness.sandbox.localStorage.getItem('sanctuary.db')));
+  check('flow: footer shows V1', /V1 • 01 \/ 030/.test(entryFooter.textContent), entryFooter.textContent);
+
+  enterBtn.fire('pointerup', { clientX: 195, clientY: 700 });
+  await wait(140);
+  enterBtn.fire('pointerup', { clientX: 195, clientY: 700 });
+  check('flow: double tap returns to PEXELS', /pexels/.test(harness.sandbox.localStorage.getItem('sanctuary.db') || ''), String(harness.sandbox.localStorage.getItem('sanctuary.db')));
+  check('flow: counter stays 01 / 030 on PEXELS', /PEXELS • 01 \/ 030/.test(entryFooter.textContent), entryFooter.textContent);
+
+  await wait(120);
+  enterBtn.fire('pointerup', { clientX: 195, clientY: 700 });
+  await wait(200);
+  check('flow: a single tap waits for the double-tap window', harness.showCalls.length === 0, String(harness.showCalls.length));
+  await wait(320);
   check('flow: single tap enters the session', harness.showCalls.length === 1, String(harness.showCalls.length));
   check('flow: fullscreen requested inside the entrance gesture', harness.counters.fullscreen === 1, String(harness.counters.fullscreen));
   const first = harness.lastShow().clip;
@@ -1157,8 +1260,8 @@ async function runGiftFlow() {
   const note = harness.element('entryNote');
   check('gift: greeting shown on the entrance', note.hidden === false && /3 minutes of silence/.test(note.textContent), note.textContent);
 
-  harness.element('enterBtn').fire('click');
-  await wait(340);
+  harness.element('enterBtn').fire('pointerup', { clientX: 195, clientY: 700 });
+  await wait(500);
   for (let i = 0; i < 14; i += 1) swipeUp(harness);
   const mistOpts = harness.mist.options();
   if (mistOpts && mistOpts.onCleared) mistOpts.onCleared();
@@ -1232,7 +1335,7 @@ async function runOnlineHeadCheck() {
     failures.forEach((failure) => console.log('FAIL ' + failure));
     process.exitCode = 1;
   } else {
-    console.log('all v16 checks passed');
+    console.log('all v17 checks passed');
   }
 })().catch((error) => {
   console.error('HARNESS CRASH', error && error.stack ? error.stack : error);

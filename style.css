@@ -420,6 +420,9 @@ body.is-inside .presence {
   margin-top: auto;
   margin-bottom: clamp(0.95rem, 3vh, 1.9rem);
   text-align: center;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .portal-btn {
@@ -436,6 +439,9 @@ body.is-inside .presence {
     radial-gradient(circle at 50% 44%, rgba(214, 199, 178, 0.12), rgba(214, 199, 178, 0.03) 58%, rgba(7, 7, 9, 0.22) 100%);
   transition: transform 480ms var(--ease), border-color 480ms var(--ease), background 480ms var(--ease);
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .portal-btn::after {
@@ -566,6 +572,9 @@ body.is-inside .presence {
   line-height: 1.6;
   text-align: center;
   text-indent: 0.09em;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .entry-lock {

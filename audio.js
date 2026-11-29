@@ -107,7 +107,7 @@
   function unlock() {
     var context = ensureContext();
     if (!context) return false;
-    if (context.state === 'suspended') resumeContext();
+    if (context.state === 'suspended' || context.state === 'interrupted') resumeContext();
     if (!unlocked) {
       try {
         var silence = context.createBuffer(1, 1, context.sampleRate);
@@ -122,7 +122,8 @@
   }
 
   function resumeContext() {
-    if (!ctx || ctx.state !== 'suspended') return;
+    if (!ctx) return;
+    if (ctx.state !== 'suspended' && ctx.state !== 'interrupted') return;
     try {
       var attempt = ctx.resume();
       if (attempt && typeof attempt.catch === 'function') attempt.catch(function () {});
@@ -137,6 +138,7 @@
     if (!bus || !ctx) return;
     var now = ctx.currentTime;
     var target = Math.max(0.0001, targetGain());
+    if (Math.abs(bus.gain.value - target) < 0.0005) return;
     try {
       bus.gain.cancelScheduledValues(now);
       bus.gain.setValueAtTime(Math.max(0.0001, bus.gain.value), now);
@@ -246,7 +248,7 @@
 
   function startVoice(id, category, buffer, request, previous) {
     if (!ctx || request !== token) return;
-    if (ctx.state === 'suspended') {
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
       ctx.resume().then(function () {
         if (request === token) startVoice(id, category, buffer, request, previous);
       }).catch(function () {});
@@ -268,6 +270,10 @@
       return;
     }
     if (previous) fadeOut(previous);
+    if (bus) {
+      bus.gain.cancelScheduledValues(now);
+      bus.gain.setValueAtTime(Math.max(0.0001, targetGain()), now);
+    }
     gain.gain.setValueAtTime(0.0001, now);
     gain.gain.exponentialRampToValueAtTime(1, now + FADE_IN_SECONDS);
     voice = { id: id, category: category, source: source, gain: gain };
@@ -278,7 +284,7 @@
   function loadVoice(id, category, request, previous) {
     loadBuffer(urlFor(id)).then(function (buffer) {
       if (request !== token) return;
-      if (ctx && ctx.state === 'suspended') {
+      if (ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted')) {
         ctx.resume().then(function () {
           if (request === token) startVoice(id, category, buffer, request, previous);
         }).catch(function () {});
@@ -292,7 +298,7 @@
       remember(fallback);
       loadBuffer(urlFor(fallback)).then(function (buffer) {
         if (request !== token) return;
-        if (ctx && ctx.state === 'suspended') {
+        if (ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted')) {
           ctx.resume().then(function () {
             if (request === token) startVoice(fallback, category, buffer, request, previous);
           }).catch(function () {});
@@ -304,7 +310,9 @@
   }
 
   function play(category, trackId) {
-    if (!unlocked || !ctx) return;
+    if (!ctx || !unlocked) {
+      if (!unlock()) return;
+    }
 
     var wantedCategory = String(category || '');
     if (!wantedCategory) wantedCategory = TRACK_CATEGORY[resolveId(trackId)] || '';
@@ -339,6 +347,16 @@
     active = false;
     activeCategory = '';
     sameCategoryFrames = 0;
+    hold = false;
+    depth = 1;
+    if (bus && ctx) {
+      var now = ctx.currentTime;
+      try {
+        bus.gain.cancelScheduledValues(now);
+        bus.gain.setValueAtTime(Math.max(0.0001, bus.gain.value), now);
+        bus.gain.exponentialRampToValueAtTime(MUSIC_GAIN, now + 0.4);
+      } catch (_) {}
+    }
   }
 
   document.addEventListener('touchstart', resumeContext, { passive: true });
@@ -349,7 +367,7 @@
     if (!ctx) return;
     if (document.hidden) {
       try { ctx.suspend(); } catch (_) {}
-    } else if (unlocked) {
+    } else if (unlocked && (ctx.state === 'suspended' || ctx.state === 'interrupted')) {
       resumeContext();
     }
   });

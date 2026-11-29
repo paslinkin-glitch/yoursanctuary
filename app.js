@@ -9,7 +9,7 @@
   var HOLD_DELAY_MS = 250;
   var SWIPE_MIN = 42;
   var ENTRY_SWIPE = -45;
-  var TAP_WINDOW_MS = 280;
+  var TAP_WINDOW_MS = 420;
   var MIST_CLEAR = 65;
 
   var el = {};
@@ -40,6 +40,9 @@
     cardUrl: '',
     lockTimer: 0,
     tapTimer: 0,
+    lastTapAt: 0,
+    footerTapAt: 0,
+    depth: 1,
     switchFlashTimer: 0,
     lastCyclePulse: 0,
     finaleNoteKey: ''
@@ -320,8 +323,9 @@
     if (!el.entryFooter) return;
     var pack = I18N[state.lang] || I18N.en;
     var total = String(sceneTotal());
+    var database = state.db === 'pexels' ? 'PEXELS' : 'V1';
     while (total.length < 3) total = '0' + total;
-    el.entryFooter.textContent = pack.archetype + ' • 01 / ' + total;
+    el.entryFooter.textContent = pack.archetype + ' • ' + database + ' • 01 / ' + total;
   }
 
   function syncDbParam() {
@@ -494,7 +498,7 @@
 
     window.SanctuaryPlayer.show(clip, following, { fadeMs: fadeMs });
     window.SanctuaryAudio.unlock();
-    window.SanctuaryAudio.setDepth(depthFor(index, clips.length));
+    applyDepth(depthFor(index, clips.length));
     window.SanctuaryAudio.play(clip.soundCategory, clip.trackId);
 
     state.storyActive = false;
@@ -515,6 +519,14 @@
       return [0.82, 0.65, 0.48][index - (total - 3)] || 0.48;
     }
     return 1;
+  }
+
+  function applyDepth(value) {
+    var nextDepth = Number(value);
+    if (!isFinite(nextDepth) || nextDepth <= 0) nextDepth = 1;
+    if (nextDepth === state.depth) return;
+    state.depth = nextDepth;
+    window.SanctuaryAudio.setDepth(nextDepth);
   }
 
   function nextFrame(options) {
@@ -558,7 +570,7 @@
   function startMist() {
     state.storyActive = true;
     if (el.stage) el.stage.classList.add('is-story-active');
-    window.SanctuaryAudio.setDepth(0.45);
+    applyDepth(0.45);
     window.SanctuaryMist.start({
       onGesturePrime: function () {
         window.SanctuaryAudio.unlock();
@@ -568,11 +580,11 @@
       },
       onProgress: function (progress) {
         var ratio = clamp(progress / MIST_CLEAR, 0, 1);
-        window.SanctuaryAudio.setDepth(0.45 + 0.55 * ratio);
+        applyDepth(0.45 + 0.55 * ratio);
       },
       onCleared: function () {
         state.mistDone = true;
-        window.SanctuaryAudio.setDepth(1);
+        applyDepth(1);
         window.SanctuaryMist.dissolve(850);
         window.setTimeout(function () {
           if (!state.inside) return;
@@ -604,9 +616,9 @@
 
   function tricksterPrick() {
     state.quickSwipes += 1;
-    window.SanctuaryAudio.setDepth(0.55);
+    applyDepth(0.55);
     window.setTimeout(function () {
-      if (state.inside && !state.finaleOpen) window.SanctuaryAudio.setDepth(depthFor(state.index, state.session ? state.session.clips.length : 0));
+      if (state.inside && !state.finaleOpen) applyDepth(depthFor(state.index, state.session ? state.session.clips.length : 0));
     }, 420);
     pulse([5, 75, 5]);
     track('trickster', { frame: state.index + 1 });
@@ -851,6 +863,7 @@
 
     window.SanctuaryPlayer.pause();
     window.SanctuaryAudio.stop();
+    state.depth = 1;
     if (window.SanctuaryMist.isActive()) window.SanctuaryMist.stop();
 
     if (!state.gift) {
@@ -983,7 +996,7 @@
     state.session = { clips: clips };
     state.frameStartedAt = nowMs();
     if (el.stage) el.stage.classList.remove('is-story-active');
-    window.SanctuaryAudio.setDepth(1);
+    applyDepth(1);
     window.SanctuaryPlayer.init();
     window.SanctuaryPlayer.warm(clips[0]);
     showFrame(0, { fadeMs: 520 });
@@ -1168,25 +1181,58 @@
     track('enter', {});
   }
 
+  function bindPointerTap(node, handler) {
+    if (!node) return;
+    var lastAt = 0;
+    var lastX = 0;
+    var lastY = 0;
+    on(node, 'pointerup', function (event) {
+      if (!event || event.button > 0) return;
+      var at = nowMs();
+      var x = Number(event.clientX) || 0;
+      var y = Number(event.clientY) || 0;
+      if (at - lastAt < 90 && Math.abs(x - lastX) < 14 && Math.abs(y - lastY) < 14) return;
+      lastAt = at;
+      lastX = x;
+      lastY = y;
+      handler(event, at);
+    });
+  }
+
   function bindEntry() {
-    on(el.enterBtn, 'click', function (event) {
-      if (event) event.preventDefault();
+    bindPointerTap(el.enterBtn, function (event, at) {
       if (state.locked || state.inside) return;
-      // The sound must start inside the gesture itself, not inside the tap timer.
       window.SanctuaryAudio.unlock();
-      // A second tap inside the window turns the single tap into a database
-      // switch instead of an entrance.
-      if (state.tapTimer) {
+      if (state.tapTimer && at - state.lastTapAt <= TAP_WINDOW_MS) {
         window.clearTimeout(state.tapTimer);
         state.tapTimer = 0;
+        state.lastTapAt = 0;
         switchDatabase();
         return;
       }
+      state.lastTapAt = at;
       state.tapTimer = window.setTimeout(function () {
         state.tapTimer = 0;
+        state.lastTapAt = 0;
         enter();
       }, TAP_WINDOW_MS);
     });
+
+    bindPointerTap(el.entryFooter, function (event, at) {
+      if (state.locked || state.inside) return;
+      if (state.footerTapAt && at - state.footerTapAt <= TAP_WINDOW_MS) {
+        state.footerTapAt = 0;
+        if (state.tapTimer) {
+          window.clearTimeout(state.tapTimer);
+          state.tapTimer = 0;
+          state.lastTapAt = 0;
+        }
+        switchDatabase();
+        return;
+      }
+      state.footerTapAt = at;
+    });
+
     on(el.lang, 'click', function (event) {
       var button = event.target.closest ? event.target.closest('[data-lang]') : null;
       if (!button) return;
@@ -1292,7 +1338,7 @@
       window.setTimeout(function () {
         if (!('serviceWorker' in navigator)) return;
         if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
-        navigator.serviceWorker.register('./sw.js?v=16').catch(noop);
+        navigator.serviceWorker.register('./sw.js?v=17').catch(noop);
       }, 2000);
     }, { once: true });
   }
