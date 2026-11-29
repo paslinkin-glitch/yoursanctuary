@@ -29,10 +29,11 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="icon" href="./favicon.ico">
-  <link rel="manifest" href="./manifest.json?v=11">
+  <link rel="manifest" href="./manifest.json?v=13">
   <link rel="preconnect" href="https://s3.twcstorage.ru" crossorigin>
   <link rel="dns-prefetch" href="https://s3.twcstorage.ru">
-  <link rel="stylesheet" href="./style.css?v=11">
+  <link rel="preload" as="image" href="./assets/entry-bay.jpg" fetchpriority="high">
+  <link rel="stylesheet" href="./style.css?v=13">
 </head>
 <body>
   <main class="stage" id="stage" aria-label="Yoursanctuary — a quiet vertical space">
@@ -54,25 +55,20 @@
   </aside>
 
   <section class="entry" id="entry" aria-label="Entrance to Yoursanctuary">
-    <canvas class="entry-canvas" id="entryCanvas" aria-hidden="true"></canvas>
+    <div class="entry-bg" aria-hidden="true"></div>
     <div class="entry-veil" aria-hidden="true"></div>
 
-    <header class="entry-top">
-      <span class="brand">YOURSANCTUARY</span>
-      <div class="entry-tools">
-        <button class="db-switch" id="dbSwitch" type="button" aria-pressed="false" aria-label="Database: V1">DB: V1</button>
-        <div class="lang" id="lang" role="group" aria-label="Language">
-          <button class="lang-btn is-active" type="button" data-lang="en" aria-pressed="true">EN</button>
-          <span class="lang-sep" aria-hidden="true">/</span>
-          <button class="lang-btn" type="button" data-lang="ru" aria-pressed="false">RU</button>
-        </div>
-      </div>
-    </header>
+    <div class="entry-lang" id="lang" role="group" aria-label="Language">
+      <button class="entry-lang-btn is-active" type="button" data-lang="en" aria-pressed="true">EN</button>
+      <span class="entry-lang-sep" aria-hidden="true">/</span>
+      <button class="entry-lang-btn" type="button" data-lang="ru" aria-pressed="false">RU</button>
+    </div>
 
-    <div class="entry-center" id="entryCenter">
-      <p class="entry-kicker" id="entryKicker">A closed space for slow presence</p>
-      <h1 class="entry-title" id="entryTitle">Slow down when your thoughts won’t stop</h1>
-      <p class="entry-sub" id="entrySub">A closed space to slow down and become more aware of yourself. Just watch.</p>
+    <div class="entry-head" id="entryHead">
+      <h1 class="entry-title" id="entryTitle">YOURSANCTUARY</h1>
+      <span class="entry-hairline" aria-hidden="true"></span>
+      <p class="entry-subtitle" id="entrySubtitle">A JOURNEY BACK TO YOURSELF</p>
+      <p class="entry-meta" id="entryMeta">INNER LANDSCAPES • CYCLE I</p>
     </div>
 
     <div class="entry-lock" id="entryLock" hidden>
@@ -81,8 +77,25 @@
       <p class="entry-lock-hint" id="entryLockHint">It will open by itself. Or swipe right to enter now.</p>
     </div>
 
-    <footer class="entry-bottom">
-      <button class="enter-btn" id="enterBtn" type="button">Enter</button>
+    <div class="entry-portal" id="entryPortal">
+      <button class="portal-btn" id="enterBtn" type="button" aria-label="Touch to enter the sanctuary">
+        <svg class="portal-svg" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+          <g class="portal-ring-outer">
+            <circle cx="60" cy="60" r="55"></circle>
+            <line x1="60" y1="1.5" x2="60" y2="9.5"></line>
+            <line x1="60" y1="110.5" x2="60" y2="118.5"></line>
+            <line x1="1.5" y1="60" x2="9.5" y2="60"></line>
+            <line x1="110.5" y1="60" x2="118.5" y2="60"></line>
+          </g>
+          <circle class="portal-ring-inner" cx="60" cy="60" r="35"></circle>
+          <g class="portal-arrow">
+            <line x1="60" y1="79" x2="60" y2="44"></line>
+            <polyline points="50.5,53.5 60,44 69.5,53.5"></polyline>
+          </g>
+        </svg>
+      </button>
+      <p class="entry-prompt" id="entryPrompt">TOUCH TO ENTER THE SANCTUARY</p>
+      <p class="entry-swipe" id="entrySwipeHint">↑ SWIPE ↑</p>
       <div class="install-offer" id="installOffer" hidden>
         <button class="install-btn" id="installBtn" type="button">Install the app</button>
         <p class="install-hint" id="installHint">Full screen, no browser bars, one tap from the home screen.</p>
@@ -92,9 +105,10 @@
         <p class="ios-sheet-step" id="iosSheetStep">In Safari, tap Share, then “Add to Home Screen”, then “Add”.</p>
         <a class="ios-sheet-link" id="iosBrowserLink" href="./">Open in the browser</a>
       </div>
-      <p class="entry-note" id="entryNote">Free and without registration. No accounts, no profiles, no inflated counters.</p>
-      <p class="entry-swap" id="entrySwap">Swipe up, or press Enter</p>
-    </footer>
+      <p class="entry-note" id="entryNote" hidden></p>
+    </div>
+
+    <p class="entry-footer" id="entryFooter">THE GREAT MOTHER ARCHETYPE • 01 / 010</p>
   </section>
 
   <section class="finale" id="finale" aria-label="The session is complete" hidden>
@@ -139,11 +153,11 @@
     <button class="installed-btn" id="installedBtn" type="button">Open the sanctuary</button>
   </section>
 
-  <script src="./videos-data.js?v=11"></script>
-  <script src="./videos-pexels.js?v=11"></script>
-  <script src="./player.js?v=11"></script>
-  <script src="./mist.js?v=11"></script>
-  <script src="./audio.js?v=11"></script>
-  <script src="./app.js?v=11"></script>
+  <script src="./videos-data.js?v=13"></script>
+  <script src="./videos-pexels.js?v=13"></script>
+  <script src="./player.js?v=13"></script>
+  <script src="./mist.js?v=13"></script>
+  <script src="./audio.js?v=13"></script>
+  <script src="./app.js?v=13"></script>
 </body>
 </html>
