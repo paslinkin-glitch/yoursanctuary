@@ -111,7 +111,7 @@ STAGE_LABEL = {
 STOP_WORDS = (
     "tourist", "tourists", "hiking", "camping", "people", "family", "city",
     "traffic", "car", "cars", "vehicle", "vehicles", "driving", "hotel",
-    "resort", "beach holiday", "maldives", "swimming",
+    "resort", "beach holiday", "vacation", "vacations", "maldives", "swimming",
     "boat", "boats", "yacht", "tropical", "urban", "crowd", "portrait",
     "selfie", "wedding", "house", "village", "church", "castle",
     "animal", "animals", "turtle", "turtles", "bird", "birds", "whale",
@@ -124,7 +124,7 @@ GENERIC_BANNED = re.compile(
     r"office|room|logo|trailer|screen|gameplay|minecraft|lecture|conference|"
     r"interview|news|advert|commercial|music\s+video|title|text|subtitle|"
     r"cartoon|animation|animated|greenscreen|fashion|model|wedding|tourist|"
-    r"tourists|hiking|camping|hotel|resort|maldives|swimming|"
+    r"tourists|hiking|camping|hotel|resort|vacation|vacations|maldives|swimming|"
     r"boat|yacht|tropical|house|village|church|castle|animal|animals|turtle|"
     r"turtles|bird|birds|whale|whales|dolphin|dolphins|fish|seal|seals|"
     r"monochrome|black\s+and\s+white)\b",
@@ -137,7 +137,7 @@ TAG_SPLIT = re.compile(r"[,;/|]+")
 
 def _brief(bid, stage, sound, title, en, ru, queries, keywords, anchors,
            combos, is_surreal=False, is_finale=False, fallback=None,
-           require=None):
+           require=None, require_all=None):
     return {
         "id": bid,
         "stage": stage,
@@ -151,6 +151,7 @@ def _brief(bid, stage, sound, title, en, ru, queries, keywords, anchors,
         "anchors": anchors,
         "combos": combos,
         "require": require or [],
+        "require_all": require_all or [],
         "is_surreal": is_surreal,
         "is_finale": is_finale,
     }
@@ -312,6 +313,10 @@ BRIEFS = [
          ("black", "sea")],
         fallback=["rough dark sea", "stormy ocean vertical"],
         require=["storm", "stormy", "rough", "dark", "night", "black"],
+        require_all=[
+            ["storm", "stormy", "rough", "dark", "night", "black"],
+            ["sea", "ocean", "wave", "waves", "water"],
+        ],
     ),
     _brief(
         "sc-12", "trickster_abyss", "water",
@@ -389,6 +394,10 @@ BRIEFS = [
         fallback=["dark sea waves", "ocean storm clouds", "night sea storm"],
         require=["storm", "stormy", "rough", "dark", "night", "thunderstorm",
                  "black"],
+        require_all=[
+            ["storm", "stormy", "thunderstorm", "rough", "dark", "night"],
+            ["sea", "ocean", "wave", "waves", "water"],
+        ],
     ),
     _brief(
         "sc-18", "trickster_abyss", "water",
@@ -785,6 +794,10 @@ def score_candidate(hit, brief):
     required = brief.get("require") or []
     if required and not any(has_word(combined, word) for word in required):
         return 0.0, breakdown, "missing_required_theme"
+
+    for group in brief.get("require_all") or []:
+        if not any(has_word(combined, word) for word in group):
+            return 0.0, breakdown, "missing_required_combination"
 
     matched = [word for word in brief["keywords"] if has_word(combined, word)]
     breakdown["matched"] = matched
