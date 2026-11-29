@@ -29,10 +29,10 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="icon" href="./favicon.ico">
-  <link rel="manifest" href="./manifest.json?v=10">
+  <link rel="manifest" href="./manifest.json?v=11">
   <link rel="preconnect" href="https://s3.twcstorage.ru" crossorigin>
   <link rel="dns-prefetch" href="https://s3.twcstorage.ru">
-  <link rel="stylesheet" href="./style.css?v=10">
+  <link rel="stylesheet" href="./style.css?v=11">
 </head>
 <body>
   <main class="stage" id="stage" aria-label="Yoursanctuary — a quiet vertical space">
@@ -59,10 +59,13 @@
 
     <header class="entry-top">
       <span class="brand">YOURSANCTUARY</span>
-      <div class="lang" id="lang" role="group" aria-label="Language">
-        <button class="lang-btn is-active" type="button" data-lang="en" aria-pressed="true">EN</button>
-        <span class="lang-sep" aria-hidden="true">/</span>
-        <button class="lang-btn" type="button" data-lang="ru" aria-pressed="false">RU</button>
+      <div class="entry-tools">
+        <button class="db-switch" id="dbSwitch" type="button" aria-pressed="false" aria-label="Database: V1">DB: V1</button>
+        <div class="lang" id="lang" role="group" aria-label="Language">
+          <button class="lang-btn is-active" type="button" data-lang="en" aria-pressed="true">EN</button>
+          <span class="lang-sep" aria-hidden="true">/</span>
+          <button class="lang-btn" type="button" data-lang="ru" aria-pressed="false">RU</button>
+        </div>
       </div>
     </header>
 
@@ -136,10 +139,11 @@
     <button class="installed-btn" id="installedBtn" type="button">Open the sanctuary</button>
   </section>
 
-  <script src="./videos-data.js?v=10"></script>
-  <script src="./player.js?v=10"></script>
-  <script src="./mist.js?v=10"></script>
-  <script src="./audio.js?v=10"></script>
-  <script src="./app.js?v=10"></script>
+  <script src="./videos-data.js?v=11"></script>
+  <script src="./videos-pexels.js?v=11"></script>
+  <script src="./player.js?v=11"></script>
+  <script src="./mist.js?v=11"></script>
+  <script src="./audio.js?v=11"></script>
+  <script src="./app.js?v=11"></script>
 </body>
 </html>

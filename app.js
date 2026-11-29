@@ -5,6 +5,7 @@
   var LOCK_MS = 2 * 60 * 60 * 1000;
   var LOCK_KEY = 'sanctuary.door.until';
   var LANG_KEY = 'sanctuary.lang';
+  var DB_KEY = 'sanctuary.db';
   var LANDSCAPE_KEY = 'sanctuary.landscapes';
   var HOLD_DELAY_MS = 250;
   var SWIPE_MIN = 42;
@@ -14,6 +15,7 @@
   var el = {};
   var state = {
     lang: 'en',
+    db: 'v1',
     gift: false,
     locked: false,
     lockUntil: 0,
@@ -276,6 +278,68 @@
   function updateWhisperText() {
     var pack = I18N[state.lang] || I18N.en;
     if (el.whisperText) el.whisperText.textContent = pack.whisper;
+  }
+
+  /* -------------------------------------------------------------- databases */
+
+  function pexelsClips() {
+    var list = window.VIDEOS_PEXELS_DATA;
+    if (!list || !list.length) return [];
+    return Array.prototype.filter.call(list, function (clip) {
+      return clip && clip.url;
+    });
+  }
+
+  function pexelsAvailable() {
+    return pexelsClips().length > 0;
+  }
+
+  function readDbParam() {
+    try {
+      var params = new URLSearchParams(window.location.search);
+      var raw = String(params.get('db') || '').toLowerCase();
+      if (raw === 'pexels' || raw === 'v1') return raw;
+    } catch (_) {}
+    return '';
+  }
+
+  function readDb() {
+    var fromUrl = readDbParam();
+    if (fromUrl) return fromUrl;
+    return storageGet(DB_KEY) === 'pexels' ? 'pexels' : 'v1';
+  }
+
+  function renderDbSwitch() {
+    if (!el.dbSwitch) return;
+    var pexels = state.db === 'pexels';
+    el.dbSwitch.textContent = pexels ? 'DB: PEXELS' : 'DB: V1';
+    el.dbSwitch.setAttribute('aria-pressed', pexels ? 'true' : 'false');
+    el.dbSwitch.setAttribute('aria-label', pexels ? 'Database: PEXELS' : 'Database: V1');
+    el.dbSwitch.classList.toggle('is-pexels', pexels);
+  }
+
+  function syncDbParam() {
+    if (!window.history || !window.history.replaceState) return;
+    try {
+      var url = new URL(window.location.href);
+      if (state.db === 'pexels') url.searchParams.set('db', 'pexels');
+      else url.searchParams.delete('db');
+      window.history.replaceState(null, '', url.toString());
+    } catch (_) {}
+  }
+
+  function toggleDb() {
+    var next = state.db === 'pexels' ? 'v1' : 'pexels';
+    if (next === 'pexels' && !pexelsAvailable()) return;
+    state.db = next;
+    storageSet(DB_KEY, state.db);
+    syncDbParam();
+    renderDbSwitch();
+    track('db_switch', { db: state.db });
+    if (state.inside) return;
+    var clips = buildSession();
+    state.session = clips.length ? { clips: clips } : null;
+    if (clips.length && !state.locked) window.SanctuaryPlayer.warm(clips[0]);
   }
 
   /* ------------------------------------------------------------- presence */
@@ -637,10 +701,18 @@
   }
 
   function buildSession() {
-    var clips = (window.VIDEOS_DATA || []).filter(function (clip) {
+    var pexelsMode = state.db === 'pexels' && pexelsAvailable();
+    var clips = pexelsMode ? pexelsClips() : (window.VIDEOS_DATA || []).filter(function (clip) {
       return clip && clip.url;
     });
     if (!clips.length) return [];
+
+    if (pexelsMode) {
+      state.mistIndex = clips.length >= 15
+        ? 14
+        : Math.max(1, Math.floor(clips.length / 2) - 1);
+      return clips;
+    }
 
     var stageOrder = ['shadow', 'trickster_abyss', 'calm', 'path'];
     var ordered = [];
@@ -1463,6 +1535,10 @@
       if (event) event.preventDefault();
       enter();
     });
+    on(el.dbSwitch, 'click', function (event) {
+      if (event) event.preventDefault();
+      toggleDb();
+    });
     on(el.lang, 'click', function (event) {
       var button = event.target.closest ? event.target.closest('[data-lang]') : null;
       if (!button) return;
@@ -1568,7 +1644,7 @@
       window.setTimeout(function () {
         if (!('serviceWorker' in navigator)) return;
         if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
-        navigator.serviceWorker.register('./sw.js?v=10').catch(noop);
+        navigator.serviceWorker.register('./sw.js?v=11').catch(noop);
       }, 2000);
     }, { once: true });
   }
@@ -1593,6 +1669,7 @@
     el.iosSheetStep = byId('iosSheetStep');
     el.iosBrowserLink = byId('iosBrowserLink');
     el.lang = byId('lang');
+    el.dbSwitch = byId('dbSwitch');
     el.presence = byId('presence');
     el.presenceCount = byId('presenceCount');
     el.presenceLabel = byId('presenceLabel');
@@ -1646,6 +1723,11 @@
       state.lockUntil = 0;
     }
 
+    var dbParam = readDbParam();
+    state.db = dbParam || readDb();
+    if (dbParam) storageSet(DB_KEY, dbParam);
+    if (state.db === 'pexels' && !pexelsAvailable()) state.db = 'v1';
+
     applyLanguage(readLanguage(), false);
     renderPresence();
     window.setInterval(renderPresence, 45000);
@@ -1668,6 +1750,7 @@
 
     startLandscape();
     renderLanguage();
+    renderDbSwitch();
 
     if (state.locked) {
       lockEntry();
@@ -1683,7 +1766,7 @@
     }
 
     if (state.gift && el.entryNote) el.entryNote.textContent = t('giftLine');
-    track('boot', { lang: state.lang, gift: state.gift, locked: state.locked });
+    track('boot', { lang: state.lang, db: state.db, gift: state.gift, locked: state.locked });
   }
 
   if (document.readyState === 'loading') {
