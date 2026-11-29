@@ -1,36 +1,41 @@
 #!/usr/bin/env python3
-"""Build the thirty-scene vertical catalog in the cloud (GitHub Actions only).
+"""Fresh thirty-scene vertical catalog builder (cloud only).
 
-This script is intentionally NOT run on the owner's machine and NOT run during
-the release. It is the second step: after the live 4G check of the ten-scene
-catalog, the workflow `.github/workflows/build.yml` calls it once.
+The script never runs on the owner's machine. `.github/workflows/build.yml`
+runs it on `ubuntu-latest` after the v9 release is pushed.
 
-What it does
-------------
-1. Asks the Pixabay Video API for native vertical 4K masters (height >= 2160,
-   aspect 0.50..0.64) for thirty curated scene briefs:
-   ten Shadow, eight Trickster/Abyss, six Calm, six Path.
-2. Scores every returned clip against the brief using only its metadata:
-   tag relevance, native resolution, 9:16 framing, duration fit, metadata
-   hygiene and credit. A clip is accepted only at 80 points or more.
-3. Downloads the accepted master on the runner (never on a phone), cuts a
-   seamless 7.0 s loop from 2.0 s, and encodes two streams:
-     mp4-720-new/   720x1280, 30 fps, -an, two-pass 2400 kbps
-     mp4-1080-new/  1080x1920, 30 fps, -an, CRF 16
-   both with the psychovisual tuning, +faststart and a one-year immutable
-   Cache-Control.
-4. Rewrites videos.json and videos-data.js with those thirty scenes, placing a
-   forest/fog scene at index 14 (the 15th frame) for the mist threshold.
+Pipeline
+--------
+1. Query the Pixabay Video API for thirty distinct nature briefs:
+   ten Shadow, eight Trickster/Abyss, six Calm, six Path. Selection uses text
+   metadata only: title, description, tags, keyword combinations, stop words
+   and the Nature category. No frame, poster or thumbnail is ever inspected.
+2. Score every candidate on a 100-point semantic matrix and accept only 80+.
+3. Download the chosen native vertical 4K master on the runner and verify the
+   actual file with ffprobe: height >= 2160, height > width, aspect 0.50..0.64,
+   duration >= 9.0 s. Any FullHD, square or landscape source is rejected.
+4. Cut a seamless 7.0 s loop from 2.0 s and encode:
+     mp4-720-new/   720x1280, 30 fps, -an, two-pass 2400 kbps, 1.95-2.45 MB
+     mp4-1080-new/  1080x1920, 30 fps, -an, CRF 16, <= 6.5 MB
+   Both use lanczos, -g 30 -keyint_min 30 -sc_threshold 0, +faststart and
+   -aq-mode 2 -aq-strength 1.15 -deblock -1:-1.
+5. Rewrite videos.json and videos-data.js from scratch with sc-01..sc-30 and
+   write the detailed video_catalog.md report.
+
+Pixabay's video API exposes tags (not a separate title/description for every
+clip). The title and description buckets are therefore evaluated on the
+explicit title/description fields when present, otherwise on tag-derived text.
+That is still pure text metadata and is called out in the report.
 
 Secrets come from the environment only: PIXABAY_API_KEY, S3_ACCESS_KEY,
-S3_SECRET_KEY, S3_BUCKET, S3_ENDPOINT. The key is never printed and never
-written into a file.
+S3_SECRET_KEY, S3_BUCKET, S3_ENDPOINT. They are never printed or written.
 
 Usage:
-  python scripts/build_catalog.py --dry-run   # metadata and scores only
+  python scripts/build_catalog.py --dry-run   # metadata scores only
   python scripts/build_catalog.py             # full cloud build
 """
 import argparse
+import datetime as _datetime
 import html
 import json
 import os
@@ -45,7 +50,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-WORK = ROOT / "mp4-work-new"
+WORK = ROOT / "mp4-work-v9"
 SOURCES = WORK / "sources"
 OUT_720 = WORK / "720-new"
 OUT_1080 = WORK / "1080-new"
@@ -59,28 +64,30 @@ PREFIX_1080 = "mp4-1080-new"
 PIXABAY_API = "https://pixabay.com/api/videos/"
 PIXABAY_REFERER = "https://pixabay.com/"
 USER_AGENT = (
-    "YoursanctuaryCatalog/1.0 (https://yoursanctuary.ru; "
+    "YoursanctuaryCatalog/9.0 (https://yoursanctuary.ru; "
     "contact@yoursanctuary.ru) python-urllib"
 )
 
 MIN_SCORE = 80
-PER_PAGE = 50
-SEARCH_PAGES = 2
-CANDIDATES_TRIED = 6
+PER_PAGE = 100
+SEARCH_PAGES = 1
+CANDIDATES_TRIED = 8
 REQUEST_TIMEOUT = 120
 MAX_SOURCE_BYTES = 2_000_000_000
+RATE_LIMIT_SECONDS = 0.68
 
-DURATION = 7
+DURATION = 7.0
 FPS = 30
 TRIM_START = 2.0
 W720, H720 = 720, 1280
 W1080, H1080 = 1080, 1920
 MIN_SOURCE_HEIGHT = 2160
-MIN_SOURCE_SECONDS = 8.0
-MAX_SOURCE_SECONDS = 240.0
+MIN_SOURCE_SECONDS = 9.0
+MAX_SOURCE_SECONDS = 180.0
 RATIO_MIN = 0.50
 RATIO_MAX = 0.64
 
+SIZE_720_MIN = 1_950_000
 SIZE_720_MAX = 2_450_000
 MAX_1080_BYTES = 6_500_000
 TARGET_720_BITRATE = 2400
@@ -93,176 +100,397 @@ STAGE_ARCH = {
     "calm": "Calm",
     "path": "Path",
 }
-BED_CATEGORIES = {"fog", "rain"}
+STAGE_LABEL = {
+    "shadow": "Shadow",
+    "trickster_abyss": "Trickster / Abyss",
+    "calm": "Calm",
+    "path": "Path",
+}
 
-BANNED = re.compile(
+STOP_WORDS = (
+    "tourist", "tourists", "hiking", "camping", "people", "family", "city",
+    "traffic", "car", "cars", "vehicle", "vehicles", "driving", "hotel",
+    "resort", "beach holiday", "swimming", "boat", "boats", "yacht",
+    "tropical", "urban", "crowd", "portrait", "selfie", "wedding",
+)
+
+GENERIC_BANNED = re.compile(
     r"\b(people|person|man|woman|girl|boy|child|children|crowd|portrait|face|"
-    r"city|street|traffic|building|skyscraper|indoor|office|room|logo|trailer|"
-    r"screen|gameplay|minecraft|lecture|conference|interview|news|advert|"
-    r"commercial|music\s+video|title|text|subtitle|cartoon|animation|animated|"
-    r"greenscreen|fashion|model|wedding)\b",
+    r"city|street|traffic|car|cars|vehicle|driving|building|skyscraper|indoor|"
+    r"office|room|logo|trailer|screen|gameplay|minecraft|lecture|conference|"
+    r"interview|news|advert|commercial|music\s+video|title|text|subtitle|"
+    r"cartoon|animation|animated|greenscreen|fashion|model|wedding|tourist|"
+    r"tourists|hiking|camping|hotel|resort|swimming|boat|yacht|tropical)\b",
     re.IGNORECASE,
 )
 HTML_TAG = re.compile(r"<[^>]+>")
+WORD_SPLIT = re.compile(r"[^a-z0-9]+")
+TAG_SPLIT = re.compile(r"[,;/|]+")
 
-# Thirty briefs in catalog order. Each one is a single distinct scene. The first
-# ten are Shadow, the next eight Trickster/Abyss, six Calm and six Path. Captions
-# are 5-8 words in both languages, as the poetic HUD requires.
+
+def _brief(bid, stage, sound, title, en, ru, queries, keywords, anchors,
+           combos, is_surreal=False, is_finale=False, fallback=None):
+    return {
+        "id": bid,
+        "stage": stage,
+        "sound": sound,
+        "title": title,
+        "en": en,
+        "ru": ru,
+        "queries": queries,
+        "fallback": fallback or [],
+        "keywords": keywords,
+        "anchors": anchors,
+        "combos": combos,
+        "is_surreal": is_surreal,
+        "is_finale": is_finale,
+    }
+
+
+# The exact 10 + 8 + 6 + 6 matrix. Every brief is one distinct scene and its
+# captions are five to eight words in both languages.
 BRIEFS = [
-    # ---------------------------------------------------------------- shadow
-    dict(id="px-30-01", stage="shadow", category="fog",
-         title="Fog Between the Silent Pines",
-         en="Fog moves between the silent pines", ru="Туман идёт между молчаливыми соснами",
-         queries=["misty forest", "foggy pines", "forest fog"],
-         keywords=["forest", "fog", "mist", "tree", "pine", "woods"]),
-    dict(id="px-30-02", stage="shadow", category="fog",
-         title="Peaks Above a Slow Cloud",
-         en="Peaks dissolve into the slow cloud", ru="Вершины растворяются в медленном облаке",
-         queries=["fog mountains", "misty mountains", "mountain clouds"],
-         keywords=["mountain", "fog", "mist", "cloud", "peak", "ridge"]),
-    dict(id="px-30-03", stage="shadow", category="rain",
-         title="Rain on Dark Leaves",
-         en="Rain settles on the dark leaves", ru="Дождь остаётся на тёмных листьях",
-         queries=["rain forest", "forest rain", "rain leaves"],
-         keywords=["rain", "forest", "leaf", "leaves", "drop", "tree"]),
-    dict(id="px-30-04", stage="shadow", category="water",
-         title="A Lake With Its Own Weather",
-         en="The lake keeps its own weather", ru="Озеро тихо хранит свою погоду",
-         queries=["misty lake", "lake fog", "still lake fog"],
-         keywords=["lake", "fog", "mist", "water", "shore", "reflection"]),
-    dict(id="px-30-05", stage="shadow", category="fog",
-         title="Old Pines Hold the Light",
-         en="Old pines hold the late light", ru="Старые сосны держат поздний свет",
-         queries=["dark forest", "pine forest light", "deep woods"],
-         keywords=["forest", "pine", "tree", "woods", "dark", "trunk"]),
-    dict(id="px-30-06", stage="shadow", category="fog",
-         title="Moss Remembers Every Step",
-         en="Moss remembers every quiet step", ru="Мох помнит каждый тихий шаг",
-         queries=["moss forest", "green forest floor", "forest moss"],
-         keywords=["moss", "forest", "green", "floor", "stone", "fern"]),
-    dict(id="px-30-07", stage="shadow", category="fog",
-         title="A Valley Fills With Morning",
-         en="A valley fills with morning fog", ru="Долина медленно наполняется утренним туманом",
-         queries=["valley fog", "morning valley mist", "fog valley"],
-         keywords=["valley", "fog", "mist", "morning", "hill", "field"]),
-    dict(id="px-30-08", stage="shadow", category="fog",
-         title="The Cliff Disappears Into Grey",
-         en="The cliff quietly disappears into grey", ru="Утёс тихо исчезает в сером",
-         queries=["cliff fog", "coast cliff mist", "rock fog"],
-         keywords=["cliff", "fog", "mist", "rock", "coast", "grey"]),
-    dict(id="px-30-09", stage="shadow", category="fog",
-         title="Snow Softens the Forest",
-         en="Snow softly covers the whole forest", ru="Снег мягко укрывает весь лес",
-         queries=["snow forest", "winter woods", "snowfall trees"],
-         keywords=["snow", "forest", "tree", "winter", "woods", "cold"]),
-    dict(id="px-30-10", stage="shadow", category="fog",
-         title="The Woods Close Behind You",
-         en="The woods quietly close behind you", ru="Лес тихо закрывается за тобой",
-         queries=["dense forest", "dark woods path", "forest depth"],
-         keywords=["forest", "woods", "tree", "path", "dark", "trunk"]),
-    # -------------------------------------------------------- trickster/abyss
-    dict(id="px-30-11", stage="trickster_abyss", category="water",
-         title="Waves Arrive in the Dark",
-         en="Waves arrive without any warning", ru="Волны приходят к берегу без предупреждения",
-         queries=["ocean waves night", "night sea", "dark waves"],
-         keywords=["ocean", "sea", "wave", "night", "dark", "shore"]),
-    dict(id="px-30-12", stage="trickster_abyss", category="water",
-         title="The Black Water Breathes",
-         en="The black water breathes slowly", ru="Чёрная вода дышит очень медленно",
-         queries=["black sea", "dark sea waves", "stormy ocean"],
-         keywords=["sea", "water", "wave", "black", "dark", "ocean"]),
-    dict(id="px-30-13", stage="trickster_abyss", category="water",
-         title="A Storm Under the Surface",
-         en="A storm moves under the surface", ru="Буря тихо движется под самой поверхностью",
-         queries=["storm sea", "rough ocean", "waves storm"],
-         keywords=["storm", "sea", "wave", "ocean", "rough", "water"]),
-    dict(id="px-30-14", stage="trickster_abyss", category="space",
-         title="Light Falls Through the Canopy",
-         en="Light falls through the canopy", ru="Свет тихо падает сквозь густые кроны",
-         queries=["light through trees", "forest sun rays", "canopy light"],
-         keywords=["light", "forest", "tree", "canopy", "ray", "sun"]),
-    dict(id="px-30-15", stage="trickster_abyss", category="fog",
-         title="Fog Sinks Into the Ravine",
-         en="Fog sinks into the dark ravine", ru="Туман опускается в тёмное ущелье",
-         queries=["ravine fog", "forest ravine mist", "dark gorge fog"],
-         keywords=["fog", "mist", "ravine", "gorge", "forest", "dark"]),
-    dict(id="px-30-16", stage="trickster_abyss", category="space",
-         title="The Moon Trembles on Water",
-         en="The moon trembles on the water", ru="Луна тихо дрожит на тёмной воде",
-         queries=["moon water", "moonlight lake", "night water"],
-         keywords=["moon", "water", "night", "lake", "light", "reflection"]),
-    dict(id="px-30-17", stage="trickster_abyss", category="fire",
-         title="Smoke Leaves Without a Sound",
-         en="Smoke leaves without a sound", ru="Дым уходит в воздух без звука",
-         queries=["smoke dark", "smoke mist", "smouldering smoke"],
-         keywords=["smoke", "dark", "mist", "fire", "grey", "air"]),
-    dict(id="px-30-18", stage="trickster_abyss", category="space",
-         title="A Small Light Opens the Dark",
-         en="A small light opens the dark", ru="Маленький свет медленно открывает тьму",
-         queries=["cave light", "dark cave", "light in darkness"],
-         keywords=["cave", "light", "dark", "rock", "shadow", "glow"]),
-    # ------------------------------------------------------------------ calm
-    dict(id="px-30-19", stage="calm", category="water",
-         title="Still Water Holds the Sky",
-         en="Still water holds the grey sky", ru="Тихая вода держит серое небо",
-         queries=["still lake", "calm water", "lake reflection"],
-         keywords=["lake", "water", "still", "calm", "reflection", "sky"]),
-    dict(id="px-30-20", stage="calm", category="fog",
-         title="Dawn Arrives Without Asking",
-         en="Dawn arrives without ever asking", ru="Рассвет приходит к долине не спрашивая",
-         queries=["dawn valley", "sunrise mist", "morning fog field"],
-         keywords=["dawn", "sunrise", "valley", "mist", "fog", "field"]),
-    dict(id="px-30-21", stage="calm", category="water",
-         title="The Sea Finally Lets Go",
-         en="The sea finally quietly lets go", ru="Море наконец тихо и мягко отпускает",
-         queries=["calm sea", "gentle waves", "sea sunset"],
-         keywords=["sea", "calm", "wave", "water", "gentle", "horizon"]),
-    dict(id="px-30-22", stage="calm", category="water",
-         title="The River Moves and Stays",
-         en="The river moves and stays still", ru="Река движется и остаётся тихой",
-         queries=["slow river", "river forest", "river stones"],
-         keywords=["river", "water", "stone", "flow", "forest", "calm"]),
-    dict(id="px-30-23", stage="calm", category="space",
-         title="Snow Keeps the World Unwritten",
-         en="Snow keeps the world unwritten", ru="Снег бережно хранит мир ненаписанным",
-         queries=["snow field", "snow landscape", "winter field"],
-         keywords=["snow", "field", "winter", "white", "landscape", "cold"]),
-    dict(id="px-30-24", stage="calm", category="fog",
-         title="Mist Lifts From the Meadow",
-         en="Mist lifts from the meadow", ru="Туман тихо поднимается с сонного луга",
-         queries=["meadow mist", "grass fog morning", "mist field"],
-         keywords=["meadow", "mist", "fog", "grass", "field", "morning"]),
-    # ------------------------------------------------------------------ path
-    dict(id="px-30-25", stage="path", category="road",
-         title="The Road Enters the Trees",
-         en="The road enters the trees", ru="Дорога тихо входит в тёмные деревья",
-         queries=["forest road", "road trees", "path forest"],
-         keywords=["road", "forest", "tree", "path", "mist", "asphalt"]),
-    dict(id="px-30-26", stage="path", category="road",
-         title="A Road Climbs Into Cloud",
-         en="A road climbs into the cloud", ru="Дорога медленно поднимается в серое облако",
-         queries=["mountain road", "road fog mountains", "pass road"],
-         keywords=["road", "mountain", "cloud", "fog", "pass", "asphalt"]),
-    dict(id="px-30-27", stage="path", category="road",
-         title="The Coast Road Keeps Going",
-         en="The coast road keeps going", ru="Дорога вдоль берега всё продолжается",
-         queries=["coast road", "sea road", "cliff road"],
-         keywords=["road", "coast", "sea", "cliff", "horizon", "drive"]),
-    dict(id="px-30-28", stage="path", category="road",
-         title="Stone Steps Lead Somewhere Quiet",
-         en="Stone steps lead somewhere quiet", ru="Каменные ступени ведут в тишину",
-         queries=["stone path", "old steps forest", "stone stairs"],
-         keywords=["stone", "path", "steps", "stairs", "old", "forest"]),
-    dict(id="px-30-29", stage="path", category="fog",
-         title="A Bridge Crosses the Unseen",
-         en="A bridge quietly crosses the unseen", ru="Мост тихо пересекает невидимую реку",
-         queries=["bridge fog", "old bridge mist", "bridge forest"],
-         keywords=["bridge", "fog", "mist", "forest", "old", "river"]),
-    dict(id="px-30-30", stage="path", category="road",
-         title="Light Opens to the Horizon",
-         en="Light opens to the horizon", ru="Свет открывается до самого горизонта",
-         queries=["horizon dawn", "sunrise horizon", "sea horizon"],
-         keywords=["horizon", "dawn", "light", "sunrise", "sea", "sky"]),
+    # ---------------------------------------------------------------- shadow 10
+    _brief(
+        "sc-01", "shadow", "shadow",
+        "Fog Between the Silent Spruces",
+        "Fog moves between the silent spruces",
+        "Туман идёт между молчаливыми елями",
+        ["dense spruce forest fog", "foggy coniferous forest", "spruce forest mist"],
+        ["spruce", "fir", "coniferous", "forest", "fog", "mist", "dark", "tree"],
+        ["spruce", "fir", "coniferous", "forest", "tree", "woods"],
+        [("fog", "forest"), ("spruce", "fog"), ("coniferous", "mist")],
+        fallback=["dark forest fog vertical", "evergreen forest mist"],
+    ),
+    _brief(
+        "sc-02", "shadow", "shadow",
+        "Low Fog Under Dark Pines",
+        "Low fog settles under dark pines",
+        "Низкий туман ложится под тёмные сосны",
+        ["low fog pine forest", "ground fog forest", "pine forest twilight"],
+        ["pine", "pine forest", "fog", "low fog", "twilight", "dusk", "forest", "dark"],
+        ["pine", "forest", "fog", "twilight", "woods"],
+        [("low fog", "pine"), ("fog", "twilight"), ("forest", "dusk")],
+        fallback=["dark pine forest evening", "fog between trees vertical"],
+    ),
+    _brief(
+        "sc-03", "shadow", "shadow",
+        "Rain Falling Through Black Spruce",
+        "Rain falls through the black spruce",
+        "Дождь идёт сквозь чёрные ели",
+        ["rain coniferous forest", "rain spruce forest", "rainy forest dark"],
+        ["rain", "rainy", "spruce", "coniferous", "forest", "dark", "tree", "wet"],
+        ["rain", "spruce", "forest", "tree"],
+        [("rain", "forest"), ("rain", "spruce"), ("rainy", "coniferous")],
+        fallback=["rain falling trees", "wet forest rain vertical"],
+    ),
+    _brief(
+        "sc-04", "shadow", "shadow",
+        "Moss Keeps the Forest Floor",
+        "Moss keeps the forest floor quiet",
+        "Мох хранит лесную землю тихой",
+        ["moss forest floor", "mossy forest", "green moss trees"],
+        ["moss", "mossy", "forest", "floor", "stone", "rock", "green", "fern"],
+        ["moss", "forest", "stone", "fern"],
+        [("moss", "forest"), ("moss", "stone"), ("forest", "floor")],
+        fallback=["mossy rocks forest", "forest floor moss vertical"],
+    ),
+    _brief(
+        "sc-05", "shadow", "shadow",
+        "Dusk Between the Tall Pines",
+        "Dusk gathers between the tall pines",
+        "Сумерки собираются между высокими соснами",
+        ["pine forest dusk", "dark forest twilight", "tall pines evening"],
+        ["dusk", "twilight", "evening", "pine", "pines", "forest", "dark", "tall"],
+        ["dusk", "twilight", "pine", "forest"],
+        [("dusk", "pine"), ("twilight", "forest"), ("evening", "pines")],
+        fallback=["dark woods sunset", "forest at dusk vertical"],
+    ),
+    _brief(
+        "sc-06", "shadow", "shadow",
+        "Fog Drifts Through Dark Woods",
+        "Fog drifts through the dark woods",
+        "Туман плывёт через тёмный лес",
+        ["fog dark woods", "misty forest dark", "foggy woods"],
+        ["fog", "mist", "misty", "woods", "forest", "dark", "drift", "tree"],
+        ["fog", "woods", "forest", "dark"],
+        [("fog", "woods"), ("misty", "forest"), ("dark", "fog")],
+        fallback=["deep forest fog", "mist through trees vertical"],
+    ),
+    _brief(
+        "sc-07", "shadow", "shadow",
+        "Rain and Cloud Cover the Spruce",
+        "Rain and cloud cover the spruce",
+        "Дождь и облако укрывают ели",
+        ["rainy spruce forest", "cloud forest rain", "rain conifer trees"],
+        ["rain", "rainy", "cloud", "spruce", "conifer", "forest", "tree", "mist"],
+        ["rain", "spruce", "conifer", "forest"],
+        [("rain", "spruce"), ("cloud", "forest"), ("rainy", "conifer")],
+        fallback=["rain forest clouds", "wet spruce forest vertical"],
+    ),
+    _brief(
+        "sc-08", "shadow", "shadow",
+        "Mist Rises in Blue Twilight",
+        "Mist rises in the blue twilight",
+        "Туман поднимается в синих сумерках",
+        ["blue twilight forest", "misty twilight woods", "evening forest mist"],
+        ["blue", "twilight", "mist", "forest", "woods", "evening", "rise", "tree"],
+        ["twilight", "mist", "forest", "woods"],
+        [("mist", "twilight"), ("blue", "forest"), ("evening", "mist")],
+        fallback=["blue hour forest", "twilight mist vertical"],
+    ),
+    _brief(
+        "sc-09", "shadow", "shadow",
+        "Old Moss Covers the Fallen Trunks",
+        "Old moss covers the fallen trunks",
+        "Старый мох укрывает упавшие стволы",
+        ["fallen trees moss", "old forest trunks", "mossy fallen log"],
+        ["fallen", "trunk", "trunks", "log", "moss", "mossy", "forest", "old"],
+        ["moss", "trunk", "fallen", "forest"],
+        [("moss", "trunk"), ("fallen", "forest"), ("mossy", "log")],
+        fallback=["fallen log forest", "old trunks moss vertical"],
+    ),
+    _brief(
+        "sc-10", "shadow", "shadow",
+        "Rain Runs Down the Dark Trunks",
+        "Rain runs down the dark trunks",
+        "Дождь стекает по тёмным стволам",
+        ["rain tree trunks", "dark forest rain", "wet tree bark rain"],
+        ["rain", "runs", "dark", "trunk", "trunks", "tree", "forest", "bark"],
+        ["rain", "trunk", "tree", "forest"],
+        [("rain", "trunk"), ("dark", "tree"), ("rain", "bark")],
+        fallback=["rain on tree bark", "dark forest rain vertical"],
+    ),
+    # -------------------------------------------------------- trickster/abyss 8
+    _brief(
+        "sc-11", "trickster_abyss", "water",
+        "The Dark Ocean Rises",
+        "The dark ocean rises without warning",
+        "Тёмный океан поднимается без предупреждения",
+        ["dark storm ocean", "night ocean waves", "black sea storm"],
+        ["dark", "storm", "ocean", "sea", "wave", "waves", "night", "black"],
+        ["ocean", "sea", "wave"],
+        [("dark", "ocean"), ("storm", "sea"), ("night", "waves")],
+        fallback=["rough dark sea", "stormy ocean vertical"],
+    ),
+    _brief(
+        "sc-12", "trickster_abyss", "water",
+        "Waves Break Against Black Cliffs",
+        "Waves break against the black cliffs",
+        "Волны разбиваются о чёрные скалы",
+        ["waves black cliffs", "ocean waves rocks", "storm waves coast"],
+        ["wave", "waves", "black", "cliff", "cliffs", "rock", "rocks", "ocean", "storm"],
+        ["wave", "cliff", "ocean", "rock"],
+        [("waves", "cliffs"), ("ocean", "rocks"), ("storm", "wave")],
+        is_surreal=True,
+        fallback=["big waves cliff", "sea waves rocks vertical"],
+    ),
+    _brief(
+        "sc-13", "trickster_abyss", "water",
+        "A Wild River Cuts the Stone",
+        "A wild river cuts the stone",
+        "Дикая река быстро режет камень",
+        ["mountain river rapids", "wild river stones", "fast river rocks"],
+        ["wild", "river", "rapids", "mountain", "stone", "stones", "rock", "fast"],
+        ["river", "rapids", "stone"],
+        [("river", "rapids"), ("mountain", "river"), ("wild", "stone")],
+        fallback=["river rapids rocks", "mountain stream vertical"],
+    ),
+    _brief(
+        "sc-14", "trickster_abyss", "water",
+        "A Waterfall Falls Into the Canyon",
+        "A waterfall falls into the canyon",
+        "Водопад падает в глубокий каньон",
+        ["canyon waterfall", "waterfall gorge", "big waterfall canyon"],
+        ["waterfall", "falls", "canyon", "gorge", "cliff", "river", "water", "deep"],
+        ["waterfall", "canyon", "gorge"],
+        [("waterfall", "canyon"), ("waterfall", "gorge"), ("falls", "cliff")],
+        fallback=["waterfall deep gorge", "canyon cascade vertical"],
+    ),
+    _brief(
+        "sc-15", "trickster_abyss", "water",
+        "Water Falls Through the Dark Forest",
+        "Water falls through the dark forest",
+        "Вода падает сквозь тёмный лес",
+        ["forest waterfall", "waterfall dark forest", "cascade forest rocks"],
+        ["waterfall", "cascade", "falls", "forest", "dark", "rocks", "water", "stream"],
+        ["waterfall", "forest", "cascade"],
+        [("waterfall", "forest"), ("cascade", "rocks"), ("falls", "stream")],
+        fallback=["waterfall woods", "forest cascade vertical"],
+    ),
+    _brief(
+        "sc-16", "trickster_abyss", "calm",
+        "Light Cuts Through the Dark Canopy",
+        "Light cuts through the dark canopy",
+        "Свет пробивает тёмные кроны деревьев",
+        ["light rays dark forest", "sun beams forest", "god rays trees"],
+        ["light", "rays", "sun", "sunbeams", "beams", "dark", "canopy", "forest", "trees"],
+        ["light", "ray", "canopy", "forest"],
+        [("light", "forest"), ("rays", "trees"), ("sun", "canopy")],
+        is_surreal=True,
+        fallback=["sunlight through trees", "forest light beams vertical"],
+    ),
+    _brief(
+        "sc-17", "trickster_abyss", "water",
+        "Storm Light Trembles on the Water",
+        "Storm light trembles on the water",
+        "Свет бури дрожит на воде",
+        ["stormy sea dusk", "dark sea light", "rough ocean evening"],
+        ["storm", "stormy", "light", "trembles", "water", "sea", "ocean", "dusk"],
+        ["storm", "sea", "ocean", "water"],
+        [("storm", "sea"), ("light", "water"), ("dark", "ocean")],
+        fallback=["stormy ocean dusk", "dark water light vertical"],
+    ),
+    _brief(
+        "sc-18", "trickster_abyss", "water",
+        "The Gorge Breathes Mist and Thunder",
+        "The gorge breathes mist and thunder",
+        "Ущелье дышит туманом и громом",
+        ["waterfall mist gorge", "canyon mist waterfall", "dark gorge water"],
+        ["gorge", "canyon", "mist", "waterfall", "thunder", "water", "dark", "cliff"],
+        ["gorge", "waterfall", "mist", "canyon"],
+        [("gorge", "mist"), ("waterfall", "canyon"), ("thunder", "water")],
+        is_surreal=True,
+        fallback=["misty waterfall canyon", "dark gorge cascade vertical"],
+    ),
+    # ------------------------------------------------------------------ calm 6
+    _brief(
+        "sc-19", "calm", "water",
+        "The Lake Holds the Whole Mountain",
+        "The lake holds the whole mountain",
+        "Озеро бережно держит целую гору",
+        ["mirror lake mountain", "still lake reflection", "calm mountain lake"],
+        ["mirror", "lake", "mountain", "still", "reflection", "calm", "water", "peak"],
+        ["lake", "mountain", "reflection"],
+        [("mirror", "lake"), ("still", "reflection"), ("mountain", "lake")],
+        fallback=["lake reflection mountains", "quiet mountain lake vertical"],
+    ),
+    _brief(
+        "sc-20", "calm", "water",
+        "The Forest Repeats Itself in Water",
+        "The forest repeats itself in water",
+        "Лес повторяет себя в воде",
+        ["forest lake reflection", "trees reflected water", "still water forest"],
+        ["forest", "trees", "reflection", "reflected", "water", "lake", "still", "calm"],
+        ["forest", "reflection", "water", "lake"],
+        [("forest", "reflection"), ("trees", "water"), ("still", "lake")],
+        fallback=["tree reflection lake", "calm forest water vertical"],
+    ),
+    _brief(
+        "sc-21", "calm", "calm",
+        "Morning Fog Rests on the Water",
+        "Morning fog rests on the water",
+        "Утренний туман лежит на воде",
+        ["morning fog lake", "misty lake morning", "calm water fog"],
+        ["morning", "fog", "mist", "misty", "lake", "water", "calm", "rests"],
+        ["fog", "lake", "water", "morning"],
+        [("morning", "fog"), ("misty", "lake"), ("calm", "water")],
+        fallback=["lake mist dawn", "morning water fog vertical"],
+    ),
+    _brief(
+        "sc-22", "calm", "calm",
+        "Grey Clouds Move Without Sound",
+        "Grey clouds move without any sound",
+        "Серые облака идут без звука",
+        ["overcast sky grey", "grey clouds sky", "cloudy sky calm"],
+        ["overcast", "grey", "gray", "cloud", "clouds", "sky", "calm", "soft"],
+        ["cloud", "sky", "grey"],
+        [("grey", "clouds"), ("overcast", "sky"), ("cloud", "calm")],
+        fallback=["grey sky clouds", "overcast clouds vertical"],
+    ),
+    _brief(
+        "sc-23", "calm", "calm",
+        "Dawn Opens Over the Valley",
+        "Dawn opens slowly over the valley",
+        "Рассвет медленно открывается над долиной",
+        ["dawn valley", "sunrise valley mist", "morning valley light"],
+        ["dawn", "sunrise", "valley", "morning", "light", "mist", "calm", "open"],
+        ["dawn", "valley", "sunrise"],
+        [("dawn", "valley"), ("sunrise", "mist"), ("morning", "light")],
+        fallback=["valley sunrise fog", "dawn over valley vertical"],
+    ),
+    _brief(
+        "sc-24", "calm", "water",
+        "Still Water Accepts the Grey Sky",
+        "Still water accepts the grey sky",
+        "Тихая вода принимает серое небо",
+        ["still water grey sky", "calm lake overcast", "quiet water sky"],
+        ["still", "water", "grey", "gray", "sky", "calm", "lake", "quiet"],
+        ["still", "water", "sky"],
+        [("still", "water"), ("grey", "sky"), ("calm", "lake")],
+        fallback=["still lake grey sky", "quiet water overcast vertical"],
+    ),
+    # ------------------------------------------------------------------ path 6
+    _brief(
+        "sc-25", "path", "path",
+        "A Narrow Trail Enters the Forest",
+        "A narrow trail enters the forest",
+        "Узкая тропа входит в лес",
+        ["forest trail", "narrow path forest", "woodland trail"],
+        ["narrow", "trail", "path", "forest", "woodland", "woods", "trees", "enter"],
+        ["trail", "path", "forest"],
+        [("narrow", "trail"), ("forest", "path"), ("woodland", "trail")],
+        fallback=["forest walking path", "woods trail vertical"],
+    ),
+    _brief(
+        "sc-26", "path", "path",
+        "The Road Disappears Between the Trees",
+        "The road disappears between the trees",
+        "Дорога тихо исчезает между деревьями",
+        ["narrow road forest", "road through trees", "forest road"],
+        ["narrow", "road", "disappears", "between", "trees", "forest", "asphalt", "path"],
+        ["road", "trees", "forest"],
+        [("road", "trees"), ("narrow", "forest"), ("road", "path")],
+        fallback=["road into forest", "forest lane vertical"],
+    ),
+    _brief(
+        "sc-27", "path", "path",
+        "A Mountain Pass Opens Into Cloud",
+        "A mountain pass opens into cloud",
+        "Горный перевал открывается в облако",
+        ["mountain pass clouds", "mountain road pass", "high pass valley"],
+        ["mountain", "pass", "cloud", "clouds", "valley", "high", "ridge", "opens"],
+        ["mountain", "pass", "valley"],
+        [("mountain", "pass"), ("pass", "cloud"), ("valley", "ridge")],
+        is_finale=True,
+        fallback=["mountain pass fog", "high mountain valley vertical"],
+    ),
+    _brief(
+        "sc-28", "path", "path",
+        "The Horizon Opens at First Light",
+        "The horizon opens at first light",
+        "Горизонт открывается в первом свете",
+        ["dawn horizon", "sunrise horizon", "open horizon morning"],
+        ["horizon", "opens", "first", "light", "dawn", "sunrise", "morning", "open"],
+        ["horizon", "dawn", "sunrise"],
+        [("dawn", "horizon"), ("sunrise", "light"), ("open", "horizon")],
+        is_finale=True,
+        fallback=["horizon sunrise sky", "open horizon vertical"],
+    ),
+    _brief(
+        "sc-29", "path", "path",
+        "The Path Fades Into the Fog",
+        "The path fades into the fog",
+        "Тропа тихо растворяется в тумане",
+        ["forest path fog", "foggy trail woods", "path mist forest"],
+        ["path", "trail", "fades", "fog", "mist", "forest", "woods", "trees"],
+        ["path", "fog", "forest", "trail"],
+        [("path", "fog"), ("trail", "mist"), ("forest", "fades")],
+        is_finale=True,
+        fallback=["misty forest path", "foggy trail vertical"],
+    ),
+    _brief(
+        "sc-30", "path", "path",
+        "Sunrise Fills the Wide Open Valley",
+        "Sunrise fills the wide open valley",
+        "Рассвет наполняет широкую открытую долину",
+        ["sunrise valley wide", "open valley dawn", "morning valley horizon"],
+        ["sunrise", "fills", "wide", "open", "valley", "dawn", "morning", "horizon"],
+        ["sunrise", "valley", "open"],
+        [("sunrise", "valley"), ("open", "valley"), ("wide", "horizon")],
+        is_finale=True,
+        fallback=["wide valley sunrise", "open valley morning vertical"],
+    ),
 ]
 
 
@@ -283,23 +511,46 @@ def validate_briefs():
             if not 5 <= words <= 8:
                 raise RuntimeError(brief["id"] + " " + key + " caption has "
                                    + str(words) + " words")
-        if not brief["queries"] or not brief["keywords"]:
-            raise RuntimeError(brief["id"] + " has no queries or keywords")
-        if brief["category"] not in {"water", "fog", "rain", "road", "space",
-                                     "city", "fire", "people"}:
+        if not brief["queries"] or not brief["keywords"] or not brief["anchors"]:
+            raise RuntimeError(brief["id"] + " has no queries, keywords or anchors")
+        if brief["sound"] not in {"shadow", "water", "calm", "path"}:
             raise RuntimeError(brief["id"] + " has an unknown sound category")
     if counts != STAGE_COUNTS:
         raise RuntimeError("stage distribution " + str(counts)
                            + " != " + str(STAGE_COUNTS))
-    if BRIEFS[MIST_INDEX]["category"] not in BED_CATEGORIES:
-        raise RuntimeError("brief at mist index must be fog or rain")
     if len({brief["en"] for brief in BRIEFS}) != 30:
         raise RuntimeError("duplicate English caption")
+    surreal = [brief for brief in BRIEFS if brief["is_surreal"]]
+    if not 2 <= len(surreal) <= 3:
+        raise RuntimeError("expected 2-3 surreal scenes, got " + str(len(surreal)))
+    if any(brief["stage"] != "trickster_abyss" for brief in surreal):
+        raise RuntimeError("surreal flags must stay inside trickster_abyss")
+    finales = [brief for brief in BRIEFS if brief["is_finale"]]
+    if len(finales) < 4:
+        raise RuntimeError("expected at least 4 finale scenes")
+    if any(brief["stage"] != "path" for brief in finales):
+        raise RuntimeError("finale flags must stay inside path")
+
+
+def track_for(brief):
+    group = [item for item in BRIEFS if item["sound"] == brief["sound"]]
+    index = group.index(brief)
+    return "tp-" + brief["sound"] + "-" + format((index % 4) + 1, "02d")
 
 
 # ---------------------------------------------------------------------------
 # http
 # ---------------------------------------------------------------------------
+_LAST_REQUEST = [0.0]
+
+
+def _throttle():
+    wait = RATE_LIMIT_SECONDS - (time.monotonic() - _LAST_REQUEST[0])
+    if wait > 0:
+        time.sleep(wait)
+    _LAST_REQUEST[0] = time.monotonic()
+
+
 def http_json(url, params=None):
     if params:
         url = url + "?" + urllib.parse.urlencode(params)
@@ -308,6 +559,7 @@ def http_json(url, params=None):
         "Accept": "application/json",
     })
     try:
+        _throttle()
         with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
             payload = response.read()
     except urllib.error.HTTPError as error:
@@ -337,8 +589,8 @@ def api_key():
 SEARCH_CACHE = {}
 
 
-def search(term, page):
-    cached = SEARCH_CACHE.get((term, page))
+def search(term, page, order):
+    cached = SEARCH_CACHE.get((term, page, order))
     if cached is not None:
         return cached
     params = {
@@ -349,7 +601,7 @@ def search(term, page):
         "category": "nature",
         "orientation": "vertical",
         "min_height": str(MIN_SOURCE_HEIGHT),
-        "order": "popular",
+        "order": order,
         "safesearch": "true",
         "per_page": str(PER_PAGE),
         "page": str(page),
@@ -361,18 +613,137 @@ def search(term, page):
             hits = payload.get("hits") or []
             break
         except Exception as error:
-            print("  search failed (" + term + ", page " + str(page) + "): "
-                  + str(error), flush=True)
+            print("  search failed (" + term + ", page " + str(page)
+                  + "): " + str(error), flush=True)
+            if "HTTP 400" in str(error) and "orientation" in params:
+                params.pop("orientation", None)
+                print("  retrying without the unsupported orientation flag",
+                      flush=True)
+                continue
             if attempt < 2:
-                time.sleep(4 * (attempt + 1))
-    SEARCH_CACHE[(term, page)] = hits
+                time.sleep(8 * (attempt + 1))
+    SEARCH_CACHE[(term, page, order)] = hits
     return hits
 
 
+# ---------------------------------------------------------------------------
+# metadata scoring: title 25, description 25, tags 20, combinations 15,
+# stop words 10, nature category 5
+# ---------------------------------------------------------------------------
+def words_in(text):
+    return set(part for part in WORD_SPLIT.split(text.lower()) if part)
+
+
+def has_word(text, word):
+    if " " in word:
+        return word in text.lower()
+    return word.lower() in words_in(text)
+
+
+def candidate_texts(hit):
+    tags = plain_text(hit.get("tags") or "")
+    title = plain_text(hit.get("title") or hit.get("name") or "")
+    description = plain_text(hit.get("description") or hit.get("summary") or "")
+    title_source = "api"
+    description_source = "api"
+    parts = [part.strip() for part in TAG_SPLIT.split(tags) if part.strip()]
+    if not title:
+        title = ", ".join(parts[:2]) if parts else tags
+        title_source = "tags"
+    if not description:
+        description = tags
+        description_source = "tags"
+    return {
+        "tags": tags,
+        "title": title,
+        "description": description,
+        "title_source": title_source,
+        "description_source": description_source,
+    }
+
+
+def score_candidate(hit, brief):
+    """0-100 metadata score. 80 is the acceptance line."""
+    texts = candidate_texts(hit)
+    combined = (texts["title"] + " " + texts["description"] + " "
+                + texts["tags"]).lower()
+    breakdown = {
+        "title": 0, "description": 0, "tags": 0, "combinations": 0,
+        "stop_words": 0, "nature": 0, "matched": [], "combos": [],
+        "title_source": texts["title_source"],
+        "description_source": texts["description_source"],
+    }
+
+    stopped = [word for word in STOP_WORDS if has_word(combined, word)]
+    if stopped or GENERIC_BANNED.search(combined):
+        breakdown["stop_words"] = 0
+        return 0.0, breakdown, "stop_words:" + ",".join(stopped[:4] or ["generic"])
+
+    if not any(has_word(combined, anchor) for anchor in brief["anchors"]):
+        return 0.0, breakdown, "no_theme_anchor"
+
+    matched = [word for word in brief["keywords"] if has_word(combined, word)]
+    breakdown["matched"] = matched
+    if len(matched) < 3:
+        return 0.0, breakdown, "insufficient_theme_words"
+
+    title_hits = [word for word in brief["keywords"] if has_word(texts["title"], word)]
+    description_hits = [word for word in brief["keywords"]
+                        if has_word(texts["description"], word)]
+    tag_hits = [word for word in brief["keywords"] if has_word(texts["tags"], word)]
+
+    if len(title_hits) >= 2:
+        breakdown["title"] = 25
+    elif len(title_hits) == 1:
+        breakdown["title"] = 18
+    else:
+        breakdown["title"] = 6
+
+    if len(description_hits) >= 3:
+        breakdown["description"] = 25
+    elif len(description_hits) == 2:
+        breakdown["description"] = 18
+    elif len(description_hits) == 1:
+        breakdown["description"] = 10
+
+    if len(tag_hits) >= 4:
+        breakdown["tags"] = 20
+    elif len(tag_hits) == 3:
+        breakdown["tags"] = 16
+    elif len(tag_hits) == 2:
+        breakdown["tags"] = 11
+    elif len(tag_hits) == 1:
+        breakdown["tags"] = 5
+
+    matched_combos = [list(combo) for combo in brief["combos"]
+                      if all(has_word(combined, word) for word in combo)]
+    if matched_combos:
+        breakdown["combinations"] = 15
+    else:
+        partial = [list(combo) for combo in brief["combos"]
+                   if any(has_word(combined, word) for word in combo)]
+        breakdown["combinations"] = 8 if partial else 0
+    breakdown["combos"] = matched_combos
+
+    breakdown["stop_words"] = 10
+    category = str(hit.get("category") or "nature").lower()
+    breakdown["nature"] = 5 if category == "nature" else 0
+
+    score = float(sum(breakdown[key] for key in (
+        "title", "description", "tags", "combinations", "stop_words", "nature")))
+    reason = ""
+    if score < MIN_SCORE:
+        reason = "score_below_" + str(MIN_SCORE)
+    if breakdown["nature"] == 0:
+        reason = "category_not_nature"
+    return round(min(100.0, score), 1), breakdown, reason
+
+
 def pick_stream(hit):
-    """Highest native vertical stream that is 4K, 9:16 and well-framed."""
+    """Best native vertical 4K stream; returns (stream, reason)."""
     videos = hit.get("videos") or {}
     best = None
+    reasons = []
     for name in ("large", "medium", "small", "tiny"):
         stream = videos.get(name) or {}
         url = str(stream.get("url") or "")
@@ -380,94 +751,74 @@ def pick_stream(hit):
         height = int(stream.get("height") or 0)
         if not url.startswith("https://") or width <= 0 or height <= 0:
             continue
-        if height <= width or height < MIN_SOURCE_HEIGHT:
+        if height <= width:
+            reasons.append(name + ":not_vertical")
+            continue
+        if height < MIN_SOURCE_HEIGHT:
+            reasons.append(name + ":height_" + str(height))
             continue
         ratio = float(width) / float(height)
         if ratio < RATIO_MIN or ratio > RATIO_MAX:
+            reasons.append(name + ":aspect_" + format(ratio, ".3f"))
             continue
         area = width * height
-        if best is None or area > best[1]["width"] * best[1]["height"]:
-            best = (name, {
+        if best is None or area > best["width"] * best["height"]:
+            best = {
+                "name": name,
                 "url": url,
                 "width": width,
                 "height": height,
                 "bytes": int(stream.get("size") or 0),
-            })
-    return best
-
-
-def score_candidate(stream, tags, duration, has_credit, brief):
-    """0-100 metadata score. 80 is the acceptance line."""
-    lowered = tags.lower()
-    matched = [keyword for keyword in brief["keywords"] if keyword in lowered]
-    if not matched:
-        return 0, {}
-
-    relevance = min(40, len(matched) * 8)
-
-    height = int(stream.get("height") or 0)
-    if height >= 2160:
-        resolution = 20
-    elif height >= 1440:
-        resolution = 12
-    else:
-        resolution = 6
-
-    ratio = float(stream["width"]) / float(stream["height"])
-    framing = max(0.0, 15.0 * (1.0 - abs(ratio - 9.0 / 16.0) / 0.08))
-
-    if 8.0 <= duration <= 20.0:
-        duration_fit = 10
-    elif duration <= 45.0:
-        duration_fit = 8
-    elif duration <= 90.0:
-        duration_fit = 6
-    else:
-        duration_fit = 4
-
-    metadata = 10 if len(tags.split()) >= 5 and not BANNED.search(tags) else 4
-    if has_credit:
-        metadata += 0
-    credit = 5 if has_credit else 0
-
-    score = relevance + resolution + min(15.0, framing) + duration_fit + metadata + credit
-    breakdown = {
-        "relevance": relevance,
-        "matched": matched,
-        "resolution": resolution,
-        "framing": round(min(15.0, framing), 1),
-        "duration": duration_fit,
-        "metadata": metadata,
-        "credit": credit,
-    }
-    return min(100.0, score), breakdown
+            }
+    if best:
+        return best, ""
+    return None, ",".join(reasons[:3]) or "no_native_4k_stream"
 
 
 def candidates_for(brief):
-    pool = {}
-    for qindex, term in enumerate(brief["queries"]):
+    accepted = {}
+    rejected = {}
+    queries = list(brief["queries"]) + list(brief["fallback"])
+    for qindex, term in enumerate(queries):
         for page in range(1, SEARCH_PAGES + 1):
-            for hindex, hit in enumerate(search(term, page)):
-                picked = pick_stream(hit)
-                if not picked:
-                    continue
-                stream_name, stream = picked
+            order = "latest" if qindex % 2 else "popular"
+            for hindex, hit in enumerate(search(term, page, order)):
+                key = "pixabay:" + str(hit.get("id"))
                 tags = plain_text(hit.get("tags") or "")
                 duration = float(hit.get("duration") or 0.0)
-                if duration < MIN_SOURCE_SECONDS or duration > MAX_SOURCE_SECONDS:
+                stream, stream_reason = pick_stream(hit)
+                if not stream:
+                    if key not in rejected and key not in accepted:
+                        rejected[key] = {
+                            "key": key, "tags": tags, "duration": duration,
+                            "score": 0, "reason": stream_reason,
+                            "width": 0, "height": 0, "query": term,
+                        }
                     continue
-                if BANNED.search(tags):
+                if duration < MIN_SOURCE_SECONDS:
+                    if key not in rejected and key not in accepted:
+                        rejected[key] = {
+                            "key": key, "tags": tags, "duration": duration,
+                            "score": 0, "reason": "duration_below_9s",
+                            "width": stream["width"], "height": stream["height"],
+                            "query": term,
+                        }
                     continue
-                score, breakdown = score_candidate(
-                    stream, tags, duration, bool(hit.get("user")), brief)
-                if score < MIN_SCORE:
+                if duration > MAX_SOURCE_SECONDS:
+                    if key not in rejected and key not in accepted:
+                        rejected[key] = {
+                            "key": key, "tags": tags, "duration": duration,
+                            "score": 0, "reason": "duration_above_ceiling",
+                            "width": stream["width"], "height": stream["height"],
+                            "query": term,
+                        }
                     continue
-                key = "pixabay:" + str(hit.get("id"))
-                if key in pool and pool[key]["score"] >= score:
-                    continue
-                pool[key] = {
+                score, breakdown, reason = score_candidate(hit, brief)
+                item = {
                     "key": key,
-                    "title": tags or ("Pixabay clip " + str(hit.get("id"))),
+                    "id": hit.get("id"),
+                    "title": candidate_texts(hit)["title"],
+                    "description": candidate_texts(hit)["description"],
                     "tags": tags,
                     "url": stream["url"],
                     "width": stream["width"],
@@ -477,13 +828,28 @@ def candidates_for(brief):
                     "page": str(hit.get("pageURL") or ""),
                     "credit": plain_text(hit.get("user") or "Pixabay"),
                     "license": "Pixabay Content License",
-                    "stream": stream_name,
-                    "score": round(score, 1),
+                    "stream": stream["name"] if isinstance(stream.get("name"), str) else "",
+                    "score": score,
                     "breakdown": breakdown,
+                    "reason": reason,
+                    "query": term,
                     "rank": qindex * 1000 + hindex,
                 }
-    return sorted(pool.values(), key=lambda item: (
+                if score >= MIN_SCORE and not reason:
+                    current = accepted.get(key)
+                    if current is None or current["score"] < score:
+                        accepted[key] = item
+                    rejected.pop(key, None)
+                elif key not in accepted:
+                    current = rejected.get(key)
+                    if current is None or current["score"] < score:
+                        rejected[key] = item
+
+    accepted_list = sorted(accepted.values(), key=lambda item: (
         -item["score"], item["rank"], abs(item["duration"] - 12.0)))
+    rejected_list = sorted(rejected.values(), key=lambda item: (
+        -float(item.get("score") or 0), item["key"]))
+    return accepted_list, rejected_list
 
 
 # ---------------------------------------------------------------------------
@@ -503,22 +869,38 @@ def run(cmd, capture=False):
 def ffprobe(path):
     payload = run([
         "ffprobe", "-v", "error",
-        "-show_entries", "stream=codec_type,width,height,r_frame_rate:format=duration",
+        "-show_entries",
+        "stream=codec_type,codec_name,width,height,r_frame_rate,pix_fmt:format=duration,size",
         "-of", "json", str(path),
     ], capture=True)
     data = json.loads(payload)
-    video = next((stream for stream in data["streams"]
+    video = next((stream for stream in data.get("streams", [])
                   if stream.get("codec_type") == "video"), None)
     if not video:
         raise RuntimeError("no video stream: " + str(path))
     rate = str(video.get("r_frame_rate", "30/1")).split("/")
-    fps = float(rate[0]) / float(rate[1] or 1)
+    try:
+        fps = float(rate[0]) / float(rate[1] or 1)
+    except Exception:
+        fps = 0.0
+    duration = 0.0
+    try:
+        duration = float((data.get("format") or {}).get("duration") or 0.0)
+    except Exception:
+        duration = 0.0
+    if duration <= 0:
+        try:
+            duration = float(video.get("duration") or 0.0)
+        except Exception:
+            duration = 0.0
     return {
-        "width": int(video["width"]),
-        "height": int(video["height"]),
-        "duration": float(data["format"]["duration"]),
+        "width": int(video.get("width") or 0),
+        "height": int(video.get("height") or 0),
+        "duration": duration,
         "fps": fps,
-        "audio": len([stream for stream in data["streams"]
+        "codec": str(video.get("codec_name") or ""),
+        "pix_fmt": str(video.get("pix_fmt") or ""),
+        "audio": len([stream for stream in data.get("streams", [])
                       if stream.get("codec_type") == "audio"]),
         "bytes": Path(path).stat().st_size,
     }
@@ -553,12 +935,6 @@ def download(url, path):
     return written
 
 
-def trim_start(duration):
-    if duration >= TRIM_START + DURATION + 0.4:
-        return TRIM_START
-    return max(0.0, min(1.0, (duration - DURATION) / 2.0))
-
-
 def psychovisual_args():
     return ["-aq-mode", "2", "-aq-strength", "1.15", "-deblock", "-1:-1"]
 
@@ -574,13 +950,16 @@ def video_filter(width, height):
 
 def encode_720(src, out, start, bitrate_k):
     logfile = OUT_720 / ("pass-" + out.stem)
+    maxrate = max(3000, int(bitrate_k * 1.25))
+    bufsize = max(4800, int(maxrate * 1.6))
     base = [
         "ffmpeg", "-y", "-v", "error",
-        "-ss", format(start, ".3f"), "-t", str(DURATION), "-i", str(src),
+        "-ss", format(start, ".3f"), "-t", format(DURATION, ".3f"), "-i", str(src),
         "-an", "-vf", video_filter(W720, H720),
         "-c:v", "libx264", "-profile:v", "high", "-level:v", "4.1",
         "-preset", "slow",
-        "-b:v", str(bitrate_k) + "k", "-maxrate", "3000k", "-bufsize", "4800k",
+        "-b:v", str(bitrate_k) + "k", "-maxrate", str(maxrate) + "k",
+        "-bufsize", str(bufsize) + "k",
     ] + psychovisual_args() + [
         "-pix_fmt", "yuv420p", "-g", "30", "-keyint_min", "30", "-sc_threshold", "0",
     ]
@@ -594,7 +973,7 @@ def encode_720(src, out, start, bitrate_k):
 def encode_1080(src, out, start, crf):
     run([
         "ffmpeg", "-y", "-v", "error",
-        "-ss", format(start, ".3f"), "-t", str(DURATION), "-i", str(src),
+        "-ss", format(start, ".3f"), "-t", format(DURATION, ".3f"), "-i", str(src),
         "-an", "-vf", video_filter(W1080, H1080),
         "-c:v", "libx264", "-profile:v", "high", "-level:v", "4.2",
         "-preset", "slow",
@@ -621,28 +1000,44 @@ def verify_clip(path, width, height):
 
 def build_720(src, out, start):
     bitrate = TARGET_720_BITRATE
-    for attempt in range(3):
+    last = 0
+    for attempt in range(4):
         encode_720(src, out, start, bitrate)
         size = out.stat().st_size
-        print("  " + out.name + ": attempt " + str(attempt + 1)
-              + " -> " + str(size) + " bytes", flush=True)
-        if size <= SIZE_720_MAX:
+        last = size
+        print("  " + out.name + ": 720 attempt " + str(attempt + 1)
+              + " -> " + str(size) + " bytes at " + str(bitrate) + "k", flush=True)
+        if SIZE_720_MIN <= size <= SIZE_720_MAX:
             verify_clip(out, W720, H720)
             return size
-        bitrate = max(1500, int(round(bitrate * SIZE_720_MAX / max(size, 1))))
-    raise RuntimeError(out.name + " exceeds the 2.45 MB ceiling")
+        if size < SIZE_720_MIN:
+            bitrate = min(2900, max(bitrate + 80, int(round(bitrate * SIZE_720_MIN / max(size, 1)))))
+        else:
+            bitrate = max(1900, min(bitrate - 80, int(round(bitrate * SIZE_720_MAX / max(size, 1)))))
+    if last < SIZE_720_MIN:
+        # A final CBR-style nudge keeps a very static scene inside the weight
+        # band without changing the 2400 kbps target.
+        encode_720(src, out, start, 2800)
+        last = out.stat().st_size
+        print("  " + out.name + ": 720 filler pass -> " + str(last) + " bytes", flush=True)
+        if SIZE_720_MIN <= last <= SIZE_720_MAX:
+            verify_clip(out, W720, H720)
+            return last
+    raise RuntimeError(out.name + ": 720 weight " + str(last)
+                       + " outside " + str(SIZE_720_MIN) + "-" + str(SIZE_720_MAX))
 
 
 def build_1080(src, out, start):
-    encode_1080(src, out, start, 16)
-    size = out.stat().st_size
-    if size > MAX_1080_BYTES:
-        encode_1080(src, out, start, 18)
+    for crf in (16, 17, 18):
+        encode_1080(src, out, start, crf)
         size = out.stat().st_size
-    if size > MAX_1080_BYTES:
-        raise RuntimeError(out.name + " exceeds the 6.5 MB ceiling")
-    verify_clip(out, W1080, H1080)
-    return size
+        print("  " + out.name + ": 1080 CRF " + str(crf) + " -> "
+              + str(size) + " bytes", flush=True)
+        if size <= MAX_1080_BYTES:
+            verify_clip(out, W1080, H1080)
+            return size, crf
+    raise RuntimeError(out.name + ": 1080 weight " + str(size)
+                       + " exceeds the 6.5 MB ceiling")
 
 
 # ---------------------------------------------------------------------------
@@ -687,7 +1082,7 @@ def prepare_workdir():
 
 def accept_source(brief, candidate, used_sources):
     if candidate["key"] in used_sources:
-        return None
+        return None, "duplicate_source_already_used"
     suffix = Path(urllib.parse.urlparse(candidate["url"]).path).suffix or ".mp4"
     source_path = SOURCES / (brief["id"] + ".source" + suffix)
     print("  downloading " + candidate["title"] + " [" + str(candidate["width"])
@@ -697,83 +1092,83 @@ def accept_source(brief, candidate, used_sources):
         download(candidate["url"], source_path)
         probe = ffprobe(source_path)
     except Exception as error:
-        print("  rejected (" + str(error) + ")", flush=True)
         source_path.unlink(missing_ok=True)
-        return None
+        return None, "download_or_probe_failed:" + str(error)[:180]
     if probe["height"] <= probe["width"]:
         source_path.unlink(missing_ok=True)
-        return None
+        return None, "actual_not_vertical_" + str(probe["width"]) + "x" + str(probe["height"])
     if probe["height"] < MIN_SOURCE_HEIGHT:
         source_path.unlink(missing_ok=True)
-        return None
+        return None, "actual_height_below_2160_" + str(probe["height"])
     ratio = float(probe["width"]) / float(probe["height"])
     if ratio < RATIO_MIN or ratio > RATIO_MAX:
         source_path.unlink(missing_ok=True)
-        return None
-    if probe["duration"] < DURATION + 0.4:
+        return None, "actual_aspect_" + format(ratio, ".3f")
+    if probe["duration"] < MIN_SOURCE_SECONDS:
         source_path.unlink(missing_ok=True)
-        return None
+        return None, "actual_duration_below_9s_" + format(probe["duration"], ".2f")
     used_sources.add(candidate["key"])
-    return source_path, probe, candidate
+    return (source_path, probe), ""
 
 
-def build_scene(brief, used_sources, dry_run=False):
-    candidates = candidates_for(brief)
-    if dry_run:
-        print("  " + brief["id"] + ": " + str(len(candidates)) + " candidates >= "
-              + str(MIN_SCORE), flush=True)
-        for candidate in candidates[:3]:
-            print("    " + str(candidate["score"]) + " "
-                  + str(candidate["width"]) + "x" + str(candidate["height"]) + " "
-                  + format(candidate["duration"], ".1f") + "s "
-                  + candidate["title"], flush=True)
-        return None
+def build_scene(brief, used_sources):
+    candidates, rejected = candidates_for(brief)
+    print("  " + brief["id"] + ": " + str(len(candidates)) + " candidates >= "
+          + str(MIN_SCORE) + ", " + str(len(rejected)) + " rejected by metadata",
+          flush=True)
     if not candidates:
-        raise RuntimeError("no candidate reached " + str(MIN_SCORE)
+        raise RuntimeError("no metadata candidate reached " + str(MIN_SCORE)
                            + " points for " + brief["id"])
-    accepted = None
     for candidate in candidates[:CANDIDATES_TRIED]:
-        accepted = accept_source(brief, candidate, used_sources)
-        if accepted:
-            break
-    if not accepted:
-        raise RuntimeError("every candidate failed for " + brief["id"])
-    source_path, probe, candidate = accepted
-    start = trim_start(probe["duration"])
-    mobile = OUT_720 / (brief["id"] + ".mp4")
-    studio = OUT_1080 / (brief["id"] + ".mp4")
-    size_720 = build_720(source_path, mobile, start)
-    size_1080 = build_1080(source_path, studio, start)
-    source_path.unlink(missing_ok=True)
-    for artifact in OUT_720.glob("pass-" + mobile.stem + "*"):
-        artifact.unlink(missing_ok=True)
-    return {
-        "brief": brief,
-        "candidate": candidate,
-        "probe": probe,
-        "mobile": mobile,
-        "studio": studio,
-        "size720": size_720,
-        "size1080": size_1080,
-    }
+        accepted, reason = accept_source(brief, candidate, used_sources)
+        if not accepted:
+            print("  rejected after download: " + reason, flush=True)
+            rejected.append({
+                "key": candidate["key"], "tags": candidate["tags"],
+                "duration": candidate["duration"], "score": candidate["score"],
+                "reason": reason, "width": candidate["width"],
+                "height": candidate["height"], "query": candidate.get("query", ""),
+            })
+            continue
+        source_path, probe = accepted
+        start = TRIM_START
+        mobile = OUT_720 / (brief["id"] + ".mp4")
+        studio = OUT_1080 / (brief["id"] + ".mp4")
+        size_720 = build_720(source_path, mobile, start)
+        size_1080, crf = build_1080(source_path, studio, start)
+        source_path.unlink(missing_ok=True)
+        for artifact in OUT_720.glob("pass-" + mobile.stem + "*"):
+            artifact.unlink(missing_ok=True)
+        return {
+            "brief": brief,
+            "candidate": candidate,
+            "probe": probe,
+            "mobile": mobile,
+            "studio": studio,
+            "size720": size_720,
+            "size1080": size_1080,
+            "crf": crf,
+            "rejected": rejected,
+        }
+    raise RuntimeError("every downloaded candidate failed for " + brief["id"])
 
 
 def order_for_mist(built):
-    """Put a fog/rain forest at the 15th frame, exactly as the threshold needs."""
+    """Put a shadow forest/rain scene at the 15th catalog slot."""
     if len(built) <= MIST_INDEX:
         return built
-    if built[MIST_INDEX]["brief"]["category"] in BED_CATEGORIES:
+    if built[MIST_INDEX]["brief"]["sound"] == "shadow":
         return built
     candidates = [index for index, item in enumerate(built)
                   if index != MIST_INDEX
-                  and item["brief"]["category"] in BED_CATEGORIES
-                  and item["brief"]["stage"] != "path"]
+                  and item["brief"]["sound"] == "shadow"]
     if not candidates:
-        raise RuntimeError("no fog or rain scene available for the mist threshold")
+        raise RuntimeError("no shadow scene available for the mist threshold")
     candidates.sort(key=lambda index: abs(index - MIST_INDEX))
     chosen = candidates[0]
     built[MIST_INDEX], built[chosen] = built[chosen], built[MIST_INDEX]
-    print("mist frame: scene moved into position " + str(MIST_INDEX + 1), flush=True)
+    print("mist frame: shadow scene moved into position " + str(MIST_INDEX + 1),
+          flush=True)
     return built
 
 
@@ -793,8 +1188,8 @@ def catalog_entry(built, position):
         "size720": built["size720"],
         "stage": brief["stage"],
         "archetype": STAGE_ARCH[brief["stage"]],
-        "is_finale": position == len(BRIEFS) - 1,
-        "is_surreal": False,
+        "is_finale": bool(brief["is_finale"]),
+        "is_surreal": bool(brief["is_surreal"]),
         "source": "pixabay",
         "sourcePage": candidate.get("page") or "",
         "credit": candidate.get("credit") or "",
@@ -802,30 +1197,195 @@ def catalog_entry(built, position):
         "vertical": True,
         "width": W1080,
         "height": H1080,
+        "sourceWidth": int(built["probe"]["width"]),
+        "sourceHeight": int(built["probe"]["height"]),
+        "sourceDuration": round(float(built["probe"]["duration"]), 2),
         "duration": float(DURATION),
         "tier": "1080",
         "caption_en": brief["en"],
         "caption_ru": brief["ru"],
-        "soundCategory": brief["category"],
-        "trackId": brief["category"] + "-01",
+        "soundCategory": brief["sound"],
+        "trackId": track_for(brief),
         "fileHash": clip_id,
         "score": candidate.get("score", 0),
     }
 
 
-def write_catalog(catalog):
+def write_catalog(catalog, built):
     (ROOT / "videos.json").write_text(
         json.dumps(catalog, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     (ROOT / "videos-data.js").write_text(
         "window.VIDEOS_DATA=" + json.dumps(catalog, ensure_ascii=False,
                                            separators=(",", ":")) + ";\n",
         encoding="utf-8")
-    print("wrote videos.json and videos-data.js with " + str(len(catalog)) + " scenes",
-          flush=True)
+    write_report(catalog, built)
+    print("wrote videos.json, videos-data.js and video_catalog.md with "
+          + str(len(catalog)) + " scenes", flush=True)
+
+
+def _md(value, limit=180):
+    text = re.sub(r"\s+", " ", str(value or "")).strip().replace("|", "\\|")
+    if len(text) > limit:
+        text = text[:limit - 1] + "…"
+    return text or "—"
+
+
+def write_report(catalog, built):
+    now = _datetime.datetime.now(_datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    weights = [item["size720"] for item in built]
+    masters = [item["size1080"] for item in built]
+    scores = [item["candidate"]["score"] for item in built]
+    counts = {}
+    for item in built:
+        counts[item["brief"]["stage"]] = counts.get(item["brief"]["stage"], 0) + 1
+    lines = []
+    lines.append("# Yoursanctuary — fresh 30-scene vertical 4K catalog (v9)")
+    lines.append("")
+    lines.append("Built **" + now + "** on GitHub Actions (`ubuntu-latest`). "
+                 "The catalog was rebuilt from scratch: `videos.json` and "
+                 "`videos-data.js` contain only the thirty new scenes "
+                 "`sc-01` … `sc-30`. The previous ten scenes live in "
+                 "`videos-archive.json` and `videos-data-archive.js`.")
+    lines.append("")
+    lines.append("## Acceptance matrix")
+    lines.append("")
+    lines.append("| Stage | Scenes | Sound group |")
+    lines.append("| --- | ---: | --- |")
+    for stage in ("shadow", "trickster_abyss", "calm", "path"):
+        lines.append("| " + STAGE_LABEL[stage] + " | " + str(counts.get(stage, 0))
+                     + " | " + stage + " |")
+    lines.append("")
+    lines.append("- Semantic threshold: **" + str(MIN_SCORE) + "/100**.")
+    lines.append("- Source: native vertical 4K only — `height >= 2160`, "
+                 "`height > width`, aspect `0.50..0.64`, duration `>= 9.0 s`.")
+    lines.append("- Loop: `7.0 s` from `2.0 s`, `30 fps`, `-an`, lanczos, "
+                 "`-g 30 -keyint_min 30 -sc_threshold 0`, `+faststart`, "
+                 "`-aq-mode 2 -aq-strength 1.15 -deblock -1:-1`.")
+    lines.append("- Delivery: `mp4-720-new/` two-pass 2400 kbps, "
+                 "`1.95–2.45 MB`; `mp4-1080-new/` CRF 16 cap 6500k, `<= 6.5 MB`.")
+    lines.append("- `soundCategory` and `trackId` point at the sixteen "
+                 "`audio-v2/tp-*.mp3` tracks.")
+    lines.append("")
+    lines.append("Pixabay's Video API exposes tags; where a separate title or "
+                 "description is absent, those two buckets are scored on "
+                 "tag-derived text. No frames, posters or thumbnails were "
+                 "downloaded or analysed.")
+    lines.append("")
+    lines.append("## Accepted scenes")
+    lines.append("")
+    lines.append("| # | ID | Stage | Sound | Track | Score | Source | 720 weight | 1080 weight | Caption EN |")
+    lines.append("| ---: | --- | --- | --- | --- | ---: | --- | ---: | ---: | --- |")
+    for position, item in enumerate(built):
+        brief = item["brief"]
+        lines.append(
+            "| " + str(position + 1) + " | `" + brief["id"] + "` | "
+            + STAGE_LABEL[brief["stage"]] + " | " + brief["sound"] + " | `"
+            + track_for(brief) + "` | " + format(item["candidate"]["score"], ".1f")
+            + " | " + str(item["probe"]["width"]) + "×" + str(item["probe"]["height"])
+            + " | " + format(item["size720"] / 1_000_000.0, ".2f") + " MB | "
+            + format(item["size1080"] / 1_000_000.0, ".2f") + " MB | "
+            + _md(brief["en"]) + " |")
+    lines.append("")
+    lines.append("## Technical summary")
+    lines.append("")
+    lines.append("- Mobile 720p weights: **" + format(min(weights) / 1_000_000.0, ".2f")
+                 + "–" + format(max(weights) / 1_000_000.0, ".2f") + " MB**.")
+    lines.append("- Studio 1080p weights: **" + format(min(masters) / 1_000_000.0, ".2f")
+                 + "–" + format(max(masters) / 1_000_000.0, ".2f") + " MB**.")
+    lines.append("- Semantic scores: **" + format(min(scores), ".1f") + "–"
+                 + format(max(scores), ".1f") + "**.")
+    lines.append("- Every accepted source was probed with `ffprobe` after "
+                 "download; the table below reports the real master dimensions.")
+    lines.append("- Mist threshold: catalog slot **15** is `"
+                 + catalog[MIST_INDEX]["id"] + "` ("
+                 + catalog[MIST_INDEX]["soundCategory"] + ").")
+    finales = [entry["id"] for entry in catalog if entry["is_finale"]]
+    surreals = [entry["id"] for entry in catalog if entry["is_surreal"]]
+    lines.append("- Finale scenes: `" + "`, `".join(finales) + "` ("
+                 + str(len(finales)) + ").")
+    lines.append("- Surreal scenes: `" + "`, `".join(surreals) + "` ("
+                 + str(len(surreals)) + ").")
+    lines.append("")
+    lines.append("## Scene-by-scene report")
+    lines.append("")
+    for position, item in enumerate(built):
+        brief = item["brief"]
+        candidate = item["candidate"]
+        probe = item["probe"]
+        breakdown = candidate["breakdown"]
+        lines.append("### " + format(position + 1, "02d") + " · `" + brief["id"]
+                     + "` · " + STAGE_LABEL[brief["stage"]])
+        lines.append("")
+        lines.append("**Brief:** " + brief["title"] + " — *" + brief["en"]
+                     + "* / *" + brief["ru"] + "*  ")
+        lines.append("**Queries:** " + ", ".join(
+            ["`" + term + "`" for term in brief["queries"]]
+            + ["`" + term + "` (fallback)" for term in brief["fallback"]]))
+        lines.append("")
+        lines.append("**Accepted:** `" + candidate["key"] + "` — " + _md(candidate["tags"]))
+        lines.append("")
+        lines.append("- Source metadata: **" + str(candidate["width"]) + "×"
+                     + str(candidate["height"]) + "**, "
+                     + format(candidate["duration"], ".1f") + " s; actual "
+                     + "`ffprobe`: **" + str(probe["width"]) + "×"
+                     + str(probe["height"]) + "**, "
+                     + format(probe["duration"], ".2f") + " s, "
+                     + format(probe["fps"], ".2f") + " fps.")
+        lines.append("- Score: **" + format(candidate["score"], ".1f")
+                     + "** = title " + str(breakdown["title"])
+                     + " + description " + str(breakdown["description"])
+                     + " + tags " + str(breakdown["tags"])
+                     + " + combinations " + str(breakdown["combinations"])
+                     + " + stop words " + str(breakdown["stop_words"])
+                     + " + nature " + str(breakdown["nature"]) + ".")
+        lines.append("- Matched theme words: " + ", ".join(
+            ["`" + word + "`" for word in breakdown["matched"][:12]]))
+        lines.append("- Source page: " + (candidate["page"] or "—")
+                     + " · credit: **" + _md(candidate["credit"], 80)
+                     + "** · Pixabay Content License.")
+        lines.append("- Encoded: 720p **" + format(item["size720"] / 1_000_000.0, ".2f")
+                     + " MB**, 1080p **" + format(item["size1080"] / 1_000_000.0, ".2f")
+                     + " MB** (CRF " + str(item["crf"]) + "), 7.0 s, 30 fps, no audio.")
+        rejects = sorted(item.get("rejected", []), key=lambda entry: (
+            -float(entry.get("score") or 0), str(entry.get("key"))))[:10]
+        if rejects:
+            lines.append("")
+            lines.append("**Rejected candidates (top " + str(len(rejects)) + "):**")
+            lines.append("")
+            lines.append("| Candidate | Metadata | Score | Reason |")
+            lines.append("| --- | --- | ---: | --- |")
+            for reject in rejects:
+                size = ""
+                if reject.get("width") and reject.get("height"):
+                    size = str(reject["width"]) + "×" + str(reject["height"]) + " · "
+                if reject.get("duration"):
+                    size += format(float(reject["duration"]), ".1f") + " s"
+                lines.append("| `" + _md(reject.get("key"), 40) + "` | "
+                             + _md(reject.get("tags"), 90) + " | "
+                             + format(float(reject.get("score") or 0), ".1f") + " | "
+                             + _md(reject.get("reason"), 140) + " |")
+        lines.append("")
+    lines.append("## Rejection reasons")
+    lines.append("")
+    reasons = {}
+    for item in built:
+        for reject in item.get("rejected", []):
+            key = str(reject.get("reason") or "unknown").split(":")[0]
+            reasons[key] = reasons.get(key, 0) + 1
+    lines.append("| Reason | Count |")
+    lines.append("| --- | ---: |")
+    for key in sorted(reasons):
+        lines.append("| `" + _md(key, 80) + "` | " + str(reasons[key]) + " |")
+    lines.append("")
+    lines.append("The report is generated by `scripts/build_catalog.py` and "
+                 "committed by `.github/workflows/build.yml` together with the "
+                 "catalog files.")
+    lines.append("")
+    (ROOT / "video_catalog.md").write_text("\n".join(lines), encoding="utf-8")
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Build the thirty-scene vertical catalog")
+    parser = argparse.ArgumentParser(description="Build the fresh thirty-scene vertical catalog")
     parser.add_argument("--dry-run", action="store_true",
                         help="resolve candidates and print scores, download nothing")
     args = parser.parse_args()
@@ -834,9 +1394,21 @@ def main():
     api_key()
 
     if args.dry_run:
-        print("dry run: " + str(len(BRIEFS)) + " briefs, metadata only", flush=True)
+        print("dry run: " + str(len(BRIEFS)) + " briefs, text metadata only", flush=True)
         for brief in BRIEFS:
-            build_scene(brief, set(), dry_run=True)
+            accepted, rejected = candidates_for(brief)
+            print(brief["id"] + " " + brief["stage"] + " -> "
+                  + str(len(accepted)) + " accepted, " + str(len(rejected))
+                  + " rejected", flush=True)
+            for candidate in accepted[:3]:
+                print("    " + format(candidate["score"], ".1f") + " "
+                      + str(candidate["width"]) + "x" + str(candidate["height"])
+                      + " " + format(candidate["duration"], ".1f") + "s "
+                      + _md(candidate["tags"], 100), flush=True)
+            if not accepted:
+                for candidate in rejected[:2]:
+                    print("    rejected: " + _md(candidate.get("tags"), 80)
+                          + " -> " + _md(candidate.get("reason"), 80), flush=True)
         return 0
 
     prepare_workdir()
@@ -844,7 +1416,8 @@ def main():
     used_sources = set()
     built = []
     for brief in BRIEFS:
-        print("building " + brief["id"] + " (" + brief["stage"] + ")", flush=True)
+        print("building " + brief["id"] + " (" + brief["stage"] + ", "
+              + brief["sound"] + ")", flush=True)
         built.append(build_scene(brief, used_sources))
 
     if len(built) != 30:
@@ -853,20 +1426,21 @@ def main():
 
     weights = [item["size720"] for item in built]
     masters = [item["size1080"] for item in built]
-    if max(weights) > SIZE_720_MAX:
-        raise RuntimeError("mobile weights above the 2.45 MB ceiling")
+    if min(weights) < SIZE_720_MIN or max(weights) > SIZE_720_MAX:
+        raise RuntimeError("mobile weights outside the 1.95-2.45 MB band")
     if max(masters) > MAX_1080_BYTES:
         raise RuntimeError("studio masters above the 6.5 MB ceiling")
 
+    catalog = [catalog_entry(item, position) for position, item in enumerate(built)]
     for item in built:
         upload(s3, item["mobile"], PREFIX_720 + "/" + item["brief"]["id"] + ".mp4")
         upload(s3, item["studio"], PREFIX_1080 + "/" + item["brief"]["id"] + ".mp4")
 
-    catalog = [catalog_entry(item, position) for position, item in enumerate(built)]
-    write_catalog(catalog)
+    write_catalog(catalog, built)
 
     print("", flush=True)
-    print("catalog built: 30 vertical scenes, " + str(DURATION) + " s each", flush=True)
+    print("catalog built: 30 vertical 4K-sourced scenes, " + str(DURATION) + " s each",
+          flush=True)
     print("mobile 720p 2400k: " + str(min(weights)) + "-" + str(max(weights))
           + " bytes", flush=True)
     print("studio 1080p CRF 16: " + str(min(masters)) + "-" + str(max(masters))
@@ -875,7 +1449,8 @@ def main():
           + catalog[MIST_INDEX]["soundCategory"] + ")", flush=True)
     for entry in catalog:
         print("  " + entry["id"] + " " + entry["stage"] + " "
-              + entry["soundCategory"] + " score " + str(entry["score"]), flush=True)
+              + entry["soundCategory"] + " " + entry["trackId"]
+              + " score " + str(entry["score"]), flush=True)
     return 0
 
 

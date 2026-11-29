@@ -10,6 +10,7 @@ _backup_*
 __pycache__/
 *.pyc
 mp4-work*/
+audio-work*/
 node_modules/
 .DS_Store
 Thumbs.db

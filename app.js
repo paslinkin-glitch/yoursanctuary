@@ -38,6 +38,7 @@
     seed: 0,
     cardUrl: '',
     lockTimer: 0,
+    audioWarmTimer: 0,
     lastWhisperPulse: 0,
     lastCyclePulse: 0,
     depth: 1
@@ -630,7 +631,10 @@
   /* --------------------------------------------------------------- session */
 
   function clipIsBed(clip) {
-    return clip && (clip.soundCategory === 'fog' || clip.soundCategory === 'rain');
+    if (!clip) return false;
+    return clip.soundCategory === 'shadow'
+      || clip.soundCategory === 'fog'
+      || clip.soundCategory === 'rain';
   }
 
   function buildSession() {
@@ -741,7 +745,16 @@
     window.SanctuaryPlayer.show(clip, following, { fadeMs: fadeMs });
     window.SanctuaryAudio.unlock();
     window.SanctuaryAudio.setDepth(depthFor(index, clips.length));
-    window.SanctuaryAudio.play(clip.soundCategory);
+    window.SanctuaryAudio.play(clip.soundCategory, clip.trackId);
+
+    window.clearTimeout(state.audioWarmTimer);
+    state.audioWarmTimer = window.setTimeout(function () {
+      if (!state.inside || state.finaleOpen) return;
+      if (state.index !== index || !following) return;
+      var shot = window.SanctuaryPlayer.snapshot();
+      if (!shot || !shot.current || shot.current.readyState < 2) return;
+      window.SanctuaryAudio.warmNext(following);
+    }, 2500);
 
     state.storyActive = false;
     if (el.stage) el.stage.classList.remove('is-story-active');
@@ -1149,6 +1162,7 @@
     state.inside = false;
     state.finaleOpen = true;
 
+    window.clearTimeout(state.audioWarmTimer);
     window.SanctuaryPlayer.pause();
     window.SanctuaryAudio.stop();
     clearIdle();
@@ -1567,7 +1581,7 @@
       window.setTimeout(function () {
         if (!('serviceWorker' in navigator)) return;
         if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
-        navigator.serviceWorker.register('./sw.js').catch(noop);
+        navigator.serviceWorker.register('./sw.js?v=9').catch(noop);
       }, 2000);
     }, { once: true });
   }

@@ -27,7 +27,7 @@ jobs:
   build:
     name: Encode 30 vertical scenes
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 240
 
     steps:
       - name: Check out the repository
@@ -73,10 +73,10 @@ jobs:
         run: |
           git config user.name "Yoursanctuary Builder"
           git config user.email "builder@users.noreply.github.com"
-          git add videos.json videos-data.js
+          git add videos.json videos-data.js video_catalog.md
           if git diff --cached --quiet; then
             echo "Catalog unchanged."
           else
-            git commit -m "catalog: 30 vertical scenes"
+            git commit -m "catalog: fresh 30-scene vertical 4K video library"
             git push origin HEAD:main
           fi
