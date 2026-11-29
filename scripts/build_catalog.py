@@ -1455,6 +1455,13 @@ def _md(value, limit=180):
     return text or "—"
 
 
+def rejection_key(reason):
+    parts = str(reason or "unknown").split(":")
+    if parts[0] in {"large", "medium", "small", "tiny"} and len(parts) > 1:
+        return parts[0] + ":" + parts[1]
+    return parts[0]
+
+
 def write_report(catalog, built):
     now = _datetime.datetime.now(_datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     weights = [item["size720"] for item in built]
@@ -1596,7 +1603,7 @@ def write_report(catalog, built):
     reasons = {}
     for item in built:
         for reject in item.get("rejected", []):
-            key = str(reject.get("reason") or "unknown").split(":")[0]
+            key = rejection_key(reject.get("reason"))
             reasons[key] = reasons.get(key, 0) + 1
     lines.append("| Reason | Count |")
     lines.append("| --- | ---: |")

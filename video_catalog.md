@@ -913,7 +913,7 @@ Pixabay's Video API exposes tags; where a separate title or description is absen
 | `archived_v8_source` | 131 |
 | `duration_below_9s` | 1612 |
 | `insufficient_theme_words` | 2717 |
-| `large` | 109 |
+| `large:not_vertical` | 109 |
 | `missing_required_combination` | 1 |
 | `missing_required_theme` | 435 |
 | `no_theme_anchor` | 1508 |
