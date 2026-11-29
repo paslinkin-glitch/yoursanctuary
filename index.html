@@ -29,12 +29,12 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="icon" href="./favicon.ico">
-  <link rel="manifest" href="./manifest.json?v=23">
+  <link rel="manifest" href="./manifest.json?v=24">
   <link rel="preconnect" href="https://s3.twcstorage.ru" crossorigin>
   <link rel="dns-prefetch" href="https://s3.twcstorage.ru">
-  <link rel="preload" as="image" href="./assets/entry-bay-4k.webp?v=23" type="image/webp" media="(min-width: 768px), (min-resolution: 2dppx)" fetchpriority="high">
-  <link rel="preload" as="image" href="./assets/entry-bay.jpg?v=23" media="(max-width: 767.98px) and (max-resolution: 1.99dppx)" fetchpriority="high">
-  <link rel="stylesheet" href="./style.css?v=23">
+  <link rel="preload" as="image" href="./assets/entry-bay-4k.webp?v=24" type="image/webp" media="(min-width: 768px), (min-resolution: 2dppx)" fetchpriority="high">
+  <link rel="preload" as="image" href="./assets/entry-bay.jpg?v=24" media="(max-width: 767.98px) and (max-resolution: 1.99dppx)" fetchpriority="high">
+  <link rel="stylesheet" href="./style.css?v=24">
 </head>
 <body>
   <main class="stage" id="stage" aria-label="Yoursanctuary — a quiet vertical space">
@@ -43,8 +43,38 @@
       <video id="playerNext" class="player-video" muted playsinline webkit-playsinline disablepictureinpicture preload="auto" aria-hidden="true"></video>
     </div>
     <canvas id="mistCanvas" class="mist-canvas" aria-hidden="true" hidden></canvas>
-    <div class="hud" id="hud" aria-hidden="true">
-      <p class="caption" id="caption"><span class="caption-text" id="captionText"></span></p>
+    <div class="hud" id="hud">
+      <header class="stage-top">
+        <span class="stage-brand">YOURSANCTUARY</span>
+        <div class="stage-status">
+          <span class="stage-counter" id="stageCounter">01 / 30</span>
+          <span class="stage-archetype" id="stageArchetype">SHADOW</span>
+        </div>
+      </header>
+      <div class="stage-bottom">
+        <div class="stage-progress" id="stageProgress" aria-hidden="true"></div>
+        <div class="stage-caption-row">
+          <p class="caption" id="caption"><span class="caption-text" id="captionText"></span></p>
+          <p class="stage-scene-meta" id="stageSceneMeta">SCENE 01 • CYCLE I</p>
+        </div>
+        <div class="stage-controls-row">
+          <button class="stage-audio" id="stageAudioBtn" type="button" aria-label="Mute or unmute ambient sound" aria-pressed="false">
+            <svg class="stage-audio-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+              <path d="M1 8h2.1L4.6 4l2.3 8 2.1-6 1.6 2H15"></path>
+            </svg>
+            <span class="stage-audio-label" id="stageAudioLabel">AUDIO • NATURAL REVERBERATION</span>
+          </button>
+          <span class="stage-reticle" id="stageReticle" aria-hidden="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <circle cx="12" cy="12" r="9.2"></circle>
+              <line x1="12" y1="2.8" x2="12" y2="21.2"></line>
+              <line x1="2.8" y1="12" x2="5.8" y2="12"></line>
+              <line x1="18.2" y1="12" x2="21.2" y2="12"></line>
+            </svg>
+          </span>
+          <span class="stage-hold-hint" id="stageHoldHint">HOLD TO PAUSE</span>
+        </div>
+      </div>
     </div>
     <div class="grain" aria-hidden="true"></div>
   </main>
@@ -63,7 +93,6 @@
       <h1 class="entry-title" id="entryTitle">YOURSANCTUARY</h1>
       <span class="entry-hairline" aria-hidden="true"></span>
       <p class="entry-subtitle" id="entrySubtitle">A JOURNEY BACK TO YOURSELF</p>
-      <p class="entry-meta" id="entryMeta">INNER LANDSCAPES • CYCLE I</p>
     </div>
 
     <div class="entry-lock" id="entryLock" hidden>
@@ -90,7 +119,6 @@
         </svg>
       </button>
       <p class="entry-prompt" id="entryPrompt">TOUCH TO ENTER THE SANCTUARY</p>
-      <p class="entry-swipe" id="entrySwipeHint">↑ SWIPE ↑</p>
       <div class="ios-sheet" id="iosSheet" hidden>
         <p class="ios-sheet-title" id="iosSheetTitle">Add Yoursanctuary to the home screen</p>
         <p class="ios-sheet-step" id="iosSheetStep">In Safari, tap Share, then “Add to Home Screen”, then “Add”.</p>
@@ -99,38 +127,43 @@
       <p class="entry-note" id="entryNote" hidden></p>
     </div>
 
-    <p class="entry-footer" id="entryFooter">THE GREAT MOTHER ARCHETYPE • 01 / 030</p>
+    <p class="entry-footer" id="entryFooter">IN SILENCE NOW • 1,248</p>
   </section>
 
   <section class="finale" id="finale" aria-label="The session is complete" hidden>
     <div class="finale-inner">
-      <span class="finale-divider finale-divider--top" aria-hidden="true"></span>
-      <p class="finale-kicker" id="finaleKicker">The door is closed</p>
-      <p class="finale-line" id="finaleLine">Stay with what remains. It is enough.</p>
-      <div class="finale-time" id="finaleTime">
-        <span class="finale-countdown" id="timerDigits">2:00:00</span>
-        <span class="finale-time-note" id="timerNote">The space opens again in two hours.</span>
-      </div>
-      <span class="finale-divider finale-divider--mid" aria-hidden="true"></span>
-      <div class="finale-art">
-        <p class="finale-art-note" id="finaleArtNote">A quiet imprint of this session, with its own archive number.</p>
-        <button class="finale-card" id="cardButton" type="button" aria-label="Open the session card">
-          <canvas id="sessionCard" width="640" height="800"></canvas>
-        </button>
+      <header class="finale-head">
+        <p class="finale-brand">YOURSANCTUARY</p>
+        <p class="finale-cycle" id="finaleCycle">CYCLE II COMPLETED · 30 OF 30</p>
+      </header>
+      <h2 class="finale-title" id="finaleTitle">THE JOURNEY IS COMPLETE</h2>
+      <button class="finale-paper-card" id="cardButton" type="button" aria-label="Open the session card">
+        <span class="finale-card-archive" id="finaleArchive">ARCHIVE NO. 030</span>
+        <canvas id="cardCanvas" width="640" height="704" aria-hidden="true"></canvas>
+        <span class="finale-card-cycle" id="finaleCardCycle">CYCLE II · SCENE 30</span>
+        <span class="finale-card-title" id="finaleCardTitle">DAWN OVER THE STILL WATERS</span>
+        <span class="finale-card-stamp" id="finaleCardStamp">06:14 AM · COMPLETED</span>
+      </button>
+      <p class="finale-echo" id="finaleEcho">“Your journey had its own rhythm.”</p>
+      <div class="finale-door-block" id="finaleDoorBlock">
+        <p class="finale-door-label" id="finaleDoorLabel">THE SANCTUARY WILL OPEN AGAIN IN</p>
+        <p class="finale-timer" id="finaleTimer">02:00:00</p>
       </div>
       <div class="finale-actions">
         <button class="finale-gift" id="giftBtn" type="button">Give silence</button>
         <button class="finale-restart" id="restartBtn" type="button" hidden>Enter again</button>
         <p class="finale-note" id="finaleNote"></p>
       </div>
-      <span class="finale-divider finale-divider--bottom" aria-hidden="true"></span>
     </div>
   </section>
 
   <div class="lightbox" id="lightbox" hidden>
     <button class="lightbox-close" id="lightboxClose" type="button" aria-label="Close">×</button>
     <img class="lightbox-image" id="lightboxImage" alt="Your session card">
-    <a class="lightbox-save" id="lightboxSave" download="yoursanctuary-card.png">Save the card</a>
+    <div class="lightbox-actions">
+      <a class="lightbox-save" id="lightboxSave" download="yoursanctuary-card.png">Save the card</a>
+      <button class="lightbox-gift" id="lightboxGift" type="button">Give silence</button>
+    </div>
   </div>
 
   <section class="installed" id="installed" hidden>
@@ -140,11 +173,11 @@
     <button class="installed-btn" id="installedBtn" type="button">Open the sanctuary</button>
   </section>
 
-  <script src="./videos-data.js?v=23"></script>
-  <script src="./videos-pexels.js?v=23"></script>
-  <script src="./player.js?v=23"></script>
-  <script src="./mist.js?v=23"></script>
-  <script src="./audio.js?v=23"></script>
-  <script src="./app.js?v=23"></script>
+  <script src="./videos-data.js?v=24"></script>
+  <script src="./videos-pexels.js?v=24"></script>
+  <script src="./player.js?v=24"></script>
+  <script src="./mist.js?v=24"></script>
+  <script src="./audio.js?v=24"></script>
+  <script src="./app.js?v=24"></script>
 </body>
 </html>

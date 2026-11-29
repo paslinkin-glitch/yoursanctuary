@@ -1,4 +1,4 @@
-"""Check the v13 entrance geometry and render responsive proof frames.
+"""Check the v24 entrance geometry and render responsive proof frames.
 
 The script reads the real values out of `style.css` (clamp/min/max typography,
 hairline width, portal width, paddings), resolves them for every key viewport in
@@ -87,10 +87,10 @@ def resolve(value, viewport_w, viewport_h=0, root=16.0):
             return float(token[:-2]) * root
         if token.endswith('vw'):
             return float(token[:-2]) * viewport_w / 100.0
-        if token.endswith('vh'):
-            return float(token[:-2]) * viewport_h / 100.0
         if token.endswith('dvh'):
             return float(token[:-3]) * viewport_h / 100.0
+        if token.endswith('vh'):
+            return float(token[:-2]) * viewport_h / 100.0
         if token.endswith('px'):
             return float(token[:-2])
         return float(token)
@@ -121,7 +121,7 @@ def strings():
     packs = {}
     for name, chunk in (('en', source[en_start:ru_start]), ('ru', source[ru_start:end])):
         pack = {}
-        for key in ('brand', 'subtitle', 'meta', 'prompt', 'swipe', 'archetype'):
+        for key in ('brand', 'subtitle', 'prompt', 'presence'):
             match = re.search(key + r":\s*'([^']*)'", chunk)
             pack[key] = match.group(1) if match else ''
         packs[name] = pack
@@ -155,7 +155,7 @@ def wrap_lines(draw, text, kind, size, letter_spacing, limit):
     return lines
 
 
-def layout(width, height, pack):
+def layout(width, height, pack, lang):
     def v(prop, selector):
         value = decl(selector, prop)
         return resolve(value, width, height) if value else 0.0
@@ -164,11 +164,7 @@ def layout(width, height, pack):
     pad_top = resolve('clamp(0.85rem, 2.4vh, 1.5rem)', width, height) + SAFE_TOP
     pad_bottom = resolve('clamp(0.7rem, 2vh, 1.2rem)', width, height) + SAFE_BOTTOM
 
-    compact = height <= 640
-    if compact:
-        head_margin = resolve('clamp(1.35rem, 5.5vh, 2.5rem)', width, height)
-    else:
-        head_margin = v('margin-top', '.entry-head')
+    head_margin = v('margin-top', '.entry-head')
 
     title_size = v('font-size', '.entry-title')
     if width <= 359:
@@ -176,39 +172,29 @@ def layout(width, height, pack):
     title_ls = v('letter-spacing', '.entry-title')
 
     hair_w = v('width', '.entry-hairline')
-    if compact:
-        hair_top, hair_bottom = 8.8, 10.4
-    else:
-        hair_top, hair_bottom = 11.0, 14.5
+    hair_margin = resolve('clamp(14px, 2.5dvh, 22px)', width, height)
 
     sub_size = v('font-size', '.entry-subtitle')
     sub_ls = v('letter-spacing', '.entry-subtitle')
     sub_lh = 1.45
 
-    meta_size = v('font-size', '.entry-meta')
-    meta_ls = v('letter-spacing', '.entry-meta')
-
-    portal_w = resolve('clamp(4.35rem, 15vw, 5.2rem)', width, height) if compact else v('width', '.portal-btn')
+    portal_w = v('width', '.portal-btn')
     prompt_size = v('font-size', '.entry-prompt')
     prompt_ls = v('letter-spacing', '.entry-prompt')
-    swipe_size = v('font-size', '.entry-swipe')
-    swipe_ls = v('letter-spacing', '.entry-swipe')
+    prompt_margin = v('margin-top', '.entry-prompt')
     footer_size = v('font-size', '.entry-footer')
     footer_ls = v('letter-spacing', '.entry-footer')
 
-    portal_gap = 8.8 if compact else resolve('clamp(0.7rem, 2.1vh, 1.05rem)', width, height)
-    portal_margin_bottom = 8.0 if compact else v('margin-bottom', '.entry-portal')
+    portal_margin_bottom = v('margin-bottom', '.entry-portal')
 
-    footer_text = pack['archetype'] + ' • 01 / 030'
+    footer_text = pack['presence'] + ' • ' + ('1\u00A0248' if lang == 'ru' else '1,248')
 
     probe = ImageDraw.Draw(Image.new('RGB', (8, 8)))
 
     limits = {
         'title': min(width - 2 * pad_x, width),
         'subtitle': min(width * 0.9, width - 2 * pad_x),
-        'meta': min(width * 0.92, width - 2 * pad_x),
         'prompt': min(width * 0.88, width - 2 * pad_x),
-        'swipe': width - 2 * pad_x,
         'footer': min(width * 0.92, width - 2 * pad_x),
         'portal': width - 2 * pad_x,
     }
@@ -216,27 +202,21 @@ def layout(width, height, pack):
     widths = {
         'title': text_width(probe, pack['brand'], 'serif', title_size, title_ls),
         'subtitle': text_width(probe, pack['subtitle'], 'sans', sub_size, sub_ls),
-        'meta': text_width(probe, pack['meta'], 'mono', meta_size, meta_ls),
         'prompt': text_width(probe, pack['prompt'], 'sans', prompt_size, prompt_ls),
-        'swipe': text_width(probe, pack['swipe'], 'mono', swipe_size, swipe_ls),
         'footer': text_width(probe, footer_text, 'mono', footer_size, footer_ls),
         'portal': portal_w,
     }
 
     wrapped = {
         'subtitle': wrap_lines(probe, pack['subtitle'], 'sans', sub_size, sub_ls, limits['subtitle']),
-        'meta': wrap_lines(probe, pack['meta'], 'mono', meta_size, meta_ls, limits['meta']),
         'prompt': wrap_lines(probe, pack['prompt'], 'sans', prompt_size, prompt_ls, limits['prompt']),
-        'swipe': wrap_lines(probe, pack['swipe'], 'mono', swipe_size, swipe_ls, limits['swipe']),
         'footer': wrap_lines(probe, footer_text, 'mono', footer_size, footer_ls, limits['footer']),
     }
 
-    head_h = (title_size * 1.08 + hair_top + 1 + hair_bottom
-              + sub_size * sub_lh * len(wrapped['subtitle'])
-              + 8 + meta_size * 1.6 * len(wrapped['meta']))
-    portal_h = (portal_w + portal_gap * 3
-                + prompt_size * 1.4 * len(wrapped['prompt'])
-                + swipe_size * 1.4 * len(wrapped['swipe']))
+    head_h = (title_size * 1.08 + hair_margin * 2 + 1
+              + sub_size * sub_lh * len(wrapped['subtitle']))
+    portal_h = (portal_w + prompt_margin
+                + prompt_size * 1.4 * len(wrapped['prompt']))
     footer_h = footer_size * 1.6 * len(wrapped['footer'])
 
     stack = pad_top + head_margin + head_h + portal_h + portal_margin_bottom + footer_h + pad_bottom
@@ -247,10 +227,8 @@ def layout(width, height, pack):
         for line in lines:
             if line.strip() and text_width(probe, line, 'sans' if key in ('subtitle', 'prompt') else 'mono',
                                            {'subtitle': sub_size, 'prompt': prompt_size,
-                                            'meta': meta_size, 'swipe': swipe_size,
                                             'footer': footer_size}[key],
                                            {'subtitle': sub_ls, 'prompt': prompt_ls,
-                                            'meta': meta_ls, 'swipe': swipe_ls,
                                             'footer': footer_ls}[key]) > limits[key] + 0.5:
                 overflow.append(key + ':' + line.strip())
     if widths['title'] > limits['title'] + 0.5:
@@ -266,18 +244,15 @@ def layout(width, height, pack):
         'title_size': title_size,
         'title_ls': title_ls,
         'hair_w': hair_w,
+        'hair_margin': hair_margin,
         'sub_size': sub_size,
         'sub_ls': sub_ls,
         'sub_lh': sub_lh,
-        'meta_size': meta_size,
-        'meta_ls': meta_ls,
         'portal_w': portal_w,
-        'portal_gap': portal_gap,
         'portal_margin_bottom': portal_margin_bottom,
         'prompt_size': prompt_size,
         'prompt_ls': prompt_ls,
-        'swipe_size': swipe_size,
-        'swipe_ls': swipe_ls,
+        'prompt_margin': prompt_margin,
         'footer_size': footer_size,
         'footer_ls': footer_ls,
         'widths': widths,
@@ -299,7 +274,7 @@ def report():
     print('viewport        lang  title  prompt  sub  lines | stack  slack  notes')
     for width, height, name in VIEWPORTS:
         for lang in ('en', 'ru'):
-            box = layout(width, height, packs[lang])
+            box = layout(width, height, packs[lang], lang)
             fit = box['stack'] <= height
             slack = height - box['stack']
             bad = box['overflow'] or not fit or box['prompt_lines'] > 2
@@ -365,7 +340,7 @@ def render(out_dir):
                 top = int((art.height - h) * 0.44)
                 canvas.paste(art.crop((left, top, left + w, top + h)), (0, 0))
 
-            box = layout(width, height, packs[lang])
+            box = layout(width, height, packs[lang], lang)
             draw = ImageDraw.Draw(canvas, 'RGBA')
 
             def s(value):
@@ -402,32 +377,25 @@ def render(out_dir):
                    s(box['title_size']), s(box['title_ls']), (245, 245, 240, 255))
             y += s(box['title_size'] * 1.08)
 
-            draw.line([(cx - s(box['hair_w']) / 2, y + s(11.0)), (cx + s(box['hair_w']) / 2, y + s(11.0))],
+            draw.line([(cx - s(box['hair_w']) / 2, y + s(box['hair_margin'])),
+                       (cx + s(box['hair_w']) / 2, y + s(box['hair_margin']))],
                       fill=(245, 245, 240, 87), width=max(1, scale))
-            y += s(11.0 + 1 + 14.5)
+            y += s(box['hair_margin'] * 2 + 1)
 
             for line in box['wrapped']['subtitle']:
                 spaced(draw, line, cx, y + s(box['sub_size'] * 0.92), 'sans',
                        s(box['sub_size']), s(box['sub_ls']), (245, 245, 240, 237))
                 y += s(box['sub_size'] * box['sub_lh'])
-            y += s(8)
-            for line in box['wrapped']['meta']:
-                spaced(draw, line, cx, y + s(box['meta_size'] * 0.92), 'mono',
-                       s(box['meta_size']), s(box['meta_ls']), (245, 245, 240, 158))
-                y += s(box['meta_size'] * 1.6)
 
             footer_lines = box['wrapped']['footer']
             footer_top = h - s(box['pad_bottom']) - s(box['footer_size'] * 1.6 * len(footer_lines))
             portal_bottom = footer_top - s(box['portal_margin_bottom'])
 
-            swipe_lines = box['wrapped']['swipe']
-            swipe_h = s(box['swipe_size'] * 1.4) * len(swipe_lines)
             prompt_lines = box['wrapped']['prompt']
             prompt_h = s(box['prompt_size'] * 1.4) * len(prompt_lines)
 
-            swipe_top = portal_bottom - swipe_h
-            prompt_top = swipe_top - s(box['portal_gap']) - prompt_h
-            btn_bottom = prompt_top - s(box['portal_gap'])
+            prompt_top = portal_bottom - prompt_h
+            btn_bottom = prompt_top - s(box['prompt_margin'])
             btn_top = btn_bottom - s(box['portal_w'])
             btn_cx, btn_cy = cx, (btn_top + btn_bottom) / 2.0
             r = s(box['portal_w']) / 2.0 - s(1)
@@ -454,10 +422,6 @@ def render(out_dir):
                 spaced(draw, line, cx, prompt_top + s(box['prompt_size'] * 1.2), 'sans',
                        s(box['prompt_size']), s(box['prompt_ls']), (245, 245, 240, 235))
                 prompt_top += s(box['prompt_size'] * 1.4)
-            for line in swipe_lines:
-                spaced(draw, line, cx, swipe_top + s(box['swipe_size'] * 1.0), 'mono',
-                       s(box['swipe_size']), s(box['swipe_ls']), (245, 245, 240, 158))
-                swipe_top += s(box['swipe_size'] * 1.4)
             for line in footer_lines:
                 spaced(draw, line, cx, footer_top + s(box['footer_size'] * 1.0), 'mono',
                        s(box['footer_size']), s(box['footer_ls']), (245, 245, 240, 148))
@@ -472,7 +436,7 @@ def render(out_dir):
                       switch, font=face, fill=(245, 245, 240, 166), anchor='la')
 
             frame = canvas.resize((width, height), Image.LANCZOS)
-            path = os.path.join(out_dir, 'entry-v13-%dx%d-%s.png' % (width, height, lang))
+            path = os.path.join(out_dir, 'entry-v24-%dx%d-%s.png' % (width, height, lang))
             frame.save(path)
             print('rendered', path)
 

@@ -6,6 +6,7 @@
   var LOCK_KEY = 'sanctuary.door.until';
   var LANG_KEY = 'sanctuary.lang';
   var DB_KEY = 'sanctuary.db';
+  var MUTE_KEY = 'sanctuary.muted';
   var HOLD_DELAY_MS = 250;
   var SWIPE_MIN = 42;
   var ENTRY_SWIPE = -45;
@@ -36,12 +37,14 @@
     dwell: [],
     holds: 0,
     quickSwipes: 0,
-    seed: 0,
+    kind: 'even',
+    completedAt: null,
+    muted: false,
+    stageTotal: 0,
     cardUrl: '',
     lockTimer: 0,
     tapTimer: 0,
     lastTapAt: 0,
-    footerTapAt: 0,
     depth: 1,
     switchFlashTimer: 0,
     footerFlashTimer: 0,
@@ -54,75 +57,91 @@
       lang: 'English',
       brand: 'YOURSANCTUARY',
       subtitle: 'A JOURNEY BACK TO YOURSELF',
-      meta: 'INNER LANDSCAPES • CYCLE I',
       prompt: 'TOUCH TO ENTER THE SANCTUARY',
-      swipe: '↑ SWIPE ↑',
       portalLabel: 'Touch to enter the sanctuary',
-      archetype: 'THE GREAT MOTHER ARCHETYPE',
+      presence: 'IN SILENCE NOW',
+      stageAudio: 'AUDIO • NATURAL REVERBERATION',
+      stageAudioOff: 'AUDIO • MUTED',
+      stageAudioAria: 'Mute or unmute ambient sound',
+      stageHold: 'HOLD TO PAUSE',
+      scene: 'SCENE',
+      cycle: 'CYCLE',
+      archetypes: {
+        shadow: 'SHADOW',
+        trickster_abyss: 'TRICKSTER',
+        calm: 'CALM',
+        path: 'PATH'
+      },
+      finaleCycle: 'CYCLE II COMPLETED · 30 OF 30',
+      finaleTitle: 'THE JOURNEY IS COMPLETE',
+      finaleArchive: 'ARCHIVE NO. 030',
+      finaleCardCycle: 'CYCLE II · SCENE 30',
+      finaleCardTitle: 'DAWN OVER THE STILL WATERS',
+      finaleCompleted: 'COMPLETED',
+      finaleEcho: '“Your journey had its own rhythm.”',
+      doorLabel: 'THE SANCTUARY WILL OPEN AGAIN IN',
       iosTitle: 'Add Yoursanctuary to the home screen',
       iosStep: 'In Safari, tap Share, then “Add to Home Screen”, then “Add”.',
       iosOpen: 'Open in the browser',
-      doorKicker: 'The door is closed',
-      doorLine: 'Stay with what remains. It is enough.',
-      timerNote: 'The space opens again in two hours.',
-      artNote: 'A quiet imprint of this session, with its own archive number.',
       gift: 'Give silence',
       restart: 'Enter again',
       giftLine: 'Someone passed you 3 minutes of silence.',
       giftNote: 'The door is open. The gift is already yours.',
-      cardNote: 'Tap the card to save it.',
+      openNow: 'The door is open.',
+      cardOpen: 'Open the session card',
       save: 'Save the card',
       lockKicker: 'The space is resting',
       lockHint: 'It will open by itself. Or swipe right to enter now.',
-      openNow: 'The door is open.',
       installedTitle: 'Your personal space is installed',
       installedSub: 'Open the app to watch in full screen.',
       installedBtn: 'Open the sanctuary',
       closed: 'The sanctuary is temporarily closed',
-      giftShare: 'Three minutes of silence, from Yoursanctuary.',
-      responses: [
-        'You stayed. That is the whole practice.',
-        'The hurry left first. You stayed after it.',
-        'Nothing had to happen. You were here.'
-      ],
-      responseKinds: ['held', 'quick', 'even']
+      giftShare: 'Three minutes of silence, from Yoursanctuary.'
     },
     ru: {
       lang: 'Русский',
       brand: 'YOURSANCTUARY',
       subtitle: 'ПУТЕШЕСТВИЕ ОБРАТНО К СЕБЕ',
-      meta: 'ВНУТРЕННИЕ ЛАНДШАФТЫ • ЦИКЛ I',
       prompt: 'КОСНИТЕСЬ, ЧТОБЫ ВОЙТИ',
-      swipe: '↑ СВАЙП ↑',
       portalLabel: 'Коснитесь, чтобы войти в пространство',
-      archetype: 'АРХЕТИП ВЕЛИКОЙ МАТЕРИ',
+      presence: 'СЕЙЧАС В ТИШИНЕ',
+      stageAudio: 'ЗВУК • ЕСТЕСТВЕННАЯ РЕВЕРБЕРАЦИЯ',
+      stageAudioOff: 'ЗВУК • ВЫКЛЮЧЕН',
+      stageAudioAria: 'Выключить или включить звук',
+      stageHold: 'УДЕРЖИВАЙТЕ ДЛЯ ПАУЗЫ',
+      scene: 'СЦЕНА',
+      cycle: 'ЦИКЛ',
+      archetypes: {
+        shadow: 'ТЕНЬ',
+        trickster_abyss: 'ТРИКСТЕР',
+        calm: 'ПОКОЙ',
+        path: 'ПУТЬ'
+      },
+      finaleCycle: 'ЦИКЛ II ЗАВЕРШЁН · 30 ИЗ 30',
+      finaleTitle: 'ПУТЬ ЗАВЕРШЁН',
+      finaleArchive: 'АРХИВ № 030',
+      finaleCardCycle: 'ЦИКЛ II · СЦЕНА 30',
+      finaleCardTitle: 'РАССВЕТ НАД ТИХИМИ ВОДАМИ',
+      finaleCompleted: 'ЗАВЕРШЕНО',
+      finaleEcho: '«У твоего пути был свой собственный ритм.»',
+      doorLabel: 'САНКТУАРИЙ ОТКРОЕТСЯ СНОВА ЧЕРЕЗ',
       iosTitle: 'Добавить Yoursanctuary на домашний экран',
       iosStep: 'В Safari нажмите «Поделиться», затем «На экран «Домой»», затем «Добавить».',
       iosOpen: 'Открыть в браузере',
-      doorKicker: 'Дверь закрыта',
-      doorLine: 'Побудь с тем, что осталось. Этого достаточно.',
-      timerNote: 'Пространство откроется снова через два часа.',
-      artNote: 'Тихий отпечаток этой сессии со своим номером архива.',
       gift: 'Подарить тишину',
       restart: 'Войти снова',
       giftLine: 'Тебе передали 3 минуты тишины.',
       giftNote: 'Дверь открыта. Подарок уже твой.',
-      cardNote: 'Коснитесь карточки, чтобы сохранить.',
+      openNow: 'Дверь открыта.',
+      cardOpen: 'Открыть карточку сессии',
       save: 'Сохранить карточку',
       lockKicker: 'Пространство отдыхает',
       lockHint: 'Оно откроется само. Или свайпните вправо, чтобы войти сейчас.',
-      openNow: 'Дверь открыта.',
       installedTitle: 'Твоё личное пространство установлено',
       installedSub: 'Откройте приложение, чтобы смотреть во весь экран.',
       installedBtn: 'Открыть пространство',
       closed: 'Пространство временно закрыто',
-      giftShare: 'Три минуты тишины — от Yoursanctuary.',
-      responses: [
-        'Ты остался. В этом и есть вся практика.',
-        'Спешка ушла первой. Ты остался после неё.',
-        'Ничего не должно было случиться. Ты был здесь.'
-      ],
-      responseKinds: ['held', 'quick', 'even']
+      giftShare: 'Три минуты тишины — от Yoursanctuary.'
     }
   };
 
@@ -235,12 +254,7 @@
     var pack = I18N[state.lang] || I18N.en;
     if (el.entryTitle) el.entryTitle.textContent = pack.brand;
     if (el.entrySubtitle) el.entrySubtitle.textContent = pack.subtitle;
-    if (el.entryMeta) el.entryMeta.textContent = pack.meta;
     if (el.entryPrompt) el.entryPrompt.textContent = pack.prompt;
-    if (el.entrySwipeHint) {
-      el.entrySwipeHint.textContent = pack.swipe;
-      el.entrySwipeHint.setAttribute('aria-label', pack.swipe);
-    }
     if (el.enterBtn) el.enterBtn.setAttribute('aria-label', pack.portalLabel);
     if (el.iosSheetTitle) el.iosSheetTitle.textContent = pack.iosTitle;
     if (el.iosSheetStep) el.iosSheetStep.textContent = pack.iosStep;
@@ -249,12 +263,19 @@
       el.entryNote.textContent = state.gift ? pack.giftLine : '';
       el.entryNote.hidden = !state.gift;
     }
-    if (el.finaleKicker) el.finaleKicker.textContent = pack.doorKicker;
-    if (el.timerNote) el.timerNote.textContent = pack.timerNote;
-    if (el.finaleArtNote) el.finaleArtNote.textContent = pack.artNote;
+    applyMutedState();
+    if (el.finaleCycle) el.finaleCycle.textContent = pack.finaleCycle;
+    if (el.finaleTitle) el.finaleTitle.textContent = pack.finaleTitle;
+    if (el.finaleArchive) el.finaleArchive.textContent = pack.finaleArchive;
+    if (el.finaleCardCycle) el.finaleCardCycle.textContent = pack.finaleCardCycle;
+    if (el.finaleCardTitle) el.finaleCardTitle.textContent = pack.finaleCardTitle;
+    if (el.finaleCardStamp) el.finaleCardStamp.textContent = completionStamp();
+    if (el.finaleEcho) el.finaleEcho.textContent = pack.finaleEcho;
+    if (el.finaleDoorLabel) el.finaleDoorLabel.textContent = pack.doorLabel;
     if (el.giftBtn) el.giftBtn.textContent = pack.gift;
     if (el.restartBtn) el.restartBtn.textContent = pack.restart;
-    if (el.cardButton) el.cardButton.setAttribute('aria-label', state.lang === 'ru' ? 'Открыть карточку сессии' : 'Open the session card');
+    if (el.lightboxGift) el.lightboxGift.textContent = pack.gift;
+    if (el.cardButton) el.cardButton.setAttribute('aria-label', pack.cardOpen);
     if (el.lightboxSave) el.lightboxSave.textContent = pack.save;
     if (el.installedTitle) el.installedTitle.textContent = pack.installedTitle;
     if (el.installedSub) el.installedSub.textContent = pack.installedSub;
@@ -262,10 +283,11 @@
     if (el.finaleNote) {
       if (state.finaleNoteKey) el.finaleNote.textContent = t(state.finaleNoteKey);
     }
-    if (el.finaleLine) el.finaleLine.textContent = state.responseText || pack.doorLine;
     if (el.lockKicker) el.lockKicker.textContent = pack.lockKicker;
     if (el.lockHint) el.lockHint.textContent = pack.lockHint;
-    if (state.session && !state.finaleOpen) updateCaption(state.session.clips[state.index]);
+    if (state.session && !state.finaleOpen && !state.storyActive) updateCaption(state.session.clips[state.index]);
+    var clip = state.session && state.session.clips[state.index];
+    updateStageHud(state.index, clip || null);
     renderEntryFooter();
     updateLockText();
     renderCard();
@@ -307,28 +329,106 @@
     return list.length || 30;
   }
 
+  function pad2(value) {
+    var number = Math.max(0, Number(value) || 0);
+    return (number < 10 ? '0' : '') + number;
+  }
+
+  function buildStageProgress(total) {
+    if (!el.stageProgress) return;
+    var count = Math.max(1, Number(total) || 30);
+    if (state.stageTotal === count && el.stageProgress.children.length === count) return;
+    state.stageTotal = count;
+    el.stageProgress.innerHTML = '';
+    for (var i = 0; i < count; i += 1) {
+      var tick = document.createElement('span');
+      tick.className = 'stage-progress-tick';
+      el.stageProgress.appendChild(tick);
+    }
+  }
+
+  function updateStageHud(index, clip) {
+    var pack = I18N[state.lang] || I18N.en;
+    var total = state.stageTotal || sceneTotal();
+    buildStageProgress(total);
+    var current = clamp(Number(index) || 0, 0, total - 1);
+    if (el.stageCounter) el.stageCounter.textContent = pad2(current + 1) + ' / ' + pad2(total);
+    var stage = clip && clip.stage ? clip.stage : 'shadow';
+    if (el.stageArchetype) {
+      el.stageArchetype.textContent = (pack.archetypes && pack.archetypes[stage]) || '';
+    }
+    if (el.stageSceneMeta) {
+      el.stageSceneMeta.textContent = pack.scene + ' ' + pad2(current + 1) + ' • '
+        + pack.cycle + ' ' + (current < 15 ? 'I' : 'II');
+    }
+    if (el.stageProgress) {
+      var ticks = el.stageProgress.children;
+      for (var i = 0; i < ticks.length; i += 1) {
+        ticks[i].classList.toggle('is-on', i <= current);
+      }
+    }
+  }
+
+  function applyMutedState() {
+    var pack = I18N[state.lang] || I18N.en;
+    if (el.stageAudioLabel) {
+      el.stageAudioLabel.textContent = state.muted ? pack.stageAudioOff : pack.stageAudio;
+    }
+    if (el.stageAudioBtn) {
+      el.stageAudioBtn.classList.toggle('is-muted', state.muted);
+      el.stageAudioBtn.setAttribute('aria-pressed', state.muted ? 'true' : 'false');
+      el.stageAudioBtn.setAttribute('aria-label', pack.stageAudioAria);
+    }
+  }
+
+  function toggleMute() {
+    state.muted = !state.muted;
+    storageSet(MUTE_KEY, state.muted ? '1' : '0');
+    applyMutedState();
+    var clip = state.session && state.session.clips[state.index];
+    if (state.muted) {
+      window.SanctuaryAudio.stop();
+    } else if (clip && state.inside) {
+      window.SanctuaryAudio.unlock();
+      window.SanctuaryAudio.play(clip.soundCategory, clip.trackId);
+    }
+    pulse(5);
+    track('audio_toggle', { muted: state.muted });
+  }
+
+  function presenceCount() {
+    var now = new Date();
+    var hours = now.getHours() + now.getMinutes() / 60;
+    var wave = Math.cos(((hours - 21.5) / 24) * Math.PI * 2);
+    var day = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000);
+    var drift = ((now.getFullYear() * 31 + day * 17) % 61) - 30;
+    return Math.round(clamp(1310 + wave * 255 + drift, 980, 1640));
+  }
+
+  function formatPresence(value) {
+    return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, state.lang === 'ru' ? '\u00A0' : ',');
+  }
+
   function renderEntryFooter() {
     if (!el.entryFooter) return;
     var pack = I18N[state.lang] || I18N.en;
-    var total = String(sceneTotal());
-    while (total.length < 3) total = '0' + total;
-    el.entryFooter.textContent = pack.archetype + ' • ';
+    el.entryFooter.textContent = pack.presence + ' • ';
     var count = document.createElement('span');
     count.className = 'entry-footer-count';
-    count.textContent = '01 / ' + total;
+    count.textContent = formatPresence(presenceCount());
     el.entryFooter.appendChild(count);
+    el.entryFooterCount = count;
   }
 
   function flashFooterCount() {
-    if (!el.entryFooter) return;
-    var count = el.entryFooter.querySelector('.entry-footer-count');
+    var count = el.entryFooterCount;
     if (!count) return;
-    count.classList.remove('is-lit');
+    count.classList.remove('is-switched');
     void count.offsetWidth;
-    count.classList.add('is-lit');
+    count.classList.add('is-switched');
     window.clearTimeout(state.footerFlashTimer);
     state.footerFlashTimer = window.setTimeout(function () {
-      count.classList.remove('is-lit');
+      count.classList.remove('is-switched');
     }, 1500);
   }
 
@@ -455,8 +555,8 @@
     state.holds = 0;
     state.quickSwipes = 0;
     state.swipeTimes = [];
-    state.seed = Math.floor(Math.random() * 90000) + 1000;
-    state.responseText = '';
+    state.completedAt = null;
+    state.kind = 'even';
     state.frameStartedAt = nowMs();
 
     document.body.classList.add('is-inside');
@@ -491,7 +591,7 @@
     window.SanctuaryPlayer.show(clip, following, { fadeMs: fadeMs });
     window.SanctuaryAudio.unlock();
     applyDepth(depthFor(index, clips.length));
-    window.SanctuaryAudio.play(clip.soundCategory, clip.trackId);
+    if (!state.muted) window.SanctuaryAudio.play(clip.soundCategory, clip.trackId);
 
     state.storyActive = false;
     if (el.stage) el.stage.classList.remove('is-story-active');
@@ -502,6 +602,7 @@
     } else {
       updateCaption(clip);
     }
+    updateStageHud(index, clip);
 
     track('frame', { index: index + 1, scene: clip.id, stage: clip.stage });
   }
@@ -545,7 +646,8 @@
       hideCaption();
       return;
     }
-    el.captionText.textContent = text;
+    var phrase = String(text).trim().toUpperCase();
+    el.captionText.textContent = state.lang === 'ru' ? '«' + phrase + '»' : '“' + phrase + '”';
     if (el.caption) {
       el.caption.classList.remove('is-visible');
       void el.caption.offsetWidth;
@@ -759,12 +861,26 @@
     });
 
     on(el.giftBtn, 'click', giveGift);
+    on(el.lightboxGift, 'click', giveGift);
+
+    if (el.stageAudioBtn) {
+      on(el.stageAudioBtn, 'touchstart', function (event) {
+        if (event.stopPropagation) event.stopPropagation();
+      }, { passive: true });
+      on(el.stageAudioBtn, 'mousedown', function (event) {
+        if (event.stopPropagation) event.stopPropagation();
+      });
+      on(el.stageAudioBtn, 'click', function (event) {
+        if (event.stopPropagation) event.stopPropagation();
+        toggleMute();
+      });
+    }
 
     on(el.restartBtn, 'click', function () {
       restartSession();
     });
 
-    on(el.timerDigits, 'dblclick', unlockDoor);
+    on(el.finaleTimer, 'dblclick', unlockDoor);
     on(el.lockTime, 'dblclick', unlockDoor);
 
     var lastDoorTap = 0;
@@ -777,7 +893,7 @@
         lastDoorTap = time;
       }
     }
-    on(el.timerDigits, 'touchend', doorDoubleTap, { passive: true });
+    on(el.finaleTimer, 'touchend', doorDoubleTap, { passive: true });
     on(el.lockTime, 'touchend', doorDoubleTap, { passive: true });
 
     on(el.finale, 'touchstart', function (event) {
@@ -816,6 +932,7 @@
       window.SanctuaryPlayer.setRate(0.45);
       window.SanctuaryAudio.setHold(true);
       if (el.stage) el.stage.classList.add('is-held');
+      if (el.stageReticle) el.stageReticle.classList.add('is-holding');
       pulse(5);
       track('hold_start', { frame: state.index + 1 });
     }, HOLD_DELAY_MS);
@@ -830,6 +947,7 @@
     window.SanctuaryPlayer.setRate(1);
     window.SanctuaryAudio.setHold(false);
     if (el.stage) el.stage.classList.remove('is-held');
+    if (el.stageReticle) el.stageReticle.classList.remove('is-holding');
     if (record && duration >= 1000) {
       state.holds += 1;
       track('hold', { frame: state.index + 1, ms: duration });
@@ -841,7 +959,6 @@
 
   function endSession(silent) {
     if (!state.session) return;
-    var total = state.session.clips.length;
     var dwell = state.dwell.slice();
     dwell.push(Math.max(0, nowMs() - state.frameStartedAt));
     var average = dwell.length ? dwell.reduce(function (a, b) { return a + b; }, 0) / dwell.length : 0;
@@ -849,7 +966,7 @@
     if (state.holds >= 2 || average > 6500) kind = 'held';
     else if (state.quickSwipes >= 2 || average < 2400) kind = 'quick';
     state.kind = kind;
-    state.responseText = t('responses')[I18N[state.lang].responseKinds.indexOf(kind)];
+    state.completedAt = new Date();
     state.inside = false;
     state.finaleOpen = true;
 
@@ -884,17 +1001,27 @@
     if (el.finaleNote) el.finaleNote.textContent = state.finaleNoteKey ? t(state.finaleNoteKey) : '';
   }
 
+  function completionStamp() {
+    var date = state.completedAt instanceof Date ? state.completedAt : new Date();
+    var minutes = pad(date.getMinutes());
+    if (state.lang === 'ru') {
+      return pad(date.getHours()) + ':' + minutes + ' · ' + t('finaleCompleted');
+    }
+    var suffix = date.getHours() >= 12 ? 'PM' : 'AM';
+    var hour = date.getHours() % 12;
+    if (hour === 0) hour = 12;
+    return pad(hour) + ':' + minutes + ' ' + suffix + ' · ' + t('finaleCompleted');
+  }
+
   function showFinale() {
     if (!el.finale) return;
     el.finale.hidden = false;
-    renderCard();
+    renderLanguage();
     updateLockText();
     startLockTicker();
-    if (el.finaleTime) el.finaleTime.hidden = !state.locked;
+    if (el.finaleDoorBlock) el.finaleDoorBlock.hidden = !state.locked;
     if (el.restartBtn) el.restartBtn.hidden = state.locked;
-    setFinaleNote(state.gift ? 'giftNote' : 'cardNote');
-    if (el.finaleKicker) el.finaleKicker.textContent = t('doorKicker');
-    if (el.finaleLine) el.finaleLine.textContent = state.responseText;
+    setFinaleNote(state.gift ? 'giftNote' : '');
   }
 
   function startLockTicker() {
@@ -928,13 +1055,14 @@
         unlockDoor();
         return;
       }
-      if (el.timerDigits) el.timerDigits.textContent = formatClock(remaining);
+      if (el.finaleTimer) el.finaleTimer.textContent = formatClock(remaining);
       if (el.lockTime) el.lockTime.textContent = formatClock(remaining);
       if (el.restartBtn) el.restartBtn.hidden = true;
+      if (el.finaleDoorBlock) el.finaleDoorBlock.hidden = false;
     } else {
-      if (el.timerDigits) el.timerDigits.textContent = '0:00:00';
+      if (el.finaleTimer) el.finaleTimer.textContent = '00:00:00';
       if (el.restartBtn) el.restartBtn.hidden = false;
-      if (el.timerNote) el.timerNote.textContent = state.gift ? t('giftNote') : t('openNow');
+      if (el.finaleDoorBlock) el.finaleDoorBlock.hidden = true;
     }
   }
 
@@ -947,8 +1075,20 @@
     if (el.entryHead) el.entryHead.hidden = false;
     if (el.entryPortal) el.entryPortal.hidden = false;
     if (el.restartBtn) el.restartBtn.hidden = false;
-    if (el.finaleTime) el.finaleTime.hidden = true;
-    if (el.timerNote) el.timerNote.textContent = state.gift ? t('giftNote') : t('openNow');
+    if (el.finaleDoorBlock) el.finaleDoorBlock.hidden = true;
+    if (el.finaleTimer) el.finaleTimer.textContent = '00:00:00';
+    if (state.finaleOpen) {
+      state.finaleOpen = false;
+      state.inside = false;
+      if (el.finale) el.finale.hidden = true;
+      if (el.lightbox) el.lightbox.hidden = true;
+      document.body.classList.remove('is-inside');
+      if (el.entry) {
+        el.entry.hidden = false;
+        el.entry.classList.remove('is-leaving');
+      }
+      window.SanctuaryPlayer.pause();
+    }
     setFinaleNote('openNow');
     renderLanguage();
     track('door_open', {});
@@ -981,8 +1121,8 @@
     state.holds = 0;
     state.quickSwipes = 0;
     state.mistDone = false;
-    state.responseText = '';
-    state.seed = Math.floor(Math.random() * 90000) + 1000;
+    state.completedAt = null;
+    state.kind = 'even';
     var clips = buildSession();
     if (!clips.length) return;
     state.session = { clips: clips };
@@ -997,119 +1137,133 @@
 
   /* ------------------------------------------------------------------ card */
 
-  function cardNumber() {
-    var a = 100 + (state.seed % 900);
-    var b = 10 + ((Math.floor(state.seed / 7)) % 90);
-    return 'P' + a + '-' + pad(b);
+  function drawCardFir(ctx, cx, baseY, height, halfWidth, colour, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = colour;
+    ctx.fillRect(cx - halfWidth * 0.06, baseY - height * 0.15, halfWidth * 0.12, height * 0.15);
+    var layers = 7;
+    for (var i = 0; i < layers; i += 1) {
+      var t = i / (layers - 1);
+      var layerBase = baseY - height * (0.10 + 0.82 * t);
+      var layerHalf = halfWidth * (0.18 + 0.82 * t);
+      var top = layerBase - height * 0.34;
+      ctx.beginPath();
+      ctx.moveTo(cx, top);
+      ctx.lineTo(cx - layerHalf, layerBase);
+      ctx.lineTo(cx + layerHalf, layerBase);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function cardFog(ctx, cx, cy, rx, ry, alpha) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(1, ry / rx);
+    var haze = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+    haze.addColorStop(0, 'rgba(249,247,240,' + alpha.toFixed(3) + ')');
+    haze.addColorStop(0.58, 'rgba(249,247,240,' + (alpha * 0.52).toFixed(3) + ')');
+    haze.addColorStop(1, 'rgba(249,247,240,0)');
+    ctx.fillStyle = haze;
+    ctx.beginPath();
+    ctx.arc(0, 0, rx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   function renderCard() {
-    var canvas = el.sessionCard;
+    var canvas = el.cardCanvas;
     if (!canvas || !state.session) return;
-    var w = canvas.width;
-    var h = canvas.height;
+    var w = canvas.width || 640;
+    var h = canvas.height || 704;
     var ctx = canvas.getContext('2d');
     if (!ctx) return;
-    var kind = state.kind || 'even';
-    var warm = kind === 'held' ? 0.16 : (kind === 'quick' ? 0.06 : 0.11);
+    var horizon = Math.round(h * 0.56);
 
-    var bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, '#101012');
-    bg.addColorStop(0.55, '#0a0a0c');
-    bg.addColorStop(1, '#060608');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, w, h);
+    var sky = ctx.createLinearGradient(0, 0, 0, horizon);
+    sky.addColorStop(0, '#F4F0E7');
+    sky.addColorStop(0.62, '#ECE7DC');
+    sky.addColorStop(1, '#E2DCCF');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, horizon);
 
-    var glow = ctx.createRadialGradient(w * 0.5, h * 0.33, 0, w * 0.5, h * 0.33, w * 0.6);
-    glow.addColorStop(0, 'rgba(214,199,178,' + warm + ')');
-    glow.addColorStop(1, 'rgba(214,199,178,0)');
+    var glow = ctx.createRadialGradient(w * 0.63, h * 0.37, 0, w * 0.63, h * 0.37, w * 0.56);
+    glow.addColorStop(0, 'rgba(255,247,228,0.82)');
+    glow.addColorStop(0.46, 'rgba(255,243,219,0.3)');
+    glow.addColorStop(1, 'rgba(255,241,217,0)');
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, w, h);
 
-    var horizon = h * (0.5 + (state.seed % 12) * 0.008);
-    for (var i = 0; i < 4; i += 1) {
-      var y = horizon + i * h * 0.055;
+    var water = ctx.createLinearGradient(0, horizon, 0, h);
+    water.addColorStop(0, '#D5D8CD');
+    water.addColorStop(0.34, '#DDDED4');
+    water.addColorStop(1, '#EAE6DE');
+    ctx.fillStyle = water;
+    ctx.fillRect(0, horizon, w, h - horizon);
+
+    ctx.beginPath();
+    ctx.moveTo(0, horizon - h * 0.006);
+    for (var x = 0; x <= w; x += 18) {
+      var norm = x / w;
+      var ridgeY = horizon - h * (0.008 + 0.016 * Math.abs(Math.sin(norm * 8.2 + 0.7)));
+      ctx.lineTo(x, ridgeY);
+    }
+    ctx.lineTo(w, horizon + 2);
+    ctx.lineTo(0, horizon + 2);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(154,165,154,0.32)';
+    ctx.fill();
+
+    drawCardFir(ctx, w * 0.10, horizon + h * 0.002, h * 0.075, w * 0.040, '#AFB8AC', 0.5);
+    drawCardFir(ctx, w * 0.18, horizon + h * 0.002, h * 0.096, w * 0.048, '#AFB8AC', 0.47);
+    drawCardFir(ctx, w * 0.27, horizon + h * 0.002, h * 0.068, w * 0.036, '#AFB8AC', 0.42);
+    drawCardFir(ctx, w * 0.82, horizon + h * 0.002, h * 0.082, w * 0.042, '#AFB8AC', 0.45);
+    drawCardFir(ctx, w * 0.91, horizon + h * 0.002, h * 0.094, w * 0.046, '#AFB8AC', 0.42);
+
+    cardFog(ctx, w * 0.36, horizon - h * 0.006, w * 0.44, h * 0.028, 0.5);
+    cardFog(ctx, w * 0.72, horizon - h * 0.002, w * 0.40, h * 0.026, 0.44);
+
+    ctx.save();
+    ctx.translate(w * 0.655, horizon + h * 0.012);
+    ctx.scale(1, -1);
+    drawCardFir(ctx, 0, 0, h * 0.25, w * 0.064, '#5F6D64', 0.18);
+    ctx.restore();
+
+    var sunPath = ctx.createLinearGradient(w * 0.46, 0, w * 0.80, 0);
+    sunPath.addColorStop(0, 'rgba(255,247,226,0)');
+    sunPath.addColorStop(0.5, 'rgba(255,247,226,0.34)');
+    sunPath.addColorStop(1, 'rgba(255,247,226,0)');
+    ctx.fillStyle = sunPath;
+    ctx.fillRect(w * 0.46, horizon, w * 0.34, h - horizon);
+
+    for (var r = 0; r < 18; r += 1) {
+      var ratio = r / 17;
+      var lineY = horizon + h * (0.018 + ratio * 0.32);
+      var lineHalf = w * (0.10 + ratio * 0.28);
       ctx.beginPath();
-      for (var x = 0; x <= w; x += 8) {
-        var norm = x / w;
-        var line = y
-          + Math.sin(norm * 3.4 + i * 1.2 + state.seed * 0.0001) * h * 0.02
-          + Math.sin(norm * 8.1 + i * 2.1) * h * 0.006;
-        if (x === 0) ctx.moveTo(0, line);
-        else ctx.lineTo(x, line);
-      }
-      ctx.strokeStyle = 'rgba(214,199,178,' + (0.05 + i * 0.028).toFixed(3) + ')';
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(255,255,250,' + (0.18 - ratio * 0.08).toFixed(3) + ')';
+      ctx.lineWidth = r < 9 ? 1.4 : 1;
+      ctx.moveTo(w * 0.64 - lineHalf, lineY);
+      ctx.lineTo(w * 0.64 + lineHalf, lineY);
       ctx.stroke();
     }
 
-    ctx.beginPath();
-    ctx.strokeStyle = 'rgba(201,169,110,0.55)';
-    ctx.lineWidth = 1.2;
-    ctx.arc(w * 0.5, h * 0.315, w * 0.145, 0, Math.PI * 2);
-    ctx.stroke();
+    drawCardFir(ctx, w * 0.37, horizon + h * 0.004, h * 0.132, w * 0.058, '#8D9B8E', 0.62);
+    drawCardFir(ctx, w * 0.48, horizon + h * 0.004, h * 0.170, w * 0.068, '#8D9B8E', 0.58);
+    drawCardFir(ctx, w * 0.56, horizon + h * 0.004, h * 0.122, w * 0.054, '#8D9B8E', 0.5);
+    drawCardFir(ctx, w * 0.77, horizon + h * 0.004, h * 0.112, w * 0.050, '#8D9B8E', 0.5);
 
-    ctx.beginPath();
-    ctx.fillStyle = 'rgba(245,245,240,0.7)';
-    ctx.arc(w * 0.5, h * 0.315, 2.4, 0, Math.PI * 2);
-    ctx.fill();
+    cardFog(ctx, w * 0.50, horizon + h * 0.014, w * 0.52, h * 0.022, 0.36);
 
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
-    spacedText(ctx, 'YOURSANCTUARY', w * 0.1, h * 0.84, 4.2, 'rgba(245,245,240,0.62)', '300 13px "JetBrains Mono", monospace');
+    drawCardFir(ctx, w * 0.655, horizon + h * 0.016, h * 0.295, w * 0.079, '#5F6D64', 0.88);
+    drawCardFir(ctx, w * 0.605, horizon + h * 0.014, h * 0.205, w * 0.055, '#5F6D64', 0.7);
 
-    var number = cardNumber();
-    ctx.fillStyle = 'rgba(214,199,178,0.9)';
-    ctx.font = '300 18px "JetBrains Mono", monospace';
-    ctx.fillText('№ ' + number, w * 0.1, h * 0.895);
+    cardFog(ctx, w * 0.22, horizon + h * 0.055, w * 0.32, h * 0.018, 0.24);
+    cardFog(ctx, w * 0.80, horizon + h * 0.075, w * 0.30, h * 0.016, 0.2);
 
-    var date = new Date();
-    var dateText = state.lang === 'ru'
-      ? date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' })
-      : date.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
-    ctx.textAlign = 'right';
-    ctx.fillStyle = 'rgba(245,245,240,0.34)';
-    ctx.font = '300 12px "JetBrains Mono", monospace';
-    ctx.fillText(dateText, w * 0.9, h * 0.895);
-
-    ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(245,245,240,0.72)';
-    ctx.font = 'italic 300 26px "Cormorant Garamond", Georgia, serif';
-    var line = state.responseText || t('doorLine');
-    wrapText(ctx, line, w * 0.5, h * 0.64, w * 0.72, 32);
-
-    ctx.textAlign = 'left';
     state.cardUrl = canvas.toDataURL('image/png');
-  }
-
-  function spacedText(ctx, text, x, y, spacing, color, font) {
-    ctx.font = font;
-    ctx.fillStyle = color;
-    var cursor = x;
-    for (var i = 0; i < text.length; i += 1) {
-      ctx.fillText(text.charAt(i), cursor, y);
-      cursor += ctx.measureText(text.charAt(i)).width + spacing;
-    }
-  }
-
-  function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
-    var words = String(text || '').split(/\s+/);
-    var line = '';
-    var lines = [];
-    for (var i = 0; i < words.length; i += 1) {
-      var test = line ? line + ' ' + words[i] : words[i];
-      if (ctx.measureText(test).width > maxWidth && line) {
-        lines.push(line);
-        line = words[i];
-      } else {
-        line = test;
-      }
-    }
-    if (line) lines.push(line);
-    var start = y - ((lines.length - 1) * lineHeight) / 2;
-    for (var j = 0; j < lines.length; j += 1) {
-      ctx.fillText(lines[j], x, start + j * lineHeight);
-    }
   }
 
   function openLightbox() {
@@ -1118,7 +1272,7 @@
     if (el.lightboxImage) el.lightboxImage.src = state.cardUrl;
     if (el.lightboxSave) {
       el.lightboxSave.href = state.cardUrl;
-      el.lightboxSave.download = 'yoursanctuary-' + cardNumber() + '.png';
+      el.lightboxSave.download = 'yoursanctuary-dawn-030.png';
     }
     el.lightbox.hidden = false;
   }
@@ -1210,21 +1364,6 @@
       }, TAP_WINDOW_MS);
     });
 
-    bindPointerTap(el.entryFooter, function (event, at) {
-      if (state.locked || state.inside) return;
-      if (state.footerTapAt && at - state.footerTapAt <= TAP_WINDOW_MS) {
-        state.footerTapAt = 0;
-        if (state.tapTimer) {
-          window.clearTimeout(state.tapTimer);
-          state.tapTimer = 0;
-          state.lastTapAt = 0;
-        }
-        switchDatabase();
-        return;
-      }
-      state.footerTapAt = at;
-    });
-
     on(el.lang, 'click', function (event) {
       var button = event.target.closest ? event.target.closest('[data-lang]') : null;
       if (!button) return;
@@ -1291,7 +1430,7 @@
       window.setTimeout(function () {
         if (!('serviceWorker' in navigator)) return;
         if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
-        navigator.serviceWorker.register('./sw.js?v=23').catch(noop);
+        navigator.serviceWorker.register('./sw.js?v=24').catch(noop);
       }, 2000);
     }, { once: true });
   }
@@ -1305,9 +1444,7 @@
     el.entryPortal = byId('entryPortal');
     el.entryTitle = byId('entryTitle');
     el.entrySubtitle = byId('entrySubtitle');
-    el.entryMeta = byId('entryMeta');
     el.entryPrompt = byId('entryPrompt');
-    el.entrySwipeHint = byId('entrySwipeHint');
     el.entryFooter = byId('entryFooter');
     el.entryNote = byId('entryNote');
     el.enterBtn = byId('enterBtn');
@@ -1316,23 +1453,36 @@
     el.iosSheetStep = byId('iosSheetStep');
     el.iosBrowserLink = byId('iosBrowserLink');
     el.lang = byId('lang');
+    el.stageCounter = byId('stageCounter');
+    el.stageArchetype = byId('stageArchetype');
+    el.stageSceneMeta = byId('stageSceneMeta');
+    el.stageProgress = byId('stageProgress');
+    el.stageAudioBtn = byId('stageAudioBtn');
+    el.stageAudioLabel = byId('stageAudioLabel');
+    el.stageHoldHint = byId('stageHoldHint');
+    el.stageReticle = byId('stageReticle');
     el.caption = byId('caption');
     el.captionText = byId('captionText');
     el.finale = byId('finale');
-    el.finaleKicker = byId('finaleKicker');
-    el.finaleLine = byId('finaleLine');
-    el.finaleTime = byId('finaleTime');
-    el.timerDigits = byId('timerDigits');
-    el.timerNote = byId('timerNote');
-    el.finaleArtNote = byId('finaleArtNote');
+    el.finaleCycle = byId('finaleCycle');
+    el.finaleTitle = byId('finaleTitle');
+    el.finaleArchive = byId('finaleArchive');
+    el.finaleCardCycle = byId('finaleCardCycle');
+    el.finaleCardTitle = byId('finaleCardTitle');
+    el.finaleCardStamp = byId('finaleCardStamp');
+    el.finaleEcho = byId('finaleEcho');
+    el.finaleDoorBlock = byId('finaleDoorBlock');
+    el.finaleDoorLabel = byId('finaleDoorLabel');
+    el.finaleTimer = byId('finaleTimer');
     el.finaleNote = byId('finaleNote');
     el.cardButton = byId('cardButton');
-    el.sessionCard = byId('sessionCard');
+    el.cardCanvas = byId('cardCanvas');
     el.giftBtn = byId('giftBtn');
     el.restartBtn = byId('restartBtn');
     el.lightbox = byId('lightbox');
     el.lightboxImage = byId('lightboxImage');
     el.lightboxSave = byId('lightboxSave');
+    el.lightboxGift = byId('lightboxGift');
     el.lightboxClose = byId('lightboxClose');
     el.installed = byId('installed');
     el.installedTitle = byId('installedTitle');
@@ -1356,6 +1506,7 @@
   function boot() {
     cacheElements();
     state.gift = readGift();
+    state.muted = storageGet(MUTE_KEY) === '1';
     if (state.gift) {
       storageRemove(LOCK_KEY);
       state.locked = false;
@@ -1385,8 +1536,14 @@
     attachAnalytics();
     attachServiceWorker();
 
+    buildStageProgress(sceneTotal());
     renderLanguage();
     renderEntryFooter();
+    window.setInterval(function () {
+      if (!el.entryFooterCount) return;
+      var next = formatPresence(presenceCount());
+      if (el.entryFooterCount.textContent !== next) el.entryFooterCount.textContent = next;
+    }, 60000);
 
     if (state.locked) {
       lockEntry();
@@ -1398,6 +1555,7 @@
       if (first.length) {
         state.session = { clips: first };
         window.SanctuaryPlayer.warm(first[0]);
+        updateStageHud(0, first[0]);
       }
     }
 
