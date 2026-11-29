@@ -236,7 +236,8 @@ def wikimedia_bed(term, destination):
 def archive_bed(term, destination):
     """Search the Internet Archive for a public-domain / CC0 audio file."""
     query = (
-        'mediatype:audio AND (licenseurl:*publicdomain* OR licenseurl:*cc0*) '
+        'mediatype:audio AND collection:field-recordings '
+        'AND (licenseurl:*publicdomain* OR licenseurl:*cc0*) '
         'AND (' + term.replace(" ", " OR ") + ")"
     )
     params = {
@@ -420,13 +421,13 @@ def build_graph(track, open_path):
     first = "[0:a]"
     if nature == "ocean":
         chains.append(first + "highpass=f=120,lowpass=f=900,"
-                      "tremolo=f=0.075:d=0.62,volume=0.42[n1]")
+                      "tremolo=f=0.10:d=0.62,volume=0.42[n1]")
     elif nature == "river":
         chains.append(first + "highpass=f=280,lowpass=f=2800,"
                       "tremolo=f=0.16:d=0.22,volume=0.34[n1]")
     elif nature == "wind_rain":
         chains.append(first + "highpass=f=180,lowpass=f=1400,"
-                      "tremolo=f=0.060:d=0.52,volume=0.34[n1]")
+                      "tremolo=f=0.10:d=0.52,volume=0.34[n1]")
     elif nature == "rain_wind":
         chains.append(first + "highpass=f=900,lowpass=f=6200,"
                       "tremolo=f=0.12:d=0.18,volume=0.24[n1]")
@@ -434,10 +435,10 @@ def build_graph(track, open_path):
         chains.append(first + "highpass=f=1500,lowpass=f=7600,volume=0.26[n1]")
     elif nature == "rain_air":
         chains.append(first + "highpass=f=1000,lowpass=f=7000,"
-                      "tremolo=f=0.09:d=0.18,volume=0.22[n1]")
+                      "tremolo=f=0.10:d=0.18,volume=0.22[n1]")
     else:
         chains.append(first + "highpass=f=220,lowpass=f=2200,"
-                      "tremolo=f=0.050:d=0.30,volume=0.20[n1]")
+                      "tremolo=f=0.10:d=0.30,volume=0.20[n1]")
     labels.append("[n1]")
 
     second = "[1:a]"
@@ -452,7 +453,7 @@ def build_graph(track, open_path):
         chains.append(second + "highpass=f=2000,lowpass=f=7600,volume=0.075[n2]")
     else:
         chains.append(second + "highpass=f=1200,lowpass=f=6000,"
-                      "tremolo=f=0.035:d=0.25,volume=0.075[n2]")
+                      "tremolo=f=0.10:d=0.25,volume=0.075[n2]")
     labels.append("[n2]")
 
     chains.append("[2:a]highpass=f=140,lowpass=f=260,volume=0.26[bass]")
@@ -626,7 +627,7 @@ def upload(s3, path, key):
 # ---------------------------------------------------------------------------
 def write_report(rows):
     lines = []
-    lines.append("# Yoursanctuary — audio-v2: sixteen twin-peaks ambient tracks")
+    lines.append("# Yoursanctuary вЂ” audio-v2: sixteen twin-peaks ambient tracks")
     lines.append("")
     lines.append("Built on GitHub Actions (`ubuntu-latest`) by "
                  "`scripts/build_audio.py`. Every file is a seamless 24.0 s loop, "
@@ -642,14 +643,14 @@ def write_report(rows):
                      + " | " + row["track"]["title"] + " | " + row["source"]
                      + " | " + format(row["info"]["duration"], ".2f") + " s | "
                      + str(round(row["info"]["bit_rate"] / 1000.0)) + " kbps | "
-                     + (format(loud["i"], ".1f") if "i" in loud else "—") + " | "
-                     + (format(loud["tp"], ".1f") if "tp" in loud else "—") + " | "
+                     + (format(loud["i"], ".1f") if "i" in loud else "вЂ”") + " | "
+                     + (format(loud["tp"], ".1f") if "tp" in loud else "вЂ”") + " | "
                      + format(row["info"]["bytes"] / 1_000_000.0, ".2f") + " MB |")
     lines.append("")
     lines.append("Nature and piano beds are used only when a CC0 or public-domain "
                  "recording was found on Wikimedia Commons or the Internet "
                  "Archive; the rest is the layered FFmpeg synthesis (slow "
-                 "seventh chords, warm electric piano, 140–220 Hz double bass, "
+                 "seventh chords, warm electric piano, 140вЂ“220 Hz double bass, "
                  "velvet pads, surf, wind and rain).")
     lines.append("")
     (ROOT / "audio_catalog.md").write_text("\n".join(lines), encoding="utf-8")
