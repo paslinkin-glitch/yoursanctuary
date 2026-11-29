@@ -535,6 +535,13 @@ BRIEFS = [
 ]
 
 
+# The ten v8 clips are archived, never reused. Keeping their Pixabay IDs out
+# of the v9 pool guarantees a genuinely fresh thirty-scene session.
+ARCHIVED_SOURCE_IDS = {
+    266837, 369155, 172759, 373322, 244464, 208837, 375834, 385733, 310453,
+    377587,
+}
+
 STAGE_FALLBACK = {
     "shadow": [
         "forest vertical", "fog forest vertical", "rain forest vertical",
@@ -857,6 +864,14 @@ def candidates_for(brief):
                 key = "pixabay:" + str(hit.get("id"))
                 tags = plain_text(hit.get("tags") or "")
                 duration = float(hit.get("duration") or 0.0)
+                if hit.get("id") in ARCHIVED_SOURCE_IDS:
+                    if key not in rejected and key not in accepted:
+                        rejected[key] = {
+                            "key": key, "tags": tags, "duration": duration,
+                            "score": 0, "reason": "archived_v8_source",
+                            "width": 0, "height": 0, "query": term,
+                        }
+                    continue
                 stream, stream_reason = pick_stream(hit)
                 if not stream:
                     if key not in rejected and key not in accepted:
@@ -1523,6 +1538,7 @@ def main():
             print(brief["id"] + " " + brief["stage"] + " -> "
                   + str(len(accepted)) + " accepted, " + str(len(rejected))
                   + " rejected; assigned " + chosen[brief["id"]]["key"], flush=True)
+            print("    " + _md(chosen[brief["id"]].get("tags"), 110), flush=True)
             for candidate in accepted[:3]:
                 print("    " + format(candidate["score"], ".1f") + " "
                       + str(candidate["width"]) + "x" + str(candidate["height"])
