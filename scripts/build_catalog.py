@@ -160,9 +160,11 @@ BRIEFS = [
         "Fog moves between the silent spruces",
         "Туман идёт между молчаливыми елями",
         ["dense spruce forest fog", "foggy coniferous forest", "spruce forest mist"],
-        ["spruce", "fir", "coniferous", "forest", "fog", "mist", "dark", "tree"],
-        ["spruce", "fir", "coniferous", "forest", "tree", "woods"],
-        [("fog", "forest"), ("spruce", "fog"), ("coniferous", "mist")],
+        ["spruce", "fir", "coniferous", "evergreen", "forest", "fog", "mist",
+         "dark", "tree", "trees", "woods", "pine", "pines", "branches"],
+        ["forest", "tree", "trees", "woods", "pine"],
+        [("fog", "forest"), ("spruce", "fog"), ("coniferous", "mist"),
+         ("fog", "trees"), ("forest", "mist"), ("woods", "fog")],
         fallback=["dark forest fog vertical", "evergreen forest mist"],
     ),
     _brief(
@@ -171,9 +173,11 @@ BRIEFS = [
         "Low fog settles under dark pines",
         "Низкий туман ложится под тёмные сосны",
         ["low fog pine forest", "ground fog forest", "pine forest twilight"],
-        ["pine", "pine forest", "fog", "low fog", "twilight", "dusk", "forest", "dark"],
-        ["pine", "forest", "fog", "twilight", "woods"],
-        [("low fog", "pine"), ("fog", "twilight"), ("forest", "dusk")],
+        ["pine", "pines", "pine forest", "fog", "low fog", "mist", "twilight",
+         "dusk", "evening", "forest", "dark", "tree", "trees", "woods"],
+        ["pine", "pines", "forest", "fog", "twilight", "woods"],
+        [("low fog", "pine"), ("fog", "twilight"), ("forest", "dusk"),
+         ("fog", "trees"), ("forest", "mist"), ("dark", "forest")],
         fallback=["dark pine forest evening", "fog between trees vertical"],
     ),
     _brief(
@@ -204,9 +208,11 @@ BRIEFS = [
         "Dusk gathers between the tall pines",
         "Сумерки собираются между высокими соснами",
         ["pine forest dusk", "dark forest twilight", "tall pines evening"],
-        ["dusk", "twilight", "evening", "pine", "pines", "forest", "dark", "tall"],
+        ["dusk", "twilight", "evening", "sunset", "sunlight", "pine", "pines",
+         "forest", "dark", "tall", "tree", "trees", "woods", "branches"],
         ["dusk", "twilight", "pine", "forest"],
-        [("dusk", "pine"), ("twilight", "forest"), ("evening", "pines")],
+        [("dusk", "pine"), ("twilight", "forest"), ("evening", "pines"),
+         ("forest", "sunset"), ("trees", "dusk"), ("dark", "woods")],
         fallback=["dark woods sunset", "forest at dusk vertical"],
     ),
     _brief(
@@ -348,11 +354,13 @@ BRIEFS = [
         "Storm light trembles on the water",
         "Свет бури дрожит на воде",
         ["stormy sea", "dark ocean storm", "rough sea night", "storm waves"],
-        ["storm", "stormy", "rough", "light", "trembles", "water", "sea",
-         "ocean", "dusk", "night", "dark"],
+        ["storm", "stormy", "thunderstorm", "rough", "light", "trembles",
+         "water", "sea", "ocean", "wave", "waves", "clouds", "dusk", "night",
+         "dark"],
         ["storm", "sea", "ocean", "water"],
         [("storm", "sea"), ("light", "water"), ("dark", "ocean"),
-         ("night", "waves"), ("rough", "sea")],
+         ("night", "waves"), ("rough", "sea"), ("thunderstorm", "sea"),
+         ("storm", "waves")],
         fallback=["dark sea waves", "ocean storm clouds", "night sea storm"],
     ),
     _brief(
@@ -1179,15 +1187,59 @@ def accept_source(brief, candidate, used_sources):
     return (source_path, probe), ""
 
 
-def build_scene(brief, used_sources):
-    candidates, rejected = candidates_for(brief)
+def plan_all():
+    plans = {}
+    for brief in BRIEFS:
+        candidates, rejected = candidates_for(brief)
+        plans[brief["id"]] = {"accepted": candidates, "rejected": rejected}
+        print("  " + brief["id"] + ": " + str(len(candidates)) + " candidates >= "
+              + str(MIN_SCORE) + ", " + str(len(rejected))
+              + " rejected by metadata", flush=True)
+    chosen = assign_unique(plans)
+    return plans, chosen
+
+
+def assign_unique(plans):
+    """Bipartite matching so no Pixabay source is used by two scenes."""
+    owner = {}
+    chosen = {}
+
+    def try_assign(brief_id, seen):
+        for candidate in plans[brief_id]["accepted"]:
+            key = candidate["key"]
+            if key in seen:
+                continue
+            seen.add(key)
+            holder = owner.get(key)
+            if holder is None or try_assign(holder, seen):
+                owner[key] = brief_id
+                chosen[brief_id] = candidate
+                return True
+        return False
+
+    order = sorted(BRIEFS, key=lambda brief: len(plans[brief["id"]]["accepted"]))
+    for brief in order:
+        if not try_assign(brief["id"], set()):
+            raise RuntimeError("no unique candidate left for " + brief["id"]
+                               + " (" + str(len(plans[brief["id"]]["accepted"]))
+                               + " accepted)")
+    if len(chosen) != len(BRIEFS):
+        raise RuntimeError("unique assignment covered " + str(len(chosen)) + "/30 scenes")
+    print("unique assignment: 30 distinct Pixabay sources", flush=True)
+    return chosen
+
+
+def build_scene(brief, used_sources, plan, assigned):
+    candidates = list(plan["accepted"])
+    rejected = plan["rejected"]
     print("  " + brief["id"] + ": " + str(len(candidates)) + " candidates >= "
-          + str(MIN_SCORE) + ", " + str(len(rejected)) + " rejected by metadata",
-          flush=True)
+          + str(MIN_SCORE) + ", assigned " + str(assigned["key"]), flush=True)
     if not candidates:
         raise RuntimeError("no metadata candidate reached " + str(MIN_SCORE)
                            + " points for " + brief["id"])
-    for candidate in candidates[:CANDIDATES_TRIED]:
+    ordered = [assigned] + [item for item in candidates
+                            if item["key"] != assigned["key"]]
+    for candidate in ordered:
         accepted, reason = accept_source(brief, candidate, used_sources)
         if not accepted:
             print("  rejected after download: " + reason, flush=True)
@@ -1464,11 +1516,13 @@ def main():
 
     if args.dry_run:
         print("dry run: " + str(len(BRIEFS)) + " briefs, text metadata only", flush=True)
+        plans, chosen = plan_all()
         for brief in BRIEFS:
-            accepted, rejected = candidates_for(brief)
+            accepted = plans[brief["id"]]["accepted"]
+            rejected = plans[brief["id"]]["rejected"]
             print(brief["id"] + " " + brief["stage"] + " -> "
                   + str(len(accepted)) + " accepted, " + str(len(rejected))
-                  + " rejected", flush=True)
+                  + " rejected; assigned " + chosen[brief["id"]]["key"], flush=True)
             for candidate in accepted[:3]:
                 print("    " + format(candidate["score"], ".1f") + " "
                       + str(candidate["width"]) + "x" + str(candidate["height"])
@@ -1483,12 +1537,14 @@ def main():
 
     prepare_workdir()
     s3 = s3_client()
+    plans, chosen = plan_all()
     used_sources = set()
     built = []
     for brief in BRIEFS:
         print("building " + brief["id"] + " (" + brief["stage"] + ", "
               + brief["sound"] + ")", flush=True)
-        built.append(build_scene(brief, used_sources))
+        built.append(build_scene(brief, used_sources, plans[brief["id"]],
+                                 chosen[brief["id"]]))
 
     if len(built) != 30:
         raise RuntimeError("only " + str(len(built)) + " scenes were built")
