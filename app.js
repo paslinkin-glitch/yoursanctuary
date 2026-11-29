@@ -58,12 +58,9 @@
       swipe: '↑ SWIPE ↑',
       portalLabel: 'Touch to enter the sanctuary',
       archetype: 'THE GREAT MOTHER ARCHETYPE',
-      install: 'Install the app',
-      installHint: 'Full screen, no browser bars, one tap from the home screen.',
       iosTitle: 'Add Yoursanctuary to the home screen',
       iosStep: 'In Safari, tap Share, then “Add to Home Screen”, then “Add”.',
       iosOpen: 'Open in the browser',
-      presence: 'quiet presences today',
       doorKicker: 'The door is closed',
       doorLine: 'Stay with what remains. It is enough.',
       timerNote: 'The space opens again in two hours.',
@@ -98,12 +95,9 @@
       swipe: '↑ СВАЙП ↑',
       portalLabel: 'Коснитесь, чтобы войти в пространство',
       archetype: 'АРХЕТИП ВЕЛИКОЙ МАТЕРИ',
-      install: 'Установить приложение',
-      installHint: 'Во весь экран, без панелей браузера, одно касание с домашнего экрана.',
       iosTitle: 'Добавить Yoursanctuary на домашний экран',
       iosStep: 'В Safari нажмите «Поделиться», затем «На экран «Домой»», затем «Добавить».',
       iosOpen: 'Открыть в браузере',
-      presence: 'тихих присутствий сегодня',
       doorKicker: 'Дверь закрыта',
       doorLine: 'Побудь с тем, что осталось. Этого достаточно.',
       timerNote: 'Пространство откроется снова через два часа.',
@@ -153,10 +147,6 @@
 
   function nowMs() {
     return Date.now();
-  }
-
-  function formatCount(value) {
-    return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   }
 
   function shuffle(list) {
@@ -251,8 +241,6 @@
       el.entrySwipeHint.setAttribute('aria-label', pack.swipe);
     }
     if (el.enterBtn) el.enterBtn.setAttribute('aria-label', pack.portalLabel);
-    if (el.installBtn) el.installBtn.textContent = isIos() ? (state.lang === 'ru' ? 'Добавить на экран' : 'Add to the home screen') : pack.install;
-    if (el.installHint) el.installHint.textContent = pack.installHint;
     if (el.iosSheetTitle) el.iosSheetTitle.textContent = pack.iosTitle;
     if (el.iosSheetStep) el.iosSheetStep.textContent = pack.iosStep;
     if (el.iosBrowserLink) el.iosBrowserLink.textContent = pack.iosOpen;
@@ -260,7 +248,6 @@
       el.entryNote.textContent = state.gift ? pack.giftLine : '';
       el.entryNote.hidden = !state.gift;
     }
-    if (el.presenceLabel) el.presenceLabel.textContent = pack.presence;
     if (el.finaleKicker) el.finaleKicker.textContent = pack.doorKicker;
     if (el.timerNote) el.timerNote.textContent = pack.timerNote;
     if (el.finaleArtNote) el.finaleArtNote.textContent = pack.artNote;
@@ -366,17 +353,6 @@
     track('db_switch', { db: state.db });
   }
 
-  /* ------------------------------------------------------------- presence */
-
-  function renderPresence() {
-    var day = Math.floor(nowMs() / 86400000);
-    var base = 1180 + ((day * 137) % 620);
-    var hour = new Date().getHours();
-    var value = base + Math.floor(hour * 4.2);
-    if (el.presenceCount) el.presenceCount.textContent = formatCount(value);
-    if (el.presenceLabel) el.presenceLabel.textContent = t('presence');
-  }
-
   /* --------------------------------------------------------------- session */
 
   function clipIsBed(clip) {
@@ -472,8 +448,6 @@
         if (el.entry) el.entry.hidden = true;
       }, 880);
     }
-    if (el.presence) el.presence.style.opacity = '0';
-
     window.SanctuaryPlayer.init();
     window.SanctuaryPlayer.warm(clips[0]);
     showFrame(0, { fadeMs: 520, silent: true });
@@ -1251,48 +1225,9 @@
 
   /* -------------------------------------------------------------------- pwa */
 
-  var deferredPrompt = null;
-
   function bindInstall() {
     var standalone = isStandalone();
     document.body.classList.toggle('is-standalone', standalone);
-
-    if (!standalone && !state.locked) {
-      if (el.installOffer) el.installOffer.hidden = false;
-      if (!isIos() && !deferredPrompt) {
-        if (el.installOffer) el.installOffer.hidden = true;
-      }
-    }
-
-    on(window, 'beforeinstallprompt', function (event) {
-      event.preventDefault();
-      deferredPrompt = event;
-      if (!isStandalone() && el.installOffer) el.installOffer.hidden = false;
-      if (el.installHint) el.installHint.hidden = false;
-    });
-
-    on(el.installBtn, 'click', function () {
-      if (isIos()) {
-        if (el.iosSheet) {
-          el.iosSheet.hidden = false;
-          if (el.iosBrowserLink) el.iosBrowserLink.setAttribute('target', '_blank');
-          if (el.iosBrowserLink) el.iosBrowserLink.setAttribute('rel', 'noopener');
-        }
-        return;
-      }
-      if (deferredPrompt) {
-        deferredPrompt.prompt();
-        var choice = deferredPrompt.userChoice;
-        if (choice && choice.then) choice.then(function () { deferredPrompt = null; }).catch(noop);
-        else deferredPrompt = null;
-      }
-    });
-
-    on(el.iosBrowserLink, 'click', function (event) {
-      if (event) event.preventDefault();
-      if (el.iosSheet) el.iosSheet.hidden = true;
-      window.open(location.href, '_blank', 'noopener');
-    });
 
     on(window, 'appinstalled', function () {
       if (el.installed) el.installed.hidden = false;
@@ -1338,7 +1273,7 @@
       window.setTimeout(function () {
         if (!('serviceWorker' in navigator)) return;
         if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
-        navigator.serviceWorker.register('./sw.js?v=19').catch(noop);
+        navigator.serviceWorker.register('./sw.js?v=20').catch(noop);
       }, 2000);
     }, { once: true });
   }
@@ -1358,17 +1293,11 @@
     el.entryFooter = byId('entryFooter');
     el.entryNote = byId('entryNote');
     el.enterBtn = byId('enterBtn');
-    el.installOffer = byId('installOffer');
-    el.installBtn = byId('installBtn');
-    el.installHint = byId('installHint');
     el.iosSheet = byId('iosSheet');
     el.iosSheetTitle = byId('iosSheetTitle');
     el.iosSheetStep = byId('iosSheetStep');
     el.iosBrowserLink = byId('iosBrowserLink');
     el.lang = byId('lang');
-    el.presence = byId('presence');
-    el.presenceCount = byId('presenceCount');
-    el.presenceLabel = byId('presenceLabel');
     el.caption = byId('caption');
     el.captionText = byId('captionText');
     el.finale = byId('finale');
@@ -1421,8 +1350,6 @@
     if (state.db === 'pexels' && !pexelsAvailable()) state.db = 'v1';
 
     applyLanguage(readLanguage(), false);
-    renderPresence();
-    window.setInterval(renderPresence, 45000);
 
     state.lockUntil = readLock();
     if (!state.gift && state.lockUntil > nowMs()) {

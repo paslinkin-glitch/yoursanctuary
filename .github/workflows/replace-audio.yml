@@ -1,0 +1,77 @@
+name: Replace the 30 S3 audio files
+
+# Manual, cloud-only. The runner downloads real openly published recordings
+# from the Internet Archive, cuts thirty click-free 22.0 s loops, removes the
+# low-frequency bed with FFmpeg and overwrites the exact keys in
+# s3://digital-sanctuary/audio/. No synthetic noise generator is involved.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "true = render only, never touch the bucket"
+        required: true
+        default: false
+        type: boolean
+
+concurrency:
+  group: replace-audio
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  replace:
+    name: Rebuild and overwrite the thirty audio objects
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install FFmpeg
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
+
+      - name: Install the S3 client
+        run: python -m pip install --quiet --disable-pip-version-check boto3
+
+      - name: Verify the script compiles
+        run: python -m py_compile scripts/replace_s3_audio.py
+
+      - name: Replace the thirty files in S3
+        env:
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+          S3_BUCKET: ${{ secrets.S3_BUCKET }}
+          S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            python scripts/replace_s3_audio.py --dry-run
+          else
+            python scripts/replace_s3_audio.py --execute
+          fi
+
+      - name: Upload the replacement report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: audio-replace-v20
+          path: audio-replace-report.json
+          if-no-files-found: warn
+          retention-days: 30

@@ -4,10 +4,10 @@
 
   var BUCKET = 'twcstorage.ru';
   var STORAGE = 'https://s3.' + BUCKET + '/digital-sanctuary/audio/';
-  var CACHE_QUERY = '?v=19';
+  var CACHE_QUERY = '?v=20';
 
-  var MUSIC_GAIN = 0.28;
-  var HIGHPASS_HZ = 210;
+  var MUSIC_GAIN = 0.26;
+  var HIGHPASS_HZ = 185;
   var HIGHPASS_Q = 0.71;
   var BOX_CUT_HZ = 260;
   var BOX_CUT_Q = 1.4;
