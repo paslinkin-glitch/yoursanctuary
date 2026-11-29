@@ -1,4 +1,4 @@
-/* Yoursanctuary — sound module (30 live ambient tracks, hum-free chain). */
+/* Yoursanctuary — sound module (live ambient tracks, hum-free cascade). */
 (function () {
   'use strict';
 
@@ -6,8 +6,11 @@
   var STORAGE = 'https://s3.' + BUCKET + '/digital-sanctuary/audio/';
 
   var MUSIC_GAIN = 0.28;
-  var HIGHPASS_HZ = 175;
-  var HIGHPASS_Q = 0.75;
+  var HIGHPASS_HZ = 210;
+  var HIGHPASS_Q = 0.71;
+  var BOX_CUT_HZ = 260;
+  var BOX_CUT_Q = 1.4;
+  var BOX_CUT_GAIN = -6;
   var FADE_OUT_SECONDS = 0.65;
   var FADE_IN_SECONDS = 0.75;
   var SAME_CATEGORY_LIMIT = 3;
@@ -17,15 +20,14 @@
   var HOLD_RAMP = 0.30;
   var DEPTH_RAMP = 0.6;
 
-  var TRACKS = [
+  var LIVE_AUDIO_TRACKS = [
     'city-01', 'city-02', 'city-03', 'city-04',
     'fire-01', 'fire-02', 'fire-03',
     'fog-01', 'fog-02', 'fog-03', 'fog-04', 'fog-05',
     'people-01', 'people-02', 'people-03',
     'rain-01', 'rain-02', 'rain-03', 'rain-04',
     'road-01', 'road-02', 'road-03', 'road-04',
-    'space-01', 'space-02', 'space-03',
-    'water-01', 'water-02', 'water-03', 'water-04'
+    'space-01', 'space-02', 'space-03'
   ];
 
   var TRACK_ALIASES = {
@@ -39,27 +41,35 @@
     'road-06': 'road-02',
     'space-04': 'space-01',
     'space-05': 'space-02',
-    'water-05': 'water-01',
-    'water-06': 'water-02',
-    'water-07': 'water-03',
-    'water-08': 'water-04'
+    'water-01': 'rain-01',
+    'water-02': 'rain-03',
+    'water-03': 'fog-01',
+    'water-04': 'fog-02',
+    'water-05': 'rain-01',
+    'water-06': 'rain-03',
+    'water-07': 'fog-01',
+    'water-08': 'fog-02'
   };
 
   var TRACK_CATEGORY = {};
-  var CATEGORY_POOL = {};
+  var CATEGORY_POOLS = {};
   var i;
-  for (i = 0; i < TRACKS.length; i += 1) {
-    var trackId = TRACKS[i];
+  for (i = 0; i < LIVE_AUDIO_TRACKS.length; i += 1) {
+    var trackId = LIVE_AUDIO_TRACKS[i];
     var trackCategory = trackId.split('-')[0];
     TRACK_CATEGORY[trackId] = trackCategory;
-    if (!CATEGORY_POOL[trackCategory]) CATEGORY_POOL[trackCategory] = [];
-    CATEGORY_POOL[trackCategory].push(trackId);
+    if (!CATEGORY_POOLS[trackCategory]) CATEGORY_POOLS[trackCategory] = [];
+    CATEGORY_POOLS[trackCategory].push(trackId);
   }
+  CATEGORY_POOLS.water = ['rain-01', 'rain-03', 'fog-01', 'fog-02'];
 
   var ctx = null;
   var bus = null;
-  var filter = null;
+  var hp1 = null;
+  var hp2 = null;
+  var boxCut = null;
   var voice = null;
+  var liveVoices = [];
   var active = false;
   var activeCategory = '';
   var sameCategoryFrames = 0;
@@ -95,12 +105,27 @@
     }
     bus = ctx.createGain();
     bus.gain.value = MUSIC_GAIN;
-    filter = ctx.createBiquadFilter();
-    filter.type = 'highpass';
-    filter.frequency.value = HIGHPASS_HZ;
-    filter.Q.value = HIGHPASS_Q;
-    bus.connect(filter);
-    filter.connect(ctx.destination);
+
+    hp1 = ctx.createBiquadFilter();
+    hp1.type = 'highpass';
+    hp1.frequency.value = HIGHPASS_HZ;
+    hp1.Q.value = HIGHPASS_Q;
+
+    hp2 = ctx.createBiquadFilter();
+    hp2.type = 'highpass';
+    hp2.frequency.value = HIGHPASS_HZ;
+    hp2.Q.value = HIGHPASS_Q;
+
+    boxCut = ctx.createBiquadFilter();
+    boxCut.type = 'peaking';
+    boxCut.frequency.value = BOX_CUT_HZ;
+    boxCut.Q.value = BOX_CUT_Q;
+    boxCut.gain.value = BOX_CUT_GAIN;
+
+    bus.connect(hp1);
+    hp1.connect(hp2);
+    hp2.connect(boxCut);
+    boxCut.connect(ctx.destination);
     return ctx;
   }
 
@@ -165,8 +190,8 @@
   }
 
   function poolFor(category) {
-    if (category && CATEGORY_POOL[category]) return CATEGORY_POOL[category];
-    return TRACKS;
+    if (category && CATEGORY_POOLS[category]) return CATEGORY_POOLS[category];
+    return LIVE_AUDIO_TRACKS;
   }
 
   function chooseFromPool(pool, exclude) {
@@ -195,7 +220,7 @@
     var wantedFamily = wanted ? TRACK_CATEGORY[wanted] : '';
     var familyMatches = !category || !wantedFamily || wantedFamily === category;
     if (wanted && wantedFamily && familyMatches && wanted !== currentId) {
-      if (pool.indexOf(wanted) !== -1 || !CATEGORY_POOL[category]) return wanted;
+      if (pool.indexOf(wanted) !== -1 || !CATEGORY_POOLS[category]) return wanted;
     }
     if (wanted && wanted === currentId && pool.length === 1) return wanted;
     return chooseFromPool(pool, currentId);
@@ -236,21 +261,50 @@
   }
 
   function fadeOut(current) {
-    if (!ctx || !current) return;
+    if (!ctx || !current) return false;
     try {
       var now = ctx.currentTime;
       current.gain.gain.cancelScheduledValues(now);
       current.gain.gain.setValueAtTime(Math.max(0.0001, current.gain.gain.value), now);
       current.gain.gain.exponentialRampToValueAtTime(0.0001, now + FADE_OUT_SECONDS);
       current.source.stop(now + FADE_OUT_SECONDS + 0.02);
+      current.stopping = true;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function releaseVoice(entry) {
+    if (!entry || entry.released) return;
+    entry.released = true;
+    if (!entry.stopping) {
+      try { entry.source.stop(); } catch (_) {}
+    }
+    try { entry.source.disconnect(); } catch (_) {}
+    try { entry.gain.disconnect(); } catch (_) {}
+  }
+
+  function retireVoice(entry) {
+    if (!entry || entry.retired) return;
+    entry.retired = true;
+    var index = liveVoices.indexOf(entry);
+    if (index !== -1) liveVoices.splice(index, 1);
+    if (voice === entry) voice = null;
+    fadeOut(entry);
+    try {
+      entry.source.onended = function () { releaseVoice(entry); };
+    } catch (_) {}
+    try {
+      window.setTimeout(function () { releaseVoice(entry); }, (FADE_OUT_SECONDS + 0.25) * 1000);
     } catch (_) {}
   }
 
-  function startVoice(id, category, buffer, request, previous) {
+  function startVoice(id, category, buffer, request) {
     if (!ctx || request !== token) return;
     if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
       ctx.resume().then(function () {
-        if (request === token) startVoice(id, category, buffer, request, previous);
+        if (request === token) startVoice(id, category, buffer, request);
       }).catch(function () {});
       return;
     }
@@ -269,28 +323,33 @@
       try { gain.disconnect(); } catch (_) {}
       return;
     }
-    if (previous) fadeOut(previous);
+    var previousVoices = liveVoices.slice();
+    var v;
+    for (v = 0; v < previousVoices.length; v += 1) retireVoice(previousVoices[v]);
+    if (voice && liveVoices.indexOf(voice) === -1) retireVoice(voice);
     if (bus) {
       bus.gain.cancelScheduledValues(now);
       bus.gain.setValueAtTime(Math.max(0.0001, targetGain()), now);
     }
     gain.gain.setValueAtTime(0.0001, now);
     gain.gain.exponentialRampToValueAtTime(1, now + FADE_IN_SECONDS);
-    voice = { id: id, category: category, source: source, gain: gain };
+    var entry = { id: id, category: category, source: source, gain: gain, retired: false, released: false };
+    liveVoices.push(entry);
+    voice = entry;
     active = true;
     activeCategory = category;
   }
 
-  function loadVoice(id, category, request, previous) {
+  function loadVoice(id, category, request) {
     loadBuffer(urlFor(id)).then(function (buffer) {
       if (request !== token) return;
       if (ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted')) {
         ctx.resume().then(function () {
-          if (request === token) startVoice(id, category, buffer, request, previous);
+          if (request === token) startVoice(id, category, buffer, request);
         }).catch(function () {});
         return;
       }
-      startVoice(id, category, buffer, request, previous);
+      startVoice(id, category, buffer, request);
     }).catch(function () {
       if (request !== token) return;
       var fallback = chooseFromPool(poolFor(category), id);
@@ -300,11 +359,11 @@
         if (request !== token) return;
         if (ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted')) {
           ctx.resume().then(function () {
-            if (request === token) startVoice(fallback, category, buffer, request, previous);
+            if (request === token) startVoice(fallback, category, buffer, request);
           }).catch(function () {});
           return;
         }
-        startVoice(fallback, category, buffer, request, previous);
+        startVoice(fallback, category, buffer, request);
       }).catch(function () {});
     });
   }
@@ -334,16 +393,17 @@
     remember(id);
     sameCategoryFrames = 1;
     var request = ++token;
-    var previous = voice;
-    loadVoice(id, wantedCategory, request, previous);
+    loadVoice(id, wantedCategory, request);
   }
 
   function stop() {
     token += 1;
-    if (voice) {
-      fadeOut(voice);
-      voice = null;
-    }
+    var previousVoices = liveVoices.slice();
+    var v;
+    for (v = 0; v < previousVoices.length; v += 1) retireVoice(previousVoices[v]);
+    liveVoices = [];
+    if (voice) retireVoice(voice);
+    voice = null;
     active = false;
     activeCategory = '';
     sameCategoryFrames = 0;

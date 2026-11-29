@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * Yoursanctuary v17 — headless audit.
+ * Yoursanctuary v18 — headless audit.
  * node scripts/check_v15.js [--online]
  *
  * Static: catalogs, audio registry, scene↔sound mapping, stages, buttons,
@@ -46,39 +46,82 @@ const PX_JSON = JSON.parse(read('videos-pexels.json'));
 const CATEGORIES = ['rain', 'fog', 'water', 'road', 'space'];
 
 const audioSrc = read('audio.js');
-const tracksBlock = audioSrc.match(/var TRACKS = \[([\s\S]*?)\];/);
-const TRACKS = tracksBlock
-  ? Array.from(tracksBlock[1].matchAll(/'([a-z]+-\d+)'/g), (m) => m[1])
+const liveBlock = audioSrc.match(/var LIVE_AUDIO_TRACKS = \[([\s\S]*?)\];/);
+const LIVE_AUDIO_TRACKS = liveBlock
+  ? Array.from(liveBlock[1].matchAll(/'([a-z]+-\d+)'/g), (m) => m[1])
   : [];
+const TRACKS = LIVE_AUDIO_TRACKS;
 const aliasBlock = audioSrc.match(/var TRACK_ALIASES = \{([\s\S]*?)\};/);
 const ALIASES = {};
 if (aliasBlock) {
   for (const m of aliasBlock[1].matchAll(/'([a-z]+-\d+)':\s*'([a-z]+-\d+)'/g)) ALIASES[m[1]] = m[2];
 }
+const waterPoolBlock = audioSrc.match(/CATEGORY_POOLS\.water = \[([^\]]*)\];/);
+const WATER_POOL = waterPoolBlock
+  ? Array.from(waterPoolBlock[1].matchAll(/'([a-z]+-\d+)'/g), (m) => m[1])
+  : [];
+const CLEAN_WATER = ['rain-01', 'rain-03', 'fog-01', 'fog-02'];
 
 function constant(name) {
-  const m = audioSrc.match(new RegExp(name + '\\s*=\\s*([0-9.]+)'));
+  const m = audioSrc.match(new RegExp(name + '\\s*=\\s*(-?[0-9.]+)'));
   return m ? Number(m[1]) : NaN;
 }
 
-check('audio: registry holds 30 tracks', TRACKS.length === 30, 'got ' + TRACKS.length);
+check('audio: registry holds 26 live tracks', TRACKS.length === 26, 'got ' + TRACKS.length);
+check(
+  'audio: the four humming water files are excluded from playback',
+  ['water-01', 'water-02', 'water-03', 'water-04'].every((id) => LIVE_AUDIO_TRACKS.indexOf(id) === -1),
+  LIVE_AUDIO_TRACKS.filter((id) => id.indexOf('water-') === 0).join(',')
+);
 check(
   'audio: every category family present',
-  ['city-01', 'fire-01', 'fog-05', 'people-03', 'rain-04', 'road-04', 'space-03', 'water-04'].every(
+  ['city-01', 'fire-01', 'fog-05', 'people-03', 'rain-04', 'road-04', 'space-03'].every(
     (id) => TRACKS.indexOf(id) !== -1
   ),
   TRACKS.join(',')
 );
 check('audio: MUSIC_GAIN = 0.28', constant('MUSIC_GAIN') === 0.28, String(constant('MUSIC_GAIN')));
-check('audio: highpass = 175 Hz', constant('HIGHPASS_HZ') === 175, String(constant('HIGHPASS_HZ')));
-check('audio: highpass Q = 0.75', constant('HIGHPASS_Q') === 0.75, String(constant('HIGHPASS_Q')));
+check('audio: highpass = 210 Hz', constant('HIGHPASS_HZ') === 210, String(constant('HIGHPASS_HZ')));
+check('audio: highpass Q = 0.71', constant('HIGHPASS_Q') === 0.71, String(constant('HIGHPASS_Q')));
+check('audio: box-cut = 260 Hz', constant('BOX_CUT_HZ') === 260, String(constant('BOX_CUT_HZ')));
+check('audio: box-cut Q = 1.4', constant('BOX_CUT_Q') === 1.4, String(constant('BOX_CUT_Q')));
+check('audio: box-cut gain = -6 dB', constant('BOX_CUT_GAIN') === -6, String(constant('BOX_CUT_GAIN')));
 check('audio: SAME_CATEGORY_LIMIT = 3', constant('SAME_CATEGORY_LIMIT') === 3);
 check('audio: ANTI_REPEAT = 16', constant('ANTI_REPEAT') === 16);
 check('audio: fade out 650 ms', constant('FADE_OUT_SECONDS') === 0.65);
 check('audio: fade in 750 ms', constant('FADE_IN_SECONDS') === 0.75);
 check('audio: hold level 45%', constant('HOLD_LEVEL') === 0.45);
-check("audio: filter is a highpass BiquadFilterNode", /filter\.type = 'highpass'/.test(audioSrc));
-check('audio: bus → highpass → destination', /bus\.connect\(filter\)/.test(audioSrc) && /filter\.connect\(ctx\.destination\)/.test(audioSrc));
+check(
+  'audio: cascade bus → hp1 → hp2 → boxCut → destination',
+  /bus\.connect\(hp1\)/.test(audioSrc) &&
+    /hp1\.connect\(hp2\)/.test(audioSrc) &&
+    /hp2\.connect\(boxCut\)/.test(audioSrc) &&
+    /boxCut\.connect\(ctx\.destination\)/.test(audioSrc)
+);
+check(
+  'audio: two cascaded highpass filters at 210 Hz / Q 0.71',
+  (audioSrc.match(/frequency\.value = HIGHPASS_HZ/g) || []).length === 2 &&
+    (audioSrc.match(/Q\.value = HIGHPASS_Q/g) || []).length === 2 &&
+    /hp1\.type = 'highpass'/.test(audioSrc) &&
+    /hp2\.type = 'highpass'/.test(audioSrc)
+);
+check(
+  'audio: peaking box-cut at 260 Hz',
+  /boxCut\.type = 'peaking'/.test(audioSrc) &&
+    /boxCut\.frequency\.value = BOX_CUT_HZ/.test(audioSrc) &&
+    /boxCut\.Q\.value = BOX_CUT_Q/.test(audioSrc) &&
+    /boxCut\.gain\.value = BOX_CUT_GAIN/.test(audioSrc)
+);
+check(
+  'audio: CATEGORY_POOLS.water uses only clean rain/fog tracks',
+  JSON.stringify(WATER_POOL) === JSON.stringify(CLEAN_WATER),
+  JSON.stringify(WATER_POOL)
+);
+check(
+  'audio: water aliases point at clean rain/fog tracks',
+  ['water-01', 'water-02', 'water-03', 'water-04'].every((id) => CLEAN_WATER.indexOf(ALIASES[id]) !== -1),
+  ['water-01', 'water-02', 'water-03', 'water-04'].map((id) => id + '=' + ALIASES[id]).join(',')
+);
 check('audio: no <audio> element', !/<audio/i.test(audioSrc));
 check('audio: no createMediaElementSource', !/createMediaElementSource/.test(audioSrc));
 check('audio: no oscillator', !/createOscillator/.test(audioSrc));
@@ -103,9 +146,22 @@ check(
     /exponentialRampToValueAtTime\(MUSIC_GAIN, now \+ 0\.4\)/.test(audioSrc)
 );
 check(
-  'audio: the old voice is held until the new buffer is ready',
-  /loadVoice\(id, wantedCategory, request, previous\)/.test(audioSrc) &&
-    audioSrc.indexOf('if (previous) fadeOut(previous);') > audioSrc.indexOf('function startVoice') &&
+  'audio: live voice registry retires and disconnects every previous voice',
+  /var liveVoices = \[\];/.test(audioSrc) &&
+    /function retireVoice\(entry\)/.test(audioSrc) &&
+    /var previousVoices = liveVoices\.slice\(\)/.test(audioSrc) &&
+    /liveVoices\.splice\(index, 1\)/.test(audioSrc) &&
+    /entry\.source\.disconnect\(\)/.test(audioSrc) &&
+    /entry\.gain\.disconnect\(\)/.test(audioSrc)
+);
+check(
+  'audio: stop retires the whole registry',
+  /function stop\(\)[\s\S]*?var previousVoices = liveVoices\.slice\(\)[\s\S]*?retireVoice\(previousVoices\[v\]\)/.test(audioSrc)
+);
+check(
+  'audio: the new voice is registered and the old one is held while loading',
+  /loadVoice\(id, wantedCategory, request\)/.test(audioSrc) &&
+    /liveVoices\.push\(entry\)/.test(audioSrc) &&
     (audioSrc.match(/function play\(category, trackId\)[\s\S]*?\n  \}/) || [''])[0].indexOf('fadeOut') === -1
 );
 check(
@@ -115,7 +171,7 @@ check(
     /document\.addEventListener\('keydown', resumeContext\)/.test(audioSrc) &&
     !/resumeContext, \{ once: true \}/.test(audioSrc)
 );
-check('audio: TRACK_ALIASES has the 14 legacy ids', Object.keys(ALIASES).length === 14, String(Object.keys(ALIASES).length));
+check('audio: TRACK_ALIASES has 18 ids', Object.keys(ALIASES).length === 18, String(Object.keys(ALIASES).length));
 
 const SCENE_WORDS = {
   rain: ['rain', 'raindrop', 'drizzle'],
@@ -137,10 +193,11 @@ function auditCatalog(label, clips) {
     const trackId = clip.trackId || '';
     check(label + ' #' + (index + 1) + ' category known', CATEGORIES.indexOf(category) !== -1, String(category));
     const track = ALIASES[trackId] || trackId;
+    const cleanWater = category === 'water' && CLEAN_WATER.indexOf(track) !== -1;
     check(label + ' #' + (index + 1) + ' trackId in registry', TRACKS.indexOf(track) !== -1, trackId);
     check(
       label + ' #' + (index + 1) + ' trackId matches category',
-      track.indexOf(category + '-') === 0,
+      cleanWater || track.indexOf(category + '-') === 0,
       track + ' vs ' + category
     );
     const text = sceneText(clip);
@@ -220,8 +277,15 @@ check('css: dead .is-stupor / .is-prick removed', !/is-stupor|is-prick/.test(css
 check('html: viewport-fit=cover', /name="viewport"[^>]*viewport-fit=cover/.test(html));
 check('html: apple-mobile-web-app-capable', /name="apple-mobile-web-app-capable" content="yes"/.test(html));
 check('html: black-translucent status bar', /name="apple-mobile-web-app-status-bar-style" content="black-translucent"/.test(html));
-check('html: every asset carries ?v=17', (html.match(/\?v=17/g) || []).length >= 8, String((html.match(/\?v=17/g) || []).length));
-check('html: no stale ?v=13, ?v=15 or ?v=16', !/\?v=13/.test(html) && !/\?v=13/.test(appSrc) && !/\?v=13/.test(swSrc) && !/\?v=15/.test(html) && !/\?v=15/.test(appSrc) && !/\?v=15/.test(swSrc) && !/\?v=16/.test(html) && !/\?v=16/.test(appSrc) && !/\?v=16/.test(swSrc));
+check('html: every asset carries ?v=18', (html.match(/\?v=18/g) || []).length >= 8, String((html.match(/\?v=18/g) || []).length));
+check(
+  'html: no stale ?v=13, ?v=15, ?v=16 or ?v=17',
+  [html, appSrc, swSrc].every((source) => !/\?v=(13|15|16|17)/.test(source))
+);
+check(
+  'html: the static footer names V1 and the 30-scene count',
+  /THE GREAT MOTHER ARCHETYPE • V1 • 01 \/ 030/.test(html)
+);
 
 check('manifest: display fullscreen', manifest.display === 'fullscreen', manifest.display);
 check(
@@ -323,14 +387,14 @@ check('mist: base fill rgba(255,255,255,0.18)', /rgba\(255,255,255,0\.18\)/.test
 check('mist: layer alphas 0.18 / 0.15 / 0.10', /alpha: 0\.18/.test(mistSrc) && /alpha: 0\.15/.test(mistSrc) && /alpha: 0\.10/.test(mistSrc));
 check('mist: unused clear() removed', !/clear: clear/.test(mistSrc) && !/function clear\(/.test(mistSrc));
 
-check('sw: cache bumped to v17', /var CACHE = 'sanctuary-shell-v17'/.test(swSrc));
+check('sw: cache bumped to v18', /var CACHE = 'sanctuary-shell-v18'/.test(swSrc));
 const shell = Array.from(swSrc.matchAll(/'\.\/([^']*)'/g), (m) => m[1].split('?')[0]).filter(Boolean);
 check(
   'sw: every shell file exists',
   shell.every((file) => fs.existsSync(path.join(ROOT, file))),
   shell.filter((file) => !fs.existsSync(path.join(ROOT, file))).join(',')
 );
-check('sw: shell entries are v17', shell.length > 0 && !/'\.\/[^']*\?v=(?!17)/.test(swSrc));
+check('sw: shell entries are v18', shell.length > 0 && !/'\.\/[^']*\?v=(?!18)/.test(swSrc));
 
 /* ------------------------------------------------------------------- runtime */
 
@@ -866,7 +930,7 @@ async function flush() {
 }
 
 async function runAudioEngine() {
-  const created = { filters: [], gains: [], sources: [], urls: [] };
+  const created = { filters: [], gains: [], sources: [], urls: [], timers: [] };
   function param(value) {
     return {
       value,
@@ -895,12 +959,24 @@ async function runAudioEngine() {
       sampleRate: 44100,
       destination: {},
       createGain() {
-        const node = { gain: param(1), connect() { return this; }, disconnect() {} };
+        const node = {
+          gain: param(1),
+          disconnected: 0,
+          connect() { return this; },
+          disconnect() { this.disconnected += 1; }
+        };
         created.gains.push(node);
         return node;
       },
       createBiquadFilter() {
-        const node = { type: '', frequency: param(350), Q: param(1), connect() { return this; }, disconnect() {} };
+        const node = {
+          type: '',
+          frequency: param(350),
+          Q: param(1),
+          gain: param(0),
+          connect() { return this; },
+          disconnect() {}
+        };
         created.filters.push(node);
         return node;
       },
@@ -911,9 +987,12 @@ async function runAudioEngine() {
           started: 0,
           stopped: 0,
           stopAt: 0,
+          disconnected: 0,
+          onended: null,
           connect() { return this; },
           start() { this.started += 1; },
-          stop(at) { this.stopped += 1; this.stopAt = at; }
+          stop(at) { this.stopped += 1; this.stopAt = at; },
+          disconnect() { this.disconnected += 1; }
         };
         created.sources.push(node);
         return node;
@@ -940,6 +1019,10 @@ async function runAudioEngine() {
     isFinite
   };
   sandbox.window = sandbox;
+  sandbox.window.setTimeout = function (fn, ms) {
+    created.timers.push({ fn, ms });
+    return created.timers.length;
+  };
   sandbox.window.AudioContext = function () { return context(); };
   vm.createContext(sandbox);
   vm.runInContext(audioSrc, sandbox);
@@ -948,11 +1031,29 @@ async function runAudioEngine() {
   api.play('fog', 'fog-01');
   await flush();
   created.sources.shift();
-  const filter = created.filters[0];
+  const hp1 = created.filters[0];
+  const hp2 = created.filters[1];
+  const boxCut = created.filters[2];
   const bus = created.gains[0];
-  check('audio engine: play() unlocks the context without a separate unlock', api.isUnlocked() === true && created.filters.length === 1);
-  check('audio engine: one highpass filter is built', created.filters.length === 1 && filter.type === 'highpass');
-  check('audio engine: cutoff 175 Hz / Q 0.75', filter.frequency.value === 175 && filter.Q.value === 0.75);
+  check(
+    'audio engine: play() unlocks the context without a separate unlock',
+    api.isUnlocked() === true && created.filters.length === 3
+  );
+  check(
+    'audio engine: two highpass filters are built',
+    hp1 && hp2 && hp1.type === 'highpass' && hp2.type === 'highpass'
+  );
+  check(
+    'audio engine: both highpass filters cut at 210 Hz / Q 0.71',
+    hp1.frequency.value === 210 &&
+      hp2.frequency.value === 210 &&
+      hp1.Q.value === 0.71 &&
+      hp2.Q.value === 0.71
+  );
+  check(
+    'audio engine: the peaking box-cut sits at 260 Hz / Q 1.4 / -6 dB',
+    boxCut && boxCut.type === 'peaking' && boxCut.frequency.value === 260 && boxCut.Q.value === 1.4 && boxCut.gain.value === -6
+  );
   check('audio engine: bus gain is 0.28', bus.gain.value === 0.28);
 
   check('audio engine: the mapped S3 file is the one fetched', created.urls[0] === 'https://s3.twcstorage.ru/digital-sanctuary/audio/fog-01.mp3', String(created.urls[0]));
@@ -987,7 +1088,16 @@ async function runAudioEngine() {
 
   api.play('water', 'water-02');
   await flush();
-  check('audio engine: a category change starts the new scene track', created.sources.length === 3 && api.current() === 'water-02');
+  check(
+    'audio engine: a water frame is redirected to a clean track',
+    created.sources.length === 3 && api.current() === 'rain-01',
+    api.current()
+  );
+  check(
+    'audio engine: no water-01..04 file is ever fetched',
+    created.urls.every((url) => !/water-0[1-4]\.mp3$/.test(url)),
+    created.urls.join(',')
+  );
 
   api.play('fog', 'fog-07');
   await flush();
@@ -1013,6 +1123,7 @@ async function runAudioEngine() {
   api.setHold(true);
   check('audio engine: hold ducks the bus before the finale', Math.abs(bus.gain.value - 0.126) < 1e-9, String(bus.gain.value));
   const live = created.sources[created.sources.length - 1];
+  const liveGain = created.gains[created.gains.length - 1];
   api.stop();
   check('audio engine: stop fades and stops the live voice', live.stopped === 1);
   check('audio engine: stopped state reports no track', api.current() === '');
@@ -1022,6 +1133,13 @@ async function runAudioEngine() {
       bus.gain.schedule.some((call) => call[0] === 'exp' && Math.abs(call[1] - 0.28) < 1e-9 && Math.abs(call[2] - 0.4) < 1e-9),
     String(bus.gain.value)
   );
+  check(
+    'audio engine: every retired voice gets a fallback disconnect timer',
+    created.timers.some((timer) => timer.ms >= 800),
+    JSON.stringify(created.timers.map((timer) => timer.ms))
+  );
+  if (typeof live.onended === 'function') live.onended();
+  check('audio engine: releasing a voice disconnects source and gain', live.disconnected === 1 && liveGain.disconnected === 1);
 }
 
 async function runSuspendedAudioEngine() {
@@ -1046,7 +1164,7 @@ async function runSuspendedAudioEngine() {
         return { gain: param(1), connect() { return this; }, disconnect() {} };
       },
       createBiquadFilter() {
-        return { type: '', frequency: param(350), Q: param(1), connect() { return this; }, disconnect() {} };
+        return { type: '', frequency: param(350), Q: param(1), gain: param(0), connect() { return this; }, disconnect() {} };
       },
       createBufferSource() {
         const node = {
@@ -1054,7 +1172,8 @@ async function runSuspendedAudioEngine() {
           loop: false,
           connect() { return this; },
           start() { created.sources.push(node); },
-          stop() {}
+          stop() {},
+          disconnect() {}
         };
         return node;
       },
@@ -1087,6 +1206,7 @@ async function runSuspendedAudioEngine() {
     isFinite
   };
   sandbox.window = sandbox;
+  sandbox.window.setTimeout = function () { return 0; };
   sandbox.window.AudioContext = function () {
     current = context();
     return current;
@@ -1120,8 +1240,8 @@ async function runSuspendedAudioEngine() {
   }
   await flush();
   check(
-    "audio engine: the voice starts after the interrupted resume",
-    created.sources.length === 2 && api.current() === 'water-02',
+    "audio engine: the voice starts after the interrupted resume on a clean water track",
+    created.sources.length === 2 && api.current() === 'rain-01',
     String(created.sources.length) + ' ' + api.current()
   );
 
@@ -1306,7 +1426,7 @@ async function runOnlineHeadCheck() {
     })
   );
   const bad = results.filter((item) => !item.ok);
-  check('online: all 30 MP3 answer HEAD 200', bad.length === 0, bad.map((item) => item.id + '=' + item.status).join(','));
+  check('online: all live MP3s answer HEAD 200', bad.length === 0, bad.map((item) => item.id + '=' + item.status).join(','));
   return results;
 }
 
@@ -1335,7 +1455,7 @@ async function runOnlineHeadCheck() {
     failures.forEach((failure) => console.log('FAIL ' + failure));
     process.exitCode = 1;
   } else {
-    console.log('all v17 checks passed');
+    console.log('all v18 checks passed');
   }
 })().catch((error) => {
   console.error('HARNESS CRASH', error && error.stack ? error.stack : error);
