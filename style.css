@@ -424,6 +424,20 @@ body.is-inside .presence {
   background: rgba(214, 199, 178, 0.06);
 }
 
+@media (max-width: 360px) {
+  .entry-top {
+    gap: 10px;
+  }
+
+  .brand {
+    letter-spacing: 0.26em;
+  }
+
+  .entry-tools {
+    gap: 8px;
+  }
+}
+
 .entry-center {
   width: min(92vw, 46rem);
   margin: auto 0;
