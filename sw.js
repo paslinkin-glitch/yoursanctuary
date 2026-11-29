@@ -1,19 +1,20 @@
-/* Yoursanctuary — service worker (sanctuary-shell-v20). */
+/* Yoursanctuary — service worker (sanctuary-shell-v21). */
 'use strict';
 
-var CACHE = 'sanctuary-shell-v20';
+var CACHE = 'sanctuary-shell-v21';
 var SHELL = [
-  './?v=20',
-  './index.html?v=20',
-  './style.css?v=20',
-  './app.js?v=20',
-  './player.js?v=20',
-  './mist.js?v=20',
-  './audio.js?v=20',
-  './videos-data.js?v=20',
-  './videos-pexels.js?v=20',
-  './manifest.json?v=20',
-  './assets/entry-bay.jpg',
+  './?v=21',
+  './index.html?v=21',
+  './style.css?v=21',
+  './app.js?v=21',
+  './player.js?v=21',
+  './mist.js?v=21',
+  './audio.js?v=21',
+  './videos-data.js?v=21',
+  './videos-pexels.js?v=21',
+  './manifest.json?v=21',
+  './assets/entry-bay.jpg?v=21',
+  './assets/entry-bay-4k.webp?v=21',
   './icon-192.png',
   './icon-512.png',
   './icon-512-maskable.png',
@@ -61,7 +62,7 @@ self.addEventListener('fetch', function (event) {
   if (request.headers.get('range')) return;
   if (url.origin !== self.location.origin) return;
 
-  if (/\/fonts\//.test(url.pathname) || /\.(woff2|png|ico|jpe?g)$/i.test(url.pathname)) {
+  if (/\/fonts\//.test(url.pathname) || /\.(woff2|png|ico|jpe?g|webp)$/i.test(url.pathname)) {
     event.respondWith(cacheFirst(request));
     return;
   }

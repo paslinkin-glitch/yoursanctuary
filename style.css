@@ -239,11 +239,28 @@ button {
   position: absolute;
   inset: -2%;
   z-index: 0;
-  background: #0a0a0d url("./assets/entry-bay.jpg?v=20") center 44% / cover no-repeat;
+  background-color: #0a0a0d;
+  background-image: url("./assets/entry-bay.jpg?v=21");
+  background-position: center center;
+  background-size: cover;
+  background-repeat: no-repeat;
   animation: entryBreath 20s ease-in-out infinite alternate;
   transform: scale(1);
   transform-origin: 50% 46%;
   will-change: transform;
+}
+
+@media (min-width: 768px), (min-resolution: 2dppx) {
+  .entry-bg {
+    background-image: -webkit-image-set(
+      url("./assets/entry-bay-4k.webp?v=21") 1x,
+      url("./assets/entry-bay.jpg?v=21") 1x
+    );
+    background-image: image-set(
+      url("./assets/entry-bay-4k.webp?v=21") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=21") type("image/jpeg")
+    );
+  }
 }
 
 .entry-bg::after {
@@ -961,7 +978,7 @@ button {
   }
 
   .entry-bg {
-    background-position: center 40%;
+    background-position: center center;
   }
 }
 
@@ -971,7 +988,7 @@ button {
     position: absolute;
     inset: -12%;
     z-index: 0;
-    background: #070709 url("./assets/entry-bay.jpg?v=20") center 40% / cover no-repeat;
+    background: #070709 url("./assets/entry-bay.jpg?v=21") center center / cover no-repeat;
     filter: blur(38px) brightness(0.26) saturate(0.85);
     pointer-events: none;
   }
@@ -984,7 +1001,7 @@ button {
     max-width: 100vw;
     background-color: transparent;
     background-size: cover;
-    background-position: center 44%;
+    background-position: center center;
     border-radius: 2px;
     -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, #000 5%, #000 95%, rgba(0, 0, 0, 0) 100%);
     mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, #000 5%, #000 95%, rgba(0, 0, 0, 0) 100%);
@@ -1026,10 +1043,6 @@ button {
   .entry-portal {
     gap: 0.55rem;
     margin-bottom: 0.5rem;
-  }
-
-  .portal-btn {
-    width: clamp(5.2rem, 22vw, 6.2rem);
   }
 
   .entry-footer {

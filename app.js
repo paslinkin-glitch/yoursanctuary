@@ -1273,7 +1273,7 @@
       window.setTimeout(function () {
         if (!('serviceWorker' in navigator)) return;
         if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
-        navigator.serviceWorker.register('./sw.js?v=20').catch(noop);
+        navigator.serviceWorker.register('./sw.js?v=21').catch(noop);
       }, 2000);
     }, { once: true });
   }
