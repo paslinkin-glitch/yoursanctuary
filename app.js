@@ -38,7 +38,6 @@
     seed: 0,
     cardUrl: '',
     lockTimer: 0,
-    audioWarmTimer: 0,
     lastWhisperPulse: 0,
     lastCyclePulse: 0,
     depth: 1
@@ -745,16 +744,7 @@
     window.SanctuaryPlayer.show(clip, following, { fadeMs: fadeMs });
     window.SanctuaryAudio.unlock();
     window.SanctuaryAudio.setDepth(depthFor(index, clips.length));
-    window.SanctuaryAudio.play(clip.soundCategory, clip.trackId);
-
-    window.clearTimeout(state.audioWarmTimer);
-    state.audioWarmTimer = window.setTimeout(function () {
-      if (!state.inside || state.finaleOpen) return;
-      if (state.index !== index || !following) return;
-      var shot = window.SanctuaryPlayer.snapshot();
-      if (!shot || !shot.current || shot.current.readyState < 2) return;
-      window.SanctuaryAudio.warmNext(following);
-    }, 2500);
+    window.SanctuaryAudio.play();
 
     state.storyActive = false;
     if (el.stage) el.stage.classList.remove('is-story-active');
@@ -831,7 +821,7 @@
       onGesturePrime: function () {
         window.SanctuaryAudio.unlock();
         var clip = state.session && state.session.clips[state.index];
-        if (clip) window.SanctuaryAudio.play(clip.soundCategory);
+        if (clip) window.SanctuaryAudio.play();
       },
       onStart: function () {
         track('mist_start', { frame: state.index + 1 });
@@ -1162,7 +1152,6 @@
     state.inside = false;
     state.finaleOpen = true;
 
-    window.clearTimeout(state.audioWarmTimer);
     window.SanctuaryPlayer.pause();
     window.SanctuaryAudio.stop();
     clearIdle();
@@ -1581,7 +1570,7 @@
       window.setTimeout(function () {
         if (!('serviceWorker' in navigator)) return;
         if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
-        navigator.serviceWorker.register('./sw.js?v=9').catch(noop);
+        navigator.serviceWorker.register('./sw.js?v=10').catch(noop);
       }, 2000);
     }, { once: true });
   }

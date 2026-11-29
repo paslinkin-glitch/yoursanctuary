@@ -1,24 +1,25 @@
 #!/usr/bin/env python3
-"""Build the sixteen twin-peaks ambient tracks for audio-v2 (cloud only).
+"""Build eight real twin-peaks ambient tracks for audio-v2 (cloud only).
 
 The script runs on `.github/workflows/build-audio.yml` (`ubuntu-latest`) and
-never on the owner's machine.
+never on the owner's machine. It does not generate tones or noise. It finds
+real, openly licensed instrumental
+recordings through the Wikimedia Commons API and the Internet Archive
+advancedsearch API, verifies their licence and metadata, and cuts a 24.0 s
+seamless loop from each one.
 
-Sound direction from the concept
---------------------------------
-Instrumental dark jazz / slow northern ambience without words, in the spirit
-of Angelo Badalamenti: warm muted electric piano, deep double bass, velvet
-pads and the living noise of ocean, wind and rain.
+Selection follows the product concept: instrumental dark jazz / slow northern
+ambience without words, in the spirit of Angelo Badalamenti. The curated set
+uses warm muted piano, neoclassical ambient, slow jazz, generative drone and
+noir piano. Spoken word, vocal, podcast and audiobook material is rejected by
+metadata.
 
-For every track:
-  1. Best effort: find a CC0 / public-domain nature or piano recording on
-     Wikimedia Commons or the Internet Archive and use it as a quiet bed.
-  2. Always build the musical layers with a multi-layer FFmpeg synthesis:
-     slow minor/major seventh chords, a bass line inside 140-220 Hz, pads,
-     and organic surf / forest wind / rain.
-  3. Cut a seamless 24.0 s loop with a 2.0 s crossfade, then master with
-     highpass=135, lowpass=7200 and loudnorm=I=-19:TP=-3:LRA=7.
-  4. Encode 192 kbps, 44.1 kHz, stereo MP3 into s3://.../audio-v2/.
+Mastering per track:
+  highpass=f=150
+  lowpass=f=6800
+  loudnorm=I=-20:TP=-3:LRA=6
+  2.0 s loop crossfade
+  128 kbps, 44.1 kHz, stereo MP3
 
 Secrets come from the environment only: S3_ACCESS_KEY, S3_SECRET_KEY,
 S3_BUCKET, S3_ENDPOINT. They are never printed.
@@ -37,7 +38,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-WORK = ROOT / "audio-work-v9"
+WORK = ROOT / "audio-work-v10"
 OPEN_DIR = WORK / "open"
 OUT = WORK / "audio-v2"
 
@@ -47,133 +48,472 @@ S3_PREFIX = "audio-v2"
 
 DURATION = 24.0
 CROSSFADE = 2.0
-SYNTH_DURATION = DURATION + CROSSFADE
+SOURCE_WINDOW = DURATION + CROSSFADE
 SAMPLE_RATE = 44100
-MP3_BITRATE = "192k"
+MP3_BITRATE = "128k"
+MIN_SOURCE_SECONDS = 45.0
+MAX_SOURCE_BYTES = 80_000_000
 USER_AGENT = (
-    "YoursanctuaryAudio/9.0 (https://yoursanctuary.ru; "
+    "YoursanctuaryAudio/10.0 (https://yoursanctuary.ru; "
     "contact@yoursanctuary.ru) python-urllib"
 )
-TRY_OPEN_AUDIO = os.environ.get("TRY_OPEN_AUDIO", "1").strip() not in {"0", "false", "no"}
+WIKIMEDIA_API = "https://commons.wikimedia.org/w/api.php"
+ARCHIVE_SEARCH = "https://archive.org/advancedsearch.php"
+ARCHIVE_METADATA = "https://archive.org/metadata/"
+ARCHIVE_DOWNLOAD = "https://archive.org/download/"
 
-TRACKS = [
-    # ------------------------------------------------------------------ shadow
-    dict(id="tp-shadow-01", group="shadow", title="Wind Between the Pines",
-         bass=146.83, chord=[146.83, 174.61, 220.00, 261.63], pulse=8.0,
-         nature="wind_rain", vibes=False, seed=11),
-    dict(id="tp-shadow-02", group="shadow", title="Rain on Old Needles",
-         bass=220.00, chord=[220.00, 261.63, 329.63, 392.00], pulse=6.0,
-         nature="rain_wind", vibes=False, seed=12),
-    dict(id="tp-shadow-03", group="shadow", title="Forest Breath",
-         bass=174.61, chord=[174.61, 207.65, 261.63, 311.13], pulse=8.0,
-         nature="wind", vibes=False, seed=13),
-    dict(id="tp-shadow-04", group="shadow", title="Dark Moss Rain",
-         bass=164.81, chord=[164.81, 196.00, 246.94, 293.66], pulse=6.0,
-         nature="rain", vibes=False, seed=14),
-    # ------------------------------------------------------------------- water
-    dict(id="tp-water-01", group="water", title="Under the Dark Water",
-         bass=146.83, chord=[146.83, 174.61, 220.00, 261.63], pulse=6.0,
-         nature="ocean", vibes=False, seed=21),
-    dict(id="tp-water-02", group="water", title="River of Stones",
-         bass=196.00, chord=[196.00, 233.08, 293.66, 349.23], pulse=8.0,
-         nature="river", vibes=False, seed=22),
-    dict(id="tp-water-03", group="water", title="Ocean Without Shore",
-         bass=220.00, chord=[220.00, 261.63, 329.63, 392.00], pulse=6.0,
-         nature="ocean", vibes=False, seed=23),
-    dict(id="tp-water-04", group="water", title="Tide in the Gorge",
-         bass=164.81, chord=[164.81, 196.00, 246.94, 293.66], pulse=8.0,
-         nature="river", vibes=False, seed=24),
-    # -------------------------------------------------------------------- calm
-    dict(id="tp-calm-01", group="calm", title="Warm Rain on Glass",
-         bass=174.61, chord=[174.61, 220.00, 261.63, 329.63], pulse=6.0,
-         nature="rain", vibes=False, seed=31),
-    dict(id="tp-calm-02", group="calm", title="The Quiet Room",
-         bass=196.00, chord=[196.00, 246.94, 293.66, 369.99], pulse=8.0,
-         nature="air", vibes=False, seed=32),
-    dict(id="tp-calm-03", group="calm", title="Slow Light",
-         bass=220.00, chord=[220.00, 261.63, 329.63, 392.00], pulse=6.0,
-         nature="air", vibes=False, seed=33),
-    dict(id="tp-calm-04", group="calm", title="A Piano in the Fog",
-         bass=146.83, chord=[146.83, 174.61, 220.00, 261.63], pulse=8.0,
-         nature="rain_air", vibes=False, seed=34),
-    # -------------------------------------------------------------------- path
-    dict(id="tp-path-01", group="path", title="Open Horizon",
-         bass=196.00, chord=[196.00, 246.94, 293.66, 369.99], pulse=6.0,
-         nature="air", vibes=True, seed=41),
-    dict(id="tp-path-02", group="path", title="Vibraphone Dawn",
-         bass=146.83, chord=[146.83, 185.00, 220.00, 277.18], pulse=8.0,
-         nature="air", vibes=True, seed=42),
-    dict(id="tp-path-03", group="path", title="North Road",
-         bass=164.81, chord=[164.81, 196.00, 246.94, 293.66], pulse=6.0,
-         nature="wind", vibes=True, seed=43),
-    dict(id="tp-path-04", group="path", title="Light Through the Pass",
-         bass=220.00, chord=[220.00, 261.63, 329.63, 392.00], pulse=8.0,
-         nature="air", vibes=True, seed=44),
+# The eight primary recordings. Each one is a real open instrumental track:
+# piano-led ambience, neoclassical piano, slow jazz, generative drone and noir
+# piano. The script re-checks licence, duration, MIME type and metadata before
+# downloading it.
+CURATED = [
+    dict(
+        id="tp-01", kind="wikimedia",
+        title="File:Scott Buckley – The Long Dark (Ambient Neoclassical Piano).ogg",
+        display="The Long Dark", artist="Scott Buckley",
+        license="CC BY 3.0", start_fraction=0.24,
+    ),
+    dict(
+        id="tp-02", kind="wikimedia",
+        title="File:Kai Engel - 02 - Meekness.ogg",
+        display="Meekness", artist="Kai Engel",
+        license="CC BY 4.0", start_fraction=0.25,
+    ),
+    dict(
+        id="tp-03", kind="wikimedia",
+        title="File:Chris Zabriskie - 01 - The Dark Glow of the Mountains.ogg",
+        display="The Dark Glow of the Mountains", artist="Chris Zabriskie",
+        license="CC BY 4.0", start_fraction=0.30,
+    ),
+    dict(
+        id="tp-04", kind="wikimedia",
+        title="File:Spiritual Ambient by MusicLFiles.ogg",
+        display="Spiritual Ambient", artist="MusicLFiles",
+        license="CC BY 4.0", start_fraction=0.30,
+    ),
+    dict(
+        id="tp-05", kind="wikimedia",
+        title="File:Audionautix-com-ccby-standardjazzbars.mp3",
+        display="Standard Jazz Bars", artist="Jason Shaw / Audionautix",
+        license="CC BY 3.0", start_fraction=0.22,
+    ),
+    dict(
+        id="tp-06", kind="wikimedia",
+        title="File:Sidewalk Shade - slower (ISRC USUAN1200104).mp3",
+        display="Sidewalk Shade (slower)", artist="Kevin MacLeod",
+        license="CC BY 3.0", start_fraction=0.26,
+    ),
+    dict(
+        id="tp-07", kind="archive", identifier="MeridianCall",
+        file="Meridian_1.mp3", display="Meridian 1", artist="Thomas Park",
+        license="Public Domain Mark 1.0", start_fraction=0.30,
+    ),
+    dict(
+        id="tp-08", kind="archive", identifier="ReturnToCardboardHotel",
+        file="Return__1.mp3", display="Return 1", artist="Thomas Park",
+        license="Public Domain Mark 1.0", start_fraction=0.32,
+    ),
 ]
 
-OPEN_TERMS = {
-    "shadow": "forest rain wind ambience",
-    "water": "ocean waves river ambience",
-    "calm": "rain ambience piano",
-    "path": "wind ambience dawn",
-}
+# Replacements if a primary file disappears or fails verification. All are
+# open instrumental recordings from the same two APIs.
+SPARES = [
+    dict(
+        id="spare-01", kind="wikimedia",
+        title="File:Scott Buckley - Sleep (piano-only mix).oga",
+        display="Sleep (piano-only mix)", artist="Scott Buckley",
+        license="CC BY 4.0", start_fraction=0.30,
+    ),
+    dict(
+        id="spare-02", kind="wikimedia",
+        title="File:Scott Buckley - There Is A Place.oga",
+        display="There Is A Place", artist="Scott Buckley",
+        license="CC BY 4.0", start_fraction=0.26,
+    ),
+    dict(
+        id="spare-03", kind="wikimedia",
+        title="File:MusicLFiles - Painful Path to the Light.ogg",
+        display="Painful Path to the Light", artist="MusicLFiles",
+        license="CC BY 4.0", start_fraction=0.28,
+    ),
+    dict(
+        id="spare-04", kind="wikimedia",
+        title="File:Uuriter - 10 - Post Drone.ogg",
+        display="Post Drone", artist="Uuriter",
+        license="CC BY 4.0", start_fraction=0.30,
+    ),
+    dict(
+        id="spare-05", kind="wikimedia",
+        title="File:Horizon Flare by Alexander Nakarada.ogg",
+        display="Horizon Flare", artist="Alexander Nakarada",
+        license="CC BY 4.0", start_fraction=0.28,
+    ),
+    dict(
+        id="spare-06", kind="wikimedia",
+        title="File:Uniq - Art Of Silence V2.ogg",
+        display="Art Of Silence V2", artist="Uniq",
+        license="CC BY 4.0", start_fraction=0.24,
+    ),
+    dict(
+        id="spare-07", kind="archive", identifier="Stellar_Fugue",
+        file="04_Quietly_Walking.mp3", display="Quietly Walking",
+        artist="Thomas Park", license="Public Domain Mark 1.0",
+        start_fraction=0.35,
+    ),
+    dict(
+        id="spare-08", kind="archive", identifier="TrashEverest",
+        file="01_Trash_Everest.mp3", display="Trash Everest",
+        artist="Thomas Park", license="Public Domain Mark 1.0",
+        start_fraction=0.30,
+    ),
+]
+
+SEARCH_TERMS = [
+    "filetype:audio ambient piano",
+    "filetype:audio dark ambient piano",
+    "filetype:audio neoclassical piano",
+    "filetype:audio slow jazz piano",
+    "filetype:audio instrumental ambient",
+    "filetype:audio dark jazz",
+    "filetype:audio minimal piano",
+    "filetype:audio cinematic piano",
+    "filetype:audio nordic ambient",
+    "filetype:audio electric piano",
+]
+
+IA_QUERIES = [
+    "mediatype:audio AND collection:netlabels AND "
+    "(title:ambient OR subject:ambient OR title:piano OR subject:piano) "
+    "AND (licenseurl:*publicdomain* OR licenseurl:*cc0*)",
+    "mediatype:audio AND collection:netlabels AND "
+    "(title:jazz OR subject:jazz OR title:instrumental OR subject:instrumental) "
+    "AND (licenseurl:*publicdomain* OR licenseurl:*cc0*)",
+]
+
+VOCAL_WORDS = re.compile(
+    r"\b(vocal|vocals|voice|voices|speech|spoken|singer|singing|lyrics|"
+    r"choir|chant|opera|rap|podcast|interview|lecture|audiobook|narration|"
+    r"narrator|reading|poem|poetry)\b",
+    re.IGNORECASE,
+)
+MUSIC_WORDS = re.compile(
+    r"\b(piano|ambient|jazz|instrumental|neoclassical|drone|minimal|"
+    r"cinematic|soundtrack|electronic|keyboard|strings|cello|guitar|music|"
+    r"composition|nocturne|improvisation|noir|blues)\b",
+    re.IGNORECASE,
+)
+HTML_TAG = re.compile(r"<[^>]+>")
 
 
 # ---------------------------------------------------------------------------
-# validation
+# HTTP and metadata
 # ---------------------------------------------------------------------------
-def validate_tracks():
-    if len(TRACKS) != 16:
-        raise RuntimeError("track count is " + str(len(TRACKS)) + ", expected 16")
-    ids = [track["id"] for track in TRACKS]
-    if len(set(ids)) != 16:
-        raise RuntimeError("duplicate track id")
-    groups = {}
-    for track in TRACKS:
-        groups[track["group"]] = groups.get(track["group"], 0) + 1
-        if not 140.0 <= float(track["bass"]) <= 220.0:
-            raise RuntimeError(track["id"] + " bass outside 140-220 Hz")
-        if len(track["chord"]) < 3:
-            raise RuntimeError(track["id"] + " chord is too thin")
-        if DURATION % track["pulse"] != 0:
-            raise RuntimeError(track["id"] + " pulse does not divide 24 s")
-        if not track["title"]:
-            raise RuntimeError(track["id"] + " has no title")
-    expected = {"shadow": 4, "water": 4, "calm": 4, "path": 4}
-    if groups != expected:
-        raise RuntimeError("group distribution " + str(groups) + " != " + str(expected))
-
-
-# ---------------------------------------------------------------------------
-# http and open CC0 beds
-# ---------------------------------------------------------------------------
-def http_json(url, params=None, timeout=45):
+def http_json(url, params=None, timeout=75):
     if params:
         url = url + "?" + urllib.parse.urlencode(params)
     request = urllib.request.Request(url, headers={
         "User-Agent": USER_AGENT,
         "Accept": "application/json",
     })
+    last_error = None
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                return json.loads(response.read().decode("utf-8", "replace"))
+        except Exception as error:
+            last_error = error
+            if attempt < 2:
+                time.sleep(4 * (attempt + 1))
+    raise RuntimeError(str(last_error))
+
+
+def plain_text(value):
+    text = HTML_TAG.sub(" ", str(value or ""))
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def is_open_license(value):
+    low = plain_text(value).lower()
+    if not low:
+        return False
+    if ("noncommercial" in low or "noderiv" in low or "sharealike" in low
+            or "-nc" in low or "-nd" in low or "-sa" in low):
+        return False
+    if "cc0" in low or "publicdomain" in low or "public domain" in low:
+        return True
+    if "pdm" in low or "public domain mark" in low:
+        return True
+    if "cc by" in low and "sa" not in low:
+        return True
+    return False
+
+
+def is_instrumental(title, description, extra):
+    vocal_text = " ".join([title, description, extra]).lower()
+    if VOCAL_WORDS.search(vocal_text):
+        return False
+    music_text = " ".join([title, description, extra]).lower()
+    return bool(MUSIC_WORDS.search(music_text))
+
+
+def wikimedia_search():
+    titles = []
+    for term in SEARCH_TERMS:
+        try:
+            data = http_json(WIKIMEDIA_API, {
+                "action": "query",
+                "list": "search",
+                "srnamespace": "6",
+                "srlimit": "20",
+                "format": "json",
+                "srsearch": term,
+            })
+        except Exception as error:
+            print("  wikimedia search failed (" + term + "): " + str(error),
+                  flush=True)
+            continue
+        for item in (data.get("query") or {}).get("search") or []:
+            title = str(item.get("title") or "")
+            if title and title not in titles:
+                titles.append(title)
+    print("Wikimedia Commons search: " + str(len(titles)) + " audio titles",
+          flush=True)
+    return titles
+
+
+def archive_search():
+    identifiers = []
+    for query in IA_QUERIES:
+        try:
+            data = http_json(ARCHIVE_SEARCH, {
+                "q": query,
+                "fl": "identifier",
+                "rows": "30",
+                "page": "1",
+                "output": "json",
+            })
+        except Exception as error:
+            print("  archive search failed: " + str(error), flush=True)
+            continue
+        for doc in (data.get("response") or {}).get("docs") or []:
+            identifier = str(doc.get("identifier") or "")
+            if identifier and identifier not in identifiers:
+                identifiers.append(identifier)
+    print("Internet Archive search: " + str(len(identifiers)) + " identifiers",
+          flush=True)
+    return identifiers
+
+
+def wikimedia_info(title):
+    data = http_json(WIKIMEDIA_API, {
+        "action": "query",
+        "titles": title,
+        "prop": "imageinfo",
+        "iiprop": "url|size|mime|extmetadata|mediatype|metadata",
+        "format": "json",
+    })
+    pages = (data.get("query") or {}).get("pages") or {}
+    for page in pages.values():
+        if page.get("missing") is not None:
+            return None
+        info = (page.get("imageinfo") or [None])[0]
+        if info:
+            return page, info
+    return None
+
+
+def archive_info(identifier):
+    data = http_json(ARCHIVE_METADATA + urllib.parse.quote(identifier))
+    metadata = data.get("metadata") or {}
+    files = data.get("files") or []
+    license_url = str(metadata.get("licenseurl") or metadata.get("license") or "")
+    return data, metadata, files, license_url
+
+
+# ---------------------------------------------------------------------------
+# Resolve one curated or discovered recording
+# ---------------------------------------------------------------------------
+def resolve_wikimedia(spec, used_keys):
+    title = spec["title"]
+    key = "wikimedia:" + title
+    if key in used_keys:
+        return None
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            return json.loads(response.read().decode("utf-8", "replace"))
-    except urllib.error.HTTPError as error:
-        raise RuntimeError("HTTP " + str(error.code) + " " + str(error.reason))
+        page, info = wikimedia_info(title)
     except Exception as error:
-        raise RuntimeError(str(error))
+        print("  " + title + ": metadata failed: " + str(error), flush=True)
+        return None
+    if not info:
+        print("  " + title + ": missing", flush=True)
+        return None
+    if str(info.get("mediatype") or "").upper() != "AUDIO":
+        print("  " + title + ": not an audio file", flush=True)
+        return None
+    mime = str(info.get("mime") or "")
+    if mime not in {"application/ogg", "audio/ogg", "audio/mpeg", "audio/wav",
+                    "audio/x-wav", "audio/flac"}:
+        print("  " + title + ": unsupported mime " + mime, flush=True)
+        return None
+    duration = float(info.get("duration") or 0.0)
+    size = int(info.get("size") or 0)
+    if duration < MIN_SOURCE_SECONDS:
+        print("  " + title + ": too short (" + format(duration, ".1f") + " s)",
+              flush=True)
+        return None
+    if not 300_000 <= size <= MAX_SOURCE_BYTES:
+        print("  " + title + ": size outside the ceiling", flush=True)
+        return None
+    ext = info.get("extmetadata") or {}
+    license_name = str((ext.get("LicenseShortName") or {}).get("value")
+                       or (ext.get("License") or {}).get("value") or "")
+    if not is_open_license(license_name):
+        print("  " + title + ": licence " + license_name + " is not open CC0/PD/CC-BY",
+              flush=True)
+        return None
+    description = plain_text((ext.get("ImageDescription") or {}).get("value") or "")
+    categories = plain_text((ext.get("Categories") or {}).get("value") or "")
+    if not is_instrumental(title, description, categories):
+        print("  " + title + ": rejected by instrumental metadata", flush=True)
+        return None
+    url = str(info.get("url") or "").split("?")[0]
+    if not url.startswith("https://"):
+        print("  " + title + ": no https url", flush=True)
+        return None
+    suffix = Path(urllib.parse.urlparse(url).path).suffix or ".ogg"
+    source_path = OPEN_DIR / (re.sub(r"[^a-z0-9]+", "-", title.lower())[-60:]
+                              + suffix)
+    print("  downloading " + title + " (" + format(size / 1_000_000.0, ".1f")
+          + " MB, " + format(duration, ".1f") + " s, " + license_name + ")",
+          flush=True)
+    try:
+        download(url, source_path)
+        probe = ffprobe(source_path)
+    except Exception as error:
+        source_path.unlink(missing_ok=True)
+        print("  " + title + ": download/probe failed: " + str(error), flush=True)
+        return None
+    if probe["duration"] < MIN_SOURCE_SECONDS:
+        source_path.unlink(missing_ok=True)
+        print("  " + title + ": actual duration too short", flush=True)
+        return None
+    used_keys.add(key)
+    return {
+        "source_path": source_path,
+        "source_kind": "Wikimedia Commons",
+        "source_page": str(page.get("title") or title),
+        "source_url": str(info.get("descriptionurl") or ""),
+        "title": spec.get("display") or title,
+        "artist": spec.get("artist") or plain_text(
+            (ext.get("Artist") or {}).get("value") or "Unknown"),
+        "license": license_name,
+        "source_duration": probe["duration"],
+        "start_fraction": float(spec.get("start_fraction") or 0.25),
+    }
 
 
-def download(url, path, max_bytes=40_000_000, timeout=90):
+def resolve_archive(spec, used_keys):
+    identifier = spec["identifier"]
+    key = "archive:" + identifier + ":" + str(spec.get("file") or "")
+    if key in used_keys:
+        return None
+    try:
+        data, metadata, files, license_url = archive_info(identifier)
+    except Exception as error:
+        print("  " + identifier + ": metadata failed: " + str(error), flush=True)
+        return None
+    if not is_open_license(license_url):
+        print("  " + identifier + ": licence " + license_url + " is not open",
+              flush=True)
+        return None
+    title = plain_text(metadata.get("title") or identifier)
+    creator = plain_text(metadata.get("creator") or "Unknown")
+    subject = plain_text(metadata.get("subject") or "")
+    description = plain_text(metadata.get("description") or "")
+    if not is_instrumental(title, description, subject):
+        print("  " + identifier + ": rejected by instrumental metadata", flush=True)
+        return None
+    wanted = str(spec.get("file") or "")
+    chosen = None
+    for item in files:
+        name = str(item.get("name") or "")
+        if not re.search(r"\.(mp3|ogg|flac|wav)$", name, re.I):
+            continue
+        if wanted and name != wanted:
+            continue
+        try:
+            size = int(item.get("size") or 0)
+        except Exception:
+            size = 0
+        if not 300_000 <= size <= MAX_SOURCE_BYTES:
+            continue
+        try:
+            duration = float(item.get("length") or 0)
+        except Exception:
+            duration = 0.0
+        if duration < MIN_SOURCE_SECONDS:
+            continue
+        chosen = item
+        if name.lower().endswith(".mp3"):
+            break
+    if not chosen:
+        print("  " + identifier + ": no suitable audio file", flush=True)
+        return None
+    name = str(chosen.get("name"))
+    size = int(chosen.get("size") or 0)
+    duration = float(chosen.get("length") or 0)
+    url = ARCHIVE_DOWNLOAD + urllib.parse.quote(identifier) + "/" + urllib.parse.quote(name)
+    suffix = Path(name).suffix or ".mp3"
+    source_path = OPEN_DIR / (re.sub(r"[^a-z0-9]+", "-", identifier.lower())[:50]
+                              + suffix)
+    print("  downloading " + identifier + "/" + name + " ("
+          + format(size / 1_000_000.0, ".1f") + " MB, "
+          + format(duration, ".1f") + " s, " + license_url + ")", flush=True)
+    try:
+        download(url, source_path)
+        probe = ffprobe(source_path)
+    except Exception as error:
+        source_path.unlink(missing_ok=True)
+        print("  " + identifier + ": download/probe failed: " + str(error),
+              flush=True)
+        return None
+    if probe["duration"] < MIN_SOURCE_SECONDS:
+        source_path.unlink(missing_ok=True)
+        print("  " + identifier + ": actual duration too short", flush=True)
+        return None
+    used_keys.add(key)
+    return {
+        "source_path": source_path,
+        "source_kind": "Internet Archive",
+        "source_page": "https://archive.org/details/" + identifier,
+        "source_url": "https://archive.org/details/" + identifier,
+        "title": spec.get("display") or name,
+        "artist": spec.get("artist") or creator,
+        "license": spec.get("license") or license_url,
+        "source_duration": probe["duration"],
+        "start_fraction": float(spec.get("start_fraction") or 0.25),
+    }
+
+
+def resolve_spec(spec, used_keys):
+    if spec["kind"] == "wikimedia":
+        return resolve_wikimedia(spec, used_keys)
+    return resolve_archive(spec, used_keys)
+
+
+# ---------------------------------------------------------------------------
+# Download and FFmpeg mastering
+# ---------------------------------------------------------------------------
+def download(url, path, max_bytes=MAX_SOURCE_BYTES):
     request = urllib.request.Request(url, headers={
         "User-Agent": USER_AGENT,
         "Accept": "*/*",
     })
     part = path.with_suffix(path.suffix + ".part")
     written = 0
-    with urllib.request.urlopen(request, timeout=timeout) as response, open(part, "wb") as handle:
+    with urllib.request.urlopen(request, timeout=180) as response, open(part, "wb") as handle:
         length = int(response.headers.get("Content-Length") or 0)
         if length > max_bytes:
-            raise RuntimeError("open bed is too heavy: " + str(length))
+            raise RuntimeError("file is too heavy: " + str(length))
         while True:
             chunk = response.read(512 * 1024)
             if not chunk:
@@ -182,379 +522,93 @@ def download(url, path, max_bytes=40_000_000, timeout=90):
             if written > max_bytes:
                 handle.close()
                 part.unlink(missing_ok=True)
-                raise RuntimeError("open bed exceeded the ceiling")
+                raise RuntimeError("file exceeded the size ceiling")
             handle.write(chunk)
-    if written < 20_000:
+    if written < 100_000:
         part.unlink(missing_ok=True)
-        raise RuntimeError("open bed download truncated")
+        raise RuntimeError("download truncated at " + str(written) + " bytes")
     part.replace(path)
-    return path
-
-
-def is_free_license(value):
-    lowered = str(value or "").lower()
-    return ("cc0" in lowered or "public domain" in lowered
-            or lowered.strip() in {"pd", "pdm", "publicdomain"})
-
-
-def wikimedia_bed(term, destination):
-    """Search Wikimedia Commons for a CC0 / public-domain audio file."""
-    params = {
-        "action": "query",
-        "format": "json",
-        "generator": "search",
-        "gsrsearch": "filetype:audio " + term,
-        "gsrnamespace": "6",
-        "gsrlimit": "8",
-        "prop": "imageinfo",
-        "iiprop": "url|size|mime|extmetadata",
-    }
-    data = http_json("https://commons.wikimedia.org/w/api.php", params)
-    pages = (data.get("query") or {}).get("pages") or {}
-    for page in pages.values():
-        info = (page.get("imageinfo") or [{}])[0]
-        mime = str(info.get("mime") or "")
-        size = int(info.get("size") or 0)
-        license_name = str(((info.get("extmetadata") or {}).get("LicenseShortName") or {}).get("value") or "")
-        if mime not in {"audio/mpeg", "audio/ogg", "audio/wav", "audio/x-wav", "audio/flac"}:
-            continue
-        if size <= 0 or size > 40_000_000:
-            continue
-        if not is_free_license(license_name):
-            continue
-        url = str(info.get("url") or "")
-        if not url.startswith("https://"):
-            continue
-        suffix = Path(urllib.parse.urlparse(url).path).suffix or ".ogg"
-        try:
-            return download(url, destination.with_suffix(suffix)), "wikimedia:" + license_name
-        except Exception as error:
-            print("  open bed rejected (wikimedia): " + str(error), flush=True)
-    return None, ""
-
-
-def archive_bed(term, destination):
-    """Search the Internet Archive for a public-domain / CC0 audio file."""
-    query = (
-        'mediatype:audio AND collection:field-recordings '
-        'AND (licenseurl:*publicdomain* OR licenseurl:*cc0*) '
-        'AND (' + term.replace(" ", " OR ") + ")"
-    )
-    params = {
-        "q": query,
-        "fl": "identifier",
-        "rows": "6",
-        "page": "1",
-        "output": "json",
-    }
-    data = http_json("https://archive.org/advancedsearch.php", params)
-    docs = ((data.get("response") or {}).get("docs")) or []
-    for doc in docs:
-        identifier = str(doc.get("identifier") or "")
-        if not identifier:
-            continue
-        try:
-            meta = http_json("https://archive.org/metadata/" + urllib.parse.quote(identifier))
-        except Exception:
-            continue
-        for item in meta.get("files") or []:
-            name = str(item.get("name") or "")
-            fmt = str(item.get("format") or "").lower()
-            size = int(item.get("size") or 0)
-            if not re.search(r"\.(mp3|ogg|wav|flac)$", name, re.I):
-                continue
-            if "mp3" not in fmt and "ogg" not in fmt and "wav" not in fmt and "flac" not in fmt:
-                continue
-            if size <= 0 or size > 40_000_000:
-                continue
-            url = "https://archive.org/download/" + urllib.parse.quote(identifier) + "/" + urllib.parse.quote(name)
-            suffix = Path(name).suffix or ".mp3"
-            try:
-                return download(url, destination.with_suffix(suffix)), "archive:" + identifier
-            except Exception as error:
-                print("  open bed rejected (archive): " + str(error), flush=True)
-    return None, ""
-
-
-OPEN_CACHE = {}
-
-
-def audio_ok(path):
-    cmd = [
-        "ffprobe", "-v", "error", "-select_streams", "a:0",
-        "-show_entries", "stream=codec_type:format=duration",
-        "-of", "json", str(path),
-    ]
-    result = subprocess.run(cmd, capture_output=True, text=True)
-    if result.returncode != 0:
-        return False
-    try:
-        data = json.loads(result.stdout)
-        if not data.get("streams"):
-            return False
-        return float((data.get("format") or {}).get("duration") or 0) >= 1.0
-    except Exception:
-        return False
-
-
-def find_open_bed(track):
-    if not TRY_OPEN_AUDIO:
-        return None, "synth"
-    group = track["group"]
-    if group in OPEN_CACHE:
-        cached = OPEN_CACHE[group]
-        return cached if cached else (None, "synth")
-    term = OPEN_TERMS[group]
-    destination = OPEN_DIR / (group + "-bed")
-    for finder in (wikimedia_bed, archive_bed):
-        try:
-            path, source = finder(term, destination)
-        except Exception as error:
-            print("  open search failed (" + group + "): " + str(error), flush=True)
-            continue
-        if path and audio_ok(path):
-            OPEN_CACHE[group] = (path, source)
-            print("  open bed for " + group + ": " + source + " (" + path.name + ")",
-                  flush=True)
-            return path, source
-        if path:
-            print("  open bed rejected (no audio stream): " + path.name, flush=True)
-            path.unlink(missing_ok=True)
-    OPEN_CACHE[group] = None
-    return None, "synth"
-
-
-# ---------------------------------------------------------------------------
-# FFmpeg synthesis
-# ---------------------------------------------------------------------------
-def expr_sum(notes, scale, envelope):
-    terms = []
-    for index, note in enumerate(notes):
-        gain = 1.0 if index == 0 else max(0.32, 0.78 - index * 0.14)
-        terms.append(format(gain, ".3f") + "*sin(2*PI*" + format(note, ".2f") + "*t)")
-    return "(" + "+".join(terms) + ")*" + format(scale, ".4f") + "*" + envelope
-
-
-def periodic_envelope(pulse, decay, shift=0.0):
-    # No comma in the expression, so it is safe inside -filter_complex.
-    p = format(pulse, ".3f")
-    clock = "t" if not shift else "(t+" + format(shift, ".3f") + ")"
-    return ("exp(-" + format(decay, ".3f") + "*(" + clock + "-" + p
-            + "*floor(" + clock + "/" + p + ")))")
-
-
-def chord_expr(track, offset, scale, decay):
-    pulse = float(track["pulse"])
-    # The first chord supplies the attack; the second one breathes underneath
-    # it half a pulse later, so the loop never lands on a hard downbeat.
-    shift = pulse / 2.0 if offset else 0.0
-    notes = track["chord"]
-    terms = []
-    for index, note in enumerate(notes):
-        gain = max(0.28, 0.62 - index * 0.12) if offset else max(0.32, 0.78 - index * 0.14)
-        terms.append(format(gain, ".3f") + "*sin(2*PI*"
-                     + format(note, ".2f") + "*t)")
-    return ("(" + "+".join(terms) + ")*" + format(scale, ".4f") + "*"
-            + periodic_envelope(pulse, decay, shift))
-
-
-def pad_expr(track):
-    notes = track["chord"]
-    terms = []
-    for index, note in enumerate(notes):
-        terms.append(format(0.8 - index * 0.12, ".3f") + "*sin(2*PI*"
-                     + format(note, ".2f") + "*t)")
-    return ("(" + "+".join(terms) + ")*0.070*(0.62+0.38*sin(2*PI*t/12))")
-
-
-def vibes_expr(track):
-    notes = [note * 2.0 for note in track["chord"][:3]]
-    terms = []
-    for index, note in enumerate(notes):
-        terms.append(format(0.9 - index * 0.18, ".3f") + "*sin(2*PI*"
-                     + format(note, ".2f") + "*t)*exp(-4.2*(t-3*floor(t/3)))")
-    return "(" + "+".join(terms) + ")*0.060"
-
-
-def nature_input(track, offset=0):
-    color = "pink"
-    amplitude = 0.16
-    if track["nature"] in {"ocean"}:
-        color = "brown"
-        amplitude = 0.22
-    return ("anoisesrc=color=" + color + ":amplitude=" + format(amplitude, ".3f")
-            + ":sample_rate=" + str(SAMPLE_RATE) + ":d=" + str(SYNTH_DURATION)
-            + ":seed=" + str(track["seed"] + offset))
-
-
-def build_graph(track, open_path):
-    """Return (input_args, filter_complex)."""
-    inputs = [
-        ["-f", "lavfi", "-t", str(SYNTH_DURATION), "-i", nature_input(track)],
-        ["-f", "lavfi", "-t", str(SYNTH_DURATION), "-i", nature_input(track, 97)],
-        ["-f", "lavfi", "-t", str(SYNTH_DURATION), "-i",
-         "aevalsrc=0.160*sin(2*PI*" + format(track["bass"], ".2f")
-         + "*t)*(0.55+0.45*sin(2*PI*t/8)):s=" + str(SAMPLE_RATE)
-         + ":d=" + str(SYNTH_DURATION)],
-        ["-f", "lavfi", "-t", str(SYNTH_DURATION), "-i",
-         "aevalsrc=" + chord_expr(track, 0, 0.16, 2.1) + ":s=" + str(SAMPLE_RATE)
-         + ":d=" + str(SYNTH_DURATION)],
-        ["-f", "lavfi", "-t", str(SYNTH_DURATION), "-i",
-         "aevalsrc=" + chord_expr(track, 1, 0.10, 1.8) + ":s=" + str(SAMPLE_RATE)
-         + ":d=" + str(SYNTH_DURATION)],
-        ["-f", "lavfi", "-t", str(SYNTH_DURATION), "-i",
-         "aevalsrc=" + pad_expr(track) + ":s=" + str(SAMPLE_RATE)
-         + ":d=" + str(SYNTH_DURATION)],
-    ]
-    if track["vibes"]:
-        inputs.append(["-f", "lavfi", "-t", str(SYNTH_DURATION), "-i",
-                       "aevalsrc=" + vibes_expr(track) + ":s=" + str(SAMPLE_RATE)
-                       + ":d=" + str(SYNTH_DURATION)])
-    if open_path:
-        inputs.append(["-stream_loop", "-1", "-t", str(SYNTH_DURATION),
-                       "-i", str(open_path)])
-
-    chains = []
-    labels = []
-
-    nature = track["nature"]
-    first = "[0:a]"
-    if nature == "ocean":
-        chains.append(first + "highpass=f=120,lowpass=f=900,"
-                      "tremolo=f=0.10:d=0.62,volume=0.42[n1]")
-    elif nature == "river":
-        chains.append(first + "highpass=f=280,lowpass=f=2800,"
-                      "tremolo=f=0.16:d=0.22,volume=0.34[n1]")
-    elif nature == "wind_rain":
-        chains.append(first + "highpass=f=180,lowpass=f=1400,"
-                      "tremolo=f=0.10:d=0.52,volume=0.34[n1]")
-    elif nature == "rain_wind":
-        chains.append(first + "highpass=f=900,lowpass=f=6200,"
-                      "tremolo=f=0.12:d=0.18,volume=0.24[n1]")
-    elif nature == "rain":
-        chains.append(first + "highpass=f=1500,lowpass=f=7600,volume=0.26[n1]")
-    elif nature == "rain_air":
-        chains.append(first + "highpass=f=1000,lowpass=f=7000,"
-                      "tremolo=f=0.10:d=0.18,volume=0.22[n1]")
-    else:
-        chains.append(first + "highpass=f=220,lowpass=f=2200,"
-                      "tremolo=f=0.10:d=0.30,volume=0.20[n1]")
-    labels.append("[n1]")
-
-    second = "[1:a]"
-    if nature == "ocean":
-        chains.append(second + "highpass=f=1800,lowpass=f=7200,"
-                      "tremolo=f=0.11:d=0.25,volume=0.10[n2]")
-    elif nature == "river":
-        chains.append(second + "highpass=f=1200,lowpass=f=7200,volume=0.115[n2]")
-    elif nature in {"rain", "rain_wind", "rain_air"}:
-        chains.append(second + "highpass=f=2200,lowpass=f=7800,volume=0.095[n2]")
-    elif nature == "wind_rain":
-        chains.append(second + "highpass=f=2000,lowpass=f=7600,volume=0.075[n2]")
-    else:
-        chains.append(second + "highpass=f=1200,lowpass=f=6000,"
-                      "tremolo=f=0.10:d=0.25,volume=0.075[n2]")
-    labels.append("[n2]")
-
-    chains.append("[2:a]highpass=f=140,lowpass=f=260,volume=0.26[bass]")
-    labels.append("[bass]")
-    chains.append("[3:a]lowpass=f=1400,chorus=0.6:0.9:50|60:0.4|0.32:0.25|0.4:2|1.3,"
-                  "volume=0.30[chord1]")
-    labels.append("[chord1]")
-    chains.append("[4:a]lowpass=f=1100,chorus=0.5:0.9:70|90:0.35|0.28:0.2|0.3:2|1.1,"
-                  "volume=0.18[chord2]")
-    labels.append("[chord2]")
-    chains.append("[5:a]lowpass=f=900,chorus=0.5:0.9:40|55:0.3|0.24:0.15|0.22:2|1.2,"
-                  "volume=0.30[pad]")
-    labels.append("[pad]")
-
-    next_index = 6
-    if track["vibes"]:
-        chains.append("[" + str(next_index) + ":a]lowpass=f=3200,"
-                      "aecho=0.7:0.6:18|31:0.25|0.18,volume=0.28[vibes]")
-        labels.append("[vibes]")
-        next_index += 1
-
-    if open_path:
-        chains.append("[" + str(next_index) + ":a]atrim=start=0:end="
-                      + str(SYNTH_DURATION) + ",asetpts=PTS-STARTPTS,"
-                      "aresample=" + str(SAMPLE_RATE) + ","
-                      "aformat=sample_rates=" + str(SAMPLE_RATE)
-                      + ":channel_layouts=mono,volume=0.14[open]")
-        labels.append("[open]")
-
-    chains.append("".join(labels) + "amix=inputs=" + str(len(labels))
-                  + ":normalize=0:duration=longest[mix]")
-    chains.append("[mix]asplit=3[m1][m2][m3]")
-    chains.append("[m1]atrim=start=0:end=2,asetpts=PTS-STARTPTS[head]")
-    chains.append("[m2]atrim=start=22:end=24,asetpts=PTS-STARTPTS[tail]")
-    chains.append("[m3]atrim=start=2:end=24,asetpts=PTS-STARTPTS[body]")
-    chains.append("[tail][head]acrossfade=d=2:c1=tri:c2=tri[xf]")
-    chains.append("[xf][body]concat=n=2:v=0:a=1[loop]")
-    chains.append("[loop]aformat=sample_fmts=fltp:channel_layouts=stereo,"
-                  "stereowiden=delay=20:feedback=0.28:crossfeed=0.28:drymix=0.82,"
-                  "highpass=f=135,lowpass=f=7200,"
-                  "loudnorm=I=-19:TP=-3:LRA=7[out]")
-    return inputs, ";".join(chains)
-
-
-def render(track, open_path, out_path):
-    inputs, graph = build_graph(track, open_path)
-    cmd = ["ffmpeg", "-y", "-v", "error"]
-    for input_args in inputs:
-        cmd += input_args
-    cmd += [
-        "-filter_complex", graph,
-        "-map", "[out]",
-        "-t", format(DURATION, ".3f"),
-        "-ar", str(SAMPLE_RATE),
-        "-ac", "2",
-        "-c:a", "libmp3lame",
-        "-b:a", MP3_BITRATE,
-        "-id3v2_version", "3",
-        "-metadata", "title=" + track["title"],
-        "-metadata", "artist=Yoursanctuary",
-        "-metadata", "album=Twin Peaks Ambient",
-        "-metadata", "comment=Instrumental twin-peaks ambient, seamless 24 s loop",
-        str(out_path),
-    ]
-    print("  $ ffmpeg -filter_complex ... -> " + out_path.name, flush=True)
-    result = subprocess.run(cmd, capture_output=True, text=True)
-    if result.returncode != 0:
-        raise RuntimeError("ffmpeg failed for " + track["id"] + "\n"
-                           + result.stderr[-4000:])
+    return written
 
 
 def ffprobe(path):
-    cmd = [
+    result = subprocess.run([
         "ffprobe", "-v", "error",
-        "-show_entries", "stream=codec_name,sample_rate,channels,bit_rate:format=duration,size,bit_rate",
+        "-show_entries",
+        "stream=codec_type,codec_name,sample_rate,channels,duration:format=duration,size",
         "-of", "json", str(path),
-    ]
-    result = subprocess.run(cmd, capture_output=True, text=True)
+    ], capture_output=True, text=True)
     if result.returncode != 0:
         raise RuntimeError("ffprobe failed\n" + result.stderr[-2000:])
     data = json.loads(result.stdout)
-    stream = next((item for item in data.get("streams", [])
-                   if item.get("codec_name") == "mp3"), None)
-    if not stream:
-        stream = (data.get("streams") or [{}])[0]
+    audio = next((stream for stream in data.get("streams", [])
+                  if stream.get("codec_type") == "audio"), None)
+    if not audio:
+        raise RuntimeError("no audio stream: " + str(path))
+    duration = 0.0
+    try:
+        duration = float((data.get("format") or {}).get("duration") or 0.0)
+    except Exception:
+        duration = 0.0
+    if duration <= 0:
+        try:
+            duration = float(audio.get("duration") or 0.0)
+        except Exception:
+            duration = 0.0
     return {
-        "codec": str(stream.get("codec_name") or ""),
-        "sample_rate": int(stream.get("sample_rate") or 0),
-        "channels": int(stream.get("channels") or 0),
-        "bit_rate": int(stream.get("bit_rate") or (data.get("format") or {}).get("bit_rate") or 0),
-        "duration": float((data.get("format") or {}).get("duration") or 0),
-        "bytes": int((data.get("format") or {}).get("size") or Path(path).stat().st_size),
+        "codec": str(audio.get("codec_name") or ""),
+        "sample_rate": int(audio.get("sample_rate") or 0),
+        "channels": int(audio.get("channels") or 0),
+        "duration": duration,
+        "bytes": Path(path).stat().st_size,
     }
 
 
-def loudness(path):
-    cmd = [
+def choose_start(duration, fraction):
+    start = max(0.0, float(duration) * float(fraction))
+    if start + SOURCE_WINDOW + 1.0 > duration:
+        start = max(0.0, duration - SOURCE_WINDOW - 1.0)
+    return round(start, 3)
+
+
+def render_loop(source, pre_wav, start):
+    graph = (
+        "[0:a]asetpts=PTS-STARTPTS,aresample=" + str(SAMPLE_RATE)
+        + ",aformat=sample_rates=" + str(SAMPLE_RATE)
+        + ":channel_layouts=stereo,asplit=3[a][b][c];"
+        "[a]atrim=start=0:end=2,asetpts=PTS-STARTPTS[head];"
+        "[b]atrim=start=24:end=26,asetpts=PTS-STARTPTS[tail];"
+        "[c]atrim=start=2:end=24,asetpts=PTS-STARTPTS[body];"
+        "[tail][head]acrossfade=d=2:c1=tri:c2=tri[xf];"
+        "[xf][body]concat=n=2:v=0:a=1[loop];"
+        "[loop]highpass=f=150,lowpass=f=6800,"
+        "aformat=sample_rates=" + str(SAMPLE_RATE)
+        + ":channel_layouts=stereo[out]"
+    )
+    result = subprocess.run([
+        "ffmpeg", "-y", "-v", "error",
+        "-ss", format(start, ".3f"), "-t", str(SOURCE_WINDOW),
+        "-i", str(source),
+        "-filter_complex", graph,
+        "-map", "[out]",
+        "-c:a", "pcm_f32le",
+        str(pre_wav),
+    ], capture_output=True, text=True)
+    if result.returncode != 0:
+        raise RuntimeError("loop render failed\n" + result.stderr[-4000:])
+    info = ffprobe(pre_wav)
+    if abs(info["duration"] - DURATION) > 0.25:
+        raise RuntimeError("loop duration " + str(info["duration"]))
+    if info["sample_rate"] != SAMPLE_RATE or info["channels"] != 2:
+        raise RuntimeError("loop format " + str(info))
+
+
+def measure_loudness(path):
+    result = subprocess.run([
         "ffmpeg", "-v", "info", "-i", str(path),
-        "-af", "loudnorm=print_format=json", "-f", "null", "-",
-    ]
-    result = subprocess.run(cmd, capture_output=True, text=True)
+        "-af", "loudnorm=I=-20:TP=-3:LRA=6:print_format=json",
+        "-f", "null", "-",
+    ], capture_output=True, text=True)
     match = re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", result.stderr, re.S)
     if not match:
         return None
@@ -565,12 +619,46 @@ def loudness(path):
             "tp": float(data.get("input_tp")),
             "lra": float(data.get("input_lra")),
             "thresh": float(data.get("input_thresh")),
+            "offset": float(data.get("target_offset") or 0.0),
         }
     except Exception:
         return None
 
 
-def verify(path):
+def master(pre_wav, out_path, track, measured):
+    if measured and all(math.isfinite(measured[key]) for key in
+                        ("i", "tp", "lra", "thresh", "offset")):
+        norm = (
+            "loudnorm=I=-20:TP=-3:LRA=6"
+            ":measured_I=" + format(measured["i"], ".2f")
+            + ":measured_TP=" + format(measured["tp"], ".2f")
+            + ":measured_LRA=" + format(measured["lra"], ".2f")
+            + ":measured_thresh=" + format(measured["thresh"], ".2f")
+            + ":offset=" + format(measured["offset"], ".2f")
+            + ":linear=true"
+        )
+    else:
+        norm = "loudnorm=I=-20:TP=-3:LRA=6"
+    result = subprocess.run([
+        "ffmpeg", "-y", "-v", "error",
+        "-i", str(pre_wav),
+        "-af", norm,
+        "-ar", str(SAMPLE_RATE),
+        "-ac", "2",
+        "-c:a", "libmp3lame",
+        "-b:a", MP3_BITRATE,
+        "-id3v2_version", "3",
+        "-metadata", "title=" + track["title"],
+        "-metadata", "artist=" + track["artist"],
+        "-metadata", "album=Yoursanctuary — Twin Peaks Ambient",
+        "-metadata", "comment=Open recording, seamless 24 s loop, audio-v2",
+        str(out_path),
+    ], capture_output=True, text=True)
+    if result.returncode != 0:
+        raise RuntimeError("master failed\n" + result.stderr[-4000:])
+
+
+def verify_final(path):
     info = ffprobe(path)
     if info["codec"] != "mp3":
         raise RuntimeError(path.name + ": not mp3")
@@ -580,20 +668,20 @@ def verify(path):
         raise RuntimeError(path.name + ": channels " + str(info["channels"]))
     if abs(info["duration"] - DURATION) > 0.25:
         raise RuntimeError(path.name + ": duration " + str(info["duration"]))
-    if not 170_000 <= info["bit_rate"] <= 215_000:
-        raise RuntimeError(path.name + ": bitrate " + str(info["bit_rate"]))
-    loud = loudness(path)
+    if not 110_000 <= info["bytes"] * 8 / max(info["duration"], 0.1) <= 145_000:
+        raise RuntimeError(path.name + ": bitrate outside 128k")
+    loud = measure_loudness(path)
     if loud:
         if loud["tp"] > -1.0:
             raise RuntimeError(path.name + ": true peak " + str(loud["tp"]) + " clips")
-        if not -24.0 <= loud["i"] <= -14.0:
-            raise RuntimeError(path.name + ": loudness " + str(loud["i"]) + " outside target")
+        if not -24.0 <= loud["i"] <= -16.0:
+            raise RuntimeError(path.name + ": loudness " + str(loud["i"]))
     info["loudness"] = loud
     return info
 
 
 # ---------------------------------------------------------------------------
-# s3
+# S3 and report
 # ---------------------------------------------------------------------------
 def s3_client():
     import boto3
@@ -619,73 +707,111 @@ def upload(s3, path, key):
         "CacheControl": "public, max-age=31536000, immutable",
         "ContentEncoding": "identity",
     })
-    print("uploaded " + key + " (" + str(path.stat().st_size) + " bytes)", flush=True)
+    print("uploaded " + key + " (" + str(path.stat().st_size) + " bytes)",
+          flush=True)
 
 
-# ---------------------------------------------------------------------------
-# report and main
-# ---------------------------------------------------------------------------
 def write_report(rows):
     lines = []
-    lines.append("# Yoursanctuary — audio-v2: sixteen twin-peaks ambient tracks")
+    lines.append("# Yoursanctuary — audio-v2: eight real twin-peaks ambient recordings")
     lines.append("")
     lines.append("Built on GitHub Actions (`ubuntu-latest`) by "
-                 "`scripts/build_audio.py`. Every file is a seamless 24.0 s loop, "
-                 "192 kbps, 44.1 kHz, stereo MP3 with a 2.0 s crossfade, "
-                 "`highpass=135`, `lowpass=7200` and "
-                 "`loudnorm=I=-19:TP=-3:LRA=7`.")
+                 "`scripts/build_audio.py`. No synthesizer and no noise "
+                 "generator was used. Every track is a real, openly licensed "
+                 "instrumental recording, cut to a seamless 24.0 s loop with "
+                 "a 2.0 s crossfade, `highpass=150`, `lowpass=6800`, "
+                 "`loudnorm=I=-20:TP=-3:LRA=6`, 128 kbps, 44.1 kHz, stereo.")
     lines.append("")
-    lines.append("| Track | Group | Title | Source | Duration | Bitrate | LUFS | True peak | Size |")
-    lines.append("| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |")
+    lines.append("| # | ID | Track | Artist | Licence | Source | Section | Size | LUFS | True peak |")
+    lines.append("| ---: | --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: |")
     for row in rows:
-        loud = row["info"].get("loudness") or {}
-        lines.append("| `" + row["track"]["id"] + "` | " + row["track"]["group"]
-                     + " | " + row["track"]["title"] + " | " + row["source"]
-                     + " | " + format(row["info"]["duration"], ".2f") + " s | "
-                     + str(round(row["info"]["bit_rate"] / 1000.0)) + " kbps | "
-                     + (format(loud["i"], ".1f") if "i" in loud else "—") + " | "
-                     + (format(loud["tp"], ".1f") if "tp" in loud else "—") + " | "
-                     + format(row["info"]["bytes"] / 1_000_000.0, ".2f") + " MB |")
+        track = row["track"]
+        info = row["info"]
+        loud = info.get("loudness") or {}
+        lines.append(
+            "| " + str(row["index"]) + " | `" + row["id"] + "` | "
+            + track["title"] + " | " + track["artist"] + " | "
+            + track["license"] + " | " + track["source_kind"] + " | "
+            + format(row["start"], ".1f") + " s | "
+            + format(info["bytes"] / 1000.0, ".0f") + " KB | "
+            + (format(loud["i"], ".1f") if "i" in loud else "—") + " | "
+            + (format(loud["tp"], ".1f") if "tp" in loud else "—") + " |")
     lines.append("")
-    lines.append("Nature and piano beds are used only when a CC0 or public-domain "
-                 "recording was found on Wikimedia Commons or the Internet "
-                 "Archive; the rest is the layered FFmpeg synthesis (slow "
-                 "seventh chords, warm electric piano, 140–220 Hz double bass, "
-                 "velvet pads, surf, wind and rain).")
+    lines.append("Sources: " + " · ".join(
+        "[" + row["track"]["title"] + "](" + row["track"]["source_url"] + ")"
+        for row in rows if row["track"].get("source_url")))
     lines.append("")
     (ROOT / "audio_catalog.md").write_text("\n".join(lines), encoding="utf-8")
 
 
 def main():
-    validate_tracks()
+    if len(CURATED) != 8:
+        raise RuntimeError("expected 8 curated tracks")
     if WORK.exists():
         shutil.rmtree(WORK)
     OPEN_DIR.mkdir(parents=True, exist_ok=True)
     OUT.mkdir(parents=True, exist_ok=True)
 
-    s3 = s3_client()
-    rows = []
-    for track in TRACKS:
-        print("building " + track["id"] + " (" + track["group"] + ")", flush=True)
-        open_path, source = find_open_bed(track)
-        out_path = OUT / (track["id"] + ".mp3")
-        render(track, open_path, out_path)
-        info = verify(out_path)
-        rows.append({"track": track, "source": source, "info": info})
-        print("  " + track["id"] + ": " + format(info["duration"], ".2f") + " s, "
-              + str(info["channels"]) + " ch, " + str(info["sample_rate"]) + " Hz, "
-              + str(round(info["bit_rate"] / 1000.0)) + " kbps, "
-              + format(info["bytes"] / 1_000_000.0, ".2f") + " MB", flush=True)
+    search_titles = wikimedia_search()
+    search_ids = archive_search()
 
+    specs = list(CURATED) + list(SPARES)
+    for title in search_titles:
+        specs.append(dict(id="discovered", kind="wikimedia", title=title,
+                          display=title.replace("File:", ""),
+                          artist="", license="", start_fraction=0.25))
+    for identifier in search_ids:
+        specs.append(dict(id="discovered", kind="archive", identifier=identifier,
+                          file="", display=identifier, artist="",
+                          license="", start_fraction=0.25))
+
+    used_keys = set()
+    rows = []
+    for spec in specs:
+        if len(rows) >= 8:
+            break
+        print("resolving " + str(spec.get("title") or spec.get("identifier")),
+              flush=True)
+        track = resolve_spec(spec, used_keys)
+        if not track:
+            continue
+        index = len(rows) + 1
+        out_id = "tp-" + format(index, "02d")
+        start = choose_start(track["source_duration"], track["start_fraction"])
+        pre_wav = WORK / (out_id + "-pre.wav")
+        out_path = OUT / (out_id + ".mp3")
+        print("  " + out_id + " <- " + track["title"] + " ("
+              + track["source_kind"] + "), start " + format(start, ".1f") + " s",
+              flush=True)
+        render_loop(track["source_path"], pre_wav, start)
+        measured = measure_loudness(pre_wav)
+        if measured:
+            print("  pre-master: I=" + format(measured["i"], ".1f")
+                  + " TP=" + format(measured["tp"], ".1f"), flush=True)
+        master(pre_wav, out_path, track, measured)
+        info = verify_final(out_path)
+        track["source_path"].unlink(missing_ok=True)
+        pre_wav.unlink(missing_ok=True)
+        rows.append({"index": index, "id": out_id, "track": track,
+                     "start": start, "info": info})
+
+    if len(rows) != 8:
+        raise RuntimeError("only " + str(len(rows)) + "/8 tracks were built")
+    if len(set(row["track"]["source_page"] for row in rows)) != 8:
+        raise RuntimeError("duplicate source recording")
+
+    s3 = s3_client()
     for row in rows:
-        upload(s3, OUT / (row["track"]["id"] + ".mp3"),
-               S3_PREFIX + "/" + row["track"]["id"] + ".mp3")
+        upload(s3, OUT / (row["id"] + ".mp3"), S3_PREFIX + "/" + row["id"] + ".mp3")
     write_report(rows)
+
     print("", flush=True)
-    print("audio-v2 built: 16 seamless tracks, " + str(DURATION) + " s each",
-          flush=True)
+    print("audio-v2 built: 8 real open recordings, 24.0 s, 128 kbps", flush=True)
     for row in rows:
-        print("  " + row["track"]["id"] + " " + row["source"], flush=True)
+        info = row["info"]
+        print("  " + row["id"] + " " + row["track"]["title"] + " | "
+              + row["track"]["license"] + " | "
+              + format(info["bytes"] / 1000.0, ".0f") + " KB", flush=True)
     return 0
 
 

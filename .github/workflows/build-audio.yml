@@ -1,8 +1,8 @@
-name: Build the 16-track audio-v2
+name: Build the eight-track audio-v2
 
-# Manual cloud build only: sixteen seamless twin-peaks ambient tracks are
-# synthesised on ubuntu-latest and uploaded to s3://digital-sanctuary/audio-v2/.
-# Nothing is encoded on the owner's machine.
+# Manual cloud build only: eight real, openly licensed instrumental recordings
+# are cut into seamless 24 s twin-peaks ambient loops on ubuntu-latest and
+# uploaded to s3://digital-sanctuary/audio-v2/. Nothing is encoded locally.
 
 on:
   workflow_dispatch:
@@ -16,9 +16,9 @@ permissions:
 
 jobs:
   build:
-    name: Synthesise 16 ambient tracks
+    name: Master 8 real ambient recordings
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 90
 
     steps:
       - name: Check out the repository
@@ -45,7 +45,6 @@ jobs:
           S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
           S3_BUCKET: ${{ secrets.S3_BUCKET }}
           S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
-          TRY_OPEN_AUDIO: "1"
         run: python scripts/build_audio.py
 
       - name: Commit the audio report
@@ -56,6 +55,6 @@ jobs:
           if git diff --cached --quiet; then
             echo "Audio report unchanged."
           else
-            git commit -m "audio: 16 twin-peaks ambient tracks for audio-v2"
+            git commit -m "audio: eight real twin-peaks ambient recordings for audio-v2"
             git push origin HEAD:main
           fi
