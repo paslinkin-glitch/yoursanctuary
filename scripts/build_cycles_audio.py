@@ -102,6 +102,8 @@ PHASES: dict[str, dict[str, Any]] = {
             'subject:("dark ambient" OR "dark drone" OR "deep ambient") AND mediatype:audio',
             'title:(drone OR atmospheric) AND subject:(dark OR deep OR cinematic OR mysterious) AND mediatype:audio',
             'subject:("atmospheric drone" OR "dark soundscape" OR "deep drone") AND mediatype:audio',
+            'title:(shadow OR night OR abyss OR subterranean OR cavern) AND mediatype:audio',
+            'subject:("dark ambient" OR "cinematic ambient") AND mediatype:audio',
         ],
         "positive": re.compile(
             r"\b(?:dark|darker|drone|drones|deep|atmospheric|atmosphere|shadow|"
@@ -119,6 +121,8 @@ PHASES: dict[str, dict[str, Any]] = {
             'subject:(ambient) AND subject:(rhythmic OR pulsing OR sequencer OR arpeggio) AND mediatype:audio',
             'title:("electronic ambient" OR "ambient techno" OR "modular synth") AND mediatype:audio',
             'subject:("berlin school" OR "synth sequence" OR "ambient electronic") AND mediatype:audio',
+            'title:(pulse OR pulses OR rhythm OR sequence OR motion) AND subject:(ambient OR electronic) AND mediatype:audio',
+            'subject:("modular synth" OR "analog synth" OR "synth ambient") AND mediatype:audio',
         ],
         "positive": re.compile(
             r"\b(?:puls(?:e|es|ing)|rhythm(?:ic|s)?|sequenc(?:e|er|es|ing)|"
@@ -136,6 +140,8 @@ PHASES: dict[str, dict[str, Any]] = {
             'subject:(ambient) AND subject:(ethereal OR calm OR peaceful OR meditative OR stillness) AND mediatype:audio',
             'title:(ethereal OR gentle OR soothing) AND subject:(ambient OR drone OR meditation) AND mediatype:audio',
             'subject:("meditation ambient" OR "healing drone" OR "soft drone") AND mediatype:audio',
+            'subject:(relaxation OR "stress relief" OR sleep OR healing OR spa) AND mediatype:audio',
+            'title:(sleep OR healing OR meditation OR relaxation) AND mediatype:audio',
         ],
         "positive": re.compile(
             r"\b(?:ethereal|soft|softly|quiet|quietly|still|stillness|calm|"
@@ -153,6 +159,8 @@ PHASES: dict[str, dict[str, Any]] = {
             'subject:(ambient) AND subject:(uplifting OR hopeful OR warm OR sunrise OR dawn) AND mediatype:audio',
             'title:("space ambient" OR "cosmic ambient" OR "harmonic ambient") AND mediatype:audio',
             'subject:("light ambient" OR "open horizon" OR "expansive ambient") AND mediatype:audio',
+            'title:(dawn OR sunrise OR morning OR horizon OR light) AND subject:(ambient OR drone OR soundscape) AND mediatype:audio',
+            'subject:("new age" OR "space music" OR uplifting OR hopeful OR inspirational) AND mediatype:audio',
         ],
         "positive": re.compile(
             r"\b(?:uplift(?:ing)?|warm|warmth|hope|hopeful|dawn|sunrise|"
@@ -164,17 +172,22 @@ PHASES: dict[str, dict[str, Any]] = {
     },
 }
 
-LICENSE_SEED_QUERIES = (
-    "mediatype:audio AND licenseurl:(creativecommons) AND "
-    "(subject:ambient OR subject:drone OR subject:soundscape OR title:ambient OR title:drone)",
-    "mediatype:audio AND (licenseurl:(publicdomain) OR licenseurl:(zero)) AND "
-    "(subject:ambient OR subject:drone OR subject:soundscape OR title:ambient OR title:drone)",
+GENERIC_QUERIES = (
+    "subject:(ambient) AND mediatype:audio",
+    "subject:(drone) AND mediatype:audio",
+    "subject:(soundscape) AND mediatype:audio",
+    "collection:netlabels AND mediatype:audio AND (subject:ambient OR subject:drone)",
 )
+GENERIC_ROWS = 250
+GENERIC_POOL_TARGET = 24
 
 BLACKLIST_RE = re.compile(
     r"\b(?:vocal|vocals|voice|voices|voiced|rap|raps|rapper|drum|drums|"
     r"drummer|percussion|percussive|metal|rock|horror|scream|screams|"
-    r"screaming|speech|podcast|podcasts)\b",
+    r"screaming|speech|podcast|podcasts|remix|remixes|cover|song|songs|"
+    r"band|choir|chant|anthem|war|death|dead|blood|hell|demonic|vile|"
+    r"chernobyl|nuclear|radiation|apocalypse|doom|sinister|terror|"
+    r"nightmare)\b",
     re.IGNORECASE,
 )
 RESTRICTED_LICENSE_RE = re.compile(
@@ -444,8 +457,8 @@ def candidate_from_doc(doc: dict, phase: str) -> dict | None:
     )
     if not label:
         return None
-    score = phase_score(phase, context)
-    if score <= 0:
+    score = phase_score(phase, context) if phase else phase_score_for_context(context)
+    if phase and score <= 0:
         return None
     creator = plain_text(doc.get("creator") or "") or "Unknown"
     return {
@@ -460,17 +473,61 @@ def candidate_from_doc(doc: dict, phase: str) -> dict | None:
     }
 
 
-def harvest(pools: dict[str, list[dict]], deadline: float) -> None:
+def expand_candidate(item: dict, phase: str) -> dict | None:
+    identifier = item["identifier"]
+    meta = metadata_for(identifier)
+    if not meta:
+        return None
+    metadata = meta.get("metadata", {}) if isinstance(meta.get("metadata"), dict) else {}
+    item_context = " ".join((
+        plain_text(metadata.get("title") or item["item_title"]),
+        plain_text(metadata.get("subject") or ""),
+        plain_text(metadata.get("description") or "")[:900],
+    ))
+    if BLACKLIST_RE.search(item_context):
+        return None
+    label, evidence = detect_license(
+        metadata.get("licenseurl"),
+        metadata.get("rights"),
+        metadata.get("license"),
+        item["license_url"],
+    )
+    if not label:
+        return None
+    file_entry = pick_source_file(meta, identifier, item_context)
+    if not file_entry:
+        return None
+    creator = plain_text(
+        metadata.get("creator") or metadata.get("artist") or item["creator"],
+    ) or item["creator"]
+    return {
+        "phase": phase,
+        "identifier": identifier,
+        "item_title": plain_text(metadata.get("title") or item["item_title"]),
+        "creator": creator,
+        "license": label,
+        "license_url": evidence or item["license_url"],
+        "file": file_entry["name"],
+        "format": file_entry["format"],
+        "size": file_entry["size"],
+        "url": file_entry["url"],
+        "context": item_context,
+        "score": phase_score(phase, item_context) if phase else phase_score_for_context(item_context),
+    }
+
+
+def harvest(pools: dict[str, list[dict]], generic: list[dict], deadline: float) -> None:
     docs: dict[str, list[dict]] = {phase: [] for phase in PHASES}
     seen: dict[str, set[str]] = {phase: set() for phase in PHASES}
-    seen_all: set[str] = set()
+    generic_docs: list[dict] = []
+    generic_seen: set[str] = set()
 
     jobs: list[tuple[str, str, int]] = []
     for phase, spec in PHASES.items():
         for query in spec["queries"]:
             jobs.append((phase, query, 100))
-    for query in LICENSE_SEED_QUERIES:
-        jobs.append(("", query, 200))
+    for query in GENERIC_QUERIES:
+        jobs.append(("", query, GENERIC_ROWS))
 
     log("Searching the Internet Archive for licensed ambient sources ...")
     for phase, query, rows in jobs:
@@ -494,26 +551,32 @@ def harvest(pools: dict[str, list[dict]], deadline: float) -> None:
             )
             if not label:
                 continue
-            target = phase or classify_phase(text)
-            if not target:
+            if not phase:
+                if identifier in generic_seen:
+                    continue
+                item = candidate_from_doc(doc, "")
+                if not item:
+                    continue
+                generic_seen.add(identifier)
+                generic_docs.append(item)
+                accepted += 1
                 continue
-            if identifier in seen[target]:
+            if identifier in seen[phase]:
                 continue
-            item = candidate_from_doc(doc, target)
+            item = candidate_from_doc(doc, phase)
             if not item:
                 continue
-            seen[target].add(identifier)
-            seen_all.add(identifier)
-            docs[target].append(item)
+            seen[phase].add(identifier)
+            docs[phase].append(item)
             accepted += 1
-        label_text = phase or "licensed seed"
+        label_text = phase or "generic licensed"
         log(f"  {accepted:3d} usable  [{label_text:15s}] {query[:70]}")
 
     for phase in PHASES:
         docs[phase].sort(key=lambda row: -row["score"])
 
     total_docs = sum(len(rows) for rows in docs.values())
-    log(f"Licensed documents before metadata: {total_docs}")
+    log(f"Licensed documents before metadata: {total_docs} (+{len(generic_docs)} generic)")
 
     metadata_calls = 0
     order = sorted(PHASES, key=lambda name: len(docs[name]))
@@ -527,47 +590,26 @@ def harvest(pools: dict[str, list[dict]], deadline: float) -> None:
             if remaining(deadline) < 12:
                 warn("search budget reached while reading metadata")
                 break
-            identifier = item["identifier"]
-            meta = metadata_for(identifier)
             metadata_calls += 1
-            if not meta:
-                continue
-            metadata = meta.get("metadata", {}) if isinstance(meta.get("metadata"), dict) else {}
-            item_context = " ".join((
-                plain_text(metadata.get("title") or item["item_title"]),
-                plain_text(metadata.get("subject") or ""),
-                plain_text(metadata.get("description") or "")[:900],
-            ))
-            if BLACKLIST_RE.search(item_context):
-                continue
-            label, evidence = detect_license(
-                metadata.get("licenseurl"),
-                metadata.get("rights"),
-                metadata.get("license"),
-                item["license_url"],
-            )
-            if not label:
-                continue
-            file_entry = pick_source_file(meta, identifier, item_context)
-            if not file_entry:
-                continue
-            creator = plain_text(
-                metadata.get("creator") or metadata.get("artist") or item["creator"],
-            ) or item["creator"]
-            pools[phase].append({
-                "phase": phase,
-                "identifier": identifier,
-                "item_title": plain_text(metadata.get("title") or item["item_title"]),
-                "creator": creator,
-                "license": label,
-                "license_url": evidence or item["license_url"],
-                "file": file_entry["name"],
-                "format": file_entry["format"],
-                "size": file_entry["size"],
-                "url": file_entry["url"],
-                "context": item_context,
-                "score": phase_score(phase, item_context),
-            })
+            expanded = expand_candidate(item, phase)
+            if expanded:
+                pools[phase].append(expanded)
+
+    for item in generic_docs:
+        if len(generic) >= GENERIC_POOL_TARGET:
+            break
+        if metadata_calls >= METADATA_LIMIT:
+            warn("metadata request cap reached while filling the generic pool")
+            break
+        if remaining(deadline) < 12:
+            warn("search budget reached while filling the generic pool")
+            break
+        if any(row["identifier"] == item["identifier"] for rows in pools.values() for row in rows):
+            continue
+        metadata_calls += 1
+        expanded = expand_candidate(item, "")
+        if expanded:
+            generic.append(expanded)
 
     used: set[tuple[str, str]] = set()
     for phase in PHASES:
@@ -579,6 +621,53 @@ def harvest(pools: dict[str, list[dict]], deadline: float) -> None:
             used.add(key)
             unique.append(item)
         pools[phase] = unique[:SOURCE_ATTEMPTS_PER_PHASE]
+
+    used_ids = {item["identifier"] for rows in pools.values() for item in rows}
+
+    def best_generic(phase: str) -> dict | None:
+        ranked = sorted(
+            generic,
+            key=lambda row: (-phase_score(phase, row["context"]), row["identifier"]),
+        )
+        for row in ranked:
+            if row["identifier"] in used_ids:
+                continue
+            return row
+        return None
+
+    def borrow(phase: str, item: dict) -> None:
+        borrowed = dict(item)
+        borrowed["phase"] = phase
+        borrowed["fallback"] = True
+        borrowed["score"] = phase_score(phase, borrowed["context"])
+        pools[phase].append(borrowed)
+        used_ids.add(item["identifier"])
+
+    while True:
+        hungry = [name for name in sorted(PHASES, key=lambda key: len(pools[key]))
+                  if len(pools[name]) < TRACKS_PER_PHASE]
+        if not hungry:
+            break
+        progressed = False
+        for phase in hungry:
+            item = best_generic(phase)
+            if not item:
+                break
+            borrow(phase, item)
+            progressed = True
+        if not progressed:
+            break
+
+    for phase in PHASES:
+        while len(pools[phase]) < TRACKS_PER_PHASE + 2:
+            item = best_generic(phase)
+            if not item:
+                break
+            borrow(phase, item)
+        log(f"  {phase}: {len(pools[phase])} candidate(s), "
+            f"{sum(1 for row in pools[phase] if row.get('fallback'))} borrowed from the generic pool")
+
+    for phase in PHASES:
         log(f"  {phase}: {len(pools[phase])} licensed candidate(s) ready")
 
 
@@ -897,6 +986,7 @@ def main() -> None:
 
     rows = track_rows()
     pools: dict[str, list[dict]] = {phase: [] for phase in PHASES}
+    generic: list[dict] = []
 
     search_started = time.monotonic()
     if hasattr(signal, "SIGALRM"):
@@ -906,7 +996,7 @@ def main() -> None:
         previous = signal.signal(signal.SIGALRM, on_alarm)
         signal.alarm(SEARCH_TIMEOUT_SECONDS)
         try:
-            harvest(pools, min(search_started + SEARCH_TIMEOUT_SECONDS, run_deadline))
+            harvest(pools, generic, min(search_started + SEARCH_TIMEOUT_SECONDS, run_deadline))
         except SearchTimeout:
             warn(f"search hard-stopped after {SEARCH_TIMEOUT_SECONDS}s; "
                  "continuing with the candidates already collected")
@@ -915,7 +1005,7 @@ def main() -> None:
             signal.signal(signal.SIGALRM, previous)
     else:  # pragma: no cover - Windows fallback, the workflow runs on Linux
         try:
-            harvest(pools, min(search_started + SEARCH_TIMEOUT_SECONDS, run_deadline))
+            harvest(pools, generic, min(search_started + SEARCH_TIMEOUT_SECONDS, run_deadline))
         except Exception as exc:  # noqa: BLE001 - never leave a partial run hanging
             warn(f"search stopped: {exc}")
     search_seconds = time.monotonic() - search_started
@@ -1007,6 +1097,7 @@ def main() -> None:
                 "author": candidate["creator"],
                 "license": candidate["license"],
                 "license_url": candidate["license_url"],
+                "generic_fallback": bool(candidate.get("fallback")),
                 "source_identifier": candidate["identifier"],
                 "source_title": candidate["item_title"],
                 "source_file": candidate["file"],
