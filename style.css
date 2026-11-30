@@ -94,6 +94,48 @@ button {
   touch-action: none;
 }
 
+.stage-videos {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  transform: scale(1);
+  transform-origin: 50% 50%;
+  transition: transform 2.4s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.stage.is-holding .stage-videos {
+  transform: scale(1.065);
+  transition: transform 2.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stage-vignette {
+  position: absolute;
+  inset: -6%;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse 76% 66% at 50% 46%, rgba(7, 7, 9, 0) 38%, rgba(7, 7, 9, 0.28) 72%, rgba(7, 7, 9, 0.74) 100%);
+  transform: scale(1.015);
+  transition: opacity 1600ms var(--ease);
+}
+
+.stage.is-deep-shadow .stage-vignette {
+  animation: motherVignettePulse 8.5s ease-in-out infinite;
+}
+
+@keyframes motherVignettePulse {
+  0%, 100% {
+    opacity: 0.46;
+    transform: scale(1.015);
+  }
+  50% {
+    opacity: 0.86;
+    transform: scale(0.985);
+  }
+}
+
 .video-slots {
   position: absolute;
   inset: 0;
@@ -505,6 +547,49 @@ button {
   }
 }
 
+.mother-threshold {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 6;
+  width: min(82vw, 430px);
+  margin: 0;
+  color: rgba(245, 245, 240, 0.92);
+  font-family: 'Cormorant Garamond', var(--serif);
+  font-style: italic;
+  font-weight: 300;
+  font-size: clamp(1.15rem, 4.6vw, 1.55rem);
+  line-height: 1.42;
+  letter-spacing: 0.012em;
+  text-align: center;
+  text-wrap: balance;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, calc(-50% + 14px));
+  text-shadow: 0 2px 22px rgba(6, 6, 7, 0.82);
+  pointer-events: none;
+}
+
+.mother-threshold.is-visible {
+  visibility: visible;
+  animation: motherThresholdFade 2.4s ease-in-out both;
+}
+
+@keyframes motherThresholdFade {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 14px));
+  }
+  36%, 64% {
+    opacity: 1;
+    transform: translate(-50%, -50%);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% - 12px));
+  }
+}
+
 .grain {
   position: absolute;
   inset: 0;
@@ -547,7 +632,7 @@ button {
   inset: -2%;
   z-index: 0;
   background-color: #0a0a0d;
-  background-image: url("./assets/entry-bay.jpg?v=42");
+  background-image: url("./assets/entry-bay.jpg?v=43");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -560,12 +645,12 @@ button {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=42") 1x,
-      url("./assets/entry-bay.jpg?v=42") 1x
+      url("./assets/entry-bay-4k.webp?v=43") 1x,
+      url("./assets/entry-bay.jpg?v=43") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=42") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=42") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=43") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=43") type("image/jpeg")
     );
   }
 }
@@ -1478,7 +1563,7 @@ button {
     position: absolute;
     inset: -12%;
     z-index: 0;
-    background: #070709 url("./assets/entry-bay.jpg?v=42") center center / cover no-repeat;
+    background: #070709 url("./assets/entry-bay.jpg?v=43") center center / cover no-repeat;
     filter: blur(38px) brightness(0.26) saturate(0.85);
     pointer-events: none;
   }
@@ -1579,6 +1664,8 @@ button {
   .entry,
   .mist-canvas,
   .player-video,
+  .stage-videos,
+  .stage-vignette,
   .stage-progress-tick,
   .finale-paper-card {
     transition-duration: 1ms !important;
@@ -1590,8 +1677,23 @@ button {
   .portal-btn.is-switched::after,
   .eq-bars > span,
   .reticle-ring,
+  .stage-vignette,
+  .mother-threshold,
   .entry-footer-count.is-live {
     animation: none !important;
+  }
+
+  .stage.is-holding .stage-videos {
+    transform: scale(1);
+  }
+
+  .stage.is-deep-shadow .stage-vignette {
+    opacity: 0.62;
+  }
+
+  .mother-threshold.is-visible {
+    opacity: 1;
+    transform: translate(-50%, -50%);
   }
 }
 

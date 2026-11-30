@@ -7,6 +7,9 @@
   var GROW_STEP = 0.045;
   var GROW_LIMIT = 1.05;
   var CLEAR_LINGER_MS = 850;
+  var VEIL_EVERY_MS = 120;
+  var VEIL_LIMIT = 0.48;
+  var VEIL_FILL = 'rgba(18, 22, 21, 0.028)';
   var SPRITE_SIZE = 128;
   var LAYERS = [
     { count: 22, period: 19, drift: 12, alpha: 0.18 },
@@ -41,6 +44,7 @@
   var pointerDown = false;
   var growTimer = 0;
   var growRadius = 0;
+  var veilTimer = 0;
   var dissolveTimer = 0;
   var handlers = {};
   var opt = {};
@@ -252,6 +256,22 @@
     growTimer = 0;
   }
 
+  function startVeil() {
+    stopVeil();
+    veilTimer = window.setInterval(function () {
+      if (!active || cleared || pointerDown || !maskCtx) return;
+      if (progress / 100 >= VEIL_LIMIT) return;
+      maskCtx.globalCompositeOperation = 'source-over';
+      maskCtx.fillStyle = VEIL_FILL;
+      maskCtx.fillRect(0, 0, width, height);
+    }, VEIL_EVERY_MS);
+  }
+
+  function stopVeil() {
+    window.clearInterval(veilTimer);
+    veilTimer = 0;
+  }
+
   function prime() {
     if (typeof opt.onGesturePrime === 'function') {
       try { opt.onGesturePrime(); } catch (_) {}
@@ -362,6 +382,7 @@
     canvas.classList.add('is-visible');
     resize();
     maskCtx.clearRect(0, 0, width, height);
+    startVeil();
     if (stage) stage.classList.add('is-story-active');
     startedAt = performance.now();
     render(startedAt);
@@ -396,6 +417,7 @@
     cleared = true;
     pointerDown = false;
     stopGrowing();
+    stopVeil();
     window.clearTimeout(dissolveTimer);
     window.cancelAnimationFrame(raf);
     raf = 0;

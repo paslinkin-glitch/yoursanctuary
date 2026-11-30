@@ -17,6 +17,9 @@
   var PRESENCE_DELTAS = [-3, -2, -1, 1, 2, 3, 4];
   var PRESENCE_MIN_DELAY = 6000;
   var PRESENCE_MAX_DELAY = 11000;
+  var FAST_FRAME_MS = 1800;
+  var DEEP_FADE_MS = 920;
+  var THRESHOLD_MS = 2400;
 
   var el = {};
   var state = {
@@ -62,7 +65,8 @@
     presenceTimer: 0,
     presenceFadeTimer: 0,
     footerLabel: '',
-    footerLabelTimer: 0
+    footerLabelTimer: 0,
+    thresholdTimer: 0
   };
 
   var I18N = {
@@ -77,6 +81,7 @@
       stageAudioAria: 'Mute or unmute ambient sound',
       stageHold: 'HOLD TO PAUSE',
       stagePaused: 'PAUSED • RESUME',
+      motherThreshold: 'No path, no bounds. Only the depths.',
       fullscreen: 'FULL SCREEN',
       fullscreenExit: 'EXIT FULL SCREEN',
       fullscreenAria: 'Toggle browser full screen',
@@ -96,7 +101,7 @@
       finaleCardTitle: 'DAWN OVER THE STILL WATERS',
       finaleCompleted: 'COMPLETED',
       finaleEcho: {
-        held: '“You lingered where the gaze usually slips past. The stillness stayed with you.”',
+        held: '“You ceased resisting the current — and the depths received you.”',
         quick: '“You moved like wind over water, touching only the peaks of stillness.”',
         even: '“Your journey had its own steady rhythm, unhurried and clear.”'
       },
@@ -124,6 +129,7 @@
       stageAudioAria: 'Выключить или включить звук',
       stageHold: 'УДЕРЖИВАЙТЕ ДЛЯ ПАУЗЫ',
       stagePaused: 'ПАУЗА • ПРОДОЛЖИТЬ',
+      motherThreshold: 'Там нет ни пути, ни границ. Только глубина.',
       fullscreen: 'ПОЛНЫЙ ЭКРАН',
       fullscreenExit: 'ВЫЙТИ ИЗ ПОЛНОГО ЭКРАНА',
       fullscreenAria: 'Переключить полноэкранный режим браузера',
@@ -143,7 +149,7 @@
       finaleCardTitle: 'РАССВЕТ НАД ТИХИМИ ВОДАМИ',
       finaleCompleted: 'ЗАВЕРШЕНО',
       finaleEcho: {
-        held: '«Ты задерживался там, где взгляд обычно скользит мимо. Тишина осталась с тобой.»',
+        held: '«Ты перестал сопротивляться течению — и глубина приняла тебя.»',
         quick: '«Ты шёл как ветер над водой, касаясь лишь вершин тишины.»',
         even: '«У твоего пути был свой ровный ритм — неторопливый и ясный.»'
       },
@@ -361,6 +367,9 @@
     if (el.finaleEcho) el.finaleEcho.textContent = finaleEchoText();
     if (el.finaleDoorLabel) el.finaleDoorLabel.textContent = pack.doorLabel;
     if (el.finaleFeedbackText) el.finaleFeedbackText.textContent = pack.feedbackPrompt;
+    if (el.motherThreshold && el.motherThreshold.classList.contains('is-visible')) {
+      el.motherThreshold.textContent = pack.motherThreshold;
+    }
     if (el.giftBtn) el.giftBtn.textContent = pack.gift;
     if (el.restartBtn) el.restartBtn.textContent = pack.restart;
     if (el.lightboxGift) el.lightboxGift.textContent = pack.gift;
@@ -464,6 +473,17 @@
   function currentClip() {
     if (!state.session || !state.session.clips) return null;
     return state.session.clips[state.index] || null;
+  }
+
+  function isDeepShadowFrame(index) {
+    var frame = Number(index);
+    return isFinite(frame) && frame >= 0 && (frame <= 4 || (frame >= 15 && frame <= 23));
+  }
+
+  function isViscousFrame(index, clip) {
+    var frame = Number(index);
+    var darkStage = Boolean(clip && (clip.stage === 'shadow' || clip.stage === 'trickster_abyss'));
+    return darkStage || (isFinite(frame) && frame >= 15);
   }
 
   function audioPhase() {
@@ -788,6 +808,8 @@
     state.frameStartedAt = nowMs();
     state.paused = false;
     applyPausedState();
+    hideMotherThreshold();
+    if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding');
     stopPresence();
 
     document.body.classList.add('is-inside');
@@ -846,11 +868,13 @@
     if (!state.session) return;
     var clips = state.session.clips;
     if (index < 0 || index >= clips.length) return;
+    var previousIndex = state.index;
     if (state.index !== index && state.inside) {
       state.dwell.push(Math.max(0, nowMs() - state.frameStartedAt));
       state.frameStartedAt = nowMs();
     }
     state.index = index;
+    if (el.stage) el.stage.classList.toggle('is-deep-shadow', isDeepShadowFrame(index));
     var clip = clips[index];
     var following = clips[index + 1] || null;
     var fadeMs = opts.fadeMs || 320;
@@ -890,6 +914,7 @@
     }
     updateStageHud(index, clip);
     updateStageAudio(clip);
+    if (previousIndex === 14 && index === 15) showMotherThreshold();
 
     track('frame', { index: index + 1, scene: clip.id, stage: clip.stage });
   }
@@ -917,7 +942,19 @@
       endSession();
       return;
     }
-    showFrame(state.index + 1, options);
+    var nextIndex = state.index + 1;
+    var nextOptions = {};
+    if (options) {
+      for (var key in options) {
+        if (Object.prototype.hasOwnProperty.call(options, key)) nextOptions[key] = options[key];
+      }
+    }
+    if (!nextOptions.fadeMs) {
+      var nextClip = state.session.clips[nextIndex] || null;
+      var quick = state.frameStartedAt > 0 && nowMs() - state.frameStartedAt < FAST_FRAME_MS;
+      if (quick && isViscousFrame(nextIndex, nextClip)) nextOptions.fadeMs = DEEP_FADE_MS;
+    }
+    showFrame(nextIndex, nextOptions);
   }
 
   function previousFrame() {
@@ -956,6 +993,26 @@
 
   function hideCaption() {
     if (el.caption) el.caption.classList.remove('is-visible');
+  }
+
+  function showMotherThreshold() {
+    if (!el.motherThreshold) return;
+    var pack = I18N[state.lang] || I18N.en;
+    window.clearTimeout(state.thresholdTimer);
+    el.motherThreshold.textContent = pack.motherThreshold || I18N.en.motherThreshold;
+    el.motherThreshold.classList.remove('is-visible');
+    void el.motherThreshold.offsetWidth;
+    el.motherThreshold.classList.add('is-visible');
+    state.thresholdTimer = window.setTimeout(function () {
+      state.thresholdTimer = 0;
+      if (el.motherThreshold) el.motherThreshold.classList.remove('is-visible');
+    }, THRESHOLD_MS);
+  }
+
+  function hideMotherThreshold() {
+    window.clearTimeout(state.thresholdTimer);
+    state.thresholdTimer = 0;
+    if (el.motherThreshold) el.motherThreshold.classList.remove('is-visible');
   }
 
   /* ------------------------------------------------------------------ mist */
@@ -1280,7 +1337,7 @@
       state.holdStart = nowMs();
       window.SanctuaryPlayer.setRate(0.45);
       window.SanctuaryAudio.setHold(true);
-      if (el.stage) el.stage.classList.add('is-held');
+      if (el.stage) el.stage.classList.add('is-holding');
       if (el.stageReticle) el.stageReticle.classList.add('is-holding');
       pulse(5);
       track('hold_start', { frame: state.index + 1 });
@@ -1295,7 +1352,7 @@
     var duration = nowMs() - state.holdStart;
     window.SanctuaryPlayer.setRate(1);
     window.SanctuaryAudio.setHold(false);
-    if (el.stage) el.stage.classList.remove('is-held');
+    if (el.stage) el.stage.classList.remove('is-holding');
     if (el.stageReticle) el.stageReticle.classList.remove('is-holding');
     if (record && duration >= 1000) {
       state.holds += 1;
@@ -1361,6 +1418,8 @@
     state.finaleOpen = true;
     state.paused = false;
     applyPausedState();
+    hideMotherThreshold();
+    if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding');
     stopPresence();
 
     window.SanctuaryPlayer.pause();
@@ -1490,6 +1549,8 @@
     state.audioPending = null;
     state.session = null;
     state.index = 0;
+    hideMotherThreshold();
+    if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding');
     storageRemove(LOCK_KEY);
     state.locked = false;
     state.lockUntil = 0;
@@ -1563,6 +1624,8 @@
     state.audioPending = null;
     state.paused = false;
     applyPausedState();
+    hideMotherThreshold();
+    if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding');
     stopPresence();
     var clips = buildSession();
     if (!clips.length) return;
@@ -2033,7 +2096,7 @@
       window.setTimeout(function () {
         if (!('serviceWorker' in navigator)) return;
         if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
-        navigator.serviceWorker.register('./sw.js?v=42').catch(noop);
+        navigator.serviceWorker.register('./sw.js?v=43').catch(noop);
       }, 2000);
     }, { once: true });
   }
@@ -2065,6 +2128,7 @@
     el.eqBars = byId('eqBars');
     el.stageHoldHint = byId('stageHoldHint');
     el.stageReticle = byId('stageReticle');
+    el.motherThreshold = byId('motherThreshold');
     el.caption = byId('caption');
     el.captionText = byId('captionText');
     el.finale = byId('finale');

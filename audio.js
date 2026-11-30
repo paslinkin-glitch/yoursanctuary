@@ -4,7 +4,7 @@
 
   var STORAGE = 'https://s3.twcstorage.ru';
   var AUDIO_PATH = '/digital-sanctuary/audio-dreampop/';
-  var CACHE_QUERY = '?v=42';
+  var CACHE_QUERY = '?v=43';
 
   var MUSIC_GAIN = 0.24;
   var HIGHPASS_HZ = 180;
@@ -28,6 +28,10 @@
   var CACHE_LIMIT = 4;
   var HOLD_LEVEL = 0.45;
   var HOLD_RAMP = 0.30;
+  var HOLD_CUT_HZ = 950;
+  var HOLD_FILTER_RAMP = 0.45;
+  var BREATH_HZ = 0.12;
+  var BREATH_DEPTH = 0.018;
   var DEPTH_RAMP = 0.6;
 
   var SHADOW = ['dp-01', 'dp-02', 'dp-03', 'dp-04'];
@@ -84,6 +88,8 @@
   var bufferCache = new Map();
   var unlocked = false;
   var uiPaused = false;
+  var breathOsc = null;
+  var breathGain = null;
 
   var api = {
     unlock: unlock,
@@ -182,9 +188,51 @@
     } catch (_) {}
   }
 
+  function startBreath() {
+    if (breathOsc || !ctx || !bus || uiPaused) return;
+    var now = ctx.currentTime;
+    try {
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = BREATH_HZ;
+      gain.gain.value = 0.0001;
+      osc.connect(gain);
+      gain.connect(bus.gain);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(BREATH_DEPTH, now + 1.6);
+      osc.start(now);
+      breathOsc = osc;
+      breathGain = gain;
+    } catch (_) {}
+  }
+
+  function stopBreath() {
+    if (!breathOsc) return;
+    var osc = breathOsc;
+    var gain = breathGain;
+    breathOsc = null;
+    breathGain = null;
+    if (!ctx) return;
+    var now = ctx.currentTime;
+    try {
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), now);
+      gain.gain.linearRampToValueAtTime(0.0001, now + 0.3);
+      osc.stop(now + 0.36);
+    } catch (_) {
+      try { osc.stop(); } catch (_) {}
+    }
+    window.setTimeout(function () {
+      try { osc.disconnect(); } catch (_) {}
+      try { gain.disconnect(); } catch (_) {}
+    }, 460);
+  }
+
   function pause() {
     if (!ctx) return;
     uiPaused = true;
+    stopBreath();
     clearLoopTimers();
     try { ctx.suspend(); } catch (_) {}
   }
@@ -196,6 +244,7 @@
       return;
     }
     resumeContext();
+    if (deepTimbre) startBreath();
     armLoopTimer(voice);
   }
 
@@ -223,6 +272,14 @@
   function setHold(value) {
     hold = Boolean(value);
     rampBus(HOLD_RAMP);
+    if (!ctx || !cycleFilter) return;
+    var now = ctx.currentTime;
+    var cut = hold ? HOLD_CUT_HZ : (deepTimbre ? CYCLE_II_CUT_HZ : CYCLE_I_CUT_HZ);
+    try {
+      cycleFilter.frequency.cancelScheduledValues(now);
+      cycleFilter.frequency.setValueAtTime(Math.max(40, cycleFilter.frequency.value), now);
+      cycleFilter.frequency.exponentialRampToValueAtTime(cut, now + HOLD_FILTER_RAMP);
+    } catch (_) {}
   }
 
   function setDepth(value) {
@@ -236,7 +293,7 @@
     deepTimbre = Boolean(deep);
     if (!ctx || !cycleFilter || !depthShelf) return;
     var now = ctx.currentTime;
-    var cut = deepTimbre ? CYCLE_II_CUT_HZ : CYCLE_I_CUT_HZ;
+    var cut = hold ? HOLD_CUT_HZ : (deepTimbre ? CYCLE_II_CUT_HZ : CYCLE_I_CUT_HZ);
     var shelf = deepTimbre ? DEPTH_SHELF_DB : 0;
     try {
       cycleFilter.frequency.cancelScheduledValues(now);
@@ -246,6 +303,8 @@
       depthShelf.gain.setValueAtTime(depthShelf.gain.value, now);
       depthShelf.gain.linearRampToValueAtTime(shelf, now + TIMBRE_RAMP_SECONDS);
     } catch (_) {}
+    if (deepTimbre) startBreath();
+    else stopBreath();
   }
 
   function resolveId(trackId) {
@@ -620,6 +679,8 @@
   function stop() {
     token += 1;
     uiPaused = false;
+    stopBreath();
+    deepTimbre = false;
     clearLoopTimers();
     var previousVoices = liveVoices.slice();
     var v;
@@ -655,10 +716,12 @@
     if (!ctx) return;
     if (document.hidden) {
       if (uiPaused) return;
+      stopBreath();
       clearLoopTimer(voice);
       try { ctx.suspend(); } catch (_) {}
     } else if (!uiPaused && unlocked && (ctx.state === 'suspended' || ctx.state === 'interrupted')) {
       resumeContext();
+      if (deepTimbre) startBreath();
       armLoopTimer(voice);
     }
   });
