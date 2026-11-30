@@ -1818,7 +1818,12 @@
   function renderFullscreenLabel() {
     if (!el.fullscreenBtn) return;
     var active = Boolean(fullscreenElement());
-    el.fullscreenBtn.textContent = active ? t('fullscreenExit') : t('fullscreen');
+    if (el.fullscreenLabel) {
+      el.fullscreenLabel.textContent = active ? t('fullscreenExit') : t('fullscreen');
+    } else {
+      el.fullscreenBtn.textContent = active ? t('fullscreenExit') : t('fullscreen');
+    }
+    el.fullscreenBtn.classList.toggle('is-active', active);
     el.fullscreenBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
     el.fullscreenBtn.setAttribute('aria-label', t('fullscreenAria'));
   }
@@ -1985,7 +1990,7 @@
       window.setTimeout(function () {
         if (!('serviceWorker' in navigator)) return;
         if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
-        navigator.serviceWorker.register('./sw.js?v=40').catch(noop);
+        navigator.serviceWorker.register('./sw.js?v=41').catch(noop);
       }, 2000);
     }, { once: true });
   }
@@ -2006,6 +2011,7 @@
     el.iosSheet = byId('iosSheet');
     el.iosSheetStep = byId('iosSheetStep');
     el.fullscreenBtn = byId('installBtn');
+    el.fullscreenLabel = byId('installLabel');
     el.lang = byId('lang');
     el.stageCounter = byId('stageCounter');
     el.stageArchetype = byId('stageArchetype');

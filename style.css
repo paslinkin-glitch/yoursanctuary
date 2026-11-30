@@ -533,7 +533,7 @@ button {
   inset: -2%;
   z-index: 0;
   background-color: #0a0a0d;
-  background-image: url("./assets/entry-bay.jpg?v=40");
+  background-image: url("./assets/entry-bay.jpg?v=41");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -546,12 +546,12 @@ button {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=40") 1x,
-      url("./assets/entry-bay.jpg?v=40") 1x
+      url("./assets/entry-bay-4k.webp?v=41") 1x,
+      url("./assets/entry-bay.jpg?v=41") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=40") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=40") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=41") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=41") type("image/jpeg")
     );
   }
 }
@@ -824,6 +824,7 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 7px;
   min-height: 32px;
   margin: 0 auto clamp(0.55rem, 1.5dvh, 0.95rem);
   padding: 0.34em 0.05em;
@@ -857,6 +858,54 @@ button {
   color: var(--champagne);
   opacity: 1;
   border-bottom-color: rgba(214, 199, 178, 0.44);
+}
+
+.fs-arrow-hint {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.58;
+  color: #D6C7B2;
+  pointer-events: none;
+  animation: fsArrowNudge 2.2s ease-in-out infinite;
+}
+
+.fs-arrow-hint svg {
+  display: block;
+}
+
+.fs-label {
+  text-indent: 0.11em;
+}
+
+#installBtn.is-active .fs-arrow-hint,
+.entry-fullscreen.is-active .fs-arrow-hint {
+  display: none;
+}
+
+@keyframes fsArrowNudge {
+  0%, 100% {
+    transform: translateX(-4px);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translateX(0px);
+    opacity: 0.85;
+  }
+}
+
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  .fs-arrow-hint {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fs-arrow-hint {
+    animation: none;
+    opacity: 0.58;
+    transform: none;
+  }
 }
 
 .entry-footer {
@@ -1415,7 +1464,7 @@ button {
     position: absolute;
     inset: -12%;
     z-index: 0;
-    background: #070709 url("./assets/entry-bay.jpg?v=40") center center / cover no-repeat;
+    background: #070709 url("./assets/entry-bay.jpg?v=41") center center / cover no-repeat;
     filter: blur(38px) brightness(0.26) saturate(0.85);
     pointer-events: none;
   }
