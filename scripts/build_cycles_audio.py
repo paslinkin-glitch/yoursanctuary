@@ -498,7 +498,11 @@ def expand_candidate(item: dict, phase: str) -> dict | None:
     if not file_entry:
         return None
     creator = plain_text(
-        metadata.get("creator") or metadata.get("artist") or item["creator"],
+        metadata.get("creator")
+        or metadata.get("artist")
+        or metadata.get("uploader")
+        or metadata.get("publisher")
+        or item["creator"],
     ) or item["creator"]
     return {
         "phase": phase,
