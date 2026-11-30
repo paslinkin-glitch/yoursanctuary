@@ -110,7 +110,8 @@
       save: 'Save the card',
       lockKicker: 'The space is resting',
       lockHint: 'It will open by itself. Or swipe right to enter now.',
-      giftShare: 'Three minutes of silence, from Yoursanctuary.'
+      giftShare: 'Three minutes of silence, from Yoursanctuary.',
+      feedbackPrompt: 'If the stillness resonated — share a few words on Telegram'
     },
     ru: {
       brand: 'YOURSANCTUARY',
@@ -156,7 +157,8 @@
       save: 'Сохранить карточку',
       lockKicker: 'Пространство отдыхает',
       lockHint: 'Оно откроется само. Или свайпните вправо, чтобы войти сейчас.',
-      giftShare: 'Три минуты тишины — от Yoursanctuary.'
+      giftShare: 'Три минуты тишины — от Yoursanctuary.',
+      feedbackPrompt: 'Если тишина отозвалась — оставьте пару слов в Telegram'
     }
   };
 
@@ -325,6 +327,7 @@
     if (el.finaleCardStamp) el.finaleCardStamp.textContent = completionStamp();
     if (el.finaleEcho) el.finaleEcho.textContent = finaleEchoText();
     if (el.finaleDoorLabel) el.finaleDoorLabel.textContent = pack.doorLabel;
+    if (el.finaleFeedbackText) el.finaleFeedbackText.textContent = pack.feedbackPrompt;
     if (el.giftBtn) el.giftBtn.textContent = pack.gift;
     if (el.restartBtn) el.restartBtn.textContent = pack.restart;
     if (el.lightboxGift) el.lightboxGift.textContent = pack.gift;
@@ -1188,6 +1191,43 @@
 
   }
 
+  function bindFinale() {
+    var start = null;
+
+    on(el.finale, 'touchstart', function (event) {
+      if (!event.touches || !event.touches.length) return;
+      start = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+    }, { passive: true });
+
+    on(el.finale, 'touchend', function (event) {
+      if (!start) return;
+      var origin = start;
+      start = null;
+      var end = event.changedTouches && event.changedTouches[0];
+      if (!end) return;
+      var dx = end.clientX - origin.x;
+      var dy = end.clientY - origin.y;
+      if (dy < -42 && Math.abs(dy) > Math.abs(dx) * 1.2) {
+        showFinaleFeedback();
+        return;
+      }
+      if (dy > 48) hideFinaleFeedback();
+    }, { passive: true });
+
+    on(el.finale, 'wheel', function (event) {
+      if (event.deltaY > 18) showFinaleFeedback();
+    }, { passive: true });
+
+    on(el.finaleFeedbackClose, 'click', function (event) {
+      if (event.stopPropagation) event.stopPropagation();
+      hideFinaleFeedback();
+    });
+
+    on(el.finaleFeedbackLink, 'click', function () {
+      track('feedback_tg', { lang: state.lang });
+    });
+  }
+
   function beginHold() {
     endHold(false);
     state.holdStart = 0;
@@ -1328,12 +1368,25 @@
     return pad(hour) + ':' + minutes + ' ' + suffix + ' · ' + t('finaleCompleted');
   }
 
+  function showFinaleFeedback() {
+    if (!el.finaleFeedback) return;
+    el.finaleFeedback.classList.add('is-visible');
+    el.finaleFeedback.setAttribute('aria-hidden', 'false');
+  }
+
+  function hideFinaleFeedback() {
+    if (!el.finaleFeedback) return;
+    el.finaleFeedback.classList.remove('is-visible');
+    el.finaleFeedback.setAttribute('aria-hidden', 'true');
+  }
+
   function openFinale() {
     if (!el.finale) return;
     try {
       window.SanctuaryPlayer.freezeForFinale();
     } catch (_) {}
     stopPresence();
+    hideFinaleFeedback();
     el.finale.hidden = false;
     renderLanguage();
     updateLockText();
@@ -1406,6 +1459,7 @@
     if (state.finaleOpen) {
       state.finaleOpen = false;
       state.inside = false;
+      hideFinaleFeedback();
       if (el.finale) el.finale.hidden = true;
       if (el.lightbox) el.lightbox.hidden = true;
       document.body.classList.remove('is-inside');
@@ -1442,6 +1496,7 @@
     window.clearInterval(state.lockTimer);
     window.clearTimeout(state.audioTimer);
     window.clearTimeout(state.warmTimer);
+    hideFinaleFeedback();
     if (el.finale) el.finale.hidden = true;
     if (el.lightbox) el.lightbox.hidden = true;
     state.finaleOpen = false;
@@ -1930,7 +1985,7 @@
       window.setTimeout(function () {
         if (!('serviceWorker' in navigator)) return;
         if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
-        navigator.serviceWorker.register('./sw.js?v=38').catch(noop);
+        navigator.serviceWorker.register('./sw.js?v=40').catch(noop);
       }, 2000);
     }, { once: true });
   }
@@ -1975,6 +2030,10 @@
     el.finaleDoorLabel = byId('finaleDoorLabel');
     el.finaleTimer = byId('finaleTimer');
     el.finaleNote = byId('finaleNote');
+    el.finaleFeedback = byId('finaleFeedback');
+    el.finaleFeedbackText = byId('finaleFeedbackText');
+    el.finaleFeedbackLink = byId('finaleFeedbackLink');
+    el.finaleFeedbackClose = byId('finaleFeedbackClose');
     el.cardButton = byId('cardButton');
     el.cardCanvas = byId('cardCanvas');
     el.giftBtn = byId('giftBtn');
@@ -2035,6 +2094,7 @@
     window.SanctuaryMist.init({});
     bindEntry();
     bindGestures();
+    bindFinale();
     bindFullscreen();
     attachAnalytics();
     attachServiceWorker();
