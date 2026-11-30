@@ -1,12 +1,14 @@
-/* Yoursanctuary — sound module (original Timeweb S3 tracks, deeper second circle). */
+/* Yoursanctuary — sound module (15 cloud-built dream-pop loops). */
 (function () {
   'use strict';
 
-  var STORAGE = 'https://s3.twcstorage.ru/digital-sanctuary/audio/';
-  var CACHE_QUERY = '?v=35';
+  var STORAGE = 'https://twcstorage.ru';
+  var STORAGE_FALLBACK = 'https://s3.twcstorage.ru';
+  var AUDIO_PATH = '/digital-sanctuary/audio-dreampop/';
+  var CACHE_QUERY = '?v=36';
 
-  var MUSIC_GAIN = 0.26;
-  var HIGHPASS_HZ = 175;
+  var MUSIC_GAIN = 0.24;
+  var HIGHPASS_HZ = 180;
   var HIGHPASS_Q = 0.75;
   var BOX_CUT_HZ = 260;
   var BOX_CUT_Q = 1.4;
@@ -23,77 +25,51 @@
   var LOOP_FADE_IN_SECONDS = 1.0;
   var LOOP_FADE_OUT_SECONDS = 1.0;
   var LOOP_MIN_DELAY_SECONDS = 1.5;
-  var ANTI_REPEAT = 12;
+  var ANTI_REPEAT = 6;
   var CACHE_LIMIT = 4;
   var HOLD_LEVEL = 0.45;
   var HOLD_RAMP = 0.30;
   var DEPTH_RAMP = 0.6;
 
-  var CITY = ['city-01', 'city-02', 'city-03', 'city-04'];
-  var FIRE = ['fire-01', 'fire-02', 'fire-03'];
-  var FOG = ['fog-01', 'fog-02', 'fog-03', 'fog-04', 'fog-05'];
-  var PEOPLE = ['people-01', 'people-02', 'people-03'];
-  var RAIN = ['rain-01', 'rain-02', 'rain-03', 'rain-04'];
-  var ROAD = ['road-01', 'road-02', 'road-03', 'road-04'];
-  var SPACE = ['space-01', 'space-02', 'space-03'];
-  var WATER = ['water-01', 'water-02', 'water-03', 'water-04'];
-  var LIVE_AUDIO_TRACKS = CITY.concat(FIRE, FOG, PEOPLE, RAIN, ROAD, SPACE, WATER);
-
-  var TRACK_ALIASES = {
-    'fog-06': 'fog-01',
-    'fog-07': 'fog-02',
-    'fog-08': 'fog-03',
-    'fog-09': 'fog-04',
-    'rain-05': 'rain-01',
-    'rain-06': 'rain-02',
-    'road-05': 'road-01',
-    'road-06': 'road-02',
-    'space-04': 'space-01',
-    'space-05': 'space-02',
-    'water-05': 'water-01',
-    'water-06': 'water-02',
-    'water-07': 'water-03',
-    'water-08': 'water-04'
-  };
+  var SHADOW = ['dp-01', 'dp-02', 'dp-03', 'dp-04'];
+  var TRICKSTER = ['dp-05', 'dp-06', 'dp-07', 'dp-08'];
+  var CALM = ['dp-09', 'dp-10', 'dp-11'];
+  var PATH = ['dp-12', 'dp-13', 'dp-14', 'dp-15'];
+  var ALL_TRACKS = SHADOW.concat(TRICKSTER, CALM, PATH);
 
   var CATEGORY_POOLS = {
-    city: CITY,
-    fire: FIRE,
-    fog: FOG,
-    people: PEOPLE,
-    rain: RAIN,
-    road: ROAD,
-    space: SPACE,
-    water: WATER,
-    shadow: FOG,
-    trickster_abyss: WATER,
-    calm: FOG.concat(WATER, SPACE, CITY, FIRE, PEOPLE),
-    path: ROAD.concat(SPACE, CITY, FIRE, PEOPLE)
+    shadow: SHADOW,
+    fog: SHADOW,
+    rain: SHADOW,
+    trickster_abyss: TRICKSTER,
+    water: TRICKSTER,
+    calm: CALM,
+    path: PATH,
+    road: PATH,
+    space: PATH,
+    city: SHADOW,
+    fire: CALM,
+    people: CALM
   };
 
-  var TRACK_CATEGORY = {};
+  var TRACK_PHASE = {};
   (function () {
     var groups = [
-      [CITY, 'city'],
-      [FIRE, 'fire'],
-      [FOG, 'fog'],
-      [PEOPLE, 'people'],
-      [RAIN, 'rain'],
-      [ROAD, 'road'],
-      [SPACE, 'space'],
-      [WATER, 'water']
+      [SHADOW, 'shadow'],
+      [TRICKSTER, 'trickster_abyss'],
+      [CALM, 'calm'],
+      [PATH, 'path']
     ];
     for (var g = 0; g < groups.length; g += 1) {
-      for (var j = 0; j < groups[g][0].length; j += 1) {
-        TRACK_CATEGORY[groups[g][0][j]] = groups[g][1];
+      for (var i = 0; i < groups[g][0].length; i += 1) {
+        TRACK_PHASE[groups[g][0][i]] = groups[g][1];
       }
     }
   })();
 
   var ctx = null;
   var bus = null;
-  var hp1 = null;
-  var hp2 = null;
+  var highpass = null;
   var cycleFilter = null;
   var depthShelf = null;
   var boxCut = null;
@@ -148,28 +124,19 @@
         return null;
       }
     }
+
     bus = ctx.createGain();
     bus.gain.value = MUSIC_GAIN;
 
-    hp1 = ctx.createBiquadFilter();
-    hp1.type = 'highpass';
-    hp1.frequency.value = HIGHPASS_HZ;
-    hp1.Q.value = HIGHPASS_Q;
-
-    hp2 = ctx.createBiquadFilter();
-    hp2.type = 'highpass';
-    hp2.frequency.value = HIGHPASS_HZ;
-    hp2.Q.value = HIGHPASS_Q;
+    highpass = ctx.createBiquadFilter();
+    highpass.type = 'highpass';
+    highpass.frequency.value = HIGHPASS_HZ;
+    highpass.Q.value = HIGHPASS_Q;
 
     cycleFilter = ctx.createBiquadFilter();
     cycleFilter.type = 'lowpass';
     cycleFilter.frequency.value = CYCLE_I_CUT_HZ;
     cycleFilter.Q.value = 0.5;
-
-    depthShelf = ctx.createBiquadFilter();
-    depthShelf.type = 'lowshelf';
-    depthShelf.frequency.value = DEPTH_SHELF_HZ;
-    depthShelf.gain.value = 0;
 
     boxCut = ctx.createBiquadFilter();
     boxCut.type = 'peaking';
@@ -177,12 +144,16 @@
     boxCut.Q.value = BOX_CUT_Q;
     boxCut.gain.value = BOX_CUT_GAIN;
 
-    bus.connect(hp1);
-    hp1.connect(hp2);
-    hp2.connect(cycleFilter);
+    depthShelf = ctx.createBiquadFilter();
+    depthShelf.type = 'lowshelf';
+    depthShelf.frequency.value = DEPTH_SHELF_HZ;
+    depthShelf.gain.value = 0;
+
+    bus.connect(highpass);
+    highpass.connect(boxCut);
+    boxCut.connect(cycleFilter);
     cycleFilter.connect(depthShelf);
-    depthShelf.connect(boxCut);
-    boxCut.connect(ctx.destination);
+    depthShelf.connect(ctx.destination);
     return ctx;
   }
 
@@ -280,15 +251,13 @@
 
   function resolveId(trackId) {
     var id = String(trackId || '');
-    if (!id) return '';
-    if (TRACK_ALIASES[id]) id = TRACK_ALIASES[id];
-    return LIVE_AUDIO_TRACKS.indexOf(id) !== -1 ? id : '';
+    return ALL_TRACKS.indexOf(id) !== -1 ? id : '';
   }
 
   function poolFor(category) {
     var key = String(category || '');
     if (CATEGORY_POOLS[key]) return CATEGORY_POOLS[key];
-    return LIVE_AUDIO_TRACKS;
+    return ALL_TRACKS;
   }
 
   function candidatesFor(pool, exclude) {
@@ -342,31 +311,41 @@
     while (recent.length > ANTI_REPEAT) recent.shift();
   }
 
-  function urlFor(name) {
-    return STORAGE + name + '.mp3' + CACHE_QUERY;
+  function urlsFor(name) {
+    var file = name + '.m4a' + CACHE_QUERY;
+    return [STORAGE + AUDIO_PATH + file, STORAGE_FALLBACK + AUDIO_PATH + file];
   }
 
-  function cachePut(url, buffer) {
-    if (bufferCache.has(url)) bufferCache.delete(url);
-    bufferCache.set(url, buffer);
+  function cachePut(name, buffer) {
+    if (bufferCache.has(name)) bufferCache.delete(name);
+    bufferCache.set(name, buffer);
     while (bufferCache.size > CACHE_LIMIT) {
       var oldest = bufferCache.keys().next().value;
       bufferCache.delete(oldest);
     }
   }
 
-  function loadBuffer(url) {
-    if (bufferCache.has(url)) return Promise.resolve(bufferCache.get(url));
-    return fetch(url, { mode: 'cors', credentials: 'omit' }).then(function (response) {
-      if (!response.ok) throw new Error('audio ' + response.status);
-      return response.arrayBuffer();
-    }).then(function (bytes) {
-      return new Promise(function (resolve, reject) {
-        var call = ctx.decodeAudioData(bytes, resolve, reject);
-        if (call && typeof call.then === 'function') call.then(resolve, reject);
+  function loadBuffer(name) {
+    if (bufferCache.has(name)) return Promise.resolve(bufferCache.get(name));
+    var urls = urlsFor(name);
+
+    function attempt(index) {
+      if (index >= urls.length) return Promise.reject(new Error('audio unavailable'));
+      return fetch(urls[index], { mode: 'cors', credentials: 'omit' }).then(function (response) {
+        if (!response.ok) throw new Error('audio ' + response.status);
+        return response.arrayBuffer();
+      }).then(function (bytes) {
+        return new Promise(function (resolve, reject) {
+          var call = ctx.decodeAudioData(bytes, resolve, reject);
+          if (call && typeof call.then === 'function') call.then(resolve, reject);
+        });
+      }).catch(function () {
+        return attempt(index + 1);
       });
-    }).then(function (buffer) {
-      cachePut(url, buffer);
+    }
+
+    return attempt(0).then(function (buffer) {
+      cachePut(name, buffer);
       return buffer;
     });
   }
@@ -585,7 +564,7 @@
   }
 
   function loadVoice(id, category, request) {
-    loadBuffer(urlFor(id)).then(function (buffer) {
+    loadBuffer(id).then(function (buffer) {
       if (request !== token) return;
       if (ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted')) {
         ctx.resume().then(function () {
@@ -602,7 +581,7 @@
         return;
       }
       remember(fallback);
-      loadBuffer(urlFor(fallback)).then(function (buffer) {
+      loadBuffer(fallback).then(function (buffer) {
         if (request !== token) return;
         if (ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted')) {
           ctx.resume().then(function () {
@@ -621,12 +600,11 @@
     if (!ctx || !unlocked) return false;
     if (ctx.state === 'suspended' || ctx.state === 'interrupted') return false;
     var wantedCategory = String(category || '');
-    if (!wantedCategory) wantedCategory = TRACK_CATEGORY[resolveId(trackId)] || '';
+    if (!wantedCategory) wantedCategory = TRACK_PHASE[resolveId(trackId)] || '';
     var id = previewTrack(wantedCategory, trackId);
     if (!id) return false;
-    var url = urlFor(id);
-    if (bufferCache.has(url)) return true;
-    loadBuffer(url).catch(function () {});
+    if (bufferCache.has(id)) return true;
+    loadBuffer(id).catch(function () {});
     return true;
   }
 
@@ -641,7 +619,7 @@
     applyTimbre(deep);
 
     var wantedCategory = String(category || '');
-    if (!wantedCategory) wantedCategory = TRACK_CATEGORY[resolveId(trackId)] || '';
+    if (!wantedCategory) wantedCategory = TRACK_PHASE[resolveId(trackId)] || '';
 
     var id = chooseTrack(wantedCategory, trackId);
     if (!id) return;

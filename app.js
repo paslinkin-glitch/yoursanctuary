@@ -72,7 +72,7 @@
       prompt: 'TOUCH TO ENTER THE SANCTUARY',
       portalLabel: 'Touch to enter the sanctuary',
       presence: 'IN SILENCE NOW',
-      stageAudio: 'AUDIO • VELVET TWILIGHT DRONE',
+      stageAudio: 'AUDIO • NOCTURNE DREAM DRONE',
       stageAudioOff: 'AUDIO • SILENCED',
       stageAudioAria: 'Mute or unmute ambient sound',
       stageHold: 'HOLD TO PAUSE',
@@ -118,7 +118,7 @@
       prompt: 'КОСНИТЕСЬ, ЧТОБЫ ВОЙТИ',
       portalLabel: 'Коснитесь, чтобы войти в пространство',
       presence: 'СЕЙЧАС В ТИШИНЕ',
-      stageAudio: 'ЗВУК • БАРХАТНЫЙ СУМЕРЕЧНЫЙ ЭМБИЕНТ',
+      stageAudio: 'ЗВУК • ТИХИЙ СУМЕРЕЧНЫЙ ДРИМ-ЭМБИЕНТ',
       stageAudioOff: 'ЗВУК • ОТКЛЮЧЁН',
       stageAudioAria: 'Выключить или включить звук',
       stageHold: 'УДЕРЖИВАЙТЕ ДЛЯ ПАУЗЫ',
@@ -162,52 +162,40 @@
 
   var STAGE_AUDIO_COPY = {
     shadow: {
-      en: 'AUDIO • VELVET TWILIGHT DRONE',
-      ru: 'ЗВУК • БАРХАТНЫЙ СУМЕРЕЧНЫЙ ЭМБИЕНТ'
+      en: 'AUDIO • NOCTURNE DREAM DRONE',
+      ru: 'ЗВУК • ТИХИЙ СУМЕРЕЧНЫЙ ДРИМ-ЭМБИЕНТ'
     },
     fog: {
-      en: 'AUDIO • VELVET TWILIGHT DRONE',
-      ru: 'ЗВУК • БАРХАТНЫЙ СУМЕРЕЧНЫЙ ЭМБИЕНТ'
+      en: 'AUDIO • NOCTURNE DREAM DRONE',
+      ru: 'ЗВУК • ТИХИЙ СУМЕРЕЧНЫЙ ДРИМ-ЭМБИЕНТ'
     },
     rain: {
-      en: 'AUDIO • VELVET TWILIGHT DRONE',
-      ru: 'ЗВУК • БАРХАТНЫЙ СУМЕРЕЧНЫЙ ЭМБИЕНТ'
-    },
-    city: {
-      en: 'AUDIO • NIGHT CITY PULSE',
-      ru: 'ЗВУК • НОЧНОЙ ПУЛЬС ГОРОДА'
-    },
-    fire: {
-      en: 'AUDIO • EMBER AND WARMTH',
-      ru: 'ЗВУК • ТЕПЛО И ОГОНЬ'
-    },
-    people: {
-      en: 'AUDIO • DISTANT VOICES',
-      ru: 'ЗВУК • ДАЛЁКИЕ ГОЛОСА'
+      en: 'AUDIO • NOCTURNE DREAM DRONE',
+      ru: 'ЗВУК • ТИХИЙ СУМЕРЕЧНЫЙ ДРИМ-ЭМБИЕНТ'
     },
     trickster_abyss: {
-      en: 'AUDIO • DEEP CURRENT SYNTHESIS',
-      ru: 'ЗВУК • ГЛУБОКОЕ ДЫХАНИЕ ПРОСТРАНСТВА'
+      en: 'AUDIO • PULSING HORIZON SYNTH',
+      ru: 'ЗВУК • ТРЕВОЖНОЕ ДЫХАНИЕ СИНТЕЗАТОРА'
     },
     water: {
-      en: 'AUDIO • DEEP CURRENT SYNTHESIS',
-      ru: 'ЗВУК • ГЛУБОКОЕ ДЫХАНИЕ ПРОСТРАНСТВА'
+      en: 'AUDIO • PULSING HORIZON SYNTH',
+      ru: 'ЗВУК • ТРЕВОЖНОЕ ДЫХАНИЕ СИНТЕЗАТОРА'
     },
     calm: {
-      en: 'AUDIO • STILLNESS IN SUSPENSION',
-      ru: 'ЗВУК • НЕВЕСОМОЕ СПОКОЙСТВИЕ'
+      en: 'AUDIO • WEIGHTLESS TAPE MIST',
+      ru: 'ЗВУК • НЕВЕСОМЫЙ ДРИМ-ПОКОЙ'
     },
     path: {
-      en: 'AUDIO • DISTANT HORIZON PAD',
-      ru: 'ЗВУК • СВЕТ ДАЛЬНЕГО ГОРИЗОНТА'
+      en: 'AUDIO • SOFT DAWN HARMONICS',
+      ru: 'ЗВУК • МЯГКИЙ РАССВЕТНЫЙ ЭМБИЕНТ'
     },
     road: {
-      en: 'AUDIO • DISTANT HORIZON PAD',
-      ru: 'ЗВУК • СВЕТ ДАЛЬНЕГО ГОРИЗОНТА'
+      en: 'AUDIO • SOFT DAWN HARMONICS',
+      ru: 'ЗВУК • МЯГКИЙ РАССВЕТНЫЙ ЭМБИЕНТ'
     },
     space: {
-      en: 'AUDIO • DISTANT HORIZON PAD',
-      ru: 'ЗВУК • СВЕТ ДАЛЬНЕГО ГОРИЗОНТА'
+      en: 'AUDIO • SOFT DAWN HARMONICS',
+      ru: 'ЗВУК • МЯГКИЙ РАССВЕТНЫЙ ЭМБИЕНТ'
     }
   };
 
@@ -450,9 +438,14 @@
       }
     } catch (_) {}
     if (!id) return '';
-    var prefix = id.split('-')[0];
-    if (prefix === 'trickster') return 'trickster_abyss';
-    return STAGE_AUDIO_COPY[prefix] ? prefix : '';
+    var match = /^dp-(\d{2})$/.exec(id);
+    if (!match) return '';
+    var number = Number(match[1]);
+    if (number >= 1 && number <= 4) return 'shadow';
+    if (number >= 5 && number <= 8) return 'trickster_abyss';
+    if (number >= 9 && number <= 11) return 'calm';
+    if (number >= 12 && number <= 15) return 'path';
+    return '';
   }
 
   function stageAudioText(clip) {
@@ -1916,7 +1909,7 @@
       window.setTimeout(function () {
         if (!('serviceWorker' in navigator)) return;
         if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
-        navigator.serviceWorker.register('./sw.js?v=35').catch(noop);
+        navigator.serviceWorker.register('./sw.js?v=36').catch(noop);
       }, 2000);
     }, { once: true });
   }
