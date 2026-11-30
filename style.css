@@ -533,7 +533,7 @@ button {
   inset: -2%;
   z-index: 0;
   background-color: #0a0a0d;
-  background-image: url("./assets/entry-bay.jpg?v=36");
+  background-image: url("./assets/entry-bay.jpg?v=37");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -546,12 +546,12 @@ button {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=36") 1x,
-      url("./assets/entry-bay.jpg?v=36") 1x
+      url("./assets/entry-bay-4k.webp?v=37") 1x,
+      url("./assets/entry-bay.jpg?v=37") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=36") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=36") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=37") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=37") type("image/jpeg")
     );
   }
 }
@@ -819,8 +819,12 @@ button {
 
 .entry-fullscreen {
   position: relative;
-  z-index: 2;
+  z-index: 4;
   flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
   margin: 0 auto clamp(0.55rem, 1.5dvh, 0.95rem);
   padding: 0.34em 0.05em;
   color: rgba(245, 245, 240, 0.82);
@@ -833,6 +837,8 @@ button {
   text-indent: 0.11em;
   text-transform: uppercase;
   opacity: 0.78;
+  pointer-events: auto;
+  cursor: pointer;
   border-bottom: 1px solid rgba(214, 199, 178, 0.22);
   touch-action: manipulation;
   -webkit-user-select: none;
@@ -1321,7 +1327,7 @@ button {
     position: absolute;
     inset: -12%;
     z-index: 0;
-    background: #070709 url("./assets/entry-bay.jpg?v=36") center center / cover no-repeat;
+    background: #070709 url("./assets/entry-bay.jpg?v=37") center center / cover no-repeat;
     filter: blur(38px) brightness(0.26) saturate(0.85);
     pointer-events: none;
   }

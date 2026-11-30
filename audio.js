@@ -2,10 +2,9 @@
 (function () {
   'use strict';
 
-  var STORAGE = 'https://twcstorage.ru';
-  var STORAGE_FALLBACK = 'https://s3.twcstorage.ru';
+  var STORAGE = 'https://s3.twcstorage.ru';
   var AUDIO_PATH = '/digital-sanctuary/audio-dreampop/';
-  var CACHE_QUERY = '?v=36';
+  var CACHE_QUERY = '?v=37';
 
   var MUSIC_GAIN = 0.24;
   var HIGHPASS_HZ = 180;
@@ -311,11 +310,6 @@
     while (recent.length > ANTI_REPEAT) recent.shift();
   }
 
-  function urlsFor(name) {
-    var file = name + '.m4a' + CACHE_QUERY;
-    return [STORAGE + AUDIO_PATH + file, STORAGE_FALLBACK + AUDIO_PATH + file];
-  }
-
   function cachePut(name, buffer) {
     if (bufferCache.has(name)) bufferCache.delete(name);
     bufferCache.set(name, buffer);
@@ -327,24 +321,16 @@
 
   function loadBuffer(name) {
     if (bufferCache.has(name)) return Promise.resolve(bufferCache.get(name));
-    var urls = urlsFor(name);
-
-    function attempt(index) {
-      if (index >= urls.length) return Promise.reject(new Error('audio unavailable'));
-      return fetch(urls[index], { mode: 'cors', credentials: 'omit' }).then(function (response) {
-        if (!response.ok) throw new Error('audio ' + response.status);
-        return response.arrayBuffer();
-      }).then(function (bytes) {
-        return new Promise(function (resolve, reject) {
-          var call = ctx.decodeAudioData(bytes, resolve, reject);
-          if (call && typeof call.then === 'function') call.then(resolve, reject);
-        });
-      }).catch(function () {
-        return attempt(index + 1);
+    var url = STORAGE + AUDIO_PATH + name + '.m4a' + CACHE_QUERY;
+    return fetch(url, { mode: 'cors', credentials: 'omit' }).then(function (response) {
+      if (!response.ok) throw new Error('audio ' + response.status);
+      return response.arrayBuffer();
+    }).then(function (bytes) {
+      return new Promise(function (resolve, reject) {
+        var call = ctx.decodeAudioData(bytes, resolve, reject);
+        if (call && typeof call.then === 'function') call.then(resolve, reject);
       });
-    }
-
-    return attempt(0).then(function (buffer) {
+    }).then(function (buffer) {
       cachePut(name, buffer);
       return buffer;
     });
