@@ -5,7 +5,7 @@
   var BASE_URL = 'https://twcstorage.ru';
   var BUCKET_HOST = BASE_URL.replace('https://', '');
   var STORAGE = 'https://s3.' + BUCKET_HOST + '/digital-sanctuary/audio-cycles/';
-  var CACHE_QUERY = '?v=31';
+  var CACHE_QUERY = '?v=32';
 
   var MUSIC_GAIN = 0.26;
   var HIGHPASS_HZ = 175;
@@ -99,9 +99,15 @@
     gain: function () { return MUSIC_GAIN; },
     highpass: function () { return HIGHPASS_HZ; },
     current: function () { return voice ? voice.id : ''; },
-    category: function () { return activeCategory; }
+    category: function () { return activeCategory; },
+    onChange: null
   };
   window.SanctuaryAudio = api;
+
+  function fireChange() {
+    if (typeof api.onChange !== 'function') return;
+    try { api.onChange(voice ? voice.id : ''); } catch (_) {}
+  }
 
   function ensureContext() {
     if (ctx) return ctx;
@@ -179,7 +185,7 @@
   function pause() {
     if (!ctx) return;
     uiPaused = true;
-    clearLoopTimer(voice);
+    clearLoopTimers();
     try { ctx.suspend(); } catch (_) {}
   }
 
@@ -322,6 +328,11 @@
     if (!entry || entry.loopTimer === null || entry.loopTimer === undefined) return;
     try { window.clearTimeout(entry.loopTimer); } catch (_) {}
     entry.loopTimer = null;
+  }
+
+  function clearLoopTimers() {
+    clearLoopTimer(voice);
+    for (var i = 0; i < liveVoices.length; i += 1) clearLoopTimer(liveVoices[i]);
   }
 
   function armLoopTimer(entry) {
@@ -467,7 +478,10 @@
     clearLoopTimer(entry);
     var index = liveVoices.indexOf(entry);
     if (index !== -1) liveVoices.splice(index, 1);
-    if (voice === entry) voice = null;
+    if (voice === entry) {
+      voice = null;
+      fireChange();
+    }
     fadeOut(entry);
     try {
       window.setTimeout(function () { releaseVoice(entry); }, (FADE_OUT_SECONDS + 0.25) * 1000);
@@ -514,6 +528,7 @@
     activeCategory = category;
     entry.nextAt = first.startAt + Math.max(LOOP_MIN_DELAY_SECONDS, duration - LOOP_OVERLAP_SECONDS);
     armLoopTimer(entry);
+    fireChange();
   }
 
   function loadVoice(id, category, request) {
@@ -565,7 +580,7 @@
     var id = chooseTrack(wantedCategory, trackId, deep);
     if (!id) return;
     if (voice && voice.id === id) return;
-    if (voice) clearLoopTimer(voice);
+    clearLoopTimers();
 
     remember(id);
     var request = ++token;
@@ -575,6 +590,7 @@
   function stop() {
     token += 1;
     uiPaused = false;
+    clearLoopTimers();
     var previousVoices = liveVoices.slice();
     var v;
     for (v = 0; v < previousVoices.length; v += 1) {
@@ -591,6 +607,7 @@
     activeCategory = '';
     hold = false;
     depth = 1;
+    fireChange();
     if (bus && ctx) {
       var now = ctx.currentTime;
       try {

@@ -5,8 +5,10 @@
   var FADE_MS = 320;
   var READY_TIMEOUT_MS = 550;
   var WARM_DELAY_MS = 360;
-  var LOOP_EDGE = 0.15;
+  var LOOP_EDGE = 0.65;
   var LOOP_START = 0.04;
+  var LOOP_RESTART_AT = 0.02;
+  var LOOP_FADE_MS = 550;
   var RETRY_MS = 120;
 
   var current = null;
@@ -27,6 +29,8 @@
   var warmTimer = 0;
   var handoffTimer = 0;
   var hiddenPaused = false;
+  var loopInFlight = false;
+  var frozen = false;
 
   var api = {
     ready: false,
@@ -38,6 +42,7 @@
     setRate: setRate,
     pause: pause,
     resume: resume,
+    freezeForFinale: freezeForFinale,
     active: active,
     duration: duration,
     level: level,
@@ -195,6 +200,62 @@
     }
   }
 
+  function notifyLoop() {
+    if (typeof api.onLoop !== 'function') return;
+    try { api.onLoop(currentClip); } catch (_) {}
+  }
+
+  function restartSameSlot(video) {
+    if (!video) return;
+    try { video.currentTime = LOOP_START; } catch (_) {}
+    play(video);
+    notifyLoop();
+  }
+
+  function loopIntoSecondSlot(video) {
+    var clip = currentClip;
+    var src = currentSrc;
+    var second = next;
+    if (!clip || !src || !second || second === video) {
+      loopInFlight = false;
+      restartSameSlot(video);
+      return;
+    }
+    window.clearTimeout(warmTimer);
+    second.classList.remove('is-outgoing');
+    second.classList.remove('is-current');
+    nextSrc = src;
+    if (second.getAttribute('src') !== src) {
+      prepare(second);
+      second.setAttribute('src', src);
+      try { second.load(); } catch (_) {}
+    }
+    whenReady(second, READY_TIMEOUT_MS).then(function (ready) {
+      if (frozen || video !== current || currentSrc !== src || pending) {
+        loopInFlight = false;
+        return;
+      }
+      if (!ready) {
+        loopInFlight = false;
+        nextSrc = '';
+        restartSameSlot(video);
+        if (nextClip) schedulePrewarm(nextClip);
+        return;
+      }
+      try { second.currentTime = LOOP_RESTART_AT; } catch (_) {}
+      play(second);
+      var outgoing = video;
+      current = second;
+      next = outgoing;
+      currentSrc = src;
+      nextSrc = '';
+      handOver(current, outgoing, LOOP_FADE_MS);
+      loopInFlight = false;
+      if (nextClip) schedulePrewarm(nextClip);
+      notifyLoop();
+    });
+  }
+
   function schedulePrewarm(clip) {
     window.clearTimeout(warmTimer);
     if (!clip) return;
@@ -267,15 +328,17 @@
     });
 
     video.addEventListener('timeupdate', function () {
-      if (video !== current || !currentClip) return;
+      if (video !== current || !currentClip || frozen || loopInFlight) return;
       var total = video.duration;
       if (!isFinite(total) || total <= 0) return;
       if (video.currentTime < total - LOOP_EDGE) return;
-      try { video.currentTime = LOOP_START; } catch (_) {}
-      play(video);
-      if (typeof api.onLoop === 'function') {
-        try { api.onLoop(currentClip); } catch (_) {}
+      loopInFlight = true;
+      if (pending) {
+        restartSameSlot(video);
+        loopInFlight = false;
+        return;
       }
+      loopIntoSecondSlot(video);
     });
   }
 
@@ -312,6 +375,7 @@
     if (!clip) return false;
     init();
     if (!current || !next) return false;
+    frozen = false;
     var fade = opts && Number(opts.fadeMs);
     if (!isFinite(fade) || fade <= 0) fade = FADE_MS;
     var src = sourceFor(clip);
@@ -403,6 +467,34 @@
 
   function resume() {
     if (current) play(current);
+  }
+
+  function freezeForFinale() {
+    window.clearTimeout(warmTimer);
+    window.clearTimeout(handoffTimer);
+    pending = null;
+    pendingSrc = '';
+    pendingFade = FADE_MS;
+    pendingSeq = 0;
+    loopInFlight = false;
+    frozen = true;
+    if (!current) return false;
+    if (next && next !== current && current.readyState < 2 && next.readyState >= 2) {
+      var previous = current;
+      current = next;
+      next = previous;
+      currentSrc = current.getAttribute('src') || currentSrc;
+      nextSrc = '';
+    }
+    if (next && next !== current) {
+      next.classList.remove('is-outgoing');
+      next.classList.remove('is-current');
+      try { next.pause(); } catch (_) {}
+    }
+    current.classList.remove('is-outgoing');
+    current.classList.add('is-current');
+    try { current.pause(); } catch (_) {}
+    return true;
   }
 
   function active() {

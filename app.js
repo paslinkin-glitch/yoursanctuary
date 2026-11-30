@@ -10,7 +10,7 @@
   var HOLD_DELAY_MS = 250;
   var SWIPE_MIN = 42;
   var ENTRY_SWIPE = -45;
-  var TAP_WINDOW_MS = 450;
+  var TAP_WINDOW_MS = 300;
   var MIST_CLEAR = 65;
   var PRESENCE_MIN = 940;
   var PRESENCE_MAX = 1780;
@@ -417,12 +417,27 @@
     return state.session.clips[state.index] || null;
   }
 
+  function audioPhase() {
+    var id = '';
+    try {
+      if (window.SanctuaryAudio && typeof window.SanctuaryAudio.current === 'function') {
+        id = String(window.SanctuaryAudio.current() || '');
+      }
+    } catch (_) {}
+    if (id.indexOf('shadow-') === 0) return 'shadow';
+    if (id.indexOf('trickster-') === 0) return 'trickster_abyss';
+    if (id.indexOf('calm-') === 0) return 'calm';
+    if (id.indexOf('path-') === 0) return 'path';
+    return '';
+  }
+
   function stageAudioText(clip) {
     var pack = I18N[state.lang] || I18N.en;
     if (state.muted) return pack.stageAudioOff;
+    var phase = audioPhase();
     var category = clip && clip.soundCategory ? String(clip.soundCategory) : '';
     var stage = clip && clip.stage ? String(clip.stage) : '';
-    var copy = STAGE_AUDIO_COPY[category] || STAGE_AUDIO_COPY[stage];
+    var copy = STAGE_AUDIO_COPY[phase] || STAGE_AUDIO_COPY[category] || STAGE_AUDIO_COPY[stage];
     if (copy) return copy[state.lang] || copy.en;
     return pack.stageAudio;
   }
@@ -1212,6 +1227,9 @@
   function openFinale() {
     if (!el.finale) return;
     pauseActiveVideo();
+    try {
+      window.SanctuaryPlayer.freezeForFinale();
+    } catch (_) {}
     stopPresence();
     el.finale.hidden = false;
     renderLanguage();
@@ -1727,7 +1745,7 @@
       window.setTimeout(function () {
         if (!('serviceWorker' in navigator)) return;
         if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
-        navigator.serviceWorker.register('./sw.js?v=31').catch(noop);
+        navigator.serviceWorker.register('./sw.js?v=32').catch(noop);
       }, 2000);
     }, { once: true });
   }
@@ -1823,6 +1841,11 @@
 
     window.SanctuaryPlayer.init();
     window.SanctuaryPlayer.onStart = startPendingAudio;
+    if (window.SanctuaryAudio) {
+      window.SanctuaryAudio.onChange = function () {
+        updateStageAudio(currentClip());
+      };
+    }
     window.SanctuaryMist.init({});
     bindEntry();
     bindGestures();
