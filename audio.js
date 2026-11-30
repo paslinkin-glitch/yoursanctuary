@@ -4,7 +4,7 @@
 
   var STORAGE = 'https://s3.twcstorage.ru';
   var AUDIO_PATH = '/digital-sanctuary/audio-dreampop/';
-  var CACHE_QUERY = '?v=48';
+  var CACHE_QUERY = '?v=49';
 
   var MUSIC_GAIN = 0.24;
   var HIGHPASS_HZ = 180;
@@ -18,14 +18,14 @@
   var DEPTH_SHELF_DB = 2.5;
   var TIMBRE_RAMP_SECONDS = 0.9;
   var DEEP_FROM_FRAME = 30;
-  var FADE_OUT_SECONDS = 0.65;
-  var FADE_IN_SECONDS = 0.35;
+  var FADE_OUT_SECONDS = 0.45;
+  var FADE_IN_SECONDS = 0.16;
   var LOOP_OVERLAP_SECONDS = 1.1;
   var LOOP_FADE_IN_SECONDS = 1.0;
   var LOOP_FADE_OUT_SECONDS = 1.0;
   var LOOP_MIN_DELAY_SECONDS = 1.5;
   var ANTI_REPEAT = 6;
-  var CACHE_LIMIT = 4;
+  var CACHE_LIMIT = 8;
   var HOLD_LEVEL = 0.45;
   var HOLD_RAMP = 0.30;
   var HOLD_CUT_HZ = 950;
@@ -33,6 +33,9 @@
   var BREATH_HZ = 0.12;
   var BREATH_DEPTH = 0.018;
   var DEPTH_RAMP = 0.6;
+  var ACTIVATION_RETRY_MS = 100;
+  var ACTIVATION_MAX_RETRIES = 40;
+  var RESUME_SETTLE_TICKS = 4;
 
   var SHADOW = ['dp-01', 'dp-02', 'dp-03', 'dp-04'];
   var TRICKSTER = ['dp-05', 'dp-06', 'dp-07', 'dp-08'];
@@ -103,6 +106,9 @@
   var busDucked = false;
   var primed = false;
   var resumePending = false;
+  var activationTimer = 0;
+  var activationAttempts = 0;
+  var resumeTick = 0;
 
   var api = {
     unlock: unlock,
@@ -195,14 +201,22 @@
   function restorePlayback() {
     if (!ctx || uiPaused || document.hidden) return;
     if (busDucked || !voice) smoothBusIn(0.25);
+    else rampBus(0.25);
     if (deepTimbre) startBreath();
     else stopBreath();
     armLoopTimer(voice);
   }
 
+  function clearActivationTimer() {
+    if (!activationTimer) return;
+    window.clearTimeout(activationTimer);
+    activationTimer = 0;
+  }
+
   function flushPlay() {
     var task = pendingPlay;
     if (!task) return;
+    if (!ctx || ctx.state !== 'running') return;
     pendingPlay = null;
     if (document.hidden) {
       deferredPlay = { category: task.category, trackId: task.trackId, index: task.index };
@@ -211,7 +225,63 @@
     play(task.category, task.trackId, task.index);
   }
 
-  function unlock() {
+  function primeSilence() {
+    if (!ctx) return;
+    try {
+      var silence = ctx.createBuffer(1, 1, ctx.sampleRate);
+      var source = ctx.createBufferSource();
+      source.buffer = silence;
+      source.connect(ctx.destination);
+      source.start(ctx.currentTime);
+    } catch (_) {}
+  }
+
+  function activate() {
+    if (!ctx || !unlocked || uiPaused || document.hidden) return false;
+    if (ctx.state !== 'running') return false;
+    activationAttempts = 0;
+    clearActivationTimer();
+    if (!voice) primeSilence();
+    restorePlayback();
+    flushPlay();
+    return true;
+  }
+
+  function retryActivation() {
+    if (activationTimer) return;
+    if (!pendingPlay) return;
+    if (activationAttempts >= ACTIVATION_MAX_RETRIES) return;
+    activationTimer = window.setTimeout(function () {
+      activationTimer = 0;
+      if (!ctx || !unlocked || uiPaused || document.hidden) return;
+      activationAttempts += 1;
+      if (activate()) return;
+      resumeLoop();
+      retryActivation();
+    }, ACTIVATION_RETRY_MS);
+  }
+
+  function resumeLoop() {
+    if (!ctx || !unlocked || uiPaused || document.hidden) return;
+    if (ctx.state === 'running') {
+      activate();
+      return;
+    }
+    if (resumePending) {
+      resumeTick += 1;
+      if (resumeTick < RESUME_SETTLE_TICKS) return;
+    }
+    resumePending = true;
+    resumeTick = 0;
+    safeResume().then(function () {
+      resumePending = false;
+      resumeTick = 0;
+      if (activate()) return;
+      retryActivation();
+    });
+  }
+
+  function unlock(force) {
     var context = ensureContext();
     if (!context) return false;
     if (!primed) {
@@ -225,27 +295,22 @@
       } catch (_) {}
     }
     unlocked = true;
+    activationAttempts = 0;
     if (context.state === 'running') {
-      if (pendingPlay) flushPlay();
+      activate();
       return true;
     }
-    if (resumePending) return true;
-    resumePending = true;
-    safeResume().then(function (running) {
-      if (!running || !unlocked || document.hidden) {
-        resumePending = false;
-        return;
-      }
-      restorePlayback();
-      flushPlay();
+    if (force) {
       resumePending = false;
-    });
+      resumeTick = 0;
+    }
+    resumeLoop();
     return true;
   }
 
   function onUserGesture() {
     if (document.hidden || uiPaused) return;
-    unlock();
+    unlock(true);
   }
 
   function startBreath() {
@@ -318,6 +383,7 @@
     uiPaused = true;
     deferredPlay = null;
     pendingPlay = null;
+    clearActivationTimer();
     if (!ctx) return;
     stopBreath();
     clearLoopTimers();
@@ -337,17 +403,16 @@
     uiPaused = false;
     window.clearTimeout(pauseTimer);
     pauseTimer = 0;
-    if (!ctx) {
+    if (!ctx || !unlocked) {
       unlock();
       return;
     }
-    if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
-      safeResume().then(function (running) {
-        if (running) restorePlayback();
-      });
+    activationAttempts = 0;
+    if (ctx.state === 'running') {
+      activate();
       return;
     }
-    restorePlayback();
+    resumeLoop();
   }
 
   function setPaused(value) {
@@ -669,6 +734,7 @@
     if (ctx.state !== 'running') {
       pendingPlay = { category: category, trackId: id, index: Number(frameIndex) || 0 };
       unlock();
+      retryActivation();
       return;
     }
     pendingPlay = null;
@@ -744,7 +810,6 @@
 
   function warm(category, trackId, frameIndex) {
     if (!ctx || !unlocked || document.hidden) return false;
-    if (ctx.state === 'suspended' || ctx.state === 'interrupted') return false;
     var wantedCategory = String(category || '');
     if (!wantedCategory) wantedCategory = TRACK_PHASE[resolveId(trackId)] || '';
     var id = previewTrack(wantedCategory, trackId);
@@ -775,6 +840,7 @@
     if (ctx.state !== 'running') {
       pendingPlay = { category: wantedCategory, trackId: trackId, index: index };
       unlock();
+      retryActivation();
       return;
     }
     pendingPlay = null;
@@ -798,6 +864,8 @@
     deferredPlay = null;
     pendingPlay = null;
     busDucked = false;
+    clearActivationTimer();
+    activationAttempts = 0;
     window.clearTimeout(pauseTimer);
     window.clearTimeout(visibilityTimer);
     pauseTimer = 0;
@@ -838,6 +906,7 @@
 
   function suspendForVisibility() {
     if (uiPaused || !ctx) return;
+    clearActivationTimer();
     stopBreath();
     clearLoopTimer(voice);
     duckBus(0.12);
@@ -863,15 +932,11 @@
       return;
     }
     if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
-      safeResume().then(function (running) {
-        if (!running || uiPaused || document.hidden) return;
-        restorePlayback();
-        flushPlay();
-      });
+      activationAttempts = 0;
+      resumeLoop();
       return;
     }
-    restorePlayback();
-    flushPlay();
+    activate();
   }
 
   document.addEventListener('visibilitychange', function () {

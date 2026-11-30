@@ -223,6 +223,87 @@ check('css: 28 font subsets', fontCount === 28, String(fontCount));
 check('css: dynamic viewport floor on the stage', /\.stage \{[\s\S]*?min-height: 100svh/.test(styleSource));
 check('css: bottom inset is additive', /padding-bottom: calc\(env\(safe-area-inset-bottom, 0px\) \+/.test(styleSource));
 
+/* ------------------------------------------------- audio activation (runtime) */
+
+/* The first track must start and the bus must come up when a suspended
+ * AudioContext turns running, without waiting for a manual pause toggle.
+ * The fake context flips to running a beat after resume() resolves, as Safari
+ * does, so the deferred track is exercised. */
+async function auditAudioActivation() {
+  const audioParam = (value) => ({
+    value,
+    setValueAtTime(next) { this.value = next; },
+    linearRampToValueAtTime(next) { this.value = next; },
+    exponentialRampToValueAtTime(next) { this.value = next; },
+    cancelScheduledValues() {}
+  });
+  const started = [];
+  let bus = null;
+  let context = null;
+
+  function node() {
+    return { connect() { return this; }, disconnect() {} };
+  }
+  function gain() {
+    const created = Object.assign(node(), { gain: audioParam(1) });
+    if (!bus) bus = created;
+    return created;
+  }
+  function Ctx() {
+    context = this;
+    this.state = 'suspended';
+    this.currentTime = 0;
+    this.sampleRate = 44100;
+    this.destination = node();
+    this.createGain = gain;
+    this.createBiquadFilter = () => Object.assign(node(), {
+      type: '', frequency: audioParam(0), Q: audioParam(1), gain: audioParam(0)
+    });
+    this.createBufferSource = () => Object.assign(node(), {
+      start() { started.push(this); },
+      stop() {},
+      buffer: null
+    });
+    this.createBuffer = () => ({ duration: 0 });
+    this.decodeAudioData = (bytes, done) => {
+      const buffer = { duration: 8 };
+      if (typeof done === 'function') done(buffer);
+      return Promise.resolve(buffer);
+    };
+    this.resume = () => {
+      const self = this;
+      return Promise.resolve().then(() => {
+        setTimeout(() => { self.state = 'running'; }, 12);
+      });
+    };
+    this.suspend = () => Promise.resolve();
+  }
+
+  const sandbox = {
+    console, Promise, Map, Math, Number, String, Boolean, isFinite,
+    document: { hidden: false, addEventListener() {}, removeEventListener() {} },
+    fetch: () => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) }),
+    setTimeout, clearTimeout
+  };
+  sandbox.window = sandbox;
+  sandbox.AudioContext = Ctx;
+  vm.createContext(sandbox);
+  vm.runInContext(read('audio.js'), sandbox);
+  const audio = sandbox.window.SanctuaryAudio;
+
+  audio.unlock();
+  audio.play('fog', 'fog-01', 0);
+  await new Promise((resolve) => setTimeout(resolve, 400));
+
+  check('audio activation: the deferred track starts on its own', Boolean(audio.current()), audio.current());
+  check('audio activation: a voice source is running', started.length >= 2, String(started.length));
+  check('audio activation: the bus is raised to an audible level', Boolean(bus) && bus.gain.value > 0.2,
+    String(bus && bus.gain.value));
+  check('audio activation: the context ends up running', Boolean(context) && context.state === 'running',
+    String(context && context.state));
+  try { audio.stop(); } catch (_) {}
+}
+
 /* -------------------------------------------------------------------- online */
 
 async function head(url) {
@@ -280,6 +361,7 @@ async function onlineAudit() {
 
 (async () => {
   if (ONLINE) await onlineAudit();
+  await auditAudioActivation();
   const total = passed + failures.length;
   if (failures.length) {
     console.log('FAILED ' + failures.length + ' of ' + total);
