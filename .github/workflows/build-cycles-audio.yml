@@ -1,0 +1,102 @@
+name: Build the 16 licensed four-phase ambient loops
+
+# Manual, cloud-only. The runner searches the Internet Archive for openly
+# licensed ambient recordings, keeps only CC0 / Public Domain / CC BY 3.0 /
+# CC BY 4.0 items (NC and ND are rejected), renders sixteen click-free 24.0 s
+# loops with FFmpeg and writes s3://digital-sanctuary/audio-cycles/.
+# No synthetic generator is involved and no search happens outside the runner.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "true = render only, never touch the bucket"
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: build-cycles-audio
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and upload the sixteen phase loops
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install FFmpeg
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
+
+      - name: Install the S3 client
+        run: python -m pip install --quiet --disable-pip-version-check boto3
+
+      - name: Verify the script compiles
+        run: python -m py_compile scripts/build_cycles_audio.py
+
+      - name: Verify the 30-scene four-phase table
+        run: |
+          python - <<'PY'
+          import json
+
+          with open("videos-pexels.json", encoding="utf-8") as handle:
+              scenes = json.load(handle)
+
+          expected = (
+              ["shadow"] * 5 + ["trickster_abyss"] * 4 + ["calm"] * 3 + ["path"] * 3
+              + ["shadow"] * 5 + ["trickster_abyss"] * 4 + ["calm"] * 3 + ["path"] * 3
+          )
+
+          assert len(scenes) == 30, len(scenes)
+          for index, scene in enumerate(scenes, start=1):
+              assert int(scene["order"]) == index, (index, scene["order"])
+              assert scene["id"].startswith(f"px-{index:02d}-"), scene["id"]
+              assert scene["stage"] == expected[index - 1], (index, scene["stage"])
+          print("30 scenes: order 01-30 and the four-phase table verified")
+          PY
+
+      - name: Build the sixteen tracks in S3
+        env:
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+          S3_BUCKET: ${{ secrets.S3_BUCKET }}
+          S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
+          S3_REGION: ${{ secrets.S3_REGION }}
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            python scripts/build_cycles_audio.py --dry-run
+          else
+            python scripts/build_cycles_audio.py --execute
+          fi
+
+      - name: Upload the cycles audio report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cycles-audio-report
+          path: |
+            cycles-audio-report.json
+            cycles-audio-report.md
+          if-no-files-found: warn
+          retention-days: 30

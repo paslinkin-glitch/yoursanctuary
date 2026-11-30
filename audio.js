@@ -1,57 +1,58 @@
-/* Yoursanctuary — sound module (live ambient tracks, hum-free cascade). */
+/* Yoursanctuary — sound module (four-phase ambient cycles, deeper second circle). */
 (function () {
   'use strict';
 
-  var BUCKET = 'twcstorage.ru';
-  var STORAGE = 'https://s3.' + BUCKET + '/digital-sanctuary/audio-tp15/';
-  var CACHE_QUERY = '?v=27';
+  var BASE_URL = 'https://twcstorage.ru';
+  var BUCKET_HOST = BASE_URL.replace('https://', '');
+  var STORAGE = 'https://s3.' + BUCKET_HOST + '/digital-sanctuary/audio-cycles/';
+  var CACHE_QUERY = '?v=28';
 
   var MUSIC_GAIN = 0.26;
-  var HIGHPASS_HZ = 180;
+  var HIGHPASS_HZ = 175;
   var HIGHPASS_Q = 0.75;
   var BOX_CUT_HZ = 260;
   var BOX_CUT_Q = 1.4;
   var BOX_CUT_GAIN = -6;
+  var CYCLE_I_CUT_HZ = 6200;
+  var CYCLE_II_CUT_HZ = 4400;
+  var DEPTH_SHELF_HZ = 220;
+  var DEPTH_SHELF_DB = 2.5;
+  var TIMBRE_RAMP_SECONDS = 0.9;
+  var DEEP_FROM_FRAME = 15;
   var FADE_OUT_SECONDS = 0.75;
   var FADE_IN_SECONDS = 0.85;
   var SAME_CATEGORY_LIMIT = 3;
   var ANTI_REPEAT = 12;
-  var CACHE_LIMIT = 8;
+  var CACHE_LIMIT = 10;
   var HOLD_LEVEL = 0.45;
   var HOLD_RAMP = 0.30;
   var DEPTH_RAMP = 0.6;
 
-  var LIVE_AUDIO_TRACKS = [
-    'tp-01', 'tp-02', 'tp-03', 'tp-04',
-    'tp-05', 'tp-06', 'tp-07', 'tp-08',
-    'tp-09', 'tp-10', 'tp-11', 'tp-12',
-    'tp-13', 'tp-14', 'tp-15'
-  ];
-
-  var TWILIGHT = ['tp-01', 'tp-02', 'tp-03', 'tp-04'];
-  var ABYSS = ['tp-05', 'tp-06', 'tp-07', 'tp-08'];
-  var STILLNESS = ['tp-09', 'tp-10', 'tp-11', 'tp-12'];
-  var HORIZON = ['tp-13', 'tp-14', 'tp-15'];
+  var SHADOW = ['shadow-01', 'shadow-02', 'shadow-03', 'shadow-04'];
+  var TRICKSTER = ['trickster-01', 'trickster-02', 'trickster-03', 'trickster-04'];
+  var CALM = ['calm-01', 'calm-02', 'calm-03', 'calm-04'];
+  var PATH = ['path-01', 'path-02', 'path-03', 'path-04'];
+  var ALL_TRACKS = SHADOW.concat(TRICKSTER).concat(CALM).concat(PATH);
 
   var CATEGORY_POOLS = {
-    shadow: TWILIGHT,
-    fog: TWILIGHT,
-    rain: TWILIGHT,
-    trickster_abyss: ABYSS,
-    water: ABYSS,
-    calm: STILLNESS,
-    path: HORIZON,
-    road: HORIZON,
-    space: HORIZON
+    shadow: SHADOW,
+    fog: SHADOW,
+    rain: SHADOW,
+    trickster_abyss: TRICKSTER,
+    water: TRICKSTER,
+    calm: CALM,
+    path: PATH,
+    road: PATH,
+    space: PATH
   };
 
   var TRACK_CATEGORY = {};
   (function () {
     var groups = [
-      [TWILIGHT, 'fog'],
-      [ABYSS, 'water'],
-      [STILLNESS, 'calm'],
-      [HORIZON, 'space']
+      [SHADOW, 'fog'],
+      [TRICKSTER, 'water'],
+      [CALM, 'calm'],
+      [PATH, 'space']
     ];
     for (var g = 0; g < groups.length; g += 1) {
       for (var j = 0; j < groups[g][0].length; j += 1) {
@@ -64,6 +65,8 @@
   var bus = null;
   var hp1 = null;
   var hp2 = null;
+  var cycleFilter = null;
+  var depthShelf = null;
   var boxCut = null;
   var voice = null;
   var liveVoices = [];
@@ -72,6 +75,7 @@
   var sameCategoryFrames = 0;
   var hold = false;
   var depth = 1;
+  var deepTimbre = false;
   var token = 0;
   var cursor = 0;
   var recent = [];
@@ -89,7 +93,9 @@
     setDepth: setDepth,
     stop: stop,
     isUnlocked: function () { return unlocked; },
+    isDeep: function () { return deepTimbre; },
     gain: function () { return MUSIC_GAIN; },
+    highpass: function () { return HIGHPASS_HZ; },
     current: function () { return voice ? voice.id : ''; },
     category: function () { return activeCategory; }
   };
@@ -117,6 +123,16 @@
     hp2.frequency.value = HIGHPASS_HZ;
     hp2.Q.value = HIGHPASS_Q;
 
+    cycleFilter = ctx.createBiquadFilter();
+    cycleFilter.type = 'lowpass';
+    cycleFilter.frequency.value = CYCLE_I_CUT_HZ;
+    cycleFilter.Q.value = 0.5;
+
+    depthShelf = ctx.createBiquadFilter();
+    depthShelf.type = 'lowshelf';
+    depthShelf.frequency.value = DEPTH_SHELF_HZ;
+    depthShelf.gain.value = 0;
+
     boxCut = ctx.createBiquadFilter();
     boxCut.type = 'peaking';
     boxCut.frequency.value = BOX_CUT_HZ;
@@ -125,7 +141,9 @@
 
     bus.connect(hp1);
     hp1.connect(hp2);
-    hp2.connect(boxCut);
+    hp2.connect(cycleFilter);
+    cycleFilter.connect(depthShelf);
+    depthShelf.connect(boxCut);
     boxCut.connect(ctx.destination);
     return ctx;
   }
@@ -204,15 +222,34 @@
     rampBus(DEPTH_RAMP);
   }
 
+  function applyTimbre(deep) {
+    deepTimbre = Boolean(deep);
+    if (!ctx || !cycleFilter || !depthShelf) return;
+    var now = ctx.currentTime;
+    var cut = deepTimbre ? CYCLE_II_CUT_HZ : CYCLE_I_CUT_HZ;
+    var shelf = deepTimbre ? DEPTH_SHELF_DB : 0;
+    try {
+      cycleFilter.frequency.cancelScheduledValues(now);
+      cycleFilter.frequency.setValueAtTime(Math.max(40, cycleFilter.frequency.value), now);
+      cycleFilter.frequency.exponentialRampToValueAtTime(cut, now + TIMBRE_RAMP_SECONDS);
+      depthShelf.gain.cancelScheduledValues(now);
+      depthShelf.gain.setValueAtTime(depthShelf.gain.value, now);
+      depthShelf.gain.linearRampToValueAtTime(shelf, now + TIMBRE_RAMP_SECONDS);
+    } catch (_) {}
+  }
+
   function resolveId(trackId) {
     var id = String(trackId || '');
     if (!id) return '';
-    return LIVE_AUDIO_TRACKS.indexOf(id) !== -1 ? id : '';
+    return ALL_TRACKS.indexOf(id) !== -1 ? id : '';
   }
 
-  function poolFor(category) {
-    if (category && CATEGORY_POOLS[category]) return CATEGORY_POOLS[category];
-    return LIVE_AUDIO_TRACKS;
+  function poolFor(category, deep) {
+    var key = String(category || '');
+    if (key === 'water') return deep ? CALM.concat(TRICKSTER) : TRICKSTER.concat(CALM);
+    if (key === 'space') return deep ? CALM.concat(PATH) : PATH.concat(CALM);
+    if (CATEGORY_POOLS[key]) return CATEGORY_POOLS[key];
+    return ALL_TRACKS;
   }
 
   function chooseFromPool(pool, exclude) {
@@ -230,14 +267,14 @@
     }
     if (!candidates.length) return pool.length ? pool[0] : '';
     var chosen = candidates[cursor % candidates.length];
-    cursor = (cursor + 1) % pool.length;
+    cursor = (cursor + 1) % Math.max(1, pool.length);
     return chosen;
   }
 
-  function chooseTrack(category, trackId) {
+  function chooseTrack(category, trackId, deep) {
     var wanted = resolveId(trackId);
     var currentId = voice ? voice.id : '';
-    var pool = poolFor(category);
+    var pool = poolFor(category, deep);
     if (wanted && wanted !== currentId && pool.indexOf(wanted) !== -1) return wanted;
     if (wanted && wanted === currentId && pool.length === 1) return wanted;
     return chooseFromPool(pool, currentId);
@@ -369,7 +406,7 @@
       startVoice(id, category, buffer, request);
     }).catch(function () {
       if (request !== token) return;
-      var fallback = chooseFromPool(poolFor(category), id);
+      var fallback = chooseFromPool(poolFor(category, deepTimbre), id);
       if (!fallback || fallback === id) return;
       remember(fallback);
       loadBuffer(urlFor(fallback)).then(function (buffer) {
@@ -385,11 +422,15 @@
     });
   }
 
-  function play(category, trackId) {
+  function play(category, trackId, frameIndex) {
     uiPaused = false;
     if (!ctx || !unlocked) {
       if (!unlock()) return;
     }
+
+    var index = Number(frameIndex);
+    var deep = isFinite(index) && index >= DEEP_FROM_FRAME;
+    applyTimbre(deep);
 
     var wantedCategory = String(category || '');
     if (!wantedCategory) wantedCategory = TRACK_CATEGORY[resolveId(trackId)] || '';
@@ -401,7 +442,7 @@
       }
     }
 
-    var id = chooseTrack(wantedCategory, trackId);
+    var id = chooseTrack(wantedCategory, trackId, deep);
     if (!id) return;
     if (voice && voice.id === id) {
       sameCategoryFrames = Math.min(sameCategoryFrames + 1, SAME_CATEGORY_LIMIT);

@@ -39,6 +39,7 @@
     active: active,
     duration: duration,
     level: level,
+    pickUrl: pickUrl,
     snapshot: snapshot
   };
   window.SanctuaryPlayer = api;
@@ -54,12 +55,38 @@
     return false;
   }
 
-  function sourceFor(clip) {
-    if (!clip) return '';
-    if (isMobileDevice()) {
-      return clip.url720 || clip.url1080 || clip.url || '';
+  function connectionInfo() {
+    var conn = null;
+    try {
+      conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection || null;
+    } catch (_) {
+      conn = null;
     }
-    return clip.url1080 || clip.url720 || clip.url || '';
+    return {
+      saveData: Boolean(conn && conn.saveData === true),
+      effectiveType: conn && conn.effectiveType ? String(conn.effectiveType).toLowerCase() : ''
+    };
+  }
+
+  function wantsLightStream() {
+    var info = connectionInfo();
+    if (info.saveData) return true;
+    return /(^|-)(2g|3g)$/.test(info.effectiveType);
+  }
+
+  function pickUrl(clip) {
+    if (!clip) return '';
+    if (wantsLightStream()) return clip.url720 || clip.url1080 || clip.url || '';
+    var dpr = Number(window.devicePixelRatio || 1);
+    var width = Number(window.innerWidth
+      || (document.documentElement && document.documentElement.clientWidth)
+      || 0);
+    if (dpr >= 1.5 || width >= 720) return clip.url1080 || clip.url720 || clip.url || '';
+    return clip.url720 || clip.url1080 || clip.url || '';
+  }
+
+  function sourceFor(clip) {
+    return pickUrl(clip);
   }
 
   function level() {

@@ -468,7 +468,7 @@
         window.SanctuaryAudio.setPaused(false);
         var clip = currentClip();
         if (clip && !window.SanctuaryAudio.current()) {
-          window.SanctuaryAudio.play(clip.soundCategory, clip.trackId);
+          window.SanctuaryAudio.play(clip.soundCategory, clip.trackId, state.index);
         }
       }
     }
@@ -491,7 +491,7 @@
       window.SanctuaryAudio.stop();
     } else if (clip && state.inside && !state.paused) {
       window.SanctuaryAudio.unlock();
-      window.SanctuaryAudio.play(clip.soundCategory, clip.trackId);
+      window.SanctuaryAudio.play(clip.soundCategory, clip.trackId, state.index);
     }
     pulse(5);
     track('audio_toggle', { muted: state.muted });
@@ -748,7 +748,7 @@
     window.SanctuaryPlayer.show(clip, following, { fadeMs: fadeMs });
     window.SanctuaryAudio.unlock();
     applyDepth(depthFor(index, clips.length));
-    if (!state.muted) window.SanctuaryAudio.play(clip.soundCategory, clip.trackId);
+    if (!state.muted) window.SanctuaryAudio.play(clip.soundCategory, clip.trackId, index);
 
     state.storyActive = false;
     if (el.stage) el.stage.classList.remove('is-story-active');
@@ -1586,7 +1586,6 @@
   function enter() {
     if (state.locked || state.inside) return;
     window.SanctuaryAudio.unlock();
-    requestFullscreen();
     if (el.iosSheet) el.iosSheet.hidden = true;
     if (!startSession()) {
       // No catalog: keep the entrance usable instead of a black screen.
@@ -1708,7 +1707,7 @@
       window.setTimeout(function () {
         if (!('serviceWorker' in navigator)) return;
         if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
-        navigator.serviceWorker.register('./sw.js?v=27').catch(noop);
+        navigator.serviceWorker.register('./sw.js?v=28').catch(noop);
       }, 2000);
     }, { once: true });
   }
