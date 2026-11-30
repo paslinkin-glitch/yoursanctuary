@@ -274,6 +274,15 @@ def plain_text(value: Any) -> str:
     return re.sub(r"<[^>]+>", " ", text)
 
 
+def clean_credit(value: Any) -> str:
+    text = plain_text(value).strip()
+    if not text:
+        return ""
+    if "@" in text:
+        text = text.split("@", 1)[0].strip()
+    return text
+
+
 def license_texts(*values: Any) -> list[str]:
     texts: list[str] = []
     for value in values:
@@ -460,7 +469,7 @@ def candidate_from_doc(doc: dict, phase: str) -> dict | None:
     score = phase_score(phase, context) if phase else phase_score_for_context(context)
     if phase and score <= 0:
         return None
-    creator = plain_text(doc.get("creator") or "") or "Unknown"
+    creator = clean_credit(doc.get("creator") or "") or "Unknown"
     return {
         "phase": phase,
         "identifier": identifier,
@@ -497,13 +506,13 @@ def expand_candidate(item: dict, phase: str) -> dict | None:
     file_entry = pick_source_file(meta, identifier, item_context)
     if not file_entry:
         return None
-    creator = plain_text(
+    creator = clean_credit(
         metadata.get("creator")
         or metadata.get("artist")
         or metadata.get("uploader")
         or metadata.get("publisher")
         or item["creator"],
-    ) or item["creator"]
+    ) or "Unknown"
     return {
         "phase": phase,
         "identifier": identifier,
