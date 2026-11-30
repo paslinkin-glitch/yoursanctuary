@@ -162,6 +162,39 @@
     }
   };
 
+  var FAUST_PART2_CAPTIONS = [
+    { ru: '«В ночной тиши шумит старинный лес...»', en: '“In nightly stillness rustles the ancient wood...”' },
+    { ru: '«Земля в тумане спит, дыханье затая.»', en: '“The earth sleeps veiled in mist, holding its breath.”' },
+    { ru: '«В глубокой мгле рождается покой.»', en: '“In deepest shadow, quietness is born.”' },
+    { ru: '«Сквозь сумрак ветвей проступает тайна.»', en: '“Through twilight boughs an ancient secret stirs.”' },
+    { ru: '«Всё преходящее — лишь только символ.»', en: '“All things transitory are but a parable.”' },
+    { ru: '«Стремится поток, низвергаясь со скал...»', en: '“The torrent plunges headlong down the crags...”' },
+    { ru: '«В брызгах кипящих рождается радуга.»', en: '“From seething spray the shifting rainbow rises.”' },
+    { ru: '«Вся жизнь наша — в этом цветном отраженье.»', en: '“Our life is mirrored in that colored gleam.”' },
+    { ru: '«Стихия дышит мощью первозданной.»', en: '“The elements breathe forth primeval might.”' },
+    { ru: '«Утихла буря; воздух чист и свеж.»', en: '“The storm is hushed; the air is pure and cool.”' },
+    { ru: '«Над гладью вод стелется утренний пар.»', en: '“Above the glassy water drifts the morning mist.”' },
+    { ru: '«Душа, как озеро, прозрачна и тиха.»', en: '“The soul, like silent waters, lies serene.”' },
+    { ru: '«Лишь тот достоин жизни и свободы, кто каждый день за них идёт на бой.»', en: '“He only earns his freedom and existence who daily conquers them anew.”' },
+    { ru: '«Вперёд, к вершинам, где светлеет даль!»', en: '“Onward to summits where the distance clears!”' },
+    { ru: '«Сквозь пелену тумана виден берег.»', en: '“Through veils of mist the further shore appears.”' },
+    { ru: '«Спускайся вглубь — к истокам бытия.»', en: '“Descend into the depths, to being’s source.”' },
+    { ru: '«В безмолвии веков хранится мудрость.»', en: '“Within the silence of the ages wisdom dwells.”' },
+    { ru: '«Камень и мох помнят начало времён.»', en: '“Stone and moss remember the dawn of time.”' },
+    { ru: '«Тёмные воды несут отражение звёзд.»', en: '“Dark waters bear the quiet light of stars.”' },
+    { ru: '«Шагай бесшумно сквозь древнюю чащу.»', en: '“Tread silently through the primeval grove.”' },
+    { ru: '«Волна за волной — вечный пульс океана.»', en: '“Wave upon wave — the ocean’s endless pulse.”' },
+    { ru: '«Гранит стоит незыблемо в прибое.»', en: '“The granite stands unshaken in the surf.”' },
+    { ru: '«Бездна молчит, открывая простор.»', en: '“The abyss is silent, opening vast expanse.”' },
+    { ru: '«Плывут облака, меняя очертанья.»', en: '“Clouds drift above, reshaping every form.”' },
+    { ru: '«Серебряный свет разлился над рекой.»', en: '“A silver radiance spreads across the stream.”' },
+    { ru: '«Здесь время замедляет свой бег.»', en: '“Here time itself slows down its hurried course.”' },
+    { ru: '«Пробуждается мир в тишине рассвета.»', en: '“The world awakens in the hush of dawn.”' },
+    { ru: '«Хребет горный ведёт прямо к солнцу.»', en: '“The mountain ridge leads straight into the sun.”' },
+    { ru: '«Остановись, мгновенье! Ты прекрасно!»', en: '“Stay awhile, moment! You are so fair!”' },
+    { ru: '«Недостижимое здесь обретает плоть.»', en: '“The unattainable here turns into deed.”' }
+  ];
+
   var STAGE_AUDIO_COPY = {
     shadow: {
       en: 'AUDIO • NOCTURNE DREAM DRONE',
@@ -853,7 +886,7 @@
       hideCaption();
       startMist();
     } else {
-      updateCaption(clip);
+      updateCaption(clip, index);
     }
     updateStageHud(index, clip);
     updateStageAudio(clip);
@@ -895,16 +928,26 @@
     showFrame(state.index - 1, { skipMist: state.mistDone, fadeMs: 320 });
   }
 
-  function updateCaption(clip) {
-    if (!clip || !el.captionText) return;
-    var text = state.lang === 'ru' ? (clip.caption_ru || clip.caption_en) : (clip.caption_en || clip.caption_ru);
+  function captionForFrame(index, lang) {
+    var total = FAUST_PART2_CAPTIONS.length;
+    if (!total) return '';
+    var position = ((Number(index) || 0) % total + total) % total;
+    var entry = FAUST_PART2_CAPTIONS[position];
+    if (!entry) return '';
+    return lang === 'ru' ? entry.ru : entry.en;
+  }
+
+  function updateCaption(clip, frameIndex) {
+    if (!el.captionText) return;
+    var index = typeof frameIndex === 'number' ? frameIndex : state.index;
+    var text = captionForFrame(index, state.lang);
     if (!text) {
       hideCaption();
       return;
     }
-    var phrase = String(text).trim().toUpperCase();
-    el.captionText.textContent = state.lang === 'ru' ? '«' + phrase + '»' : '“' + phrase + '”';
+    el.captionText.textContent = text;
     if (el.caption) {
+      el.caption.classList.toggle('is-long-quote', text.length > 46);
       el.caption.classList.remove('is-visible');
       void el.caption.offsetWidth;
       el.caption.classList.add('is-visible');
@@ -1990,7 +2033,7 @@
       window.setTimeout(function () {
         if (!('serviceWorker' in navigator)) return;
         if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
-        navigator.serviceWorker.register('./sw.js?v=41').catch(noop);
+        navigator.serviceWorker.register('./sw.js?v=42').catch(noop);
       }, 2000);
     }, { once: true });
   }

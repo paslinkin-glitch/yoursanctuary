@@ -4,7 +4,7 @@
 
   var STORAGE = 'https://s3.twcstorage.ru';
   var AUDIO_PATH = '/digital-sanctuary/audio-dreampop/';
-  var CACHE_QUERY = '?v=41';
+  var CACHE_QUERY = '?v=42';
 
   var MUSIC_GAIN = 0.24;
   var HIGHPASS_HZ = 180;
