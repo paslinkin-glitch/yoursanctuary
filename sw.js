@@ -1,20 +1,19 @@
-/* Yoursanctuary — service worker (sanctuary-shell-v32). */
+/* Yoursanctuary — service worker (sanctuary-shell-v33). */
 'use strict';
 
-const CACHE = 'sanctuary-shell-v32';
+const CACHE = 'sanctuary-shell-v33';
 var SHELL = [
-  './?v=32',
-  './index.html?v=32',
-  './style.css?v=32',
-  './app.js?v=32',
-  './player.js?v=32',
-  './mist.js?v=32',
-  './audio.js?v=32',
-  './videos-data.js?v=32',
-  './videos-pexels.js?v=32',
-  './manifest.json?v=32',
-  './assets/entry-bay.jpg?v=32',
-  './assets/entry-bay-4k.webp?v=32',
+  './index.html?v=33',
+  './style.css?v=33',
+  './app.js?v=33',
+  './player.js?v=33',
+  './mist.js?v=33',
+  './audio.js?v=33',
+  './videos-data.js?v=33',
+  './videos-pexels.js?v=33',
+  './manifest.json?v=33',
+  './assets/entry-bay.jpg?v=33',
+  './assets/entry-bay-4k.webp?v=33',
   './icon-192.png',
   './icon-512.png',
   './icon-512-maskable.png',
@@ -97,7 +96,7 @@ function networkFirst(request) {
   }).catch(function () {
     return caches.match(request, { ignoreSearch: true }).then(function (hit) {
       if (hit) return hit;
-      if (request.mode === 'navigate') return caches.match('./index.html');
+      if (request.mode === 'navigate') return caches.match('./index.html', { ignoreSearch: true });
       return Response.error();
     });
   });

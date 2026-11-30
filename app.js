@@ -37,7 +37,7 @@
     held: false,
     pointer: null,
     swipeTimes: [],
-    lastFrameAt: 0,
+    sessionHash: 0,
     frameStartedAt: 0,
     dwell: [],
     holds: 0,
@@ -88,11 +88,15 @@
       },
       finaleCycle: 'CYCLE II COMPLETED · 30 OF 30',
       finaleTitle: 'THE JOURNEY IS COMPLETE',
-      finaleArchive: 'ARCHIVE NO. 030',
+      finaleArchive: 'ARCHIVE NO.',
       finaleCardCycle: 'CYCLE II · SCENE 30',
       finaleCardTitle: 'DAWN OVER THE STILL WATERS',
       finaleCompleted: 'COMPLETED',
-      finaleEcho: '“Your journey had its own rhythm.”',
+      finaleEcho: {
+        held: '“You lingered where the gaze usually slips past. The stillness stayed with you.”',
+        quick: '“You moved like wind over water, touching only the peaks of stillness.”',
+        even: '“Your journey had its own steady rhythm, unhurried and clear.”'
+      },
       doorLabel: 'THE SANCTUARY WILL OPEN AGAIN IN',
       gift: 'Give silence',
       restart: 'Enter again',
@@ -103,7 +107,6 @@
       save: 'Save the card',
       lockKicker: 'The space is resting',
       lockHint: 'It will open by itself. Or swipe right to enter now.',
-      closed: 'The sanctuary is temporarily closed',
       giftShare: 'Three minutes of silence, from Yoursanctuary.'
     },
     ru: {
@@ -132,11 +135,15 @@
       },
       finaleCycle: 'ЦИКЛ II ЗАВЕРШЁН · 30 ИЗ 30',
       finaleTitle: 'ПУТЬ ЗАВЕРШЁН',
-      finaleArchive: 'АРХИВ № 030',
+      finaleArchive: 'АРХИВ №',
       finaleCardCycle: 'ЦИКЛ II · СЦЕНА 30',
       finaleCardTitle: 'РАССВЕТ НАД ТИХИМИ ВОДАМИ',
       finaleCompleted: 'ЗАВЕРШЕНО',
-      finaleEcho: '«У твоего пути был свой собственный ритм.»',
+      finaleEcho: {
+        held: '«Ты задерживался там, где взгляд обычно скользит мимо. Тишина осталась с тобой.»',
+        quick: '«Ты шёл как ветер над водой, касаясь лишь вершин тишины.»',
+        even: '«У твоего пути был свой ровный ритм — неторопливый и ясный.»'
+      },
       doorLabel: 'САНКТУАРИЙ ОТКРОЕТСЯ СНОВА ЧЕРЕЗ',
       gift: 'Подарить тишину',
       restart: 'Войти снова',
@@ -147,7 +154,6 @@
       save: 'Сохранить карточку',
       lockKicker: 'Пространство отдыхает',
       lockHint: 'Оно откроется само. Или свайпните вправо, чтобы войти сейчас.',
-      closed: 'Пространство временно закрыто',
       giftShare: 'Три минуты тишины — от Yoursanctuary.'
     }
   };
@@ -311,11 +317,11 @@
     applyPausedState();
     if (el.finaleCycle) el.finaleCycle.textContent = pack.finaleCycle;
     if (el.finaleTitle) el.finaleTitle.textContent = pack.finaleTitle;
-    if (el.finaleArchive) el.finaleArchive.textContent = pack.finaleArchive;
+    if (el.finaleArchive) el.finaleArchive.textContent = archiveLabel();
     if (el.finaleCardCycle) el.finaleCardCycle.textContent = pack.finaleCardCycle;
     if (el.finaleCardTitle) el.finaleCardTitle.textContent = pack.finaleCardTitle;
     if (el.finaleCardStamp) el.finaleCardStamp.textContent = completionStamp();
-    if (el.finaleEcho) el.finaleEcho.textContent = pack.finaleEcho;
+    if (el.finaleEcho) el.finaleEcho.textContent = finaleEchoText();
     if (el.finaleDoorLabel) el.finaleDoorLabel.textContent = pack.doorLabel;
     if (el.giftBtn) el.giftBtn.textContent = pack.gift;
     if (el.restartBtn) el.restartBtn.textContent = pack.restart;
@@ -375,6 +381,11 @@
   function pad2(value) {
     var number = Math.max(0, Number(value) || 0);
     return (number < 10 ? '0' : '') + number;
+  }
+
+  function pad3(value) {
+    var number = Math.max(0, Math.round(Number(value) || 0));
+    return ('00' + number).slice(-3);
   }
 
   function buildStageProgress(total) {
@@ -731,6 +742,7 @@
     state.swipeTimes = [];
     state.completedAt = null;
     state.kind = 'even';
+    state.sessionHash = 0;
     state.frameStartedAt = nowMs();
     state.paused = false;
     applyPausedState();
@@ -1164,6 +1176,46 @@
 
   /* ---------------------------------------------------------------- finale */
 
+  function finaleEchoText() {
+    var pack = I18N[state.lang] || I18N.en;
+    var echoes = pack.finaleEcho || I18N.en.finaleEcho;
+    return echoes[state.kind] || echoes.even || '';
+  }
+
+  function rhythmCode(kind) {
+    if (kind === 'held') return 'H';
+    if (kind === 'quick') return 'Q';
+    return 'E';
+  }
+
+  function computeSessionHash(kind, average, dwell) {
+    var total = dwell.reduce(function (a, b) {
+      return a + Math.max(0, Number(b) || 0);
+    }, 0);
+    var stamp = state.completedAt instanceof Date ? state.completedAt.getTime() : nowMs();
+    var rhythm = kind === 'held' ? 3 : (kind === 'quick' ? 2 : 1);
+    var mixed = (stamp ^ Math.round(total) ^ Math.round(average * 31) ^ (rhythm * 2654435761)) >>> 0;
+    return (mixed * 1664525 + 1013904223) >>> 0;
+  }
+
+  function archiveNumber() {
+    var number = state.sessionHash ? (state.sessionHash % 900) + 100 : 142;
+    return rhythmCode(state.kind) + '-' + number;
+  }
+
+  function archiveLabel() {
+    var pack = I18N[state.lang] || I18N.en;
+    return String(pack.finaleArchive || '').trim() + ' ' + pad3(sceneTotal()) + ' · ' + archiveNumber();
+  }
+
+  function seededRandom(seed) {
+    var value = (Number(seed) >>> 0) || 1;
+    return function () {
+      value = (value * 1664525 + 1013904223) >>> 0;
+      return value / 4294967296;
+    };
+  }
+
   function endSession(silent) {
     if (!state.session) return;
     var dwell = state.dwell.slice();
@@ -1174,6 +1226,7 @@
     else if (state.quickSwipes >= 2 || average < 2400) kind = 'quick';
     state.kind = kind;
     state.completedAt = new Date();
+    state.sessionHash = computeSessionHash(kind, average, dwell);
     state.inside = false;
     state.finaleOpen = true;
     state.paused = false;
@@ -1226,7 +1279,6 @@
 
   function openFinale() {
     if (!el.finale) return;
-    pauseActiveVideo();
     try {
       window.SanctuaryPlayer.freezeForFinale();
     } catch (_) {}
@@ -1238,18 +1290,6 @@
     if (el.finaleDoorBlock) el.finaleDoorBlock.hidden = !state.locked;
     if (el.restartBtn) el.restartBtn.hidden = state.locked;
     setFinaleNote(state.gift ? 'giftNote' : '');
-  }
-
-  function pauseActiveVideo() {
-    try {
-      var active = window.SanctuaryPlayer && typeof window.SanctuaryPlayer.active === 'function'
-        ? window.SanctuaryPlayer.active()
-        : null;
-      if (active && typeof active.pause === 'function') active.pause();
-    } catch (_) {}
-    try {
-      window.SanctuaryPlayer.pause();
-    } catch (_) {}
   }
 
   function startLockTicker() {
@@ -1355,6 +1395,7 @@
     state.mistDone = false;
     state.completedAt = null;
     state.kind = 'even';
+    state.sessionHash = 0;
     state.paused = false;
     applyPausedState();
     stopPresence();
@@ -1415,7 +1456,49 @@
     var h = canvas.height || 704;
     var ctx = canvas.getContext('2d');
     if (!ctx) return;
-    var horizon = Math.round(h * 0.56);
+    var random = seededRandom(state.sessionHash);
+    var horizon = Math.round(h * (0.54 + random() * 0.04));
+    var glintX = w * clamp(0.64 + (random() - 0.5) * 0.14, 0.54, 0.76);
+    var glintHalf = w * (0.15 + random() * 0.06);
+
+    function jitter(base, amount) {
+      return base + (random() - 0.5) * amount;
+    }
+
+    function farFir(baseX, baseHeight, baseHalf, alpha) {
+      drawCardFir(
+        ctx,
+        w * clamp(jitter(baseX, 0.05), 0.04, 0.96),
+        horizon + h * 0.002,
+        h * Math.max(0.045, jitter(baseHeight, 0.026)),
+        w * Math.max(0.024, jitter(baseHalf, 0.012)),
+        '#AFB8AC',
+        alpha
+      );
+    }
+
+    function nearFir(baseX, baseHeight, baseHalf, alpha) {
+      drawCardFir(
+        ctx,
+        w * clamp(jitter(baseX, 0.045), 0.28, 0.88),
+        horizon + h * 0.004,
+        h * Math.max(0.085, jitter(baseHeight, 0.04)),
+        w * Math.max(0.036, jitter(baseHalf, 0.014)),
+        '#8D9B8E',
+        alpha
+      );
+    }
+
+    function fogBand(baseX, baseY, baseRx, baseRy, alpha) {
+      cardFog(
+        ctx,
+        w * clamp(jitter(baseX, 0.06), 0.12, 0.88),
+        horizon + h * jitter(baseY, 0.012),
+        w * Math.max(0.18, jitter(baseRx, 0.06)),
+        h * Math.max(0.010, jitter(baseRy, 0.010)),
+        alpha
+      );
+    }
 
     var sky = ctx.createLinearGradient(0, 0, 0, horizon);
     sky.addColorStop(0, '#F4F0E7');
@@ -1424,7 +1507,7 @@
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, horizon);
 
-    var glow = ctx.createRadialGradient(w * 0.63, h * 0.37, 0, w * 0.63, h * 0.37, w * 0.56);
+    var glow = ctx.createRadialGradient(glintX, h * 0.37, 0, glintX, h * 0.37, w * 0.56);
     glow.addColorStop(0, 'rgba(255,247,228,0.82)');
     glow.addColorStop(0.46, 'rgba(255,243,219,0.3)');
     glow.addColorStop(1, 'rgba(255,241,217,0)');
@@ -1451,27 +1534,29 @@
     ctx.fillStyle = 'rgba(154,165,154,0.32)';
     ctx.fill();
 
-    drawCardFir(ctx, w * 0.10, horizon + h * 0.002, h * 0.075, w * 0.040, '#AFB8AC', 0.5);
-    drawCardFir(ctx, w * 0.18, horizon + h * 0.002, h * 0.096, w * 0.048, '#AFB8AC', 0.47);
-    drawCardFir(ctx, w * 0.27, horizon + h * 0.002, h * 0.068, w * 0.036, '#AFB8AC', 0.42);
-    drawCardFir(ctx, w * 0.82, horizon + h * 0.002, h * 0.082, w * 0.042, '#AFB8AC', 0.45);
-    drawCardFir(ctx, w * 0.91, horizon + h * 0.002, h * 0.094, w * 0.046, '#AFB8AC', 0.42);
+    farFir(0.10, 0.075, 0.040, 0.5);
+    farFir(0.18, 0.096, 0.048, 0.47);
+    farFir(0.27, 0.068, 0.036, 0.42);
+    farFir(0.82, 0.082, 0.042, 0.45);
+    farFir(0.91, 0.094, 0.046, 0.42);
 
-    cardFog(ctx, w * 0.36, horizon - h * 0.006, w * 0.44, h * 0.028, 0.5);
-    cardFog(ctx, w * 0.72, horizon - h * 0.002, w * 0.40, h * 0.026, 0.44);
+    fogBand(0.36, -0.006, 0.44, 0.028, 0.5);
+    fogBand(0.72, -0.002, 0.40, 0.026, 0.44);
 
+    var reflectionX = w * clamp(jitter(0.655, 0.05), 0.56, 0.76);
     ctx.save();
-    ctx.translate(w * 0.655, horizon + h * 0.012);
+    ctx.translate(reflectionX, horizon + h * 0.012);
     ctx.scale(1, -1);
-    drawCardFir(ctx, 0, 0, h * 0.25, w * 0.064, '#5F6D64', 0.18);
+    drawCardFir(ctx, 0, 0, h * Math.max(0.18, jitter(0.25, 0.04)),
+      w * Math.max(0.045, jitter(0.064, 0.012)), '#5F6D64', 0.18);
     ctx.restore();
 
-    var sunPath = ctx.createLinearGradient(w * 0.46, 0, w * 0.80, 0);
+    var sunPath = ctx.createLinearGradient(glintX - glintHalf, 0, glintX + glintHalf, 0);
     sunPath.addColorStop(0, 'rgba(255,247,226,0)');
     sunPath.addColorStop(0.5, 'rgba(255,247,226,0.34)');
     sunPath.addColorStop(1, 'rgba(255,247,226,0)');
     ctx.fillStyle = sunPath;
-    ctx.fillRect(w * 0.46, horizon, w * 0.34, h - horizon);
+    ctx.fillRect(glintX - glintHalf, horizon, glintHalf * 2, h - horizon);
 
     for (var r = 0; r < 18; r += 1) {
       var ratio = r / 17;
@@ -1480,23 +1565,29 @@
       ctx.beginPath();
       ctx.strokeStyle = 'rgba(255,255,250,' + (0.18 - ratio * 0.08).toFixed(3) + ')';
       ctx.lineWidth = r < 9 ? 1.4 : 1;
-      ctx.moveTo(w * 0.64 - lineHalf, lineY);
-      ctx.lineTo(w * 0.64 + lineHalf, lineY);
+      ctx.moveTo(glintX - lineHalf, lineY);
+      ctx.lineTo(glintX + lineHalf, lineY);
       ctx.stroke();
     }
 
-    drawCardFir(ctx, w * 0.37, horizon + h * 0.004, h * 0.132, w * 0.058, '#8D9B8E', 0.62);
-    drawCardFir(ctx, w * 0.48, horizon + h * 0.004, h * 0.170, w * 0.068, '#8D9B8E', 0.58);
-    drawCardFir(ctx, w * 0.56, horizon + h * 0.004, h * 0.122, w * 0.054, '#8D9B8E', 0.5);
-    drawCardFir(ctx, w * 0.77, horizon + h * 0.004, h * 0.112, w * 0.050, '#8D9B8E', 0.5);
+    nearFir(0.37, 0.132, 0.058, 0.62);
+    nearFir(0.48, 0.170, 0.068, 0.58);
+    nearFir(0.56, 0.122, 0.054, 0.5);
+    nearFir(0.77, 0.112, 0.050, 0.5);
 
-    cardFog(ctx, w * 0.50, horizon + h * 0.014, w * 0.52, h * 0.022, 0.36);
+    fogBand(0.50, 0.014, 0.52, 0.022, 0.36);
 
-    drawCardFir(ctx, w * 0.655, horizon + h * 0.016, h * 0.295, w * 0.079, '#5F6D64', 0.88);
-    drawCardFir(ctx, w * 0.605, horizon + h * 0.014, h * 0.205, w * 0.055, '#5F6D64', 0.7);
+    var mainX = clamp(jitter(0.655, 0.05), 0.56, 0.76);
+    drawCardFir(ctx, w * mainX, horizon + h * 0.016,
+      h * Math.max(0.20, jitter(0.295, 0.045)),
+      w * Math.max(0.055, jitter(0.079, 0.014)), '#5F6D64', 0.88);
+    drawCardFir(ctx, w * clamp(mainX - jitter(0.050, 0.02), 0.48, 0.68),
+      horizon + h * 0.014,
+      h * Math.max(0.15, jitter(0.205, 0.035)),
+      w * Math.max(0.040, jitter(0.055, 0.010)), '#5F6D64', 0.7);
 
-    cardFog(ctx, w * 0.22, horizon + h * 0.055, w * 0.32, h * 0.018, 0.24);
-    cardFog(ctx, w * 0.80, horizon + h * 0.075, w * 0.30, h * 0.016, 0.2);
+    fogBand(0.22, 0.055, 0.32, 0.018, 0.24);
+    fogBand(0.80, 0.075, 0.30, 0.016, 0.2);
 
     state.cardUrl = canvas.toDataURL('image/png');
   }
@@ -1745,7 +1836,7 @@
       window.setTimeout(function () {
         if (!('serviceWorker' in navigator)) return;
         if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
-        navigator.serviceWorker.register('./sw.js?v=32').catch(noop);
+        navigator.serviceWorker.register('./sw.js?v=33').catch(noop);
       }, 2000);
     }, { once: true });
   }

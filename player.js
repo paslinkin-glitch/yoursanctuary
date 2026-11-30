@@ -225,10 +225,14 @@
     second.classList.remove('is-outgoing');
     second.classList.remove('is-current');
     nextSrc = src;
-    if (second.getAttribute('src') !== src) {
+    var sameSource = second.getAttribute('src') === src;
+    var slotReady = sameSource && second.readyState >= 2;
+    if (!slotReady) {
       prepare(second);
-      second.setAttribute('src', src);
-      try { second.load(); } catch (_) {}
+      if (!sameSource) {
+        second.setAttribute('src', src);
+        try { second.load(); } catch (_) {}
+      }
     }
     whenReady(second, READY_TIMEOUT_MS).then(function (ready) {
       if (frozen || video !== current || currentSrc !== src || pending) {

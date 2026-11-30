@@ -5,7 +5,7 @@
   var BASE_URL = 'https://twcstorage.ru';
   var BUCKET_HOST = BASE_URL.replace('https://', '');
   var STORAGE = 'https://s3.' + BUCKET_HOST + '/digital-sanctuary/audio-cycles/';
-  var CACHE_QUERY = '?v=32';
+  var CACHE_QUERY = '?v=33';
 
   var MUSIC_GAIN = 0.26;
   var HIGHPASS_HZ = 175;
@@ -73,7 +73,6 @@
   var boxCut = null;
   var voice = null;
   var liveVoices = [];
-  var active = false;
   var activeCategory = '';
   var hold = false;
   var depth = 1;
@@ -502,8 +501,15 @@
     for (v = 0; v < previousVoices.length; v += 1) retireVoice(previousVoices[v]);
     if (voice && liveVoices.indexOf(voice) === -1) retireVoice(voice);
     if (bus) {
-      bus.gain.cancelScheduledValues(now);
-      bus.gain.setValueAtTime(Math.max(0.0001, targetGain()), now);
+      var currentGain = Math.max(0.0001, bus.gain.value);
+      var wantedGain = Math.max(0.0001, targetGain());
+      try {
+        bus.gain.cancelScheduledValues(now);
+        bus.gain.setValueAtTime(currentGain, now);
+        if (Math.abs(currentGain - wantedGain) > 0.0005) {
+          bus.gain.exponentialRampToValueAtTime(wantedGain, now + DEPTH_RAMP);
+        }
+      } catch (_) {}
     }
     var duration = buffer && isFinite(buffer.duration) && buffer.duration > 0 ? buffer.duration : 8;
     var entry = {
@@ -524,7 +530,6 @@
     if (!first) return;
     liveVoices.push(entry);
     voice = entry;
-    active = true;
     activeCategory = category;
     entry.nextAt = first.startAt + Math.max(LOOP_MIN_DELAY_SECONDS, duration - LOOP_OVERLAP_SECONDS);
     armLoopTimer(entry);
@@ -603,7 +608,6 @@
       retireVoice(voice);
     }
     voice = null;
-    active = false;
     activeCategory = '';
     hold = false;
     depth = 1;

@@ -3,7 +3,6 @@
   'use strict';
 
   var CLEAR_TARGET = 65;
-  var BRUSH_RADIUS = 88;
   var GROW_EVERY_MS = 180;
   var GROW_STEP = 0.045;
   var GROW_LIMIT = 1.05;
