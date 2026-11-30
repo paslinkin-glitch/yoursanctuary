@@ -294,7 +294,7 @@ button {
 
 .stage-progress {
   display: grid;
-  grid-template-columns: repeat(15, minmax(0, 1fr));
+  grid-template-columns: repeat(30, minmax(0, 1fr));
   align-items: center;
   gap: clamp(0.22rem, 0.9vw, 0.45rem);
   width: 100%;
@@ -715,7 +715,7 @@ button {
   inset: -2%;
   z-index: 0;
   background-color: #0a0a0d;
-  background-image: url("./assets/entry-bay.jpg?v=46");
+  background-image: url("./assets/entry-bay.jpg?v=47");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -728,12 +728,12 @@ button {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=46") 1x,
-      url("./assets/entry-bay.jpg?v=46") 1x
+      url("./assets/entry-bay-4k.webp?v=47") 1x,
+      url("./assets/entry-bay.jpg?v=47") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=46") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=46") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=47") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=47") type("image/jpeg")
     );
   }
 }
@@ -1646,7 +1646,7 @@ button {
     position: absolute;
     inset: -12%;
     z-index: 0;
-    background: #070709 url("./assets/entry-bay.jpg?v=46") center center / cover no-repeat;
+    background: #070709 url("./assets/entry-bay.jpg?v=47") center center / cover no-repeat;
     filter: blur(38px) brightness(0.26) saturate(0.85);
     pointer-events: none;
   }

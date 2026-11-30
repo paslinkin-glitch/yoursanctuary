@@ -5,12 +5,10 @@
   var LOCK_MS = 2 * 60 * 60 * 1000;
   var LOCK_KEY = 'sanctuary.door.until';
   var LANG_KEY = 'sanctuary.lang';
-  var DB_KEY = 'sanctuary.db';
   var MUTE_KEY = 'sanctuary.muted';
   var HOLD_DELAY_MS = 250;
   var SWIPE_MIN = 42;
   var ENTRY_SWIPE = -45;
-  var TAP_WINDOW_MS = 300;
   var MIST_CLEAR = 65;
   var PRESENCE_MIN = 940;
   var PRESENCE_MAX = 1780;
@@ -20,11 +18,13 @@
   var FAST_FRAME_MS = 1800;
   var DEEP_FADE_MS = 920;
   var THRESHOLD_MS = 2400;
+  var TOTAL = 60;
+  var ACT_SCENES = 30;
+  var MIST_INDEX = 29;
 
   var el = {};
   var state = {
     lang: 'en',
-    db: 'v1',
     gift: false,
     locked: false,
     lockUntil: 0,
@@ -54,18 +54,14 @@
     muted: false,
     paused: false,
     audioPending: null,
-    stageTotal: 0,
     cardUrl: '',
     lockTimer: 0,
     depth: 1,
-    switchFlashTimer: 0,
     lastCyclePulse: 0,
     finaleNoteKey: '',
     presence: 0,
     presenceTimer: 0,
     presenceFadeTimer: 0,
-    footerLabel: '',
-    footerLabelTimer: 0,
     thresholdTimer: 0
   };
 
@@ -87,18 +83,22 @@
       fullscreenAria: 'Toggle browser full screen',
       iosFullscreenHint: 'In Safari tap “Aa” in the address bar → “Hide Toolbar”',
       scene: 'SCENE',
-      cycle: 'CYCLE',
+      act: 'ACT',
       archetypes: {
+        entry: 'ENTRY',
         shadow: 'SHADOW',
-        trickster_abyss: 'TRICKSTER',
-        calm: 'CALM',
-        path: 'PATH'
+        abyss: 'ABYSS',
+        threshold: 'THRESHOLD',
+        awakening: 'AWAKENING',
+        integration: 'INTEGRATION',
+        path: 'PATH',
+        horizon: 'HORIZON'
       },
-      finaleCycle: 'CYCLE II COMPLETED · 30 OF 30',
+      finaleCycle: 'ACT II COMPLETED · 60 OF 60',
       finaleTitle: 'THE JOURNEY IS COMPLETE',
       finaleArchive: 'ARCHIVE NO.',
-      finaleCardCycle: 'CYCLE II · SCENE 30',
-      finaleCardTitle: 'DAWN OVER THE STILL WATERS',
+      finaleCardCycle: 'ACT II · SCENE 60',
+      finaleCardTitle: 'SEAGULLS CARRY THE SKY HOME',
       finaleCompleted: 'COMPLETED',
       finaleEcho: {
         held: '“You ceased resisting the current — and the depths received you.”',
@@ -135,18 +135,22 @@
       fullscreenAria: 'Переключить полноэкранный режим браузера',
       iosFullscreenHint: 'В Safari нажмите «Aa» в адресной строке → «Скрыть панель инструментов»',
       scene: 'СЦЕНА',
-      cycle: 'ЦИКЛ',
+      act: 'АКТ',
       archetypes: {
+        entry: 'ВХОД',
         shadow: 'ТЕНЬ',
-        trickster_abyss: 'ТРИКСТЕР',
-        calm: 'ПОКОЙ',
-        path: 'ПУТЬ'
+        abyss: 'БЕЗДНА',
+        threshold: 'ПОРОГ',
+        awakening: 'ПРОБУЖДЕНИЕ',
+        integration: 'ИНТЕГРАЦИЯ',
+        path: 'ПУТЬ',
+        horizon: 'ГОРИЗОНТ'
       },
-      finaleCycle: 'ЦИКЛ II ЗАВЕРШЁН · 30 ИЗ 30',
+      finaleCycle: 'АКТ II ЗАВЕРШЁН · 60 ИЗ 60',
       finaleTitle: 'ПУТЬ ЗАВЕРШЁН',
       finaleArchive: 'АРХИВ №',
-      finaleCardCycle: 'ЦИКЛ II · СЦЕНА 30',
-      finaleCardTitle: 'РАССВЕТ НАД ТИХИМИ ВОДАМИ',
+      finaleCardCycle: 'АКТ II · СЦЕНА 60',
+      finaleCardTitle: 'ЧАЙКИ УНОСЯТ НЕБО ДОМОЙ',
       finaleCompleted: 'ЗАВЕРШЕНО',
       finaleEcho: {
         held: '«Ты перестал сопротивляться течению — и глубина приняла тебя.»',
@@ -240,6 +244,21 @@
     }
   };
 
+  var STAGE_PHASE = {
+    entry: 'shadow',
+    shadow: 'shadow',
+    abyss: 'trickster_abyss',
+    threshold: 'trickster_abyss',
+    awakening: 'calm',
+    integration: 'calm',
+    path: 'path',
+    horizon: 'path'
+  };
+
+  function stagePhase(stage) {
+    return STAGE_PHASE[String(stage || '')] || '';
+  }
+
   function t(key) {
     var pack = I18N[state.lang] || I18N.en;
     return pack[key] || I18N.en[key] || '';
@@ -262,28 +281,6 @@
 
   function nowMs() {
     return Date.now();
-  }
-
-  function shuffle(list) {
-    var copy = list.slice();
-    for (var i = copy.length - 1; i > 0; i -= 1) {
-      var j = Math.floor(Math.random() * (i + 1));
-      var swap = copy[i];
-      copy[i] = copy[j];
-      copy[j] = swap;
-    }
-    return copy;
-  }
-
-  function isMobileDevice() {
-    try {
-      var ua = navigator.userAgent || '';
-      if (/iphone|ipod|ipad|android|windows phone/i.test(ua)) return true;
-      if (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) return true;
-    } catch (_) {
-      return false;
-    }
-    return false;
   }
 
   function isIos() {
@@ -389,40 +386,13 @@
     drawArtifactCard();
   }
 
-  /* -------------------------------------------------------------- databases */
-
-  function pexelsClips() {
-    var list = window.VIDEOS_PEXELS_DATA;
-    if (!list || !list.length) return [];
-    return Array.prototype.filter.call(list, function (clip) {
-      return clip && clip.url;
-    });
-  }
-
-  function pexelsAvailable() {
-    return pexelsClips().length > 0;
-  }
-
-  function readDbParam() {
-    try {
-      var params = new URLSearchParams(window.location.search);
-      var raw = String(params.get('db') || '').toLowerCase();
-      if (raw === 'pexels' || raw === 'v1') return raw;
-    } catch (_) {}
-    return '';
-  }
-
-  function readDb() {
-    var fromUrl = readDbParam();
-    if (fromUrl) return fromUrl;
-    return storageGet(DB_KEY) === 'pexels' ? 'pexels' : 'v1';
-  }
+  /* --------------------------------------------------------------- session */
 
   function sceneTotal() {
     var clips = state.session && state.session.clips ? state.session.clips : null;
     if (clips && clips.length) return clips.length;
-    var list = state.db === 'pexels' ? pexelsClips() : (window.VIDEOS_DATA || []);
-    return list.length || 30;
+    var list = window.VIDEOS_UNIFIED;
+    return list && list.length ? list.length : TOTAL;
   }
 
   function pad2(value) {
@@ -435,14 +405,11 @@
     return ('00' + number).slice(-3);
   }
 
-  function buildStageProgress(total) {
+  function buildStageProgress() {
     if (!el.stageProgress) return;
-    var count = Math.max(1, Number(total) || 30);
-    var segments = 15;
-    if (state.stageTotal === count && el.stageProgress.children.length === segments) return;
-    state.stageTotal = count;
+    if (el.stageProgress.children.length === ACT_SCENES) return;
     el.stageProgress.innerHTML = '';
-    for (var i = 0; i < segments; i += 1) {
+    for (var i = 0; i < ACT_SCENES; i += 1) {
       var tick = document.createElement('span');
       tick.className = 'stage-progress-tick';
       el.stageProgress.appendChild(tick);
@@ -451,22 +418,24 @@
 
   function updateStageHud(index, clip) {
     var pack = I18N[state.lang] || I18N.en;
-    var total = state.stageTotal || sceneTotal();
-    buildStageProgress(total);
+    var total = sceneTotal();
+    buildStageProgress();
     var current = clamp(Number(index) || 0, 0, total - 1);
     if (el.stageCounterCurrent) el.stageCounterCurrent.textContent = pad2(current + 1);
     if (el.stageCounterTotal) el.stageCounterTotal.textContent = ' / ' + pad2(total);
-    var stage = clip && clip.stage ? clip.stage : 'shadow';
+    var stage = clip && clip.stage ? clip.stage : 'entry';
     if (el.stageArchetype) {
       el.stageArchetype.textContent = (pack.archetypes && pack.archetypes[stage]) || '';
     }
+    var act = current < ACT_SCENES ? 1 : 2;
+    var inAct = current - (act === 1 ? 0 : ACT_SCENES);
     if (el.stageSceneMeta) {
       el.stageSceneMeta.textContent = pack.scene + ' ' + pad2(current + 1) + ' • '
-        + pack.cycle + ' ' + (current < 15 ? 'I' : 'II');
+        + pack.act + ' ' + (act === 1 ? 'I' : 'II');
     }
     if (el.stageProgress) {
       var ticks = el.stageProgress.children;
-      var active = Math.floor(current * ticks.length / total);
+      var active = Math.floor(inAct * ticks.length / ACT_SCENES);
       for (var i = 0; i < ticks.length; i += 1) {
         ticks[i].classList.toggle('is-on', i <= active);
       }
@@ -478,15 +447,14 @@
     return state.session.clips[state.index] || null;
   }
 
-  function isDeepShadowFrame(index) {
-    var frame = Number(index);
-    return isFinite(frame) && frame >= 0 && (frame <= 4 || (frame >= 15 && frame <= 23));
+  var DEEP_STAGES = { entry: true, shadow: true, abyss: true, threshold: true };
+
+  function isDeepShadowFrame(clip) {
+    return Boolean(clip && DEEP_STAGES[clip.stage]);
   }
 
-  function isViscousFrame(index, clip) {
-    var frame = Number(index);
-    var darkStage = Boolean(clip && (clip.stage === 'shadow' || clip.stage === 'trickster_abyss'));
-    return darkStage || (isFinite(frame) && frame >= 15);
+  function isViscousFrame(clip) {
+    return Boolean(clip && DEEP_STAGES[clip.stage]);
   }
 
   function audioPhase() {
@@ -510,9 +478,9 @@
   function stageAudioText(clip) {
     var pack = I18N[state.lang] || I18N.en;
     if (state.muted) return pack.stageAudioOff;
-    var phase = audioPhase();
     var category = clip && clip.soundCategory ? String(clip.soundCategory) : '';
     var stage = clip && clip.stage ? String(clip.stage) : '';
+    var phase = stagePhase(stage) || audioPhase();
     var copy = STAGE_AUDIO_COPY[phase] || STAGE_AUDIO_COPY[category] || STAGE_AUDIO_COPY[stage];
     if (copy) return copy[state.lang] || copy.en;
     return pack.stageAudio;
@@ -609,11 +577,6 @@
 
   function renderEntryFooter() {
     if (!el.entryFooter) return;
-    if (state.footerLabel) {
-      el.entryFooter.textContent = state.footerLabel;
-      el.entryFooterCount = null;
-      return;
-    }
     var pack = I18N[state.lang] || I18N.en;
     if (!state.presence) state.presence = presenceCount();
     el.entryFooter.textContent = pack.presence + ' • ';
@@ -651,7 +614,7 @@
     var delta = PRESENCE_DELTAS[Math.floor(Math.random() * PRESENCE_DELTAS.length)];
     var next = (state.presence || presenceCount()) + Number(delta);
     state.presence = Math.round(clamp(next, PRESENCE_MIN, PRESENCE_MAX));
-    if (!state.footerLabel && el.entryFooterCount) {
+    if (el.entryFooterCount) {
       el.entryFooterCount.textContent = formatPresence(state.presence);
       pulsePresenceCount();
     }
@@ -660,7 +623,7 @@
 
   function startPresence() {
     if (!state.presence) state.presence = presenceCount();
-    if (!state.footerLabel) renderEntryFooter();
+    renderEntryFooter();
     schedulePresence();
   }
 
@@ -669,128 +632,19 @@
     state.presenceTimer = 0;
   }
 
-  function flashDatabaseFooter() {
-    if (!el.entryFooter) return;
-    var database = state.db === 'pexels' ? 'PEXELS' : 'V1';
-    state.footerLabel = database + ' • ' + sceneTotal();
-    el.entryFooter.classList.add('is-db-flash');
-    renderEntryFooter();
-    window.clearTimeout(state.footerLabelTimer);
-    state.footerLabelTimer = window.setTimeout(function () {
-      state.footerLabel = '';
-      if (el.entryFooter) el.entryFooter.classList.remove('is-db-flash');
-      renderEntryFooter();
-    }, 2000);
-  }
-
-  function syncDbParam() {
-    if (!window.history || !window.history.replaceState) return;
-    try {
-      var url = new URL(window.location.href);
-      if (state.db === 'pexels') url.searchParams.set('db', 'pexels');
-      else url.searchParams.delete('db');
-      window.history.replaceState(null, '', url.toString());
-    } catch (_) {}
-  }
-
-  function flashPortal() {
-    if (!el.enterBtn) return;
-    el.enterBtn.classList.remove('is-switched');
-    // Restart the golden ring flash even on rapid switches.
-    void el.enterBtn.offsetWidth;
-    el.enterBtn.classList.add('is-switched');
-    window.clearTimeout(state.switchFlashTimer);
-    state.switchFlashTimer = window.setTimeout(function () {
-      if (el.enterBtn) el.enterBtn.classList.remove('is-switched');
-    }, 600);
-  }
-
-  function switchDatabase() {
-    if (state.inside || state.locked) return;
-    var next = state.db === 'pexels' ? 'v1' : 'pexels';
-    if (next === 'pexels' && !pexelsAvailable()) return;
-    state.db = next;
-    storageSet(DB_KEY, state.db);
-    syncDbParam();
-    var clips = buildSession();
-    state.session = clips.length ? { clips: clips } : null;
-    flashDatabaseFooter();
-    flashPortal();
-    pulse([5, 60, 5]);
-    if (clips.length) window.SanctuaryPlayer.warm(clips[0]);
-    track('db_switch', { db: state.db });
-  }
-
   /* --------------------------------------------------------------- session */
 
-  function clipIsBed(clip) {
-    if (!clip) return false;
-    return clip.soundCategory === 'fog' || clip.soundCategory === 'rain';
-  }
-
   function buildSession() {
-    var pexelsMode = state.db === 'pexels' && pexelsAvailable();
-    var clips = pexelsMode ? pexelsClips() : (window.VIDEOS_DATA || []).filter(function (clip) {
-      return clip && clip.url;
-    });
+    var list = window.VIDEOS_UNIFIED;
+    if (!list || !list.length) return [];
+    var clips = [];
+    for (var i = 0; i < list.length && clips.length < TOTAL; i += 1) {
+      var clip = list[i];
+      if (clip && clip.url) clips.push(clip);
+    }
     if (!clips.length) return [];
-
-    if (pexelsMode) {
-      state.mistIndex = clips.length >= 15
-        ? 14
-        : Math.max(1, Math.floor(clips.length / 2) - 1);
-      return clips;
-    }
-
-    var stageOrder = ['shadow', 'trickster_abyss', 'calm', 'path'];
-    var ordered = [];
-    var pool = clips.slice();
-
-    stageOrder.forEach(function (stage) {
-      var group = pool.filter(function (clip) { return clip.stage === stage; });
-      if (!group.length) return;
-      group = shuffle(group);
-      if (stage === 'shadow' && isMobileDevice()) {
-        group.sort(function (a, b) {
-          return (a.size720 || a.size || 0) - (b.size720 || b.size || 0);
-        });
-        var lightest = group.shift();
-        group = shuffle(group);
-        group.unshift(lightest);
-      }
-      ordered = ordered.concat(group);
-    });
-
-    var leftovers = pool.filter(function (clip) {
-      return ordered.indexOf(clip) === -1;
-    });
-    if (leftovers.length) ordered = ordered.concat(shuffle(leftovers));
-
-    var mistIndex = Math.max(1, Math.floor(ordered.length / 2) - 1);
-    if (!clipIsBed(ordered[mistIndex])) {
-      var candidates = [];
-      for (var i = 0; i < ordered.length; i += 1) {
-        if (i === mistIndex) continue;
-        if (!clipIsBed(ordered[i])) continue;
-        if (ordered[i].stage === 'path') continue;
-        candidates.push(i);
-      }
-      candidates.sort(function (a, b) {
-        var da = Math.abs(a - mistIndex);
-        var db = Math.abs(b - mistIndex);
-        if (da !== db) return da - db;
-        return b - a;
-      });
-      if (candidates.length) {
-        var chosen = candidates[0];
-        var swap = ordered[mistIndex];
-        ordered[mistIndex] = ordered[chosen];
-        ordered[chosen] = swap;
-      }
-    }
-
-    state.mistIndex = mistIndex;
-    return ordered;
+    state.mistIndex = clips.length > MIST_INDEX ? MIST_INDEX : -1;
+    return clips;
   }
 
   function startSession() {
@@ -877,8 +731,8 @@
       state.frameStartedAt = nowMs();
     }
     state.index = index;
-    if (el.stage) el.stage.classList.toggle('is-deep-shadow', isDeepShadowFrame(index));
     var clip = clips[index];
+    if (el.stage) el.stage.classList.toggle('is-deep-shadow', isDeepShadowFrame(clip));
     var following = clips[index + 1] || null;
     var fadeMs = opts.fadeMs || 320;
     var mistNow = index === state.mistIndex && !state.mistDone && !opts.skipMist;
@@ -917,7 +771,7 @@
     }
     updateStageHud(index, clip);
     updateStageAudio(clip);
-    if (previousIndex === 14 && index === 15) showMotherThreshold();
+    if (previousIndex === MIST_INDEX && index === MIST_INDEX + 1) showMotherThreshold();
 
     track('frame', { index: index + 1, scene: clip.id, stage: clip.stage });
   }
@@ -955,7 +809,7 @@
     if (!nextOptions.fadeMs) {
       var nextClip = state.session.clips[nextIndex] || null;
       var quick = state.frameStartedAt > 0 && nowMs() - state.frameStartedAt < FAST_FRAME_MS;
-      if (quick && isViscousFrame(nextIndex, nextClip)) nextOptions.fadeMs = DEEP_FADE_MS;
+      if (quick && isViscousFrame(nextClip)) nextOptions.fadeMs = DEEP_FADE_MS;
     }
     showFrame(nextIndex, nextOptions);
   }
@@ -971,7 +825,7 @@
   function captionForClip(clip, index, lang) {
     var total = FAUST_PART2_CAPTIONS.length;
     if (!total) return '';
-    var stage = clip && clip.stage ? String(clip.stage) : '';
+    var stage = stagePhase(clip && clip.stage);
     var sound = clip && clip.soundCategory ? String(clip.soundCategory) : '';
     var exact = [];
     var bySound = [];
@@ -1851,7 +1705,7 @@
     if (el.lightboxImage) el.lightboxImage.src = state.cardUrl;
     if (el.lightboxSave) {
       el.lightboxSave.href = state.cardUrl;
-      el.lightboxSave.download = 'yoursanctuary-dawn-030.png';
+      el.lightboxSave.download = 'yoursanctuary-horizon-060.png';
     }
     el.lightbox.hidden = false;
   }
@@ -1861,9 +1715,7 @@
   }
 
   function giftUrl() {
-    var url = location.origin + location.pathname + '?gift=1';
-    if (state.db === 'pexels') url += '&db=pexels';
-    return url;
+    return location.origin + location.pathname + '?gift=1';
   }
 
   function giveGift() {
@@ -2011,66 +1863,14 @@
     track('enter', {});
   }
 
-  function bindTapPair(node, onSingle, onDouble) {
-    if (!node) return;
-    var lastAt = 0;
-    var lastTouchAt = 0;
-    var singleTimer = 0;
-
-    function clearSingle() {
-      if (!singleTimer) return;
-      window.clearTimeout(singleTimer);
-      singleTimer = 0;
-    }
-
-    function register(source, at) {
-      if (source === 'click' && at - lastTouchAt < 800) return;
-      if (source === 'touch') lastTouchAt = at;
-      var isDouble = lastAt > 0 && at - lastAt > 40 && at - lastAt < TAP_WINDOW_MS;
-      if (isDouble) {
-        lastAt = 0;
-        clearSingle();
-        if (onDouble) onDouble(at);
-        return;
-      }
-      lastAt = at;
-      if (!onSingle) return;
-      clearSingle();
-      singleTimer = window.setTimeout(function () {
-        singleTimer = 0;
-        lastAt = 0;
-        onSingle(at);
-      }, TAP_WINDOW_MS);
-    }
-
-    on(node, 'touchend', function (event) {
-      if (event.touches && event.touches.length) return;
-      register('touch', nowMs());
-    }, { passive: true });
-    on(node, 'click', function () {
-      register('click', nowMs());
-    });
-  }
-
   function bindEntry() {
     on(el.enterBtn, 'touchend', function () {
       window.SanctuaryAudio.unlock();
     }, { passive: true });
     on(el.enterBtn, 'click', function () {
       window.SanctuaryAudio.unlock();
-    });
-
-    bindTapPair(el.enterBtn, function () {
       if (state.locked || state.inside) return;
       enter();
-    }, function () {
-      if (state.locked || state.inside) return;
-      switchDatabase();
-    });
-
-    bindTapPair(el.entryFooter, null, function () {
-      if (state.locked || state.inside) return;
-      switchDatabase();
     });
 
     on(el.lang, 'click', function (event) {
@@ -2121,7 +1921,7 @@
       window.setTimeout(function () {
         if (!('serviceWorker' in navigator)) return;
         if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
-        navigator.serviceWorker.register('./sw.js?v=46').catch(noop);
+        navigator.serviceWorker.register('./sw.js?v=47').catch(noop);
       }, 2000);
     }, { once: true });
   }
@@ -2208,11 +2008,6 @@
       state.lockUntil = 0;
     }
 
-    var dbParam = readDbParam();
-    state.db = dbParam || readDb();
-    if (dbParam) storageSet(DB_KEY, dbParam);
-    if (state.db === 'pexels' && !pexelsAvailable()) state.db = 'v1';
-
     applyLanguage(readLanguage(), false);
 
     state.lockUntil = readLock();
@@ -2239,7 +2034,7 @@
     attachAnalytics();
     attachServiceWorker();
 
-    buildStageProgress(sceneTotal());
+    buildStageProgress();
     renderLanguage();
     startPresence();
     on(document, 'visibilitychange', function () {
@@ -2264,7 +2059,7 @@
       }
     }
 
-    track('boot', { lang: state.lang, db: state.db, gift: state.gift, locked: state.locked });
+    track('boot', { lang: state.lang, gift: state.gift, locked: state.locked });
   }
 
   if (document.readyState === 'loading') {

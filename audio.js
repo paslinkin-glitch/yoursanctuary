@@ -4,7 +4,7 @@
 
   var STORAGE = 'https://s3.twcstorage.ru';
   var AUDIO_PATH = '/digital-sanctuary/audio-dreampop/';
-  var CACHE_QUERY = '?v=46';
+  var CACHE_QUERY = '?v=47';
 
   var MUSIC_GAIN = 0.24;
   var HIGHPASS_HZ = 180;
@@ -17,7 +17,7 @@
   var DEPTH_SHELF_HZ = 220;
   var DEPTH_SHELF_DB = 2.5;
   var TIMBRE_RAMP_SECONDS = 0.9;
-  var DEEP_FROM_FRAME = 15;
+  var DEEP_FROM_FRAME = 30;
   var FADE_OUT_SECONDS = 0.65;
   var FADE_IN_SECONDS = 0.35;
   var LOOP_OVERLAP_SECONDS = 1.1;
@@ -41,7 +41,13 @@
   var ALL_TRACKS = SHADOW.concat(TRICKSTER, CALM, PATH);
 
   var CATEGORY_POOLS = {
+    entry: SHADOW,
     shadow: SHADOW,
+    abyss: TRICKSTER,
+    threshold: TRICKSTER,
+    awakening: CALM,
+    integration: CALM,
+    horizon: PATH,
     fog: SHADOW,
     rain: SHADOW,
     trickster_abyss: TRICKSTER,
