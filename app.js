@@ -46,6 +46,7 @@
     completedAt: null,
     muted: false,
     paused: false,
+    audioPending: null,
     stageTotal: 0,
     cardUrl: '',
     lockTimer: 0,
@@ -466,9 +467,13 @@
       window.SanctuaryPlayer.resume();
       if (!state.muted && window.SanctuaryAudio.setPaused) {
         window.SanctuaryAudio.setPaused(false);
-        var clip = currentClip();
-        if (clip && !window.SanctuaryAudio.current()) {
-          window.SanctuaryAudio.play(clip.soundCategory, clip.trackId, state.index);
+        if (state.audioPending) {
+          startPendingAudio();
+        } else {
+          var clip = currentClip();
+          if (clip && !window.SanctuaryAudio.current()) {
+            window.SanctuaryAudio.play(clip.soundCategory, clip.trackId, state.index);
+          }
         }
       }
     }
@@ -487,6 +492,7 @@
     storageSet(MUTE_KEY, state.muted ? '1' : '0');
     applyMutedState();
     var clip = currentClip();
+    state.audioPending = null;
     if (state.muted) {
       window.SanctuaryAudio.stop();
     } else if (clip && state.inside && !state.paused) {
@@ -730,6 +736,15 @@
     return true;
   }
 
+  function startPendingAudio() {
+    if (state.paused) return;
+    var task = state.audioPending;
+    if (!task) return;
+    state.audioPending = null;
+    if (state.muted) return;
+    window.SanctuaryAudio.play(task.category, task.trackId, task.index);
+  }
+
   function showFrame(index, options) {
     var opts = options || {};
     if (!state.session) return;
@@ -745,10 +760,14 @@
     var fadeMs = opts.fadeMs || 320;
     var mistNow = index === state.mistIndex && !state.mistDone && !opts.skipMist;
 
+    state.audioPending = state.muted ? null : {
+      category: clip.soundCategory,
+      trackId: clip.trackId,
+      index: index
+    };
     window.SanctuaryPlayer.show(clip, following, { fadeMs: fadeMs });
     window.SanctuaryAudio.unlock();
     applyDepth(depthFor(index, clips.length));
-    if (!state.muted) window.SanctuaryAudio.play(clip.soundCategory, clip.trackId, index);
 
     state.storyActive = false;
     if (el.stage) el.stage.classList.remove('is-story-active');
@@ -1148,6 +1167,7 @@
 
     window.SanctuaryPlayer.pause();
     window.SanctuaryAudio.stop();
+    state.audioPending = null;
     state.depth = 1;
     if (window.SanctuaryMist.isActive()) window.SanctuaryMist.stop();
 
@@ -1707,7 +1727,7 @@
       window.setTimeout(function () {
         if (!('serviceWorker' in navigator)) return;
         if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
-        navigator.serviceWorker.register('./sw.js?v=28').catch(noop);
+        navigator.serviceWorker.register('./sw.js?v=30').catch(noop);
       }, 2000);
     }, { once: true });
   }
@@ -1802,6 +1822,7 @@
     }
 
     window.SanctuaryPlayer.init();
+    window.SanctuaryPlayer.onStart = startPendingAudio;
     window.SanctuaryMist.init({});
     bindEntry();
     bindGestures();

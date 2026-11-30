@@ -1,11 +1,11 @@
-/* Yoursanctuary — sound module (four-phase ambient cycles, deeper second circle). */
+/* Yoursanctuary — sound module (eight-second four-phase ambient cycles, deeper second circle). */
 (function () {
   'use strict';
 
   var BASE_URL = 'https://twcstorage.ru';
   var BUCKET_HOST = BASE_URL.replace('https://', '');
   var STORAGE = 'https://s3.' + BUCKET_HOST + '/digital-sanctuary/audio-cycles/';
-  var CACHE_QUERY = '?v=28';
+  var CACHE_QUERY = '?v=30';
 
   var MUSIC_GAIN = 0.26;
   var HIGHPASS_HZ = 175;
@@ -19,9 +19,8 @@
   var DEPTH_SHELF_DB = 2.5;
   var TIMBRE_RAMP_SECONDS = 0.9;
   var DEEP_FROM_FRAME = 15;
-  var FADE_OUT_SECONDS = 0.75;
-  var FADE_IN_SECONDS = 0.85;
-  var SAME_CATEGORY_LIMIT = 3;
+  var FADE_OUT_SECONDS = 0.65;
+  var FADE_IN_SECONDS = 0.75;
   var ANTI_REPEAT = 12;
   var CACHE_LIMIT = 10;
   var HOLD_LEVEL = 0.45;
@@ -72,7 +71,6 @@
   var liveVoices = [];
   var active = false;
   var activeCategory = '';
-  var sameCategoryFrames = 0;
   var hold = false;
   var depth = 1;
   var deepTimbre = false;
@@ -286,7 +284,7 @@
   }
 
   function urlFor(name) {
-    return STORAGE + name + '.mp3' + CACHE_QUERY;
+    return STORAGE + name + '.m4a' + CACHE_QUERY;
   }
 
   function cachePut(url, buffer) {
@@ -435,22 +433,11 @@
     var wantedCategory = String(category || '');
     if (!wantedCategory) wantedCategory = TRACK_CATEGORY[resolveId(trackId)] || '';
 
-    if (active && voice && wantedCategory && wantedCategory === activeCategory) {
-      if (sameCategoryFrames < SAME_CATEGORY_LIMIT) {
-        sameCategoryFrames += 1;
-        return;
-      }
-    }
-
     var id = chooseTrack(wantedCategory, trackId, deep);
     if (!id) return;
-    if (voice && voice.id === id) {
-      sameCategoryFrames = Math.min(sameCategoryFrames + 1, SAME_CATEGORY_LIMIT);
-      return;
-    }
+    if (voice && voice.id === id) return;
 
     remember(id);
-    sameCategoryFrames = 1;
     var request = ++token;
     loadVoice(id, wantedCategory, request);
   }
@@ -466,7 +453,6 @@
     voice = null;
     active = false;
     activeCategory = '';
-    sameCategoryFrames = 0;
     hold = false;
     depth = 1;
     if (bus && ctx) {

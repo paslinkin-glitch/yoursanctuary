@@ -21,6 +21,7 @@
   var pendingSeq = 0;
   var activeFade = FADE_MS;
   var showSeq = 0;
+  var startedSeq = 0;
   var playbackRate = 1;
   var initiated = false;
   var warmTimer = 0;
@@ -30,6 +31,7 @@
   var api = {
     ready: false,
     onLoop: null,
+    onStart: null,
     init: init,
     warm: warm,
     show: show,
@@ -181,6 +183,18 @@
     target.classList.add('is-current');
   }
 
+  function notifyStart() {
+    if (!current || current.paused) return;
+    if (current.readyState < 2) return;
+    if (!currentClip || current.getAttribute('src') !== sourceFor(currentClip)) return;
+    if (!current.classList.contains('is-current')) return;
+    if (startedSeq === showSeq) return;
+    startedSeq = showSeq;
+    if (typeof api.onStart === 'function') {
+      try { api.onStart(currentClip); } catch (_) {}
+    }
+  }
+
   function schedulePrewarm(clip) {
     window.clearTimeout(warmTimer);
     if (!clip) return;
@@ -218,6 +232,7 @@
     nextSrc = '';
     handOver(current, outgoing, fade);
     play(current);
+    notifyStart();
     if (nextClip) schedulePrewarm(nextClip);
   }
 
@@ -230,6 +245,7 @@
       if (video !== current || video.classList.contains('is-current')) return;
       handOver(video, next, activeFade);
       play(video);
+      notifyStart();
       if (nextClip) schedulePrewarm(nextClip);
     });
 
@@ -237,6 +253,7 @@
       if (video !== current || video.classList.contains('is-current')) return;
       handOver(video, next, activeFade);
       play(video);
+      notifyStart();
       if (nextClip) schedulePrewarm(nextClip);
     });
 
@@ -245,6 +262,7 @@
       if (!video.classList.contains('is-current')) {
         handOver(video, next, activeFade);
       }
+      notifyStart();
       if (nextClip) schedulePrewarm(nextClip);
     });
 
@@ -312,12 +330,14 @@
       if (current.readyState >= 2) {
         handOver(current, next, fade);
         play(current);
+        notifyStart();
         if (nextClip) schedulePrewarm(nextClip);
       } else {
         whenReady(current, READY_TIMEOUT_MS).then(function (ready) {
           if (seq !== showSeq) return;
           handOver(current, next, fade);
           play(current);
+          notifyStart();
           if (nextClip) schedulePrewarm(nextClip);
         });
       }
@@ -338,12 +358,14 @@
       if (readyBefore) {
         handOver(current, next, fade);
         play(current);
+        notifyStart();
         if (nextClip) schedulePrewarm(nextClip);
       } else {
         whenReady(current, READY_TIMEOUT_MS).then(function (ready) {
           if (seq !== showSeq) return;
           handOver(current, next, fade);
           play(current);
+          notifyStart();
           if (nextClip) schedulePrewarm(nextClip);
         });
       }

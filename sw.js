@@ -1,20 +1,20 @@
-/* Yoursanctuary — service worker (sanctuary-shell-v28). */
+/* Yoursanctuary — service worker (sanctuary-shell-v30). */
 'use strict';
 
-const CACHE = 'sanctuary-shell-v28';
+const CACHE = 'sanctuary-shell-v30';
 var SHELL = [
-  './?v=28',
-  './index.html?v=28',
-  './style.css?v=28',
-  './app.js?v=28',
-  './player.js?v=28',
-  './mist.js?v=28',
-  './audio.js?v=28',
-  './videos-data.js?v=28',
-  './videos-pexels.js?v=28',
-  './manifest.json?v=28',
-  './assets/entry-bay.jpg?v=28',
-  './assets/entry-bay-4k.webp?v=28',
+  './?v=30',
+  './index.html?v=30',
+  './style.css?v=30',
+  './app.js?v=30',
+  './player.js?v=30',
+  './mist.js?v=30',
+  './audio.js?v=30',
+  './videos-data.js?v=30',
+  './videos-pexels.js?v=30',
+  './manifest.json?v=30',
+  './assets/entry-bay.jpg?v=30',
+  './assets/entry-bay-4k.webp?v=30',
   './icon-192.png',
   './icon-512.png',
   './icon-512-maskable.png',
