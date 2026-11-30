@@ -8,10 +8,11 @@
   "scope": "./",
   "id": "./",
   "display": "fullscreen",
-  "display_override": ["fullscreen", "standalone"],
+  "display_override": ["fullscreen", "standalone", "minimal-ui"],
   "orientation": "portrait",
   "background_color": "#070709",
   "theme_color": "#070709",
+  "prefer_related_applications": false,
   "categories": ["lifestyle", "health", "photo"],
   "icons": [
     {

@@ -1,7 +1,8 @@
-/* Yoursanctuary — united 60-scene registry. */
+/* Yoursanctuary — unified 60-scene registry. */
 (function () {
   'use strict';
 
+  var TOTAL = 60;
   var TABLE = [
     ['pexels', 1], ['v1', 5], ['pexels', 3], ['v1', 2], ['pexels', 5], ['v1', 9],
     ['pexels', 4], ['v1', 7], ['pexels', 16], ['v1', 10], ['pexels', 17], ['v1', 3],
@@ -15,7 +16,7 @@
     ['pexels', 27], ['v1', 6],
     ['pexels', 20], ['v1', 25], ['pexels', 13], ['v1', 26], ['pexels', 14], ['v1', 27],
     ['pexels', 28], ['v1', 29],
-    ['pexels', 29], ['v1', 28], ['pexels', 30], ['v1', 30], ['pexels', 27], ['pexels', 30]
+    ['pexels', 29], ['v1', 28], ['v1', 1], ['v1', 30], ['v1', 15], ['pexels', 30]
   ];
 
   var STAGES = {
@@ -58,42 +59,90 @@
     return copy;
   }
 
+  function globalList(name) {
+    try {
+      if (typeof window === 'undefined') return null;
+      var value = window[name];
+      return Array.isArray(value) ? value : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function hasSource(clip) {
+    return Boolean(clip && (clip.url720 || clip.url1080 || clip.url));
+  }
+
   function collect(list, keyOf) {
     var map = {};
     if (!list || !list.length) return map;
     for (var i = 0; i < list.length; i += 1) {
       var clip = list[i];
-      if (!clip) continue;
+      if (!hasSource(clip)) continue;
       var key = keyOf(clip);
-      if (key === null || key === undefined) continue;
+      if (key === null || key === undefined || key === '') continue;
       if (!Object.prototype.hasOwnProperty.call(map, key)) map[key] = clip;
     }
     return map;
   }
 
-  var v1 = collect(window.VIDEOS_DATA, function (clip) {
+  var v1List = globalList('VIDEOS_DATA');
+  var pexelsList = globalList('VIDEOS_PEXELS');
+  if (!pexelsList || !pexelsList.length) pexelsList = globalList('VIDEOS_PEXELS_DATA');
+
+  var v1 = collect(v1List, function (clip) {
     return numberFromId(clip.id);
   });
-  var pexels = collect(window.VIDEOS_PEXELS || window.VIDEOS_PEXELS_DATA, function (clip) {
+  var pexels = collect(pexelsList, function (clip) {
     return Number(clip.order);
   });
 
+  var usedIds = {};
+  var usedUrls = {};
   var unified = [];
-  for (var i = 0; i < TABLE.length; i += 1) {
-    var row = TABLE[i];
-    var order = i + 1;
-    var base = row[0] === 'v1' ? v1[row[1]] : pexels[row[1]];
-    if (!base || !base.url) continue;
+
+  function pushClip(base, source) {
+    if (!hasSource(base)) return false;
+    var order = unified.length + 1;
+    if (order > TOTAL) return false;
+    var idKey = source + ':' + String(base.id || base.order || '');
+    var urlKey = String(base.url720 || base.url1080 || base.url || '');
+    if (usedIds[idKey] || usedUrls[urlKey]) return false;
+    usedIds[idKey] = true;
+    usedUrls[urlKey] = true;
+
     var stage = stageForOrder(order);
     var clip = copyClip(base);
     clip.id = 'u-' + pad2(order);
     clip.order = order;
     clip.sourceId = base.id;
+    clip.sourceNumber = source === 'v1' ? numberFromId(base.id) : Number(base.order);
+    clip.sourceOrder = Number(base.order) || null;
     clip.stage = stage;
     clip.archetype = STAGES[stage].en;
     clip.stageLabel = { en: STAGES[stage].en, ru: STAGES[stage].ru };
     unified.push(clip);
+    return true;
+  }
+
+  for (var i = 0; i < TABLE.length && unified.length < TOTAL; i += 1) {
+    var row = TABLE[i];
+    var base = row[0] === 'v1' ? v1[row[1]] : pexels[row[1]];
+    pushClip(base, row[0]);
+  }
+
+  function fillFrom(list, source) {
+    if (!list || unified.length >= TOTAL) return;
+    for (var index = 0; index < list.length && unified.length < TOTAL; index += 1) {
+      pushClip(list[index], source);
+    }
+  }
+
+  if (unified.length < TOTAL) {
+    fillFrom(v1List, 'v1');
+    fillFrom(pexelsList, 'pexels');
   }
 
   window.VIDEOS_UNIFIED = unified;
+  window.VIDEOS_UNIFIED_TOTAL = unified.length;
 })();

@@ -4,7 +4,7 @@
 
   var STORAGE = 'https://s3.twcstorage.ru';
   var AUDIO_PATH = '/digital-sanctuary/audio-dreampop/';
-  var CACHE_QUERY = '?v=47';
+  var CACHE_QUERY = '?v=48';
 
   var MUSIC_GAIN = 0.24;
   var HIGHPASS_HZ = 180;
@@ -96,6 +96,13 @@
   var uiPaused = false;
   var breathOsc = null;
   var breathGain = null;
+  var pauseTimer = 0;
+  var visibilityTimer = 0;
+  var deferredPlay = null;
+  var pendingPlay = null;
+  var busDucked = false;
+  var primed = false;
+  var resumePending = false;
 
   var api = {
     unlock: unlock,
@@ -168,11 +175,47 @@
     return ctx;
   }
 
+  function safeResume() {
+    if (!ctx) return Promise.resolve(false);
+    try {
+      var attempt = ctx.resume();
+      if (attempt && typeof attempt.then === 'function') {
+        return attempt.then(function () {
+          return true;
+        }, function () {
+          return false;
+        });
+      }
+      return Promise.resolve(ctx.state === 'running');
+    } catch (_) {
+      return Promise.resolve(false);
+    }
+  }
+
+  function restorePlayback() {
+    if (!ctx || uiPaused || document.hidden) return;
+    if (busDucked || !voice) smoothBusIn(0.25);
+    if (deepTimbre) startBreath();
+    else stopBreath();
+    armLoopTimer(voice);
+  }
+
+  function flushPlay() {
+    var task = pendingPlay;
+    if (!task) return;
+    pendingPlay = null;
+    if (document.hidden) {
+      deferredPlay = { category: task.category, trackId: task.trackId, index: task.index };
+      return;
+    }
+    play(task.category, task.trackId, task.index);
+  }
+
   function unlock() {
     var context = ensureContext();
     if (!context) return false;
-    if (context.state === 'suspended' || context.state === 'interrupted') resumeContext();
-    if (!unlocked) {
+    if (!primed) {
+      primed = true;
       try {
         var silence = context.createBuffer(1, 1, context.sampleRate);
         var source = context.createBufferSource();
@@ -180,18 +223,29 @@
         source.connect(context.destination);
         source.start(0);
       } catch (_) {}
-      unlocked = true;
     }
+    unlocked = true;
+    if (context.state === 'running') {
+      if (pendingPlay) flushPlay();
+      return true;
+    }
+    if (resumePending) return true;
+    resumePending = true;
+    safeResume().then(function (running) {
+      if (!running || !unlocked || document.hidden) {
+        resumePending = false;
+        return;
+      }
+      restorePlayback();
+      flushPlay();
+      resumePending = false;
+    });
     return true;
   }
 
-  function resumeContext() {
-    if (!ctx || uiPaused) return;
-    if (ctx.state !== 'suspended' && ctx.state !== 'interrupted') return;
-    try {
-      var attempt = ctx.resume();
-      if (attempt && typeof attempt.catch === 'function') attempt.catch(function () {});
-    } catch (_) {}
+  function onUserGesture() {
+    if (document.hidden || uiPaused) return;
+    unlock();
   }
 
   function startBreath() {
@@ -235,23 +289,65 @@
     }, 460);
   }
 
+  function duckBus(seconds) {
+    if (!bus || !ctx) return;
+    busDucked = true;
+    var now = ctx.currentTime;
+    try {
+      var param = bus.gain;
+      param.cancelScheduledValues(now);
+      param.setValueAtTime(Math.max(0.0001, param.value), now);
+      param.exponentialRampToValueAtTime(0.0001, now + (seconds || 0.12));
+    } catch (_) {}
+  }
+
+  function smoothBusIn(seconds) {
+    if (!bus || !ctx) return;
+    busDucked = false;
+    var now = ctx.currentTime;
+    var target = Math.max(0.0001, targetGain());
+    try {
+      var param = bus.gain;
+      param.cancelScheduledValues(now);
+      param.setValueAtTime(0.0001, now);
+      param.exponentialRampToValueAtTime(target, now + (seconds || 0.25));
+    } catch (_) {}
+  }
+
   function pause() {
-    if (!ctx) return;
     uiPaused = true;
+    deferredPlay = null;
+    pendingPlay = null;
+    if (!ctx) return;
     stopBreath();
     clearLoopTimers();
-    try { ctx.suspend(); } catch (_) {}
+    duckBus(0.14);
+    window.clearTimeout(pauseTimer);
+    pauseTimer = window.setTimeout(function () {
+      pauseTimer = 0;
+      if (!ctx || !uiPaused) return;
+      try {
+        var attempt = ctx.suspend();
+        if (attempt && typeof attempt.catch === 'function') attempt.catch(function () {});
+      } catch (_) {}
+    }, 180);
   }
 
   function resume() {
     uiPaused = false;
+    window.clearTimeout(pauseTimer);
+    pauseTimer = 0;
     if (!ctx) {
       unlock();
       return;
     }
-    resumeContext();
-    if (deepTimbre) startBreath();
-    armLoopTimer(voice);
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+      safeResume().then(function (running) {
+        if (running) restorePlayback();
+      });
+      return;
+    }
+    restorePlayback();
   }
 
   function setPaused(value) {
@@ -429,10 +525,8 @@
     if (!ctx || !entry || entry.retired || entry.stopping || entry.released) return;
     if (voice !== entry || uiPaused) return;
     if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
-      entry.loopTimer = window.setTimeout(function () {
-        entry.loopTimer = null;
-        loopTick(entry);
-      }, 150);
+      /* The next gesture restores the bus and arms the timer again. */
+      entry.loopTimer = null;
       return;
     }
     var remaining = entry.nextAt - ctx.currentTime;
@@ -565,14 +659,19 @@
     } catch (_) {}
   }
 
-  function startVoice(id, category, buffer, request) {
+  function startVoice(id, category, buffer, request, frameIndex) {
     if (!ctx || request !== token) return;
-    if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
-      ctx.resume().then(function () {
-        if (request === token) startVoice(id, category, buffer, request);
-      }).catch(function () {});
+    if (document.hidden) {
+      deferredPlay = { category: category, trackId: id, index: Number(frameIndex) || 0 };
       return;
     }
+    if (uiPaused) return;
+    if (ctx.state !== 'running') {
+      pendingPlay = { category: category, trackId: id, index: Number(frameIndex) || 0 };
+      unlock();
+      return;
+    }
+    pendingPlay = null;
     var now = ctx.currentTime;
     var previousVoices = liveVoices.slice();
     var v;
@@ -606,6 +705,7 @@
     };
     var first = startSegment(entry, buffer, now, true);
     if (!first) return;
+    remember(id);
     liveVoices.push(entry);
     voice = entry;
     activeCategory = category;
@@ -614,16 +714,14 @@
     fireChange();
   }
 
-  function loadVoice(id, category, request) {
+  function loadVoice(id, category, request, frameIndex) {
     loadBuffer(id).then(function (buffer) {
       if (request !== token) return;
-      if (ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted')) {
-        ctx.resume().then(function () {
-          if (request === token) startVoice(id, category, buffer, request);
-        }).catch(function () {});
+      if (document.hidden) {
+        deferredPlay = { category: category, trackId: id, index: Number(frameIndex) || 0 };
         return;
       }
-      startVoice(id, category, buffer, request);
+      startVoice(id, category, buffer, request, frameIndex);
     }).catch(function () {
       if (request !== token) return;
       var fallback = chooseFromPool(poolFor(category), id);
@@ -631,16 +729,13 @@
         armLoopTimer(voice);
         return;
       }
-      remember(fallback);
       loadBuffer(fallback).then(function (buffer) {
         if (request !== token) return;
-        if (ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted')) {
-          ctx.resume().then(function () {
-            if (request === token) startVoice(fallback, category, buffer, request);
-          }).catch(function () {});
+        if (document.hidden) {
+          deferredPlay = { category: category, trackId: fallback, index: Number(frameIndex) || 0 };
           return;
         }
-        startVoice(fallback, category, buffer, request);
+        startVoice(fallback, category, buffer, request, frameIndex);
       }).catch(function () {
         if (request === token) armLoopTimer(voice);
       });
@@ -648,7 +743,7 @@
   }
 
   function warm(category, trackId, frameIndex) {
-    if (!ctx || !unlocked) return false;
+    if (!ctx || !unlocked || document.hidden) return false;
     if (ctx.state === 'suspended' || ctx.state === 'interrupted') return false;
     var wantedCategory = String(category || '');
     if (!wantedCategory) wantedCategory = TRACK_PHASE[resolveId(trackId)] || '';
@@ -660,31 +755,53 @@
   }
 
   function play(category, trackId, frameIndex) {
+    if (document.hidden) {
+      token += 1;
+      if (!uiPaused) deferredPlay = { category: category, trackId: trackId, index: Number(frameIndex) || 0 };
+      return;
+    }
+    deferredPlay = null;
     uiPaused = false;
     if (!ctx || !unlocked) {
       if (!unlock()) return;
     }
+    if (!ctx) return;
 
     var index = Number(frameIndex);
     var deep = isFinite(index) && index >= DEEP_FROM_FRAME;
-    applyTimbre(deep);
-
     var wantedCategory = String(category || '');
     if (!wantedCategory) wantedCategory = TRACK_PHASE[resolveId(trackId)] || '';
 
+    if (ctx.state !== 'running') {
+      pendingPlay = { category: wantedCategory, trackId: trackId, index: index };
+      unlock();
+      return;
+    }
+    pendingPlay = null;
+
+    applyTimbre(deep);
     var id = chooseTrack(wantedCategory, trackId);
     if (!id) return;
-    if (voice && voice.id === id) return;
+    if (voice && voice.id === id) {
+      restorePlayback();
+      return;
+    }
     clearLoopTimers();
 
-    remember(id);
     var request = ++token;
-    loadVoice(id, wantedCategory, request);
+    loadVoice(id, wantedCategory, request, index);
   }
 
   function stop() {
     token += 1;
     uiPaused = false;
+    deferredPlay = null;
+    pendingPlay = null;
+    busDucked = false;
+    window.clearTimeout(pauseTimer);
+    window.clearTimeout(visibilityTimer);
+    pauseTimer = 0;
+    visibilityTimer = 0;
     stopBreath();
     deepTimbre = false;
     clearLoopTimers();
@@ -714,21 +831,57 @@
     }
   }
 
-  document.addEventListener('touchstart', resumeContext, { passive: true });
-  document.addEventListener('pointerdown', resumeContext, { passive: true });
-  document.addEventListener('keydown', resumeContext);
+  ['touchstart', 'touchend', 'pointerdown', 'mousedown', 'click'].forEach(function (type) {
+    document.addEventListener(type, onUserGesture, { passive: true });
+  });
+  document.addEventListener('keydown', onUserGesture);
+
+  function suspendForVisibility() {
+    if (uiPaused || !ctx) return;
+    stopBreath();
+    clearLoopTimer(voice);
+    duckBus(0.12);
+    window.clearTimeout(visibilityTimer);
+    visibilityTimer = window.setTimeout(function () {
+      visibilityTimer = 0;
+      if (!ctx || uiPaused || !document.hidden) return;
+      try {
+        var attempt = ctx.suspend();
+        if (attempt && typeof attempt.catch === 'function') attempt.catch(function () {});
+      } catch (_) {}
+    }, 160);
+  }
+
+  function resumeFromVisibility() {
+    window.clearTimeout(visibilityTimer);
+    visibilityTimer = 0;
+    if (uiPaused || !ctx || !unlocked) return;
+    if (deferredPlay) {
+      var pending = deferredPlay;
+      deferredPlay = null;
+      play(pending.category, pending.trackId, pending.index);
+      return;
+    }
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+      safeResume().then(function (running) {
+        if (!running || uiPaused || document.hidden) return;
+        restorePlayback();
+        flushPlay();
+      });
+      return;
+    }
+    restorePlayback();
+    flushPlay();
+  }
 
   document.addEventListener('visibilitychange', function () {
-    if (!ctx) return;
-    if (document.hidden) {
-      if (uiPaused) return;
-      stopBreath();
-      clearLoopTimer(voice);
-      try { ctx.suspend(); } catch (_) {}
-    } else if (!uiPaused && unlocked && (ctx.state === 'suspended' || ctx.state === 'interrupted')) {
-      resumeContext();
-      if (deepTimbre) startBreath();
-      armLoopTimer(voice);
-    }
+    if (document.hidden) suspendForVisibility();
+    else resumeFromVisibility();
   });
+
+  if (window.addEventListener) {
+    window.addEventListener('pagehide', function () {
+      stop();
+    });
+  }
 })();

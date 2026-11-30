@@ -19,18 +19,38 @@
   var nextClip = null;
   var pending = null;
   var pendingSrc = '';
-  var pendingFade = FADE_MS;
-  var pendingSeq = 0;
   var activeFade = FADE_MS;
   var showSeq = 0;
   var startedSeq = 0;
   var playbackRate = 1;
   var initiated = false;
   var warmTimer = 0;
-  var handoffTimer = 0;
-  var hiddenPaused = false;
+  var handedOff = [];
   var loopInFlight = false;
   var frozen = false;
+  var manualPaused = false;
+  var suspended = { hidden: false, blur: false, pagehide: false };
+
+  function isSuspended() {
+    return suspended.hidden || suspended.blur || suspended.pagehide;
+  }
+
+  function pauseVideos() {
+    if (current) { try { current.pause(); } catch (_) {} }
+    if (next) { try { next.pause(); } catch (_) {} }
+  }
+
+  function autoPause(reason) {
+    if (!current) return;
+    suspended[reason] = true;
+    pauseVideos();
+  }
+
+  function autoResume(reason) {
+    suspended[reason] = false;
+    if (isSuspended() || manualPaused || frozen || document.hidden) return;
+    if (current && current.paused) play(current);
+  }
 
   var api = {
     ready: false,
@@ -63,28 +83,9 @@
     return false;
   }
 
-  function connectionInfo() {
-    var conn = null;
-    try {
-      conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection || null;
-    } catch (_) {
-      conn = null;
-    }
-    return {
-      saveData: Boolean(conn && conn.saveData === true),
-      effectiveType: conn && conn.effectiveType ? String(conn.effectiveType).toLowerCase() : ''
-    };
-  }
-
-  function wantsLightStream() {
-    var info = connectionInfo();
-    if (info.saveData) return true;
-    return /(^|-)(2g|3g)$/.test(info.effectiveType);
-  }
-
   function pickUrl(clip) {
     if (!clip) return '';
-    if (isMobileDevice() || wantsLightStream()) return clip.url720 || clip.url1080 || clip.url || '';
+    if (isMobileDevice()) return clip.url720 || clip.url1080 || clip.url || '';
     return clip.url1080 || clip.url720 || clip.url || '';
   }
 
@@ -109,6 +110,7 @@
 
   function play(video) {
     if (!video) return;
+    if (document.hidden || isSuspended()) return;
     prepare(video);
     video.playbackRate = playbackRate;
     var started = video.play();
@@ -173,15 +175,27 @@
     if (outgoing && outgoing !== target) {
       outgoing.classList.remove('is-current');
       if (outgoing.readyState >= 2) outgoing.classList.add('is-outgoing');
-      window.clearTimeout(handoffTimer);
-      handoffTimer = window.setTimeout(function () {
-        if (outgoing === target) return;
-        outgoing.classList.remove('is-outgoing');
-        try { outgoing.pause(); } catch (_) {}
-      }, duration + 70);
+      schedulePause(outgoing, duration + 70);
     }
     target.classList.remove('is-outgoing');
     target.classList.add('is-current');
+  }
+
+  function schedulePause(video, delay) {
+    if (!video) return;
+    var timer = window.setTimeout(function () {
+      var index = handedOff.indexOf(timer);
+      if (index !== -1) handedOff.splice(index, 1);
+      if (video.classList.contains('is-current')) return;
+      video.classList.remove('is-outgoing');
+      try { video.pause(); } catch (_) {}
+    }, Math.max(0, delay));
+    handedOff.push(timer);
+  }
+
+  function clearPauseTimers() {
+    for (var i = 0; i < handedOff.length; i += 1) window.clearTimeout(handedOff[i]);
+    handedOff = [];
   }
 
   function notifyStart() {
@@ -265,6 +279,7 @@
   }
 
   function prewarm(clip) {
+    if (document.hidden) return;
     if (!current || !next || next === current || pending) return;
     if (!clip) return;
     if (!(current.readyState >= 3 || (!current.paused && current.readyState >= 2))) return;
@@ -285,8 +300,6 @@
     var clip = currentClip;
     pending = null;
     pendingSrc = '';
-    pendingFade = FADE_MS;
-    pendingSeq = 0;
     nextSrc = '';
     if (typeof api.onError === 'function') {
       try { api.onError(clip); } catch (_) {}
@@ -321,8 +334,6 @@
     var outgoing = current;
     pending = null;
     pendingSrc = '';
-    pendingFade = FADE_MS;
-    pendingSeq = 0;
     current = incoming;
     next = outgoing;
     currentSrc = src;
@@ -394,6 +405,7 @@
 
   function warm(clip) {
     if (!clip) return false;
+    if (document.hidden) return false;
     init();
     if (!current || !next) return false;
     var src = sourceFor(clip);
@@ -412,6 +424,7 @@
     init();
     if (!current || !next) return false;
     frozen = false;
+    manualPaused = false;
     var fade = opts && Number(opts.fadeMs);
     if (!isFinite(fade) || fade <= 0) fade = FADE_MS;
     var src = sourceFor(clip);
@@ -424,8 +437,6 @@
     if (currentSrc === src && current.getAttribute('src') === src) {
       pending = null;
       pendingSrc = '';
-      pendingFade = FADE_MS;
-      pendingSeq = 0;
       activeFade = fade;
       if (current.readyState >= 2) {
         handOver(current, next, fade);
@@ -448,8 +459,6 @@
       var readyBefore = next.readyState >= 2;
       pending = null;
       pendingSrc = '';
-      pendingFade = FADE_MS;
-      pendingSeq = 0;
       var previous = current;
       current = next;
       next = previous;
@@ -475,8 +484,6 @@
     var incoming = next;
     pending = incoming;
     pendingSrc = src;
-    pendingFade = fade;
-    pendingSeq = seq;
     nextSrc = src;
     if (incoming.classList.contains('is-outgoing')) {
       incoming.classList.remove('is-outgoing');
@@ -502,21 +509,22 @@
   }
 
   function pause() {
-    if (current) { try { current.pause(); } catch (_) {} }
-    if (next) { try { next.pause(); } catch (_) {} }
+    manualPaused = true;
+    pauseVideos();
   }
 
   function resume() {
-    if (current) play(current);
+    manualPaused = false;
+    if (isSuspended() || frozen || document.hidden) return;
+    if (current && current.paused) play(current);
   }
 
   function freezeForFinale() {
+    manualPaused = true;
     window.clearTimeout(warmTimer);
-    window.clearTimeout(handoffTimer);
+    clearPauseTimers();
     pending = null;
     pendingSrc = '';
-    pendingFade = FADE_MS;
-    pendingSeq = 0;
     loopInFlight = false;
     frozen = true;
     if (!current) return false;
@@ -571,16 +579,27 @@
   }
 
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) {
-      if (!current) return;
-      hiddenPaused = !current.paused;
-      pause();
-      return;
-    }
-    if (!hiddenPaused) return;
-    hiddenPaused = false;
-    resume();
+    if (document.hidden) autoPause('hidden');
+    else autoResume('hidden');
   });
+
+  if (window.addEventListener) {
+    window.addEventListener('blur', function () {
+      if (!document.hidden) autoPause('blur');
+    });
+
+    window.addEventListener('focus', function () {
+      if (!document.hidden) autoResume('blur');
+    });
+
+    window.addEventListener('pagehide', function () {
+      autoPause('pagehide');
+    });
+
+    window.addEventListener('pageshow', function (event) {
+      if (event && event.persisted) autoResume('pagehide');
+    });
+  }
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);

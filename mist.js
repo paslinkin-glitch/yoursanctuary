@@ -9,7 +9,7 @@
   var CLEAR_LINGER_MS = 850;
   var VEIL_EVERY_MS = 120;
   var VEIL_LIMIT = 0.48;
-  var VEIL_FILL = 'rgba(18, 22, 21, 0.028)';
+  var VEIL_FILL = 'rgba(0, 0, 0, 0.028)';
   var SPRITE_SIZE = 128;
   var LAYERS = [
     { count: 22, period: 19, drift: 12, alpha: 0.18 },
@@ -25,6 +25,7 @@
   var mask = null;
   var maskCtx = null;
   var sprite = null;
+  var brush = null;
   var width = 0;
   var height = 0;
   var dpr = 1;
@@ -38,6 +39,14 @@
   var cleared = false;
   var raf = 0;
   var startedAt = 0;
+  var pausedAt = 0;
+  var reduceMotion = false;
+  var paintPending = false;
+  var motionQuery = null;
+  var visibilityBound = false;
+  var resizeTimer = 0;
+  var observer = null;
+  var viewport = null;
   var lastX = 0;
   var lastY = 0;
   var hasPoint = false;
@@ -74,7 +83,60 @@
     mask = document.createElement('canvas');
     maskCtx = mask.getContext('2d');
     buildSprite();
+    buildBrush();
+    bindEnvironment();
     return api;
+  }
+
+  function bindEnvironment() {
+    try {
+      motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+      reduceMotion = Boolean(motionQuery.matches);
+      if (motionQuery.addEventListener) {
+        motionQuery.addEventListener('change', updateMotionPreference);
+      } else if (motionQuery.addListener) {
+        motionQuery.addListener(updateMotionPreference);
+      }
+    } catch (_) {
+      reduceMotion = false;
+    }
+    if (visibilityBound) return;
+    visibilityBound = true;
+    document.addEventListener('visibilitychange', onVisibilityChange);
+  }
+
+  function updateMotionPreference() {
+    reduceMotion = Boolean(motionQuery && motionQuery.matches);
+    if (!active) return;
+    if (reduceMotion) {
+      window.cancelAnimationFrame(raf);
+      raf = 0;
+      paint(performance.now());
+      return;
+    }
+    startedAt = performance.now();
+    render(startedAt);
+  }
+
+  function onVisibilityChange() {
+    if (!active) return;
+    if (document.hidden) {
+      pausedAt = performance.now();
+      pointerDown = false;
+      hasPoint = false;
+      stopGrowing();
+      stopVeil();
+      window.cancelAnimationFrame(raf);
+      raf = 0;
+      return;
+    }
+    if (pausedAt) {
+      startedAt += performance.now() - pausedAt;
+      pausedAt = 0;
+    }
+    if (pointerDown) startGrowing();
+    else startVeil();
+    render(performance.now());
   }
 
   function buildSprite() {
@@ -93,15 +155,48 @@
     paint.fillRect(0, 0, SPRITE_SIZE, SPRITE_SIZE);
   }
 
+  function buildBrush() {
+    brush = document.createElement('canvas');
+    brush.width = SPRITE_SIZE;
+    brush.height = SPRITE_SIZE;
+    var paint = brush.getContext('2d');
+    if (!paint) return;
+    var half = SPRITE_SIZE / 2;
+    var gradient = paint.createRadialGradient(half, half, 0, half, half, half);
+    gradient.addColorStop(0, 'rgba(255,255,255,0.92)');
+    gradient.addColorStop(0.55, 'rgba(255,255,255,0.58)');
+    gradient.addColorStop(1, 'rgba(255,255,255,0)');
+    paint.fillStyle = gradient;
+    paint.fillRect(0, 0, SPRITE_SIZE, SPRITE_SIZE);
+  }
+
   function isActive() {
     return active;
   }
 
-  function resize() {
+  function resize(preserve, force) {
     var rect = canvas.getBoundingClientRect();
-    width = Math.max(1, Math.round(rect.width));
-    height = Math.max(1, Math.round(rect.height));
-    dpr = Math.min(2, window.devicePixelRatio || 1);
+    var nextWidth = Math.max(1, Math.round(rect.width));
+    var nextHeight = Math.max(1, Math.round(rect.height));
+    var nextDpr = Math.min(2, window.devicePixelRatio || 1);
+    var changed = nextWidth !== width || nextHeight !== height || nextDpr !== dpr;
+    if (!changed && !force) return;
+
+    var keep = Boolean(preserve) && active && clearedCells > 0 && width > 0 && height > 0;
+    var snapshot = null;
+    if (keep) {
+      snapshot = document.createElement('canvas');
+      snapshot.width = mask.width;
+      snapshot.height = mask.height;
+      var snapCtx = snapshot.getContext('2d');
+      if (snapCtx) snapCtx.drawImage(mask, 0, 0);
+    }
+
+    var previousWidth = width;
+    var previousHeight = height;
+    width = nextWidth;
+    height = nextHeight;
+    dpr = nextDpr;
     [canvas, fog, mask].forEach(function (layer) {
       layer.width = Math.round(width * dpr);
       layer.height = Math.round(height * dpr);
@@ -109,8 +204,19 @@
     [ctx, fogCtx, maskCtx].forEach(function (context) {
       if (context) context.setTransform(dpr, 0, 0, dpr, 0, 0);
     });
-    seedPuffs();
-    buildGrid();
+    if (snapshot && maskCtx) {
+      maskCtx.save();
+      maskCtx.setTransform(1, 0, 0, 1, 0, 0);
+      maskCtx.drawImage(snapshot, 0, 0, mask.width, mask.height);
+      maskCtx.restore();
+    }
+    if (hasPoint && previousWidth > 0 && previousHeight > 0) {
+      lastX = (lastX / previousWidth) * width;
+      lastY = (lastY / previousHeight) * height;
+    }
+    if (!puffs.length) seedPuffs();
+    buildGrid(keep);
+    if (active && !canAnimate()) requestPaint();
   }
 
   function seedPuffs() {
@@ -137,18 +243,41 @@
     }
   }
 
-  function buildGrid() {
+  function buildGrid(preserve) {
+    var oldGrid = preserve ? grid : null;
+    var oldCols = gridCols;
+    var oldRows = gridRows;
     var cell = Math.max(8, Math.min(width, height) / 42);
-    gridCols = Math.max(8, Math.ceil(width / cell));
-    gridRows = Math.max(8, Math.ceil(height / cell));
-    grid = new Uint8Array(gridCols * gridRows);
-    clearedCells = 0;
-    progress = 0;
+    var cols = Math.max(8, Math.ceil(width / cell));
+    var rows = Math.max(8, Math.ceil(height / cell));
+    var next = new Uint8Array(cols * rows);
+    var count = 0;
+    if (oldGrid && oldCols > 0 && oldRows > 0) {
+      for (var row = 0; row < rows; row += 1) {
+        var sourceRow = Math.min(oldRows - 1, Math.floor(((row + 0.5) / rows) * oldRows));
+        for (var col = 0; col < cols; col += 1) {
+          var sourceCol = Math.min(oldCols - 1, Math.floor(((col + 0.5) / cols) * oldCols));
+          if (oldGrid[sourceRow * oldCols + sourceCol]) {
+            next[row * cols + col] = 1;
+            count += 1;
+          }
+        }
+      }
+    }
+    grid = next;
+    gridCols = cols;
+    gridRows = rows;
+    clearedCells = count;
+    progress = Math.min(100, Math.round((count / (cols * rows)) * 100));
   }
 
-  function render(time) {
-    if (!active) return;
-    var seconds = (time - startedAt) / 1000;
+  function canAnimate() {
+    return active && !document.hidden && !reduceMotion;
+  }
+
+  function paint(time) {
+    if (!active || !ctx || !fogCtx) return;
+    var seconds = reduceMotion ? 0 : (time - startedAt) / 1000;
     fogCtx.clearRect(0, 0, width, height);
     fogCtx.fillStyle = 'rgba(255,255,255,0.18)';
     fogCtx.fillRect(0, 0, width, height);
@@ -172,8 +301,26 @@
     ctx.globalCompositeOperation = 'destination-out';
     ctx.drawImage(mask, 0, 0, width, height);
     ctx.globalCompositeOperation = 'source-over';
+  }
 
+  function render(time) {
+    if (!active) return;
+    paint(time);
+    if (!canAnimate()) {
+      raf = 0;
+      return;
+    }
     raf = window.requestAnimationFrame(render);
+  }
+
+  function requestPaint() {
+    if (!active || canAnimate() || paintPending) return;
+    paintPending = true;
+    window.requestAnimationFrame(function (time) {
+      paintPending = false;
+      if (!active) return;
+      paint(time);
+    });
   }
 
   function mark(x, y, radius) {
@@ -213,16 +360,11 @@
   }
 
   function wipe(x, y, radius) {
-    if (!maskCtx) return;
-    var gradient = maskCtx.createRadialGradient(x, y, 0, x, y, radius);
-    gradient.addColorStop(0, 'rgba(255,255,255,0.92)');
-    gradient.addColorStop(0.55, 'rgba(255,255,255,0.58)');
-    gradient.addColorStop(1, 'rgba(255,255,255,0)');
-    maskCtx.fillStyle = gradient;
-    maskCtx.beginPath();
-    maskCtx.arc(x, y, radius, 0, Math.PI * 2);
-    maskCtx.fill();
+    if (!maskCtx || !brush) return;
+    maskCtx.globalCompositeOperation = 'source-over';
+    maskCtx.drawImage(brush, x - radius, y - radius, radius * 2, radius * 2);
     mark(x, y, radius * 0.86);
+    requestPaint();
   }
 
   function wipeLine(x0, y0, x1, y1, radius) {
@@ -244,7 +386,7 @@
     stopGrowing();
     growRadius = brushRadius();
     growTimer = window.setInterval(function () {
-      if (!active || !pointerDown || cleared) return;
+      if (!active || !pointerDown || cleared || document.hidden) return;
       var limit = Math.max(width, height) * GROW_LIMIT;
       growRadius = Math.min(limit, growRadius * (1 + GROW_STEP));
       wipe(lastX, lastY, growRadius);
@@ -259,11 +401,13 @@
   function startVeil() {
     stopVeil();
     veilTimer = window.setInterval(function () {
-      if (!active || cleared || pointerDown || !maskCtx) return;
+      if (!active || cleared || pointerDown || !maskCtx || document.hidden) return;
       if (progress / 100 >= VEIL_LIMIT) return;
-      maskCtx.globalCompositeOperation = 'source-over';
+      maskCtx.globalCompositeOperation = 'destination-out';
       maskCtx.fillStyle = VEIL_FILL;
       maskCtx.fillRect(0, 0, width, height);
+      maskCtx.globalCompositeOperation = 'source-over';
+      requestPaint();
     }, VEIL_EVERY_MS);
   }
 
@@ -278,16 +422,18 @@
     }
   }
 
-  function position(event) {
-    var rect = canvas.getBoundingClientRect();
+  function position(event, rect) {
+    var box = rect || canvas.getBoundingClientRect();
     return {
-      x: event.clientX - rect.left,
-      y: event.clientY - rect.top
+      x: event.clientX - box.left,
+      y: event.clientY - box.top
     };
   }
 
   function onPointerDown(event) {
     if (!active || cleared) return;
+    if (event.isPrimary === false) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
     prime();
@@ -304,11 +450,7 @@
     }
   }
 
-  function onPointerMove(event) {
-    if (!active || !pointerDown) return;
-    event.preventDefault();
-    event.stopPropagation();
-    var point = position(event);
+  function strokePoint(point) {
     if (!hasPoint) {
       lastX = point.x;
       lastY = point.y;
@@ -319,8 +461,32 @@
     lastY = point.y;
   }
 
+  function onPointerMove(event) {
+    if (!active || !pointerDown) return;
+    if (event.isPrimary === false) return;
+    event.preventDefault();
+    event.stopPropagation();
+    var points = event;
+    if (typeof event.getCoalescedEvents === 'function') {
+      try {
+        var coalesced = event.getCoalescedEvents();
+        if (coalesced && coalesced.length) points = coalesced;
+      } catch (_) {}
+    }
+    if (points && points.length) {
+      var rect = canvas.getBoundingClientRect();
+      for (var i = 0; i < points.length; i += 1) {
+        if (points[i]) strokePoint(position(points[i], rect));
+      }
+      return;
+    }
+    strokePoint(position(event));
+  }
+
   function onPointerUp(event) {
     if (!active) return;
+    if (event && event.isPrimary === false) return;
+    if (!pointerDown) return;
     if (event) {
       event.preventDefault();
       event.stopPropagation();
@@ -344,6 +510,8 @@
     canvas.addEventListener('pointermove', handlers.move, { passive: false });
     canvas.addEventListener('pointerup', handlers.up, { passive: false });
     canvas.addEventListener('pointercancel', handlers.up, { passive: false });
+    window.addEventListener('pointerup', handlers.up, { passive: false });
+    window.addEventListener('pointercancel', handlers.up, { passive: false });
     canvas.addEventListener('touchstart', prime, { passive: true });
     stage.addEventListener('touchmove', handlers.block, { passive: false, capture: true });
     stage.addEventListener('wheel', handlers.block, { passive: false, capture: true });
@@ -356,6 +524,8 @@
     canvas.removeEventListener('pointermove', handlers.move);
     canvas.removeEventListener('pointerup', handlers.up);
     canvas.removeEventListener('pointercancel', handlers.up);
+    window.removeEventListener('pointerup', handlers.up);
+    window.removeEventListener('pointercancel', handlers.up);
     canvas.removeEventListener('touchstart', prime);
     stage.removeEventListener('touchmove', handlers.block, { capture: true });
     stage.removeEventListener('wheel', handlers.block, { capture: true });
@@ -376,11 +546,12 @@
     progress = 0;
     pointerDown = false;
     hasPoint = false;
+    pausedAt = 0;
     window.clearTimeout(dissolveTimer);
     canvas.hidden = false;
     canvas.classList.remove('is-dissolving');
     canvas.classList.add('is-visible');
-    resize();
+    resize(false, true);
     maskCtx.clearRect(0, 0, width, height);
     startVeil();
     if (stage) stage.classList.add('is-story-active');
@@ -388,6 +559,12 @@
     render(startedAt);
     bind();
     window.addEventListener('resize', onResize);
+    if (window.ResizeObserver) {
+      observer = new window.ResizeObserver(onResize);
+      observer.observe(canvas);
+    }
+    viewport = window.visualViewport || null;
+    if (viewport) viewport.addEventListener('resize', onResize);
     if (typeof opt.onStart === 'function') {
       try { opt.onStart(); } catch (_) {}
     }
@@ -396,7 +573,11 @@
 
   function onResize() {
     if (!active) return;
-    resize();
+    window.clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(function () {
+      resizeTimer = 0;
+      if (active) resize(true);
+    }, 120);
   }
 
   function dissolve(ms) {
@@ -416,13 +597,25 @@
     active = false;
     cleared = true;
     pointerDown = false;
+    pausedAt = 0;
+    paintPending = false;
     stopGrowing();
     stopVeil();
     window.clearTimeout(dissolveTimer);
+    window.clearTimeout(resizeTimer);
+    resizeTimer = 0;
     window.cancelAnimationFrame(raf);
     raf = 0;
     unbind();
     window.removeEventListener('resize', onResize);
+    if (observer) {
+      observer.disconnect();
+      observer = null;
+    }
+    if (viewport) {
+      viewport.removeEventListener('resize', onResize);
+      viewport = null;
+    }
     if (canvas) {
       canvas.classList.remove('is-visible', 'is-dissolving');
       canvas.hidden = true;
@@ -431,6 +624,8 @@
     if (stage) stage.classList.remove('is-story-active');
     if (ctx) ctx.clearRect(0, 0, width, height);
     if (maskCtx) maskCtx.clearRect(0, 0, width, height);
+    progress = 0;
+    clearedCells = 0;
     if (typeof opt.onStop === 'function') {
       try { opt.onStop(); } catch (_) {}
     }

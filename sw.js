@@ -1,20 +1,24 @@
-/* Yoursanctuary — service worker (sanctuary-shell-v47). */
+/* Yoursanctuary — service worker (sanctuary-shell-v48). */
 'use strict';
 
-const CACHE = 'sanctuary-shell-v47';
-var SHELL = [
-  './index.html?v=47',
-  './style.css?v=47',
-  './app.js?v=47',
-  './player.js?v=47',
-  './mist.js?v=47',
-  './audio.js?v=47',
-  './videos-data.js?v=47',
-  './videos-pexels.js?v=47',
-  './videos-unified.js?v=47',
-  './manifest.json?v=47',
-  './assets/entry-bay.jpg?v=47',
-  './assets/entry-bay-4k.webp?v=47',
+const VERSION = '48';
+const CACHE = 'sanctuary-shell-v' + VERSION;
+const CACHE_PREFIX = 'sanctuary-shell-';
+
+/* Every shell file carries the same version marker as index.html. */
+const SHELL = [
+  './index.html?v=48',
+  './style.css?v=48',
+  './app.js?v=48',
+  './player.js?v=48',
+  './mist.js?v=48',
+  './audio.js?v=48',
+  './videos-data.js?v=48',
+  './videos-pexels.js?v=48',
+  './videos-unified.js?v=48',
+  './manifest.json?v=48',
+  './assets/entry-bay.jpg?v=48',
+  './assets/entry-bay-4k.webp?v=48',
   './icon-192.png',
   './icon-512.png',
   './icon-512-maskable.png',
@@ -22,15 +26,34 @@ var SHELL = [
   './favicon.ico'
 ];
 
-var STORAGE_HOST = 's3.twcstorage.ru';
-var STORAGE_RE = /(^|\.)twcstorage\.ru$/i;
+function isCacheable(response) {
+  return Boolean(response) && response.status === 200 && response.type === 'basic';
+}
+
+function openCache() {
+  return caches.open(CACHE);
+}
+
+function stash(request, response) {
+  return openCache().then(function (cache) {
+    return cache.put(request, response);
+  }).catch(function () {});
+}
+
+function matchInCurrentCache(request, ignoreSearch) {
+  return openCache().then(function (cache) {
+    return cache.match(request, { ignoreSearch: ignoreSearch !== false });
+  }).catch(function () {
+    return null;
+  });
+}
 
 self.addEventListener('install', function (event) {
   event.waitUntil(
-    caches.open(CACHE).then(function (cache) {
+    openCache().then(function (cache) {
       return Promise.allSettled(SHELL.map(function (url) {
         return fetch(url, { cache: 'reload' }).then(function (response) {
-          if (!response || response.status !== 200) throw new Error('shell ' + response);
+          if (!isCacheable(response)) throw new Error('shell ' + url);
           return cache.put(url, response);
         });
       }));
@@ -44,7 +67,8 @@ self.addEventListener('activate', function (event) {
   event.waitUntil(
     caches.keys().then(function (keys) {
       return Promise.all(keys.map(function (key) {
-        return key === CACHE ? null : caches.delete(key);
+        if (key === CACHE || key.indexOf(CACHE_PREFIX) !== 0) return null;
+        return caches.delete(key);
       }));
     }).then(function () {
       return self.clients.claim();
@@ -52,58 +76,80 @@ self.addEventListener('activate', function (event) {
   );
 });
 
+self.addEventListener('message', function (event) {
+  if (event.data === 'SKIP_WAITING') self.skipWaiting();
+});
+
 self.addEventListener('fetch', function (event) {
-  var request = event.request;
+  const request = event.request;
   if (request.method !== 'GET') return;
 
-  var url;
+  let url;
   try {
     url = new URL(request.url);
   } catch (_) {
     return;
   }
 
-  if (url.hostname === STORAGE_HOST || STORAGE_RE.test(url.hostname)) return;
-  if (request.headers.get('range')) return;
-  if (url.origin !== self.location.origin) return;
+  if (!url || url.origin !== self.location.origin) return;
 
+  let range = '';
+  try {
+    range = request.headers.get('range') || '';
+  } catch (_) {
+    range = '';
+  }
+  if (range) return;
+  if (request.destination === 'video' || request.destination === 'audio') return;
+
+  /* Fonts, icons and photographs keep their version marker in the URL, so an
+     exact match is safe: a new release installs a new copy before the old
+     cache is deleted. HTML, scripts and styles stay network-first. */
   if (/\/fonts\//.test(url.pathname) || /\.(woff2|png|ico|jpe?g|webp)$/i.test(url.pathname)) {
-    event.respondWith(cacheFirst(request));
+    event.respondWith(cacheFirst(event, request));
     return;
   }
 
-  event.respondWith(networkFirst(request));
+  event.respondWith(networkFirst(event, request));
 });
 
-function cacheFirst(request) {
-  return caches.match(request, { ignoreSearch: true }).then(function (hit) {
+function cacheFirst(event, request) {
+  return matchInCurrentCache(request, false).then(function (hit) {
     if (hit) return hit;
     return fetch(request).then(function (response) {
-      if (response && response.status === 200 && response.type === 'basic') {
-        var copy = response.clone();
-        caches.open(CACHE).then(function (cache) {
-          cache.put(request, copy).catch(function () {});
-        });
-      }
+      if (isCacheable(response)) event.waitUntil(stash(request, response.clone()));
       return response;
+    }).catch(function () {
+      return matchInCurrentCache(request, false).then(function (fallback) {
+        return fallback || Response.error();
+      });
     });
   });
 }
 
-function networkFirst(request) {
+function networkFirst(event, request) {
   return fetch(request).then(function (response) {
-    if (response && response.status === 200 && response.type === 'basic') {
-      var copy = response.clone();
-      caches.open(CACHE).then(function (cache) {
-        cache.put(request, copy).catch(function () {});
-      });
-    }
+    if (isCacheable(response)) event.waitUntil(stash(request, response.clone()));
     return response;
   }).catch(function () {
-    return caches.match(request, { ignoreSearch: true }).then(function (hit) {
+    return matchInCurrentCache(request, true).then(function (hit) {
       if (hit) return hit;
-      if (request.mode === 'navigate') return caches.match('./index.html', { ignoreSearch: true });
-      return Response.error();
+      if (request.mode !== 'navigate') return Response.error();
+      return matchInCurrentCache('./index.html', true).then(function (shell) {
+        return shell || offlineFallback();
+      });
     });
+  });
+}
+
+function offlineFallback() {
+  const html = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<title>Yoursanctuary</title><style>html,body{height:100%;margin:0;background:#070709;color:#F5F5F0;' +
+    'font-family:Georgia,serif;display:grid;place-items:center;text-align:center;padding:24px}' +
+    'p{max-width:30ch;line-height:1.6;opacity:.72}</style>' +
+    '<p>The sanctuary is resting offline.<br>Open it again when the connection returns.</p>';
+  return new Response(html, {
+    status: 503,
+    headers: { 'Content-Type': 'text/html; charset=utf-8' }
   });
 }

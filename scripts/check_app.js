@@ -1,0 +1,292 @@
+'use strict';
+
+/*
+ * Yoursanctuary — headless audit for the current shell.
+ * node scripts/check_app.js [--online]
+ *
+ * Static: scene catalogues, the unified 60-scene registry, the service worker
+ * shell, version markers, local paths, DOM ids and font files.
+ * Online (optional): every 720p/1080p clip and all fifteen audio loops answer
+ * with HTTP 200 and the size declared by the catalogue.
+ */
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const ROOT = path.resolve(__dirname, '..');
+const ONLINE = process.argv.indexOf('--online') !== -1;
+const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
+const exists = (file) => fs.existsSync(path.join(ROOT, file));
+const SW_SOURCE = read('sw.js');
+const VERSION = (SW_SOURCE.match(/const VERSION = '(\d+)'/) || [])[1] || '48';
+
+let passed = 0;
+const failures = [];
+
+function check(name, condition, detail) {
+  if (condition) {
+    passed += 1;
+    return true;
+  }
+  failures.push(name + (detail ? ' — ' + detail : ''));
+  return false;
+}
+
+function syntax(file) {
+  try {
+    new vm.Script(read(file), { filename: file });
+    return true;
+  } catch (error) {
+    failures.push('syntax ' + file + ' — ' + error.message);
+    return false;
+  }
+}
+
+function pad2(value) {
+  const number = Number(value);
+  return (number < 10 ? '0' : '') + number;
+}
+
+/* ------------------------------------------------------------------ runtime */
+
+const sandbox = { window: {}, console, Promise, setTimeout };
+sandbox.window.window = sandbox.window;
+vm.createContext(sandbox);
+['videos-data.js', 'videos-pexels.js', 'videos-unified.js'].forEach((file) => {
+  check('syntax ' + file, syntax(file));
+  vm.runInContext(read(file), sandbox, { filename: file });
+});
+
+const W = sandbox.window;
+const V1 = W.VIDEOS_DATA;
+const PX = W.VIDEOS_PEXELS || W.VIDEOS_PEXELS_DATA;
+const UNIFIED = W.VIDEOS_UNIFIED;
+const V1_JSON = JSON.parse(read('videos.json'));
+const PX_JSON = JSON.parse(read('videos-pexels.json'));
+const CATEGORIES = ['rain', 'fog', 'water', 'road', 'space'];
+const EMPTY = (value) => typeof value !== 'string' || value.trim() === '';
+
+function auditCatalogue(name, list, idOrder) {
+  check(name + ': 30 scenes', Array.isArray(list) && list.length === 30, String(list && list.length));
+  if (!Array.isArray(list)) return;
+  check(name + ': unique ids', new Set(list.map((clip) => clip.id)).size === list.length);
+  for (let index = 0; index < list.length; index += 1) {
+    const clip = list[index];
+    const order = Number(clip.order);
+    const label = name + ' #' + (index + 1);
+    check(label + ': order follows the array', order === index + 1, String(clip.order));
+    check(label + ': id and order agree', idOrder(clip, order), clip.id + ' / ' + order);
+    check(label + ': has all three sources', Boolean(clip.url && clip.url720 && clip.url1080), clip.id);
+    check(label + ': urls carry the id', [clip.url, clip.url720, clip.url1080].every(
+      (url) => typeof url === 'string' && url.indexOf('/digital-sanctuary/') !== -1 && url.endsWith('/' + clip.id + '.mp4')
+    ), clip.id);
+    check(label + ': sizes are real', Number(clip.size) > 0 && Number(clip.size720) > 0, clip.id);
+    check(label + ': sound category known', CATEGORIES.indexOf(clip.soundCategory) !== -1, String(clip.soundCategory));
+    check(label + ': track id present', !EMPTY(clip.trackId), clip.id);
+    check(label + ': captions are bilingual', !EMPTY(clip.caption_en) && !EMPTY(clip.caption_ru), clip.id);
+    check(label + ': title_ru follows the order', clip.title_ru === 'Сон ' + pad2(order), String(clip.title_ru));
+  }
+}
+
+auditCatalogue('V1', V1, (clip, order) => Number(/(\d+)$/.exec(clip.id)[1]) === order && clip.id === 'sc-' + pad2(order));
+auditCatalogue('PEXELS', PX, (clip, order) => String(clip.id).indexOf('px-' + pad2(order) + '-') === 0);
+check('V1: js and json catalogues are identical', JSON.stringify(V1) === JSON.stringify(V1_JSON));
+check('PEXELS: js and json catalogues are identical', JSON.stringify(PX) === JSON.stringify(PX_JSON));
+
+const v1Numbers = new Set(V1.map((clip) => Number(/(\d+)$/.exec(clip.id)[1])));
+const pxNumbers = new Set(PX.map((clip) => Number(clip.order)));
+check('V1: sc-10 is the tenth scene', V1[9].id === 'sc-10' && V1[9].order === 10, V1[9] && V1[9].id);
+check('V1: sc-15 is the fifteenth scene', V1[14].id === 'sc-15' && V1[14].order === 15, V1[14] && V1[14].id);
+
+/* ------------------------------------------------------------------ unified */
+
+check('unified: 60 scenes', Array.isArray(UNIFIED) && UNIFIED.length === 60, String(UNIFIED && UNIFIED.length));
+check('unified: total mirrors the array', W.VIDEOS_UNIFIED_TOTAL === (UNIFIED && UNIFIED.length));
+check('unified: ids are unique', new Set(UNIFIED.map((clip) => clip.id)).size === UNIFIED.length);
+check('unified: physical urls are unique', new Set(UNIFIED.map((clip) => clip.url720 || clip.url || '')).size === UNIFIED.length);
+
+const stageFor = (order) => {
+  if (order <= 6) return 'entry';
+  if (order <= 17) return 'shadow';
+  if (order <= 29) return 'abyss';
+  if (order === 30) return 'threshold';
+  if (order <= 38) return 'awakening';
+  if (order <= 46) return 'integration';
+  if (order <= 54) return 'path';
+  return 'horizon';
+};
+
+const usedBySource = { v1: new Set(), pexels: new Set() };
+UNIFIED.forEach((clip, index) => {
+  const order = clip.order;
+  const label = 'unified #' + (index + 1);
+  const isPexels = /^px-/.test(String(clip.sourceId));
+  const sourceClip = (isPexels ? PX : V1).find((scene) => scene.id === clip.sourceId);
+  check(label + ': order follows the array', order === index + 1, String(order));
+  check(label + ': scene id follows the order', clip.id === 'u-' + pad2(order), clip.id);
+  check(label + ': stage follows the order', clip.stage === stageFor(order), clip.stage + ' / ' + stageFor(order));
+  check(label + ': archetype label is bilingual', Boolean(clip.stageLabel && clip.stageLabel.en && clip.stageLabel.ru), clip.id);
+  check(label + ': source scene exists', Boolean(sourceClip), String(clip.sourceId));
+  if (sourceClip) {
+    check(label + ': source order is preserved', Number(clip.sourceOrder) === Number(sourceClip.order), clip.sourceOrder + ' / ' + sourceClip.order);
+    check(label + ': source urls are preserved', clip.url720 === sourceClip.url720 && clip.url1080 === sourceClip.url1080, clip.id);
+    if (isPexels) usedBySource.pexels.add(Number(clip.sourceOrder));
+    else usedBySource.v1.add(Number(clip.sourceOrder));
+  }
+});
+
+check('unified: the threshold is the 30th scene', UNIFIED[29].order === 30 && UNIFIED[29].stage === 'threshold');
+check('unified: the threshold is fog or rain', ['fog', 'rain'].indexOf(UNIFIED[29].soundCategory) !== -1, UNIFIED[29].soundCategory);
+check('unified: first six scenes are the entry', UNIFIED.slice(0, 6).every((clip) => clip.stage === 'entry'));
+check('unified: last six scenes are the horizon', UNIFIED.slice(54).every((clip) => clip.stage === 'horizon'));
+check('unified: every V1 scene is used once', usedBySource.v1.size === 30 && [...v1Numbers].every((n) => usedBySource.v1.has(n)));
+check('unified: every PEXELS scene is used once', usedBySource.pexels.size === 30 && [...pxNumbers].every((n) => usedBySource.pexels.has(n)));
+
+/* --------------------------------------------------------------------- files */
+
+['app.js', 'audio.js', 'mist.js', 'player.js', 'sw.js'].forEach((file) => {
+  check('syntax ' + file, syntax(file));
+});
+
+const indexHtml = read('index.html');
+const swSource = SW_SOURCE;
+const appSource = read('app.js');
+const styleSource = read('style.css');
+const audioSource = read('audio.js');
+const playerSource = read('player.js');
+
+check('service worker: version marker is numeric', /^\d+$/.test(VERSION), VERSION);
+check('service worker: cache name follows the version', /const CACHE = 'sanctuary-shell-v' \+ VERSION/.test(swSource));
+check('service worker: removes older shell caches', /CACHE_PREFIX/.test(swSource) && /caches\.delete/.test(swSource));
+check('service worker: installs a fresh shell', /cache: 'reload'/.test(swSource));
+check('service worker: never caches partial responses', /status === 200/.test(swSource));
+check('app: registers the versioned worker', new RegExp("register\\('./sw\\.js\\?v=" + VERSION + "'\\)").test(appSource));
+check('audio: audio files carry the version', new RegExp("CACHE_QUERY = '\\?v=" + VERSION + "'").test(audioSource));
+check('audio: fifteen dream-pop loops', ['dp-01', 'dp-15'].every((id) => audioSource.indexOf("'" + id + "'") !== -1));
+check('player: no navigator.connection', !/navigator\.connection|mozConnection|webkitConnection|effectiveType|saveData/.test(playerSource));
+check('player: phones get 720, desktops get 1080', /isMobileDevice\(\)\) return clip\.url720/.test(playerSource) && /return clip\.url1080 \|\| clip\.url720/.test(playerSource));
+check('index: exactly two video slots', (indexHtml.match(/<video\b/g) || []).length === 2);
+check('index: both slots are named', indexHtml.indexOf('id="playerCurrent"') !== -1 && indexHtml.indexOf('id="playerNext"') !== -1);
+
+const versionHits = new Set();
+[['index.html', indexHtml], ['sw.js', swSource], ['style.css', styleSource], ['app.js', appSource], ['audio.js', audioSource]].forEach(([file, text]) => {
+  Array.from(text.matchAll(/\?v=(\d+)/g)).forEach((match) => versionHits.add(match[1]));
+});
+check('version: every ?v= marker is v' + VERSION, versionHits.size === 1 && versionHits.has(VERSION), [...versionHits].join(','));
+
+/* shell completeness */
+const shellBlock = swSource.match(/const SHELL = \[([\s\S]*?)\];/);
+const SHELL = shellBlock ? Array.from(shellBlock[1].matchAll(/'([^']+)'/g), (match) => match[1]) : [];
+check('service worker: shell list found', SHELL.length >= 15, String(SHELL.length));
+SHELL.forEach((entry) => {
+  check('shell path is relative: ' + entry, entry.indexOf('/') !== 0);
+  const file = entry.replace(/^\.\//, '').replace(/\?.*$/, '');
+  check('shell file exists: ' + file, exists(file));
+});
+const shellFiles = new Set(SHELL.map((entry) => entry.replace(/^\.\//, '').replace(/\?.*$/, '')));
+['index.html', 'style.css', 'app.js', 'player.js', 'mist.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json', 'assets/entry-bay.jpg', 'assets/entry-bay-4k.webp'].forEach((file) => {
+  check('shell covers ' + file, shellFiles.has(file));
+});
+
+/* local references in html */
+const refs = Array.from(indexHtml.matchAll(/(?:src|href)="([^"]+)"/g), (match) => match[1])
+  .filter((ref) => !/^(?:https?:|data:|#|mailto:)/.test(ref));
+refs.forEach((ref) => {
+  check('html path is relative: ' + ref, ref.indexOf('/') !== 0);
+  const file = ref.replace(/^\.\//, '').replace(/\?.*$/, '').replace(/#.*$/, '');
+  check('html file exists: ' + file, exists(file));
+  if (/\.(?:js|css)$/.test(file) || file === 'manifest.json' || file.indexOf('assets/') === 0) {
+    check('html reference is versioned: ' + ref, ref.indexOf('?v=' + VERSION) !== -1, ref);
+  }
+});
+
+/* DOM ids used by the scripts must exist in the markup */
+const htmlIds = new Set(Array.from(indexHtml.matchAll(/\sid="([^"]+)"/g), (match) => match[1]));
+check('html: ids are unique', htmlIds.size === (indexHtml.match(/\sid="/g) || []).length);
+[appSource, playerSource].forEach((source, index) => {
+  Array.from(source.matchAll(/(?:byId|getElementById)\(['"]([^'"]+)['"]\)/g)).forEach((match) => {
+    check((index ? 'player' : 'app') + ': id exists #' + match[1], htmlIds.has(match[1]));
+  });
+});
+
+/* styles */
+check('css: balanced braces', (styleSource.match(/{/g) || []).length === (styleSource.match(/}/g) || []).length);
+const cssUrls = Array.from(styleSource.matchAll(/url\((?:"|')?([^"')]+)(?:"|')?\)/g), (match) => match[1])
+  .filter((ref) => !/^(?:https?:|data:)/.test(ref));
+cssUrls.forEach((ref) => {
+  const file = ref.replace(/^\.\//, '').replace(/\?.*$/, '');
+  check('css asset exists: ' + file, exists(file));
+});
+const fontCount = (styleSource.match(/@font-face/g) || []).length;
+check('css: 28 font subsets', fontCount === 28, String(fontCount));
+check('css: dynamic viewport floor on the stage', /\.stage \{[\s\S]*?min-height: 100svh/.test(styleSource));
+check('css: bottom inset is additive', /padding-bottom: calc\(env\(safe-area-inset-bottom, 0px\) \+/.test(styleSource));
+
+/* -------------------------------------------------------------------- online */
+
+async function head(url) {
+  const response = await fetch(url, { method: 'HEAD', redirect: 'follow' });
+  return {
+    status: response.status,
+    length: Number(response.headers.get('content-length') || 0),
+    type: response.headers.get('content-type') || ''
+  };
+}
+
+async function onlineAudit() {
+  const jobs = [];
+  UNIFIED.forEach((clip) => {
+    jobs.push({ url: clip.url720, size: clip.size720, label: '720 ' + clip.sourceId });
+    jobs.push({ url: clip.url1080, size: clip.size, label: '1080 ' + clip.sourceId });
+  });
+  for (let n = 1; n <= 15; n += 1) {
+    jobs.push({
+      url: 'https://s3.twcstorage.ru/digital-sanctuary/audio-dreampop/dp-' + pad2(n) + '.m4a?v=' + VERSION,
+      size: 0,
+      label: 'audio dp-' + pad2(n)
+    });
+  }
+
+  let cursor = 0;
+  const results = [];
+  async function worker() {
+    while (cursor < jobs.length) {
+      const job = jobs[cursor];
+      cursor += 1;
+      try {
+        const result = await head(job.url);
+        results.push({ job, result });
+      } catch (error) {
+        results.push({ job, error: error.message });
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: 8 }, worker));
+
+  results.forEach(({ job, result, error }) => {
+    if (error) {
+      check('online: ' + job.label + ' responds', false, error);
+      return;
+    }
+    check('online: ' + job.label + ' is 200', result.status === 200, String(result.status));
+    check('online: ' + job.label + ' is media', /^(?:video|audio)\//.test(result.type), result.type);
+    if (job.size) check('online: ' + job.label + ' size matches', result.length === job.size, result.length + ' / ' + job.size);
+    else check('online: ' + job.label + ' is not empty', result.length > 10000, String(result.length));
+  });
+}
+
+/* ---------------------------------------------------------------------- run */
+
+(async () => {
+  if (ONLINE) await onlineAudit();
+  const total = passed + failures.length;
+  if (failures.length) {
+    console.log('FAILED ' + failures.length + ' of ' + total);
+    failures.slice(0, 40).forEach((failure) => console.log('  - ' + failure));
+    if (failures.length > 40) console.log('  … and ' + (failures.length - 40) + ' more');
+    process.exitCode = 1;
+  } else {
+    console.log('OK ' + passed + ' checks' + (ONLINE ? ' (including the online media pass)' : ''));
+  }
+})();

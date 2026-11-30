@@ -62,7 +62,15 @@
     presence: 0,
     presenceTimer: 0,
     presenceFadeTimer: 0,
-    thresholdTimer: 0
+    thresholdTimer: 0,
+    entryTimer: 0,
+    mistTimer: 0,
+    mistWait: false,
+    mistDueAt: 0,
+    mistRemaining: 0,
+    prickTimer: 0,
+    swUpdatePending: false,
+    swReloading: false
   };
 
   var I18N = {
@@ -269,7 +277,7 @@
   }
 
   function on(target, type, handler, options) {
-    if (!target) return;
+    if (!target || typeof target.addEventListener !== 'function') return;
     target.addEventListener(type, handler, options || false);
   }
 
@@ -281,16 +289,6 @@
 
   function nowMs() {
     return Date.now();
-  }
-
-  function isIos() {
-    try {
-      var ua = navigator.userAgent || '';
-      if (/iphone|ipod|ipad/i.test(ua)) return true;
-      return navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
-    } catch (_) {
-      return false;
-    }
   }
 
   function isStandalone() {
@@ -344,6 +342,13 @@
 
   function renderLanguage() {
     var pack = I18N[state.lang] || I18N.en;
+    if (el.lang) {
+      Array.prototype.forEach.call(el.lang.querySelectorAll('[data-lang]'), function (node) {
+        var active = node.getAttribute('data-lang') === state.lang;
+        node.classList.toggle('is-active', active);
+        node.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+    }
     if (el.entryTitle) el.entryTitle.textContent = pack.brand;
     if (el.entrySubtitle) el.entrySubtitle.textContent = pack.subtitle;
     if (el.entryPrompt) el.entryPrompt.textContent = pack.prompt;
@@ -518,13 +523,22 @@
       applyPausedState();
       return;
     }
+    if (next && (!state.inside || state.finaleOpen)) {
+      applyPausedState();
+      return;
+    }
     state.paused = next;
     if (next) {
+      endHold(false);
+      pauseMistAdvance();
+      window.clearTimeout(state.audioTimer);
+      state.audioTimer = 0;
       window.SanctuaryPlayer.pause();
-      if (window.SanctuaryAudio.setPaused) window.SanctuaryAudio.setPaused(true);
+      if (window.SanctuaryAudio && window.SanctuaryAudio.setPaused) window.SanctuaryAudio.setPaused(true);
     } else if (!opts.silent) {
       window.SanctuaryPlayer.resume();
-      if (!state.muted && window.SanctuaryAudio.setPaused) {
+      resumeMistAdvance();
+      if (!state.muted && window.SanctuaryAudio && window.SanctuaryAudio.setPaused) {
         window.SanctuaryAudio.setPaused(false);
         if (state.audioPending) {
           startPendingAudio();
@@ -552,11 +566,21 @@
     applyMutedState();
     var clip = currentClip();
     state.audioPending = null;
+    window.clearTimeout(state.audioTimer);
+    state.audioTimer = 0;
     if (state.muted) {
-      window.SanctuaryAudio.stop();
-    } else if (clip && state.inside && !state.paused) {
-      window.SanctuaryAudio.unlock();
-      window.SanctuaryAudio.play(clip.soundCategory, clip.trackId, state.index);
+      if (window.SanctuaryAudio) window.SanctuaryAudio.stop();
+    } else if (clip && state.inside && !state.paused && !document.hidden) {
+      if (window.SanctuaryAudio) {
+        window.SanctuaryAudio.unlock();
+        window.SanctuaryAudio.play(clip.soundCategory, clip.trackId, state.index);
+      }
+    } else if (!state.muted && clip && state.inside) {
+      state.audioPending = {
+        category: clip.soundCategory,
+        trackId: clip.trackId,
+        index: state.index
+      };
     }
     pulse(5);
     track('audio_toggle', { muted: state.muted });
@@ -632,6 +656,99 @@
     state.presenceTimer = 0;
   }
 
+  /* --------------------------------------------------------- runtime guards */
+
+  function clearFrameTimers() {
+    window.clearTimeout(state.audioTimer);
+    window.clearTimeout(state.warmTimer);
+    window.clearTimeout(state.prickTimer);
+    state.audioTimer = 0;
+    state.warmTimer = 0;
+    state.prickTimer = 0;
+  }
+
+  function cancelMistAdvance() {
+    window.clearTimeout(state.mistTimer);
+    state.mistTimer = 0;
+    state.mistWait = false;
+    state.mistDueAt = 0;
+    state.mistRemaining = 0;
+  }
+
+  function pauseMistAdvance() {
+    if (!state.mistTimer || !state.mistWait) return;
+    state.mistRemaining = Math.max(0, state.mistDueAt - nowMs());
+    window.clearTimeout(state.mistTimer);
+    state.mistTimer = 0;
+  }
+
+  function resumeMistAdvance() {
+    if (!state.mistWait || state.mistTimer) return;
+    scheduleMistAdvance(state.mistRemaining);
+  }
+
+  function scheduleMistAdvance(delay) {
+    window.clearTimeout(state.mistTimer);
+    var wait = Math.max(0, Number(delay) || 0);
+    state.mistWait = true;
+    state.mistRemaining = wait;
+    state.mistDueAt = nowMs() + wait;
+    state.mistTimer = 0;
+    if (document.hidden) return;
+    state.mistTimer = window.setTimeout(function () {
+      state.mistTimer = 0;
+      state.mistWait = false;
+      state.mistRemaining = 0;
+      state.mistDueAt = 0;
+      if (!state.inside || state.finaleOpen) return;
+      if (!state.session || state.index !== state.mistIndex) return;
+      state.storyActive = false;
+      if (el.stage) el.stage.classList.remove('is-story-active');
+      cyclePulse();
+      nextFrame({ fadeMs: 950 });
+    }, wait);
+  }
+
+  function mistActive() {
+    return Boolean(window.SanctuaryMist && typeof window.SanctuaryMist.isActive === 'function' && window.SanctuaryMist.isActive());
+  }
+
+  function suspendRuntime() {
+    endHold(false);
+    state.pointer = null;
+    window.clearTimeout(state.audioTimer);
+    window.clearTimeout(state.warmTimer);
+    state.audioTimer = 0;
+    state.warmTimer = 0;
+    pauseMistAdvance();
+    stopPresence();
+  }
+
+  function resumeRuntime() {
+    if (document.hidden) return;
+    if (state.inside && !state.finaleOpen && !state.paused && !state.muted) {
+      if (state.audioPending) {
+        startPendingAudio();
+      } else {
+        var clip = currentClip();
+        if (clip && window.SanctuaryAudio && !window.SanctuaryAudio.current()) {
+          window.SanctuaryAudio.play(clip.soundCategory, clip.trackId, state.index);
+        }
+      }
+    }
+    resumeMistAdvance();
+    if (!state.inside && !state.finaleOpen) startPresence();
+    maybeReloadForUpdate();
+  }
+
+  function maybeReloadForUpdate() {
+    if (!state.swUpdatePending || state.swReloading) return;
+    if (state.inside || state.finaleOpen || document.hidden) return;
+    state.swUpdatePending = false;
+    state.swReloading = true;
+    window.location.reload();
+  }
+
   /* --------------------------------------------------------------- session */
 
   function buildSession() {
@@ -650,9 +767,14 @@
   function startSession() {
     var clips = state.session && state.session.clips ? state.session.clips : buildSession();
     if (!clips.length) return false;
+    clearFrameTimers();
+    cancelMistAdvance();
+    window.clearTimeout(state.entryTimer);
+    state.entryTimer = 0;
     state.session = { clips: clips };
     state.index = 0;
     state.mistDone = false;
+    state.storyActive = false;
     state.inside = true;
     state.finaleOpen = false;
     state.dwell = [];
@@ -664,17 +786,21 @@
     state.sessionHash = 0;
     state.frameStartedAt = nowMs();
     state.paused = false;
+    state.pointer = null;
+    state.held = false;
+    state.lastWheel = 0;
     applyPausedState();
     hideMotherThreshold();
-    if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding');
+    if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding', 'is-story-active');
     stopPresence();
 
     document.body.classList.add('is-inside');
     updateFullscreenVisibility();
     if (el.entry) {
       el.entry.classList.add('is-leaving');
-      window.setTimeout(function () {
-        if (el.entry) el.entry.hidden = true;
+      state.entryTimer = window.setTimeout(function () {
+        state.entryTimer = 0;
+        if (el.entry && state.inside) el.entry.hidden = true;
       }, 880);
     }
     window.SanctuaryPlayer.init();
@@ -685,16 +811,18 @@
   }
 
   function startPendingAudio() {
-    if (state.paused) return;
+    window.clearTimeout(state.audioTimer);
+    state.audioTimer = 0;
+    if (state.paused || document.hidden) return;
     var task = state.audioPending;
     if (!task) return;
     state.audioPending = null;
     if (state.muted) return;
-    window.SanctuaryAudio.play(task.category, task.trackId, task.index);
+    if (window.SanctuaryAudio) window.SanctuaryAudio.play(task.category, task.trackId, task.index);
   }
 
   function warmFollowingFrame() {
-    if (!state.inside || state.paused || state.finaleOpen || !state.session) return;
+    if (!state.inside || state.paused || state.finaleOpen || !state.session || document.hidden) return;
     var following = state.session.clips[state.index + 1];
     if (!following) return;
     var player = window.SanctuaryPlayer;
@@ -707,10 +835,8 @@
 
   function handleFrameError(clip) {
     if (!state.inside || state.finaleOpen || state.paused) return;
-    window.clearTimeout(state.audioTimer);
-    window.clearTimeout(state.warmTimer);
-    state.audioTimer = 0;
-    state.warmTimer = 0;
+    if (state.storyActive || mistActive()) return;
+    clearFrameTimers();
     state.audioPending = null;
     track('frame_error', { index: state.index + 1, scene: clip && clip.id });
     if (!state.session || state.index >= state.session.clips.length - 1) {
@@ -723,8 +849,10 @@
   function showFrame(index, options) {
     var opts = options || {};
     if (!state.session) return;
+    if (state.held) endHold(false);
     var clips = state.session.clips;
     if (index < 0 || index >= clips.length) return;
+    if (state.mistWait && index !== state.mistIndex) cancelMistAdvance();
     var previousIndex = state.index;
     if (state.index !== index && state.inside) {
       state.dwell.push(Math.max(0, nowMs() - state.frameStartedAt));
@@ -739,21 +867,23 @@
 
     window.clearTimeout(state.audioTimer);
     window.clearTimeout(state.warmTimer);
+    window.clearTimeout(state.prickTimer);
     state.audioTimer = 0;
     state.warmTimer = 0;
+    state.prickTimer = 0;
     state.audioPending = state.muted ? null : {
       category: clip.soundCategory,
       trackId: clip.trackId,
       index: index
     };
-    if (!state.muted) {
+    if (!state.muted && !document.hidden) {
       state.audioTimer = window.setTimeout(function () {
         state.audioTimer = 0;
         startPendingAudio();
       }, 180);
     }
     window.SanctuaryPlayer.show(clip, following, { fadeMs: fadeMs });
-    window.SanctuaryAudio.unlock();
+    if (window.SanctuaryAudio && window.SanctuaryAudio.unlock) window.SanctuaryAudio.unlock();
     state.warmTimer = window.setTimeout(function () {
       state.warmTimer = 0;
       warmFollowingFrame();
@@ -788,7 +918,7 @@
     if (!isFinite(nextDepth) || nextDepth <= 0) nextDepth = 1;
     if (nextDepth === state.depth) return;
     state.depth = nextDepth;
-    window.SanctuaryAudio.setDepth(nextDepth);
+    if (window.SanctuaryAudio && window.SanctuaryAudio.setDepth) window.SanctuaryAudio.setDepth(nextDepth);
   }
 
   function nextFrame(options) {
@@ -849,10 +979,6 @@
     return lang === 'ru' ? picked.ru : picked.en;
   }
 
-  function captionForFrame(index, lang) {
-    return captionForClip(currentClip(), index, lang);
-  }
-
   function updateCaption(clip, frameIndex) {
     if (!el.captionText) return;
     var index = typeof frameIndex === 'number' ? frameIndex : state.index;
@@ -900,9 +1026,14 @@
     state.storyActive = true;
     if (el.stage) el.stage.classList.add('is-story-active');
     applyDepth(0.45);
+    if (!window.SanctuaryMist) {
+      state.storyActive = false;
+      if (el.stage) el.stage.classList.remove('is-story-active');
+      return;
+    }
     window.SanctuaryMist.start({
       onGesturePrime: function () {
-        window.SanctuaryAudio.unlock();
+        if (window.SanctuaryAudio) window.SanctuaryAudio.unlock();
       },
       onStart: function () {
         track('mist_start', { frame: state.index + 1 });
@@ -915,13 +1046,7 @@
         state.mistDone = true;
         applyDepth(1);
         window.SanctuaryMist.dissolve(850);
-        window.setTimeout(function () {
-          if (!state.inside) return;
-          state.storyActive = false;
-          if (el.stage) el.stage.classList.remove('is-story-active');
-          cyclePulse();
-          nextFrame({ fadeMs: 950 });
-        }, 850 + 1800);
+        scheduleMistAdvance(850 + 1800);
         track('mist_cleared', { frame: state.index + 1 });
       },
       onStop: function () {
@@ -946,7 +1071,9 @@
   function tricksterPrick() {
     state.quickSwipes += 1;
     applyDepth(0.55);
-    window.setTimeout(function () {
+    window.clearTimeout(state.prickTimer);
+    state.prickTimer = window.setTimeout(function () {
+      state.prickTimer = 0;
       if (state.inside && !state.finaleOpen) applyDepth(depthFor(state.index, state.session ? state.session.clips.length : 0));
     }, 420);
     pulse([5, 75, 5]);
@@ -1011,7 +1138,7 @@
     }
 
     on(el.stage, 'touchstart', function (event) {
-      if (!state.inside || state.finaleOpen || state.paused || state.storyActive || window.SanctuaryMist.isActive()) return;
+      if (!state.inside || state.finaleOpen || state.paused || state.storyActive || mistActive()) return;
       if (!event.touches || !event.touches.length) return;
       var touch = event.touches[0];
       state.pointer = { x: touch.clientX, y: touch.clientY, at: nowMs(), moved: false };
@@ -1029,7 +1156,7 @@
 
     on(el.stage, 'touchend', function (event) {
       if (!state.inside || state.finaleOpen || state.paused) return;
-      if (state.storyActive || window.SanctuaryMist.isActive()) {
+      if (state.storyActive || mistActive()) {
         state.pointer = null;
         return;
       }
@@ -1157,10 +1284,6 @@
       state.finalePointer = null;
     }, { passive: true });
 
-    on(document, 'pointerdown', function () {
-      window.SanctuaryAudio.unlock();
-    }, { once: true, passive: true });
-
     on(document, 'keydown', function (event) {
       if (event.key === 'Enter' && !state.inside && !state.locked && el.entry && !el.entry.hidden) enter();
       if (event.key === 'ArrowDown' && state.inside && !state.finaleOpen && !state.paused) nextFrame();
@@ -1209,13 +1332,15 @@
 
   function beginHold() {
     endHold(false);
+    if (!state.inside || state.finaleOpen || state.paused) return;
     state.holdStart = 0;
     state.holdTimer = window.setTimeout(function () {
-      if (!state.pointer || state.pointer.moved) return;
+      state.holdTimer = 0;
+      if (!state.pointer || state.pointer.moved || !state.inside || state.finaleOpen || state.paused) return;
       state.held = true;
       state.holdStart = nowMs();
       window.SanctuaryPlayer.setRate(0.45);
-      window.SanctuaryAudio.setHold(true);
+      if (window.SanctuaryAudio && window.SanctuaryAudio.setHold) window.SanctuaryAudio.setHold(true);
       if (el.stage) el.stage.classList.add('is-holding');
       if (el.stageReticle) el.stageReticle.classList.add('is-holding');
       pulse(5);
@@ -1230,7 +1355,7 @@
     state.held = false;
     var duration = nowMs() - state.holdStart;
     window.SanctuaryPlayer.setRate(1);
-    window.SanctuaryAudio.setHold(false);
+    if (window.SanctuaryAudio && window.SanctuaryAudio.setHold) window.SanctuaryAudio.setHold(false);
     if (el.stage) el.stage.classList.remove('is-holding');
     if (el.stageReticle) el.stageReticle.classList.remove('is-holding');
     if (record && duration >= 1000) {
@@ -1283,7 +1408,9 @@
   }
 
   function endSession(silent) {
-    if (!state.session) return;
+    if (!state.session || state.finaleOpen) return;
+    endHold(false);
+    state.pointer = null;
     var dwell = state.dwell.slice();
     dwell.push(Math.max(0, nowMs() - state.frameStartedAt));
     var average = dwell.length ? dwell.reduce(function (a, b) { return a + b; }, 0) / dwell.length : 0;
@@ -1298,18 +1425,18 @@
     state.paused = false;
     applyPausedState();
     hideMotherThreshold();
-    if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding');
+    if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding', 'is-story-active');
     stopPresence();
 
     window.SanctuaryPlayer.pause();
     window.SanctuaryAudio.stop();
-    window.clearTimeout(state.audioTimer);
-    window.clearTimeout(state.warmTimer);
-    state.audioTimer = 0;
-    state.warmTimer = 0;
+    clearFrameTimers();
+    cancelMistAdvance();
+    window.clearTimeout(state.entryTimer);
+    state.entryTimer = 0;
     state.audioPending = null;
     state.depth = 1;
-    if (window.SanctuaryMist.isActive()) window.SanctuaryMist.stop();
+    if (window.SanctuaryMist && window.SanctuaryMist.isActive()) window.SanctuaryMist.stop();
 
     if (!state.gift) {
       var until = readLock();
@@ -1371,7 +1498,12 @@
     el.finale.hidden = false;
     renderLanguage();
     updateLockText();
-    if (state.locked) startLockTicker();
+    if (state.locked) {
+      startLockTicker();
+    } else {
+      window.clearInterval(state.lockTimer);
+      state.lockTimer = 0;
+    }
     if (el.finaleDoorBlock) el.finaleDoorBlock.hidden = !state.locked;
     if (el.restartBtn) el.restartBtn.hidden = state.locked;
     setFinaleNote(state.gift ? 'giftNote' : '');
@@ -1421,15 +1553,20 @@
 
   function unlockDoor() {
     window.clearInterval(state.lockTimer);
-    window.clearTimeout(state.audioTimer);
-    window.clearTimeout(state.warmTimer);
-    state.audioTimer = 0;
-    state.warmTimer = 0;
+    state.lockTimer = 0;
+    endHold(false);
+    clearFrameTimers();
+    cancelMistAdvance();
+    window.clearTimeout(state.entryTimer);
+    state.entryTimer = 0;
+    state.pointer = null;
     state.audioPending = null;
     state.session = null;
     state.index = 0;
+    state.storyActive = false;
     hideMotherThreshold();
-    if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding');
+    if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding', 'is-story-active');
+    if (window.SanctuaryMist && window.SanctuaryMist.isActive()) window.SanctuaryMist.stop();
     storageRemove(LOCK_KEY);
     state.locked = false;
     state.lockUntil = 0;
@@ -1458,6 +1595,7 @@
     startPresence();
     setFinaleNote('openNow');
     renderLanguage();
+    maybeReloadForUpdate();
     track('door_open', {});
   }
 
@@ -1477,8 +1615,13 @@
   function restartSession() {
     if (state.locked) return;
     window.clearInterval(state.lockTimer);
-    window.clearTimeout(state.audioTimer);
-    window.clearTimeout(state.warmTimer);
+    state.lockTimer = 0;
+    endHold(false);
+    clearFrameTimers();
+    cancelMistAdvance();
+    window.clearTimeout(state.entryTimer);
+    state.entryTimer = 0;
+    if (window.SanctuaryMist && window.SanctuaryMist.isActive()) window.SanctuaryMist.stop();
     hideFinaleFeedback();
     if (el.finale) el.finale.hidden = true;
     if (el.lightbox) el.lightbox.hidden = true;
@@ -1491,6 +1634,7 @@
     state.holds = 0;
     state.quickSwipes = 0;
     state.mistDone = false;
+    state.storyActive = false;
     state.completedAt = null;
     state.kind = 'even';
     state.sessionHash = 0;
@@ -1500,17 +1644,17 @@
     state.lastWheel = 0;
     state.audioTimer = 0;
     state.warmTimer = 0;
+    state.prickTimer = 0;
     state.audioPending = null;
     state.paused = false;
     applyPausedState();
     hideMotherThreshold();
-    if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding');
+    if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding', 'is-story-active');
     stopPresence();
     var clips = buildSession();
     if (!clips.length) return;
     state.session = { clips: clips };
     state.frameStartedAt = nowMs();
-    if (el.stage) el.stage.classList.remove('is-story-active');
     applyDepth(1);
     window.SanctuaryPlayer.init();
     window.SanctuaryPlayer.warm(clips[0]);
@@ -1878,13 +2022,6 @@
       if (!button) return;
       var lang = button.getAttribute('data-lang');
       applyLanguage(lang, true);
-      if (el.lang) {
-        Array.prototype.forEach.call(el.lang.querySelectorAll('[data-lang]'), function (node) {
-          var active = node.getAttribute('data-lang') === state.lang;
-          node.classList.toggle('is-active', active);
-          node.setAttribute('aria-pressed', active ? 'true' : 'false');
-        });
-      }
       track('language', { lang: state.lang });
     });
   }
@@ -1921,7 +2058,37 @@
       window.setTimeout(function () {
         if (!('serviceWorker' in navigator)) return;
         if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
-        navigator.serviceWorker.register('./sw.js?v=47').catch(noop);
+
+        var hadController = Boolean(navigator.serviceWorker.controller);
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+          if (!hadController || state.swReloading) return;
+          hadController = false;
+          if (state.inside || state.finaleOpen || document.hidden) {
+            state.swUpdatePending = true;
+            return;
+          }
+          state.swReloading = true;
+          window.location.reload();
+        });
+
+        function watch(worker) {
+          if (!worker) return;
+          worker.addEventListener('statechange', function () {
+            if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+              worker.postMessage('SKIP_WAITING');
+            }
+          });
+        }
+
+        navigator.serviceWorker.register('./sw.js?v=48').then(function (registration) {
+          if (registration.waiting && navigator.serviceWorker.controller) {
+            registration.waiting.postMessage('SKIP_WAITING');
+          }
+          watch(registration.installing);
+          registration.addEventListener('updatefound', function () {
+            watch(registration.installing);
+          });
+        }).catch(noop);
       }, 2000);
     }, { once: true });
   }
@@ -1944,7 +2111,6 @@
     el.fullscreenBtn = byId('installBtn');
     el.fullscreenLabel = byId('installLabel');
     el.lang = byId('lang');
-    el.stageCounter = byId('stageCounter');
     el.stageCounterCurrent = byId('stageCounterCurrent');
     el.stageCounterTotal = byId('stageCounterTotal');
     el.stageArchetype = byId('stageArchetype');
@@ -1952,7 +2118,6 @@
     el.stageProgress = byId('stageProgress');
     el.stageAudioBtn = byId('stageAudioBtn');
     el.stageAudioLabel = byId('stageAudioLabel');
-    el.eqBars = byId('eqBars');
     el.stageHoldHint = byId('stageHoldHint');
     el.stageReticle = byId('stageReticle');
     el.motherThreshold = byId('motherThreshold');
@@ -2039,10 +2204,22 @@
     startPresence();
     on(document, 'visibilitychange', function () {
       if (document.hidden) {
-        stopPresence();
+        suspendRuntime();
         return;
       }
-      if (!state.inside && !state.finaleOpen) startPresence();
+      resumeRuntime();
+    });
+    on(window, 'pagehide', function () {
+      suspendRuntime();
+    });
+    on(window, 'pageshow', function (event) {
+      if (event && event.persisted) resumeRuntime();
+    });
+    on(window, 'blur', function () {
+      if (!document.hidden) suspendRuntime();
+    });
+    on(window, 'focus', function () {
+      if (!document.hidden) resumeRuntime();
     });
 
     if (state.locked) {

@@ -57,6 +57,7 @@ body {
   padding: 0;
   width: 100%;
   height: 100%;
+  min-height: 100vh;
   min-height: 100dvh;
   background: var(--void);
   color: var(--silk);
@@ -88,7 +89,9 @@ button {
   position: fixed;
   inset: 0;
   z-index: 1;
-  min-height: 100dvh;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 100svh;
   overflow: hidden;
   background: var(--void);
   font-family: 'Cormorant Garamond', Georgia, serif;
@@ -207,8 +210,10 @@ button {
   align-items: flex-start;
   justify-content: space-between;
   gap: clamp(0.5rem, 2vw, 0.875rem);
-  padding-top: max(clamp(1rem, 3.2dvh, 1.85rem), env(safe-area-inset-top));
-  padding-inline: clamp(1.1rem, 5vw, 2.2rem);
+  flex: 0 0 auto;
+  padding-top: calc(env(safe-area-inset-top, 0px) + clamp(1rem, 3.2dvh, 1.85rem));
+  padding-left: max(clamp(1.1rem, 5vw, 2.2rem), env(safe-area-inset-left, 0px));
+  padding-right: max(clamp(1.1rem, 5vw, 2.2rem), env(safe-area-inset-right, 0px));
 }
 
 .stage-brand {
@@ -264,9 +269,11 @@ button {
   display: flex;
   flex-direction: column;
   gap: 0;
+  flex: 0 0 auto;
   width: 100%;
-  padding-inline: clamp(1.1rem, 5vw, 2.2rem);
-  padding-bottom: max(clamp(1rem, 3dvh, 1.85rem), env(safe-area-inset-bottom));
+  padding-left: max(clamp(1.1rem, 5vw, 2.2rem), env(safe-area-inset-left, 0px));
+  padding-right: max(clamp(1.1rem, 5vw, 2.2rem), env(safe-area-inset-right, 0px));
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + clamp(1rem, 3dvh, 1.85rem));
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   transition: opacity 700ms var(--ease);
 }
@@ -274,9 +281,9 @@ button {
 .stage-bottom::before {
   content: "";
   position: absolute;
-  left: calc(-1 * clamp(1.1rem, 5vw, 2.2rem));
-  right: calc(-1 * clamp(1.1rem, 5vw, 2.2rem));
-  bottom: calc(-1 * max(clamp(1rem, 3dvh, 1.85rem), env(safe-area-inset-bottom)));
+  left: calc(0px - clamp(1.1rem, 5vw, 2.2rem));
+  right: calc(0px - clamp(1.1rem, 5vw, 2.2rem));
+  bottom: calc(0px - env(safe-area-inset-bottom, 0px) - clamp(1rem, 3dvh, 1.85rem));
   height: min(18.75rem, 54dvh);
   background: linear-gradient(to top, rgba(6, 6, 7, 0.64) 0%, rgba(6, 6, 7, 0.30) 52%, rgba(6, 6, 7, 0) 100%);
   pointer-events: none;
@@ -693,12 +700,14 @@ button {
   display: flex;
   flex-direction: column;
   align-items: center;
+  height: 100vh;
   height: 100dvh;
   min-height: 100svh;
   padding:
     calc(env(safe-area-inset-top, 0px) + clamp(0.85rem, 2.4vh, 1.5rem))
-    clamp(1rem, 5vw, 3rem)
-    calc(env(safe-area-inset-bottom, 0px) + clamp(0.7rem, 2vh, 1.2rem));
+    max(clamp(1rem, 5vw, 3rem), env(safe-area-inset-right, 0px))
+    calc(env(safe-area-inset-bottom, 0px) + clamp(0.7rem, 2vh, 1.2rem))
+    max(clamp(1rem, 5vw, 3rem), env(safe-area-inset-left, 0px));
   background: var(--void);
   overflow: hidden;
   touch-action: none;
@@ -715,7 +724,7 @@ button {
   inset: -2%;
   z-index: 0;
   background-color: #0a0a0d;
-  background-image: url("./assets/entry-bay.jpg?v=47");
+  background-image: url("./assets/entry-bay.jpg?v=48");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -728,12 +737,12 @@ button {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=47") 1x,
-      url("./assets/entry-bay.jpg?v=47") 1x
+      url("./assets/entry-bay-4k.webp?v=48") 1x,
+      url("./assets/entry-bay.jpg?v=48") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=47") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=47") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=48") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=48") type("image/jpeg")
     );
   }
 }
@@ -774,7 +783,7 @@ button {
 .entry-lang {
   position: absolute;
   top: calc(env(safe-area-inset-top, 0px) + clamp(0.75rem, 2.2vh, 1.25rem));
-  right: clamp(0.9rem, 4.6vw, 2.75rem);
+  right: max(clamp(0.9rem, 4.6vw, 2.75rem), env(safe-area-inset-right, 0px));
   z-index: 3;
   display: flex;
   align-items: center;
@@ -1214,6 +1223,7 @@ button {
   position: fixed;
   inset: 0;
   z-index: 40;
+  min-height: 100svh;
   min-height: 100dvh;
   overflow-y: auto;
   overflow-x: hidden;
@@ -1231,12 +1241,15 @@ button {
   flex-direction: column;
   align-items: center;
   width: min(88vw, 440px);
+  min-height: 100svh;
   min-height: 100dvh;
   margin: 0 auto;
   padding:
     max(28px, calc(env(safe-area-inset-top) + 22px))
     0
     max(28px, calc(env(safe-area-inset-bottom) + 22px));
+  padding-left: max(0px, env(safe-area-inset-left, 0px));
+  padding-right: max(0px, env(safe-area-inset-right, 0px));
   text-align: center;
 }
 
@@ -1556,6 +1569,7 @@ button {
   justify-content: center;
   gap: 20px;
   min-height: 100dvh;
+  overflow-y: auto;
   padding:
     max(20px, env(safe-area-inset-top))
     max(5vw, env(safe-area-inset-right))
@@ -1646,7 +1660,7 @@ button {
     position: absolute;
     inset: -12%;
     z-index: 0;
-    background: #070709 url("./assets/entry-bay.jpg?v=47") center center / cover no-repeat;
+    background: #070709 url("./assets/entry-bay.jpg?v=48") center center / cover no-repeat;
     filter: blur(38px) brightness(0.26) saturate(0.85);
     pointer-events: none;
   }
@@ -1735,6 +1749,120 @@ button {
 
   .entry-subtitle {
     letter-spacing: 0.16em;
+  }
+}
+
+/* Low screens: the top line, the caption and the bottom dock keep their air. */
+@media (max-height: 600px) {
+  .stage-progress {
+    margin-bottom: 0.6rem;
+  }
+
+  .stage-caption-row {
+    gap: 0.75rem;
+  }
+
+  .caption,
+  #caption {
+    font-size: clamp(0.95rem, 3.4vw, 1.15rem);
+    line-height: 1.22;
+  }
+
+  .stage-bottom-bar {
+    margin-top: 1rem;
+  }
+
+  .stage-audio-label,
+  .stage-hold-hint {
+    min-height: 0;
+  }
+}
+
+@media (max-height: 460px) {
+  .stage-progress {
+    display: none;
+  }
+
+  .stage-scene-meta {
+    display: none;
+  }
+
+  .caption,
+  #caption {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    font-size: 0.92rem;
+  }
+
+  .stage-bottom {
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.55rem);
+  }
+
+  .stage-bottom-bar {
+    margin-top: 0.6rem;
+  }
+
+  .stage-audio-label,
+  .stage-hold-hint {
+    font-size: 0.44rem;
+    letter-spacing: 0.1em;
+  }
+}
+
+@media (max-width: 380px) {
+  .stage-scene-meta {
+    letter-spacing: 0.12em;
+  }
+
+  .stage-audio-label,
+  .stage-hold-hint {
+    letter-spacing: 0.1em;
+  }
+}
+
+@media (max-height: 560px) and (orientation: landscape) {
+  .entry-head {
+    margin-top: 2dvh;
+  }
+
+  .entry-title {
+    font-size: clamp(1.4rem, 3.6vw, 2rem);
+  }
+
+  .entry-hairline {
+    width: clamp(7rem, 26vw, 11rem);
+    margin: 7px auto;
+  }
+
+  .entry-subtitle {
+    font-size: 0.62rem;
+    letter-spacing: 0.2em;
+  }
+
+  .entry-portal {
+    margin-bottom: 0.35rem;
+  }
+
+  .portal-btn {
+    width: clamp(3.6rem, 9vw, 4.4rem);
+  }
+
+  .entry-prompt {
+    margin-top: 10px;
+    font-size: 0.58rem;
+  }
+
+  .entry-fullscreen {
+    min-height: 24px;
+    margin-bottom: 0.2rem;
+    font-size: 0.48rem;
+  }
+
+  .entry-footer {
+    font-size: 0.48rem;
+    letter-spacing: 0.12em;
   }
 }
 
