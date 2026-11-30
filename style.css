@@ -198,10 +198,7 @@ button {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding:
-    calc(env(safe-area-inset-top, 0rem) + clamp(0.875rem, 2.6dvh, 1.5rem))
-    clamp(1rem, 5vw, 2.125rem)
-    calc(env(safe-area-inset-bottom, 0rem) + clamp(1rem, 2.8dvh, 1.625rem));
+  padding: 0;
   pointer-events: none;
 }
 
@@ -210,62 +207,66 @@ button {
   align-items: flex-start;
   justify-content: space-between;
   gap: clamp(0.5rem, 2vw, 0.875rem);
+  padding-top: max(clamp(1rem, 3.2dvh, 1.85rem), env(safe-area-inset-top));
+  padding-inline: clamp(1.1rem, 5vw, 2.2rem);
 }
 
 .stage-brand {
-  color: rgba(245, 245, 240, 0.88);
+  color: rgba(245, 245, 240, 0.92);
   font-family: 'Cormorant Garamond', Georgia, serif;
+  font-style: normal;
   font-weight: 400;
-  font-size: clamp(0.95rem, 3.8vw, 1.25rem);
-  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-size: clamp(0.95rem, 3.5vw, 1.24rem);
+  letter-spacing: 0.18em;
   line-height: 1;
-  text-indent: 0.06em;
-  text-shadow: 0 0.0625rem 1.125rem rgba(6, 6, 7, 0.55);
 }
 
-.stage-status {
+.stage-meta {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 0.3125rem;
+  flex-shrink: 0;
   text-align: right;
 }
 
 .stage-counter {
-  color: rgba(245, 245, 240, 0.88);
-  font-family: 'Cormorant Garamond', Georgia, serif;
-  font-variant-numeric: tabular-nums;
-  text-shadow: 0 0.0625rem 0.875rem rgba(6, 6, 7, 0.65);
-}
-
-.stage-archetype {
-  color: rgba(245, 245, 240, 0.88);
-  font-family: 'Cormorant Garamond', Georgia, serif;
-  text-indent: 0.12em;
-  transition: opacity 420ms var(--ease);
-}
-
-.stage-counter,
-.stage-archetype,
-.stage-stage {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  color: rgba(245, 245, 240, 0.92);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   font-style: normal;
-  font-weight: 500;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(0.88rem, 3.1vw, 1.12rem);
+  letter-spacing: 0.06em;
+  line-height: 1.1;
+}
+
+.stage-counter-total {
+  color: rgba(245, 245, 240, 0.42);
+}
+
+.stage-stage {
+  display: block;
+  margin-top: 0.35em;
+  color: rgba(245, 245, 240, 0.52);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-style: normal;
+  font-weight: 400;
   text-transform: uppercase;
-  font-size: clamp(0.56rem, 1.65vw, 0.76rem);
-  line-height: 1.25;
-  letter-spacing: clamp(0.08em, 0.35vw, 0.16em);
-  opacity: 0.8;
+  font-size: clamp(0.48rem, 1.45vw, 0.62rem);
+  letter-spacing: 0.24em;
+  line-height: 1.2;
+  transition: opacity 420ms var(--ease);
 }
 
 .stage-bottom {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: clamp(0.5rem, 1.8dvh, 0.95rem);
+  gap: 0;
   width: 100%;
-  padding-inline: clamp(0.85rem, 4.5vw, 2.2rem);
-  padding-bottom: max(clamp(0.75rem, 2.4dvh, 1.5rem), env(safe-area-inset-bottom));
+  padding-inline: clamp(1.1rem, 5vw, 2.2rem);
+  padding-bottom: max(clamp(1rem, 3dvh, 1.85rem), env(safe-area-inset-bottom));
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   transition: opacity 700ms var(--ease);
 }
@@ -273,9 +274,9 @@ button {
 .stage-bottom::before {
   content: "";
   position: absolute;
-  left: calc(-1 * clamp(1rem, 5vw, 2.125rem));
-  right: calc(-1 * clamp(1rem, 5vw, 2.125rem));
-  bottom: calc(-1 * clamp(1rem, 2.8dvh, 1.625rem));
+  left: calc(-1 * clamp(1.1rem, 5vw, 2.2rem));
+  right: calc(-1 * clamp(1.1rem, 5vw, 2.2rem));
+  bottom: calc(-1 * max(clamp(1rem, 3dvh, 1.85rem), env(safe-area-inset-bottom)));
   height: min(18.75rem, 54dvh);
   background: linear-gradient(to top, rgba(6, 6, 7, 0.64) 0%, rgba(6, 6, 7, 0.30) 52%, rgba(6, 6, 7, 0) 100%);
   pointer-events: none;
@@ -287,47 +288,51 @@ button {
   pointer-events: none;
 }
 
-.stage.is-story-active .stage-archetype {
+.stage.is-story-active .stage-stage {
   opacity: 0;
 }
 
-.stage-meta-row {
-  display: flex;
-  justify-content: flex-end;
-  width: 100%;
-  min-width: 0;
-  margin-bottom: clamp(0.45rem, 1.4dvh, 0.85rem);
-}
-
 .stage-progress {
-  display: flex;
-  align-items: stretch;
-  gap: 0.18rem;
+  display: grid;
+  grid-template-columns: repeat(15, minmax(0, 1fr));
+  align-items: center;
+  gap: clamp(0.22rem, 0.9vw, 0.45rem);
   width: 100%;
-  height: 0.125rem;
+  margin-bottom: clamp(0.75rem, 2.2dvh, 1.25rem);
 }
 
 .stage-progress-tick {
-  flex: 1 1 0;
-  height: 0.125rem;
-  background: rgba(245, 245, 240, 0.22);
+  width: 100%;
+  height: clamp(1px, 0.22dvh, 2px);
+  background: rgba(245, 245, 240, 0.24);
   transition: background-color 520ms var(--ease);
 }
 
 .stage-progress-tick.is-on {
-  background: rgba(245, 245, 240, 0.88);
+  background: rgba(245, 245, 240, 0.92);
 }
 
-.caption {
+.stage-caption-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: clamp(0.75rem, 3vw, 1.5rem);
   width: 100%;
-  max-width: 94%;
-  margin: 0 0 clamp(0.75rem, 2.2dvh, 1.25rem);
-  color: rgba(245, 245, 240, 0.94);
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  font-style: normal;
-  font-weight: 300;
-  font-size: clamp(0.95rem, 3.8vw, 1.24rem);
-  line-height: 1.38;
+}
+
+.caption,
+#caption {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  color: rgba(245, 245, 240, 0.92);
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  font-size: clamp(1.02rem, 3.8vw, 1.34rem);
+  line-height: 1.28;
   letter-spacing: 0.01em;
   text-align: left;
   text-wrap: pretty;
@@ -336,12 +341,12 @@ button {
   transform: translateY(0.375rem);
   filter: blur(0.3125rem);
   transition: opacity 1900ms var(--ease), transform 1900ms var(--ease), filter 1900ms var(--ease);
-  text-shadow: 0 0.15em 0.9em rgba(0, 0, 0, 0.58);
+  text-shadow: 0 0.12em 0.85em rgba(0, 0, 0, 0.45);
 }
 
-.caption.is-long-quote {
-  font-size: clamp(0.86rem, 3.4vw, 1.1rem);
-  line-height: 1.32;
+#caption.is-long-quote {
+  font-size: clamp(0.9rem, 3.3vw, 1.16rem);
+  line-height: 1.24;
 }
 
 .caption.is-visible {
@@ -355,17 +360,16 @@ button {
   max-width: 100%;
   margin: 0;
   padding: 0;
-  color: rgba(245, 245, 240, 0.72);
+  color: rgba(245, 245, 240, 0.52);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   font-style: normal;
   font-weight: 400;
   text-transform: uppercase;
-  font-size: clamp(0.5rem, 1.55vw, 0.64rem);
-  line-height: 1.3;
-  letter-spacing: clamp(0.1em, 0.4vw, 0.18em);
+  font-size: clamp(0.48rem, 1.4vw, 0.62rem);
+  line-height: 1.2;
+  letter-spacing: 0.18em;
   text-align: right;
-  white-space: normal;
-  overflow-wrap: break-word;
+  white-space: nowrap;
   text-shadow: 0 0.0625rem 0.875rem rgba(6, 6, 7, 0.7);
 }
 
@@ -373,8 +377,9 @@ button {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: clamp(0.35rem, 2vw, 1.2rem);
+  gap: clamp(0.4rem, 2vw, 1rem);
   width: 100%;
+  margin-top: clamp(1.65rem, 4.8dvh, 2.85rem);
 }
 
 .stage-audio {
@@ -386,11 +391,13 @@ button {
   max-width: 100%;
   min-height: 1.6em;
   padding: 0.25em 0;
-  color: #F5F5F0;
+  color: rgba(245, 245, 240, 0.62);
   opacity: 1;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  font-size: clamp(0.56rem, 1.65vw, 0.76rem);
-  line-height: 1.25;
+  font-weight: 400;
+  font-size: clamp(0.46rem, 1.38vw, 0.6rem);
+  line-height: 1.3;
+  letter-spacing: 0.16em;
   text-align: left;
   text-transform: uppercase;
   pointer-events: auto;
@@ -413,11 +420,16 @@ button {
 
 .stage-audio:hover,
 .stage-audio:focus-visible {
+  color: rgba(245, 245, 240, 0.92);
   opacity: 1;
 }
 
 .stage-audio.is-muted {
   opacity: 0.55;
+}
+
+.stage-audio.is-paused {
+  color: rgba(245, 245, 240, 0.92);
 }
 
 .eq-bars {
@@ -489,7 +501,7 @@ button {
   flex-shrink: 0;
   width: clamp(1.25rem, 4.8vw, 1.65rem);
   height: clamp(1.25rem, 4.8vw, 1.65rem);
-  color: rgba(245, 245, 240, 0.78);
+  color: rgba(245, 245, 240, 0.62);
   transition: transform 380ms var(--ease), color 380ms var(--ease);
 }
 
@@ -498,9 +510,10 @@ button {
   width: 100%;
   height: 100%;
   fill: none;
-  stroke: currentColor;
+  stroke: rgba(245, 245, 240, 0.58);
   stroke-width: 0.75;
   stroke-linecap: round;
+  transition: stroke 320ms var(--ease);
 }
 
 .reticle-ring {
@@ -510,7 +523,7 @@ button {
 }
 
 .reticle-axis {
-  stroke: rgba(245, 245, 240, 0.9);
+  stroke: rgba(245, 245, 240, 0.58);
 }
 
 .stage.is-paused .reticle-ring {
@@ -519,7 +532,12 @@ button {
 
 .stage-reticle.is-holding {
   transform: scale(0.72);
-  color: rgba(201, 169, 110, 0.95);
+  color: rgba(245, 245, 240, 0.92);
+}
+
+.stage-reticle.is-holding svg,
+.stage.is-paused .stage-reticle svg {
+  stroke: rgba(245, 245, 240, 0.92);
 }
 
 .stage-hold-hint {
@@ -531,13 +549,13 @@ button {
   min-width: 0;
   min-height: calc(1.3em * 2);
   padding: 0.25em 0;
-  color: rgba(245, 245, 240, 0.72);
+  color: rgba(245, 245, 240, 0.62);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   font-style: normal;
   font-weight: 400;
-  font-size: clamp(0.5rem, 1.55vw, 0.64rem);
+  font-size: clamp(0.46rem, 1.38vw, 0.6rem);
   line-height: 1.3;
-  letter-spacing: clamp(0.1em, 0.4vw, 0.18em);
+  letter-spacing: 0.16em;
   text-align: right;
   text-transform: uppercase;
   white-space: normal;
@@ -553,26 +571,26 @@ button {
 
 .stage-hold-hint:hover,
 .stage-hold-hint:focus-visible {
+  color: rgba(245, 245, 240, 0.92);
   opacity: 1;
 }
 
 .stage-hold-hint.is-paused {
-  color: var(--gold);
+  color: rgba(245, 245, 240, 0.92);
   opacity: 0.96;
-  text-shadow: 0 0 0.875rem rgba(201, 169, 110, 0.42);
+  text-shadow: 0 0 0.875rem rgba(245, 245, 240, 0.28);
 }
 
-.stage-scene-meta,
 .stage-audio-label,
 .stage-hold-hint {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   font-style: normal;
   font-weight: 400;
   text-transform: uppercase;
-  font-size: clamp(0.5rem, 1.55vw, 0.64rem);
+  font-size: clamp(0.46rem, 1.38vw, 0.6rem);
   line-height: 1.3;
-  letter-spacing: clamp(0.1em, 0.4vw, 0.18em);
-  color: rgba(245, 245, 240, 0.72);
+  letter-spacing: 0.16em;
+  color: rgba(245, 245, 240, 0.62);
   opacity: 1;
 }
 
@@ -697,7 +715,7 @@ button {
   inset: -2%;
   z-index: 0;
   background-color: #0a0a0d;
-  background-image: url("./assets/entry-bay.jpg?v=45");
+  background-image: url("./assets/entry-bay.jpg?v=46");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -710,12 +728,12 @@ button {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=45") 1x,
-      url("./assets/entry-bay.jpg?v=45") 1x
+      url("./assets/entry-bay-4k.webp?v=46") 1x,
+      url("./assets/entry-bay.jpg?v=46") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=45") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=45") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=46") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=46") type("image/jpeg")
     );
   }
 }
@@ -1628,7 +1646,7 @@ button {
     position: absolute;
     inset: -12%;
     z-index: 0;
-    background: #070709 url("./assets/entry-bay.jpg?v=45") center center / cover no-repeat;
+    background: #070709 url("./assets/entry-bay.jpg?v=46") center center / cover no-repeat;
     filter: blur(38px) brightness(0.26) saturate(0.85);
     pointer-events: none;
   }

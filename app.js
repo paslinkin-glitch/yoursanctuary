@@ -438,10 +438,11 @@
   function buildStageProgress(total) {
     if (!el.stageProgress) return;
     var count = Math.max(1, Number(total) || 30);
-    if (state.stageTotal === count && el.stageProgress.children.length === count) return;
+    var segments = 15;
+    if (state.stageTotal === count && el.stageProgress.children.length === segments) return;
     state.stageTotal = count;
     el.stageProgress.innerHTML = '';
-    for (var i = 0; i < count; i += 1) {
+    for (var i = 0; i < segments; i += 1) {
       var tick = document.createElement('span');
       tick.className = 'stage-progress-tick';
       el.stageProgress.appendChild(tick);
@@ -453,7 +454,8 @@
     var total = state.stageTotal || sceneTotal();
     buildStageProgress(total);
     var current = clamp(Number(index) || 0, 0, total - 1);
-    if (el.stageCounter) el.stageCounter.textContent = pad2(current + 1) + ' / ' + pad2(total);
+    if (el.stageCounterCurrent) el.stageCounterCurrent.textContent = pad2(current + 1);
+    if (el.stageCounterTotal) el.stageCounterTotal.textContent = ' / ' + pad2(total);
     var stage = clip && clip.stage ? clip.stage : 'shadow';
     if (el.stageArchetype) {
       el.stageArchetype.textContent = (pack.archetypes && pack.archetypes[stage]) || '';
@@ -464,8 +466,9 @@
     }
     if (el.stageProgress) {
       var ticks = el.stageProgress.children;
+      var active = Math.floor(current * ticks.length / total);
       for (var i = 0; i < ticks.length; i += 1) {
-        ticks[i].classList.toggle('is-on', i <= current);
+        ticks[i].classList.toggle('is-on', i <= active);
       }
     }
   }
@@ -2118,7 +2121,7 @@
       window.setTimeout(function () {
         if (!('serviceWorker' in navigator)) return;
         if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
-        navigator.serviceWorker.register('./sw.js?v=45').catch(noop);
+        navigator.serviceWorker.register('./sw.js?v=46').catch(noop);
       }, 2000);
     }, { once: true });
   }
@@ -2142,6 +2145,8 @@
     el.fullscreenLabel = byId('installLabel');
     el.lang = byId('lang');
     el.stageCounter = byId('stageCounter');
+    el.stageCounterCurrent = byId('stageCounterCurrent');
+    el.stageCounterTotal = byId('stageCounterTotal');
     el.stageArchetype = byId('stageArchetype');
     el.stageSceneMeta = byId('stageSceneMeta');
     el.stageProgress = byId('stageProgress');
