@@ -5,7 +5,7 @@
   var BASE_URL = 'https://twcstorage.ru';
   var BUCKET_HOST = BASE_URL.replace('https://', '');
   var STORAGE = 'https://s3.' + BUCKET_HOST + '/digital-sanctuary/audio-cycles/';
-  var CACHE_QUERY = '?v=30';
+  var CACHE_QUERY = '?v=31';
 
   var MUSIC_GAIN = 0.26;
   var HIGHPASS_HZ = 175;
@@ -21,6 +21,10 @@
   var DEEP_FROM_FRAME = 15;
   var FADE_OUT_SECONDS = 0.65;
   var FADE_IN_SECONDS = 0.75;
+  var LOOP_OVERLAP_SECONDS = 1.1;
+  var LOOP_FADE_IN_SECONDS = 1.0;
+  var LOOP_FADE_OUT_SECONDS = 1.0;
+  var LOOP_MIN_DELAY_SECONDS = 1.5;
   var ANTI_REPEAT = 12;
   var CACHE_LIMIT = 10;
   var HOLD_LEVEL = 0.45;
@@ -175,6 +179,7 @@
   function pause() {
     if (!ctx) return;
     uiPaused = true;
+    clearLoopTimer(voice);
     try { ctx.suspend(); } catch (_) {}
   }
 
@@ -185,6 +190,7 @@
       return;
     }
     resumeContext();
+    armLoopTimer(voice);
   }
 
   function setPaused(value) {
@@ -312,41 +318,157 @@
     });
   }
 
-  function fadeOut(current) {
-    if (!ctx || !current) return false;
-    try {
-      var now = ctx.currentTime;
-      current.gain.gain.cancelScheduledValues(now);
-      current.gain.gain.setValueAtTime(Math.max(0.0001, current.gain.gain.value), now);
-      current.gain.gain.exponentialRampToValueAtTime(0.0001, now + FADE_OUT_SECONDS);
-      current.source.stop(now + FADE_OUT_SECONDS + 0.02);
-      current.stopping = true;
-      return true;
-    } catch (_) {
-      return false;
+  function clearLoopTimer(entry) {
+    if (!entry || entry.loopTimer === null || entry.loopTimer === undefined) return;
+    try { window.clearTimeout(entry.loopTimer); } catch (_) {}
+    entry.loopTimer = null;
+  }
+
+  function armLoopTimer(entry) {
+    clearLoopTimer(entry);
+    if (!ctx || !entry || entry.retired || entry.stopping || entry.released) return;
+    if (voice !== entry || uiPaused) return;
+    var remaining = entry.nextAt - ctx.currentTime;
+    if (!isFinite(remaining)) remaining = 0;
+    var delay = Math.max(40, remaining * 1000);
+    entry.loopTimer = window.setTimeout(function () {
+      entry.loopTimer = null;
+      loopTick(entry);
+    }, delay);
+  }
+
+  function loopTick(entry) {
+    if (!ctx || !entry || entry.retired || entry.stopping || entry.released) return;
+    if (voice !== entry || uiPaused) return;
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+      entry.loopTimer = window.setTimeout(function () {
+        entry.loopTimer = null;
+        loopTick(entry);
+      }, 150);
+      return;
     }
+    var remaining = entry.nextAt - ctx.currentTime;
+    if (remaining > 0.06) {
+      armLoopTimer(entry);
+      return;
+    }
+    crossfadeNext(entry);
+  }
+
+  function dropSegment(entry, seg) {
+    seg.stopped = true;
+    var index = entry && entry.segments ? entry.segments.indexOf(seg) : -1;
+    if (index !== -1) entry.segments.splice(index, 1);
+    try { seg.source.disconnect(); } catch (_) {}
+    try { seg.gain.disconnect(); } catch (_) {}
+  }
+
+  function startSegment(entry, buffer, startAt, first) {
+    if (!ctx || !entry) return null;
+    var source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = false;
+    var gain = ctx.createGain();
+    gain.gain.value = 0.0001;
+    source.connect(gain);
+    gain.connect(bus);
+    var at = typeof startAt === 'number' && isFinite(startAt) ? startAt : ctx.currentTime;
+    if (at < ctx.currentTime) at = ctx.currentTime;
+    try {
+      source.start(at);
+    } catch (_) {
+      try { source.disconnect(); } catch (_) {}
+      try { gain.disconnect(); } catch (_) {}
+      return null;
+    }
+    if (first) {
+      gain.gain.setValueAtTime(0.0001, at);
+      gain.gain.exponentialRampToValueAtTime(1, at + FADE_IN_SECONDS);
+    } else {
+      gain.gain.setValueAtTime(0.0001, at);
+      gain.gain.linearRampToValueAtTime(1, at + LOOP_FADE_IN_SECONDS);
+    }
+    var seg = { source: source, gain: gain, startAt: at, fading: false, stopped: false };
+    entry.segments.push(seg);
+    entry.source = source;
+    entry.gain = gain;
+    source.onended = function () { dropSegment(entry, seg); };
+    return seg;
+  }
+
+  function fadeSegment(seg, at, seconds) {
+    if (!seg || seg.stopped) return;
+    try {
+      var param = seg.gain.gain;
+      param.cancelScheduledValues(at);
+      param.setValueAtTime(Math.max(0.0001, param.value), at);
+      param.linearRampToValueAtTime(0.0001, at + seconds);
+      seg.source.stop(at + seconds + 0.02);
+      seg.fading = true;
+    } catch (_) {}
+  }
+
+  function crossfadeNext(entry) {
+    if (!ctx || !entry || !entry.buffer) return;
+    var next = startSegment(entry, entry.buffer, ctx.currentTime, false);
+    if (!next) return;
+    var i;
+    for (i = 0; i < entry.segments.length; i += 1) {
+      var old = entry.segments[i];
+      if (old === next || old.stopped || old.fading) continue;
+      fadeSegment(old, next.startAt, LOOP_FADE_OUT_SECONDS);
+    }
+    entry.nextAt = next.startAt + Math.max(LOOP_MIN_DELAY_SECONDS, entry.duration - LOOP_OVERLAP_SECONDS);
+    armLoopTimer(entry);
+  }
+
+  function fadeOut(entry) {
+    if (!ctx || !entry) return false;
+    var now = ctx.currentTime;
+    var any = false;
+    var i;
+    for (i = 0; i < entry.segments.length; i += 1) {
+      var seg = entry.segments[i];
+      if (seg.stopped) continue;
+      try {
+        var param = seg.gain.gain;
+        param.cancelScheduledValues(now);
+        param.setValueAtTime(Math.max(0.0001, param.value), now);
+        param.exponentialRampToValueAtTime(0.0001, now + FADE_OUT_SECONDS);
+        seg.source.stop(now + FADE_OUT_SECONDS + 0.02);
+        seg.fading = true;
+        any = true;
+      } catch (_) {}
+    }
+    entry.stopping = true;
+    return any;
   }
 
   function releaseVoice(entry) {
     if (!entry || entry.released) return;
     entry.released = true;
-    if (!entry.stopping) {
-      try { entry.source.stop(); } catch (_) {}
+    clearLoopTimer(entry);
+    var segments = entry.segments ? entry.segments.slice() : [];
+    var i;
+    for (i = 0; i < segments.length; i += 1) {
+      var seg = segments[i];
+      seg.stopped = true;
+      try { seg.source.stop(); } catch (_) {}
+      try { seg.source.disconnect(); } catch (_) {}
+      try { seg.gain.disconnect(); } catch (_) {}
     }
-    try { entry.source.disconnect(); } catch (_) {}
-    try { entry.gain.disconnect(); } catch (_) {}
+    entry.segments = [];
   }
 
   function retireVoice(entry) {
     if (!entry || entry.retired) return;
     entry.retired = true;
+    entry.stopping = true;
+    clearLoopTimer(entry);
     var index = liveVoices.indexOf(entry);
     if (index !== -1) liveVoices.splice(index, 1);
     if (voice === entry) voice = null;
     fadeOut(entry);
-    try {
-      entry.source.onended = function () { releaseVoice(entry); };
-    } catch (_) {}
     try {
       window.setTimeout(function () { releaseVoice(entry); }, (FADE_OUT_SECONDS + 0.25) * 1000);
     } catch (_) {}
@@ -360,21 +482,7 @@
       }).catch(function () {});
       return;
     }
-    var source = ctx.createBufferSource();
-    source.buffer = buffer;
-    source.loop = true;
-    var gain = ctx.createGain();
-    gain.gain.value = 0.0001;
-    source.connect(gain);
-    gain.connect(bus);
     var now = ctx.currentTime;
-    try {
-      source.start(now);
-    } catch (_) {
-      try { source.disconnect(); } catch (_) {}
-      try { gain.disconnect(); } catch (_) {}
-      return;
-    }
     var previousVoices = liveVoices.slice();
     var v;
     for (v = 0; v < previousVoices.length; v += 1) retireVoice(previousVoices[v]);
@@ -383,13 +491,29 @@
       bus.gain.cancelScheduledValues(now);
       bus.gain.setValueAtTime(Math.max(0.0001, targetGain()), now);
     }
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(1, now + FADE_IN_SECONDS);
-    var entry = { id: id, category: category, source: source, gain: gain, retired: false, released: false };
+    var duration = buffer && isFinite(buffer.duration) && buffer.duration > 0 ? buffer.duration : 8;
+    var entry = {
+      id: id,
+      category: category,
+      buffer: buffer,
+      source: null,
+      gain: null,
+      segments: [],
+      loopTimer: null,
+      nextAt: 0,
+      duration: duration,
+      retired: false,
+      released: false,
+      stopping: false
+    };
+    var first = startSegment(entry, buffer, now, true);
+    if (!first) return;
     liveVoices.push(entry);
     voice = entry;
     active = true;
     activeCategory = category;
+    entry.nextAt = first.startAt + Math.max(LOOP_MIN_DELAY_SECONDS, duration - LOOP_OVERLAP_SECONDS);
+    armLoopTimer(entry);
   }
 
   function loadVoice(id, category, request) {
@@ -405,7 +529,10 @@
     }).catch(function () {
       if (request !== token) return;
       var fallback = chooseFromPool(poolFor(category, deepTimbre), id);
-      if (!fallback || fallback === id) return;
+      if (!fallback || fallback === id) {
+        armLoopTimer(voice);
+        return;
+      }
       remember(fallback);
       loadBuffer(urlFor(fallback)).then(function (buffer) {
         if (request !== token) return;
@@ -416,7 +543,9 @@
           return;
         }
         startVoice(fallback, category, buffer, request);
-      }).catch(function () {});
+      }).catch(function () {
+        if (request === token) armLoopTimer(voice);
+      });
     });
   }
 
@@ -436,6 +565,7 @@
     var id = chooseTrack(wantedCategory, trackId, deep);
     if (!id) return;
     if (voice && voice.id === id) return;
+    if (voice) clearLoopTimer(voice);
 
     remember(id);
     var request = ++token;
@@ -447,9 +577,15 @@
     uiPaused = false;
     var previousVoices = liveVoices.slice();
     var v;
-    for (v = 0; v < previousVoices.length; v += 1) retireVoice(previousVoices[v]);
+    for (v = 0; v < previousVoices.length; v += 1) {
+      clearLoopTimer(previousVoices[v]);
+      retireVoice(previousVoices[v]);
+    }
     liveVoices = [];
-    if (voice) retireVoice(voice);
+    if (voice) {
+      clearLoopTimer(voice);
+      retireVoice(voice);
+    }
     voice = null;
     active = false;
     activeCategory = '';
@@ -473,9 +609,11 @@
     if (!ctx) return;
     if (document.hidden) {
       if (uiPaused) return;
+      clearLoopTimer(voice);
       try { ctx.suspend(); } catch (_) {}
     } else if (!uiPaused && unlocked && (ctx.state === 'suspended' || ctx.state === 'interrupted')) {
       resumeContext();
+      armLoopTimer(voice);
     }
   });
 })();
