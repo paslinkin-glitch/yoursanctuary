@@ -1,19 +1,19 @@
-/* Yoursanctuary — service worker (sanctuary-shell-v43). */
+/* Yoursanctuary — service worker (sanctuary-shell-v44). */
 'use strict';
 
-const CACHE = 'sanctuary-shell-v43';
+const CACHE = 'sanctuary-shell-v44';
 var SHELL = [
-  './index.html?v=43',
-  './style.css?v=43',
-  './app.js?v=43',
-  './player.js?v=43',
-  './mist.js?v=43',
-  './audio.js?v=43',
-  './videos-data.js?v=43',
-  './videos-pexels.js?v=43',
-  './manifest.json?v=43',
-  './assets/entry-bay.jpg?v=43',
-  './assets/entry-bay-4k.webp?v=43',
+  './index.html?v=44',
+  './style.css?v=44',
+  './app.js?v=44',
+  './player.js?v=44',
+  './mist.js?v=44',
+  './audio.js?v=44',
+  './videos-data.js?v=44',
+  './videos-pexels.js?v=44',
+  './manifest.json?v=44',
+  './assets/entry-bay.jpg?v=44',
+  './assets/entry-bay-4k.webp?v=44',
   './icon-192.png',
   './icon-512.png',
   './icon-512-maskable.png',
