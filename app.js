@@ -38,6 +38,10 @@
     pointer: null,
     swipeTimes: [],
     sessionHash: 0,
+    lastWheel: 0,
+    audioTimer: 0,
+    warmTimer: 0,
+    finalePointer: null,
     frameStartedAt: 0,
     dwell: [],
     holds: 0,
@@ -63,7 +67,6 @@
 
   var I18N = {
     en: {
-      lang: 'English',
       brand: 'YOURSANCTUARY',
       subtitle: 'A JOURNEY BACK TO YOURSELF',
       prompt: 'TOUCH TO ENTER THE SANCTUARY',
@@ -110,7 +113,6 @@
       giftShare: 'Three minutes of silence, from Yoursanctuary.'
     },
     ru: {
-      lang: 'Русский',
       brand: 'YOURSANCTUARY',
       subtitle: 'ПУТЕШЕСТВИЕ ОБРАТНО К СЕБЕ',
       prompt: 'КОСНИТЕСЬ, ЧТОБЫ ВОЙТИ',
@@ -783,6 +785,33 @@
     window.SanctuaryAudio.play(task.category, task.trackId, task.index);
   }
 
+  function warmFollowingFrame() {
+    if (!state.inside || state.paused || state.finaleOpen || !state.session) return;
+    var following = state.session.clips[state.index + 1];
+    if (!following) return;
+    var player = window.SanctuaryPlayer;
+    var active = player && typeof player.active === 'function' ? player.active() : null;
+    if (!active || active.readyState < 3) return;
+    if (window.SanctuaryAudio && typeof window.SanctuaryAudio.warm === 'function') {
+      window.SanctuaryAudio.warm(following.soundCategory, following.trackId, state.index + 1);
+    }
+  }
+
+  function handleFrameError(clip) {
+    if (!state.inside || state.finaleOpen || state.paused) return;
+    window.clearTimeout(state.audioTimer);
+    window.clearTimeout(state.warmTimer);
+    state.audioTimer = 0;
+    state.warmTimer = 0;
+    state.audioPending = null;
+    track('frame_error', { index: state.index + 1, scene: clip && clip.id });
+    if (!state.session || state.index >= state.session.clips.length - 1) {
+      endSession();
+      return;
+    }
+    showFrame(state.index + 1, { fadeMs: 220 });
+  }
+
   function showFrame(index, options) {
     var opts = options || {};
     if (!state.session) return;
@@ -798,13 +827,27 @@
     var fadeMs = opts.fadeMs || 320;
     var mistNow = index === state.mistIndex && !state.mistDone && !opts.skipMist;
 
+    window.clearTimeout(state.audioTimer);
+    window.clearTimeout(state.warmTimer);
+    state.audioTimer = 0;
+    state.warmTimer = 0;
     state.audioPending = state.muted ? null : {
       category: clip.soundCategory,
       trackId: clip.trackId,
       index: index
     };
+    if (!state.muted) {
+      state.audioTimer = window.setTimeout(function () {
+        state.audioTimer = 0;
+        startPendingAudio();
+      }, 180);
+    }
     window.SanctuaryPlayer.show(clip, following, { fadeMs: fadeMs });
     window.SanctuaryAudio.unlock();
+    state.warmTimer = window.setTimeout(function () {
+      state.warmTimer = 0;
+      warmFollowingFrame();
+    }, 1100);
     applyDepth(depthFor(index, clips.length));
 
     state.storyActive = false;
@@ -1246,6 +1289,10 @@
 
     window.SanctuaryPlayer.pause();
     window.SanctuaryAudio.stop();
+    window.clearTimeout(state.audioTimer);
+    window.clearTimeout(state.warmTimer);
+    state.audioTimer = 0;
+    state.warmTimer = 0;
     state.audioPending = null;
     state.depth = 1;
     if (window.SanctuaryMist.isActive()) window.SanctuaryMist.stop();
@@ -1297,7 +1344,7 @@
     el.finale.hidden = false;
     renderLanguage();
     updateLockText();
-    startLockTicker();
+    if (state.locked) startLockTicker();
     if (el.finaleDoorBlock) el.finaleDoorBlock.hidden = !state.locked;
     if (el.restartBtn) el.restartBtn.hidden = state.locked;
     setFinaleNote(state.gift ? 'giftNote' : '');
@@ -1347,6 +1394,13 @@
 
   function unlockDoor() {
     window.clearInterval(state.lockTimer);
+    window.clearTimeout(state.audioTimer);
+    window.clearTimeout(state.warmTimer);
+    state.audioTimer = 0;
+    state.warmTimer = 0;
+    state.audioPending = null;
+    state.session = null;
+    state.index = 0;
     storageRemove(LOCK_KEY);
     state.locked = false;
     state.lockUntil = 0;
@@ -1393,6 +1447,8 @@
   function restartSession() {
     if (state.locked) return;
     window.clearInterval(state.lockTimer);
+    window.clearTimeout(state.audioTimer);
+    window.clearTimeout(state.warmTimer);
     if (el.finale) el.finale.hidden = true;
     if (el.lightbox) el.lightbox.hidden = true;
     state.finaleOpen = false;
@@ -1407,6 +1463,13 @@
     state.completedAt = null;
     state.kind = 'even';
     state.sessionHash = 0;
+    state.swipeTimes = [];
+    state.pointer = null;
+    state.held = false;
+    state.lastWheel = 0;
+    state.audioTimer = 0;
+    state.warmTimer = 0;
+    state.audioPending = null;
     state.paused = false;
     applyPausedState();
     stopPresence();
@@ -1618,8 +1681,14 @@
     if (el.lightbox) el.lightbox.hidden = true;
   }
 
-  function giveGift() {
+  function giftUrl() {
     var url = location.origin + location.pathname + '?gift=1';
+    if (state.db === 'pexels') url += '&db=pexels';
+    return url;
+  }
+
+  function giveGift() {
+    var url = giftUrl();
     var payload = { title: 'Yoursanctuary', text: t('giftShare'), url: url };
     if (navigator.share) {
       navigator.share(payload).catch(noop);
@@ -1847,7 +1916,7 @@
       window.setTimeout(function () {
         if (!('serviceWorker' in navigator)) return;
         if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
-        navigator.serviceWorker.register('./sw.js?v=34').catch(noop);
+        navigator.serviceWorker.register('./sw.js?v=35').catch(noop);
       }, 2000);
     }, { once: true });
   }
@@ -1943,6 +2012,7 @@
 
     window.SanctuaryPlayer.init();
     window.SanctuaryPlayer.onStart = startPendingAudio;
+    window.SanctuaryPlayer.onError = handleFrameError;
     if (window.SanctuaryAudio) {
       window.SanctuaryAudio.onChange = function () {
         updateStageAudio(currentClip());

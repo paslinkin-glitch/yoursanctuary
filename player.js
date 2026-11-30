@@ -36,6 +36,7 @@
     ready: false,
     onLoop: null,
     onStart: null,
+    onError: null,
     init: init,
     warm: warm,
     show: show,
@@ -83,13 +84,8 @@
 
   function pickUrl(clip) {
     if (!clip) return '';
-    if (wantsLightStream()) return clip.url720 || clip.url1080 || clip.url || '';
-    var dpr = Number(window.devicePixelRatio || 1);
-    var width = Number(window.innerWidth
-      || (document.documentElement && document.documentElement.clientWidth)
-      || 0);
-    if (dpr >= 1.5 || width >= 720) return clip.url1080 || clip.url720 || clip.url || '';
-    return clip.url720 || clip.url1080 || clip.url || '';
+    if (isMobileDevice() || wantsLightStream()) return clip.url720 || clip.url1080 || clip.url || '';
+    return clip.url1080 || clip.url720 || clip.url || '';
   }
 
   function sourceFor(clip) {
@@ -191,7 +187,7 @@
   function notifyStart() {
     if (!current || current.paused) return;
     if (current.readyState < 2) return;
-    if (!currentClip || current.getAttribute('src') !== sourceFor(currentClip)) return;
+    if (!currentClip || current.getAttribute('src') !== currentSrc) return;
     if (!current.classList.contains('is-current')) return;
     if (startedSeq === showSeq) return;
     startedSeq = showSeq;
@@ -282,6 +278,42 @@
     nextSrc = src;
     next.classList.remove('is-current');
     loadInto(next, clip, { autoplay: false });
+  }
+
+  function failPending(seq, src) {
+    if (seq !== showSeq || pendingSrc !== src) return;
+    var clip = currentClip;
+    pending = null;
+    pendingSrc = '';
+    pendingFade = FADE_MS;
+    pendingSeq = 0;
+    nextSrc = '';
+    if (typeof api.onError === 'function') {
+      try { api.onError(clip); } catch (_) {}
+    }
+  }
+
+  function retryLoad(video, seq, src, fade) {
+    if (seq !== showSeq || pending !== video || pendingSrc !== src) return;
+    if (!video) {
+      failPending(seq, src);
+      return;
+    }
+    if (video.readyState >= 2) {
+      promote(video, seq, src, fade);
+      return;
+    }
+    if (video.error) {
+      try { video.load(); } catch (_) {}
+    }
+    whenReady(video, READY_TIMEOUT_MS * 2).then(function (ready) {
+      if (seq !== showSeq || pending !== video || pendingSrc !== src) return;
+      if (ready) {
+        promote(video, seq, src, fade);
+        return;
+      }
+      failPending(seq, src);
+    });
   }
 
   function promote(incoming, seq, src, fade) {
@@ -450,8 +482,13 @@
       incoming.classList.remove('is-outgoing');
     }
     incoming.classList.remove('is-current');
-    loadInto(incoming, clip, { autoplay: true }).then(function () {
-      promote(incoming, seq, src, fade);
+    loadInto(incoming, clip, { autoplay: true }).then(function (ready) {
+      if (seq !== showSeq || pending !== incoming || pendingSrc !== src) return;
+      if (ready) {
+        promote(incoming, seq, src, fade);
+        return;
+      }
+      retryLoad(incoming, seq, src, fade);
     });
     return true;
   }

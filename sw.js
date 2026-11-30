@@ -1,19 +1,19 @@
-/* Yoursanctuary — service worker (sanctuary-shell-v34). */
+/* Yoursanctuary — service worker (sanctuary-shell-v35). */
 'use strict';
 
-const CACHE = 'sanctuary-shell-v34';
+const CACHE = 'sanctuary-shell-v35';
 var SHELL = [
-  './index.html?v=34',
-  './style.css?v=34',
-  './app.js?v=34',
-  './player.js?v=34',
-  './mist.js?v=34',
-  './audio.js?v=34',
-  './videos-data.js?v=34',
-  './videos-pexels.js?v=34',
-  './manifest.json?v=34',
-  './assets/entry-bay.jpg?v=34',
-  './assets/entry-bay-4k.webp?v=34',
+  './index.html?v=35',
+  './style.css?v=35',
+  './app.js?v=35',
+  './player.js?v=35',
+  './mist.js?v=35',
+  './audio.js?v=35',
+  './videos-data.js?v=35',
+  './videos-pexels.js?v=35',
+  './manifest.json?v=35',
+  './assets/entry-bay.jpg?v=35',
+  './assets/entry-bay-4k.webp?v=35',
   './icon-192.png',
   './icon-512.png',
   './icon-512-maskable.png',
@@ -27,7 +27,12 @@ var STORAGE_RE = /(^|\.)twcstorage\.ru$/i;
 self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(CACHE).then(function (cache) {
-      return cache.addAll(SHELL).catch(function () {});
+      return Promise.allSettled(SHELL.map(function (url) {
+        return fetch(url, { cache: 'reload' }).then(function (response) {
+          if (!response || response.status !== 200) throw new Error('shell ' + response);
+          return cache.put(url, response);
+        });
+      }));
     }).then(function () {
       return self.skipWaiting();
     })

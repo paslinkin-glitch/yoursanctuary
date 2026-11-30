@@ -3,7 +3,7 @@
   'use strict';
 
   var STORAGE = 'https://s3.twcstorage.ru/digital-sanctuary/audio/';
-  var CACHE_QUERY = '?v=34';
+  var CACHE_QUERY = '?v=35';
 
   var MUSIC_GAIN = 0.26;
   var HIGHPASS_HZ = 175;
@@ -18,13 +18,13 @@
   var TIMBRE_RAMP_SECONDS = 0.9;
   var DEEP_FROM_FRAME = 15;
   var FADE_OUT_SECONDS = 0.65;
-  var FADE_IN_SECONDS = 0.75;
+  var FADE_IN_SECONDS = 0.35;
   var LOOP_OVERLAP_SECONDS = 1.1;
   var LOOP_FADE_IN_SECONDS = 1.0;
   var LOOP_FADE_OUT_SECONDS = 1.0;
   var LOOP_MIN_DELAY_SECONDS = 1.5;
   var ANTI_REPEAT = 12;
-  var CACHE_LIMIT = 10;
+  var CACHE_LIMIT = 4;
   var HOLD_LEVEL = 0.45;
   var HOLD_RAMP = 0.30;
   var DEPTH_RAMP = 0.6;
@@ -67,8 +67,8 @@
     water: WATER,
     shadow: FOG,
     trickster_abyss: WATER,
-    calm: FOG.concat(WATER, SPACE),
-    path: ROAD.concat(SPACE)
+    calm: FOG.concat(WATER, SPACE, CITY, FIRE, PEOPLE),
+    path: ROAD.concat(SPACE, CITY, FIRE, PEOPLE)
   };
 
   var TRACK_CATEGORY = {};
@@ -113,6 +113,7 @@
   var api = {
     unlock: unlock,
     play: play,
+    warm: warm,
     pause: pause,
     resume: resume,
     setPaused: setPaused,
@@ -139,9 +140,13 @@
     var Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return null;
     try {
-      ctx = new Ctx();
+      ctx = new Ctx({ latencyHint: 'interactive' });
     } catch (_) {
-      return null;
+      try {
+        ctx = new Ctx();
+      } catch (_) {
+        return null;
+      }
     }
     bus = ctx.createGain();
     bus.gain.value = MUSIC_GAIN;
@@ -286,7 +291,7 @@
     return LIVE_AUDIO_TRACKS;
   }
 
-  function chooseFromPool(pool, exclude) {
+  function candidatesFor(pool, exclude) {
     var candidates = [];
     var i;
     for (i = 0; i < pool.length; i += 1) {
@@ -299,10 +304,27 @@
         if (pool[i] !== exclude) candidates.push(pool[i]);
       }
     }
+    return candidates;
+  }
+
+  function chooseFromPool(pool, exclude) {
+    var candidates = candidatesFor(pool, exclude);
     if (!candidates.length) return pool.length ? pool[0] : '';
     var chosen = candidates[cursor % candidates.length];
     cursor = (cursor + 1) % Math.max(1, pool.length);
     return chosen;
+  }
+
+  function previewTrack(category, trackId) {
+    var wanted = resolveId(trackId);
+    var currentId = voice ? voice.id : '';
+    var pool = poolFor(category);
+    if (wanted && wanted !== currentId && pool.indexOf(wanted) !== -1 && recent.indexOf(wanted) === -1) {
+      return wanted;
+    }
+    var candidates = candidatesFor(pool, currentId);
+    if (!candidates.length) return pool.length ? pool[0] : '';
+    return candidates[cursor % candidates.length];
   }
 
   function chooseTrack(category, trackId) {
@@ -593,6 +615,19 @@
         if (request === token) armLoopTimer(voice);
       });
     });
+  }
+
+  function warm(category, trackId, frameIndex) {
+    if (!ctx || !unlocked) return false;
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') return false;
+    var wantedCategory = String(category || '');
+    if (!wantedCategory) wantedCategory = TRACK_CATEGORY[resolveId(trackId)] || '';
+    var id = previewTrack(wantedCategory, trackId);
+    if (!id) return false;
+    var url = urlFor(id);
+    if (bufferCache.has(url)) return true;
+    loadBuffer(url).catch(function () {});
+    return true;
   }
 
   function play(category, trackId, frameIndex) {
