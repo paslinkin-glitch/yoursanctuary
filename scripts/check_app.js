@@ -164,8 +164,13 @@ check('service worker: never caches partial responses', /status === 200/.test(sw
 check('app: registers the versioned worker', new RegExp("register\\('./sw\\.js\\?v=" + VERSION + "'\\)").test(appSource));
 check('audio: audio files carry the version', new RegExp("CACHE_QUERY = '\\?v=" + VERSION + "'").test(audioSource));
 check('audio: fifteen dream-pop loops', ['dp-01', 'dp-15'].every((id) => audioSource.indexOf("'" + id + "'") !== -1));
-check('player: no navigator.connection', !/navigator\.connection|mozConnection|webkitConnection|effectiveType|saveData/.test(playerSource));
-check('player: phones get 720, desktops get 1080', /isMobileDevice\(\)\) return clip\.url720/.test(playerSource) && /return clip\.url1080 \|\| clip\.url720/.test(playerSource));
+check('player: reads connection and device hints defensively',
+  /navigator\.connection/.test(playerSource) && /deviceMemory/.test(playerSource) && /hardwareConcurrency/.test(playerSource));
+check('player: prefers 1080 with a 720 fallback',
+  /return clip\.url1080 \|\| clip\.url720 \|\| clip\.url/.test(playerSource) &&
+  /return clip\.url720 \|\| clip\.url1080 \|\| clip\.url/.test(playerSource));
+check('player: a stalled or failed 1080 load can switch to 720',
+  /function switchToFallback/.test(playerSource) && /rememberLightStream/.test(playerSource));
 check('index: exactly two video slots', (indexHtml.match(/<video\b/g) || []).length === 2);
 check('index: both slots are named', indexHtml.indexOf('id="playerCurrent"') !== -1 && indexHtml.indexOf('id="playerNext"') !== -1);
 
@@ -222,6 +227,84 @@ const fontCount = (styleSource.match(/@font-face/g) || []).length;
 check('css: 28 font subsets', fontCount === 28, String(fontCount));
 check('css: dynamic viewport floor on the stage', /\.stage \{[\s\S]*?min-height: 100svh/.test(styleSource));
 check('css: bottom inset is additive', /padding-bottom: calc\(env\(safe-area-inset-bottom, 0px\) \+/.test(styleSource));
+
+/* ------------------------------------------------- quality selection (runtime) */
+
+function qualityPlayer(options) {
+  const opts = options || {};
+  const navigator = {
+    userAgent: opts.userAgent || (opts.mobile
+      ? 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36'
+      : 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36'),
+    platform: opts.mobile ? 'Linux armv8l' : 'Linux x86_64',
+    maxTouchPoints: opts.mobile ? 5 : 0,
+    hardwareConcurrency: opts.cores === undefined ? 8 : opts.cores,
+    deviceMemory: opts.memory === undefined ? 8 : opts.memory
+  };
+  if (opts.connection) navigator.connection = opts.connection;
+  const document = {
+    readyState: 'complete',
+    hidden: false,
+    addEventListener() {},
+    removeEventListener() {},
+    getElementById() {
+      return null;
+    }
+  };
+  const sandbox = {
+    console, Date, Math, Promise, isFinite, navigator, document, setTimeout, clearTimeout
+  };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(read('player.js'), sandbox, { filename: 'player.js' });
+  return sandbox.window.SanctuaryPlayer;
+}
+
+function auditQualitySelection() {
+  const CLIP = {
+    id: 'quality',
+    url: 'https://example.test/url.mp4',
+    url720: 'https://example.test/720.mp4',
+    url1080: 'https://example.test/1080.mp4'
+  };
+  const pick = (options, clip) => qualityPlayer(options).pickUrl(clip || CLIP);
+  const phone = { mobile: true, connection: { effectiveType: '4g', downlink: 10, rtt: 50 } };
+  const desktop = { connection: { effectiveType: '4g', downlink: 10, rtt: 50 } };
+
+  check('quality: a modern 4G phone gets 1080', pick(phone) === CLIP.url1080, pick(phone));
+  check('quality: a modern Wi-Fi phone gets 1080', pick({ mobile: true }) === CLIP.url1080);
+  check('quality: a tablet gets 1080', pick({
+    userAgent: 'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'
+  }) === CLIP.url1080);
+  check('quality: a modern desktop gets 1080', pick(desktop) === CLIP.url1080);
+  check('quality: a 3G phone gets 720', pick({
+    mobile: true, connection: { effectiveType: '3g', downlink: 0.8, rtt: 450 }
+  }) === CLIP.url720);
+  check('quality: Data Saver gets 720', pick({
+    mobile: true, connection: { effectiveType: '4g', downlink: 10, rtt: 50, saveData: true }
+  }) === CLIP.url720);
+  check('quality: slow 4G downlink gets 720', pick({
+    mobile: true, connection: { effectiveType: '4g', downlink: 0.9, rtt: 120 }
+  }) === CLIP.url720);
+  check('quality: a 2 GB phone gets 720', pick({ mobile: true, memory: 2 }) === CLIP.url720);
+  check('quality: a two-core phone gets 720', pick({ mobile: true, cores: 2 }) === CLIP.url720);
+  check('quality: Android 8 gets 720', pick({
+    mobile: true,
+    userAgent: 'Mozilla/5.0 (Linux; Android 8.1.0; Moto G) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36'
+  }) === CLIP.url720);
+  check('quality: iOS 13 gets 720', pick({
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 13_7 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'
+  }) === CLIP.url720);
+  check('quality: missing 1080 falls back to 720', pick(phone, {
+    id: 'no-1080', url: CLIP.url, url720: CLIP.url720
+  }) === CLIP.url720);
+  check('quality: missing 720 falls back to 1080', pick({
+    mobile: true, connection: { effectiveType: '3g', downlink: 0.8, rtt: 450 }
+  }, { id: 'no-720', url: CLIP.url, url1080: CLIP.url1080 }) === CLIP.url1080);
+  check('quality: a bare url is the last resort', pick(phone, {
+    id: 'bare', url: CLIP.url
+  }) === CLIP.url);
+}
 
 /* ------------------------------------------------- audio activation (runtime) */
 
@@ -361,6 +444,7 @@ async function onlineAudit() {
 
 (async () => {
   if (ONLINE) await onlineAudit();
+  auditQualitySelection();
   await auditAudioActivation();
   const total = passed + failures.length;
   if (failures.length) {

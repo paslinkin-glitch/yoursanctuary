@@ -10,6 +10,7 @@
   var LOOP_RESTART_AT = 0.02;
   var LOOP_FADE_MS = 550;
   var RETRY_MS = 120;
+  var LIGHT_STREAM_MS = 10 * 60 * 1000;
 
   var current = null;
   var next = null;
@@ -29,6 +30,7 @@
   var loopInFlight = false;
   var frozen = false;
   var manualPaused = false;
+  var lightUntil = 0;
   var suspended = { hidden: false, blur: false, pagehide: false };
 
   function isSuspended() {
@@ -83,10 +85,62 @@
     return false;
   }
 
+  function connectionInfo() {
+    var conn = null;
+    try {
+      conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection || null;
+    } catch (_) {
+      conn = null;
+    }
+    return {
+      saveData: Boolean(conn && conn.saveData === true),
+      effectiveType: conn && conn.effectiveType ? String(conn.effectiveType).toLowerCase() : '',
+      downlink: conn ? Number(conn.downlink) : NaN,
+      rtt: conn ? Number(conn.rtt) : NaN
+    };
+  }
+
+  function isLegacyMobile() {
+    try {
+      if (!isMobileDevice()) return false;
+      var memory = Number(navigator.deviceMemory);
+      if (isFinite(memory) && memory > 0 && memory <= 2) return true;
+      var cores = Number(navigator.hardwareConcurrency);
+      if (isFinite(cores) && cores > 0 && cores <= 2) return true;
+      var ua = String(navigator.userAgent || '');
+      var android = /Android\s+(\d+)/i.exec(ua);
+      if (android && Number(android[1]) < 9) return true;
+      var ios = /(?:iPhone|iPad|iPod).*?OS\s+(\d+)[._]/i.exec(ua);
+      if (ios && Number(ios[1]) < 14) return true;
+    } catch (_) {
+      return false;
+    }
+    return false;
+  }
+
+  function wantsLightStream() {
+    if (Date.now() < lightUntil) return true;
+    var info = connectionInfo();
+    if (info.saveData) return true;
+    if (/^(slow-2g|2g|3g)$/.test(info.effectiveType)) return true;
+    if (isFinite(info.downlink) && info.downlink > 0 && info.downlink < 1.5) return true;
+    if (isFinite(info.rtt) && info.rtt > 400) return true;
+    return isLegacyMobile();
+  }
+
   function pickUrl(clip) {
     if (!clip) return '';
-    if (isMobileDevice()) return clip.url720 || clip.url1080 || clip.url || '';
+    if (wantsLightStream()) return clip.url720 || clip.url1080 || clip.url || '';
     return clip.url1080 || clip.url720 || clip.url || '';
+  }
+
+  function fallbackUrl(clip, src) {
+    if (!clip || !clip.url720 || clip.url720 === src) return '';
+    return clip.url720;
+  }
+
+  function rememberLightStream() {
+    lightUntil = Date.now() + LIGHT_STREAM_MS;
   }
 
   function sourceFor(clip) {
@@ -306,7 +360,29 @@
     }
   }
 
-  function retryLoad(video, seq, src, fade) {
+  function switchToFallback(video, seq, src, fade) {
+    var fallback = fallbackUrl(currentClip, src);
+    if (!fallback) return false;
+    rememberLightStream();
+    pendingSrc = fallback;
+    nextSrc = fallback;
+    try {
+      video.setAttribute('src', fallback);
+      video.load();
+    } catch (_) {}
+    play(video);
+    whenReady(video, READY_TIMEOUT_MS * 2).then(function (ready) {
+      if (seq !== showSeq || pending !== video || pendingSrc !== fallback) return;
+      if (ready) {
+        promote(video, seq, fallback, fade);
+        return;
+      }
+      failPending(seq, fallback);
+    });
+    return true;
+  }
+
+  function retryLoad(video, seq, src, fade, secondTry) {
     if (seq !== showSeq || pending !== video || pendingSrc !== src) return;
     if (!video) {
       failPending(seq, src);
@@ -316,8 +392,10 @@
       promote(video, seq, src, fade);
       return;
     }
-    if (video.error) {
-      try { video.load(); } catch (_) {}
+    if (video.error || secondTry) {
+      if (switchToFallback(video, seq, src, fade)) return;
+      failPending(seq, src);
+      return;
     }
     whenReady(video, READY_TIMEOUT_MS * 2).then(function (ready) {
       if (seq !== showSeq || pending !== video || pendingSrc !== src) return;
@@ -325,7 +403,7 @@
         promote(video, seq, src, fade);
         return;
       }
-      failPending(seq, src);
+      retryLoad(video, seq, src, fade, true);
     });
   }
 
