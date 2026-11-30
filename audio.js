@@ -3,63 +3,62 @@
   'use strict';
 
   var BUCKET = 'twcstorage.ru';
-  var STORAGE = 'https://s3.' + BUCKET + '/digital-sanctuary/audio/';
-  var CACHE_QUERY = '?v=20';
+  var STORAGE = 'https://s3.' + BUCKET + '/digital-sanctuary/audio-tp15/';
+  var CACHE_QUERY = '?v=27';
 
   var MUSIC_GAIN = 0.26;
-  var HIGHPASS_HZ = 185;
-  var HIGHPASS_Q = 0.71;
+  var HIGHPASS_HZ = 180;
+  var HIGHPASS_Q = 0.75;
   var BOX_CUT_HZ = 260;
   var BOX_CUT_Q = 1.4;
   var BOX_CUT_GAIN = -6;
-  var FADE_OUT_SECONDS = 0.65;
-  var FADE_IN_SECONDS = 0.75;
+  var FADE_OUT_SECONDS = 0.75;
+  var FADE_IN_SECONDS = 0.85;
   var SAME_CATEGORY_LIMIT = 3;
-  var ANTI_REPEAT = 16;
+  var ANTI_REPEAT = 12;
   var CACHE_LIMIT = 8;
   var HOLD_LEVEL = 0.45;
   var HOLD_RAMP = 0.30;
   var DEPTH_RAMP = 0.6;
 
   var LIVE_AUDIO_TRACKS = [
-    'city-01', 'city-02', 'city-03', 'city-04',
-    'fire-01', 'fire-02', 'fire-03',
-    'fog-01', 'fog-02', 'fog-03', 'fog-04', 'fog-05',
-    'people-01', 'people-02', 'people-03',
-    'rain-01', 'rain-02', 'rain-03', 'rain-04',
-    'road-01', 'road-02', 'road-03', 'road-04',
-    'space-01', 'space-02', 'space-03',
-    'water-01', 'water-02', 'water-03', 'water-04'
+    'tp-01', 'tp-02', 'tp-03', 'tp-04',
+    'tp-05', 'tp-06', 'tp-07', 'tp-08',
+    'tp-09', 'tp-10', 'tp-11', 'tp-12',
+    'tp-13', 'tp-14', 'tp-15'
   ];
 
-  var TRACK_ALIASES = {
-    'fog-06': 'fog-01',
-    'fog-07': 'fog-02',
-    'fog-08': 'fog-03',
-    'fog-09': 'fog-04',
-    'rain-05': 'rain-01',
-    'rain-06': 'rain-02',
-    'road-05': 'road-01',
-    'road-06': 'road-02',
-    'space-04': 'space-01',
-    'space-05': 'space-02',
-    'water-05': 'water-01',
-    'water-06': 'water-02',
-    'water-07': 'water-03',
-    'water-08': 'water-04'
+  var TWILIGHT = ['tp-01', 'tp-02', 'tp-03', 'tp-04'];
+  var ABYSS = ['tp-05', 'tp-06', 'tp-07', 'tp-08'];
+  var STILLNESS = ['tp-09', 'tp-10', 'tp-11', 'tp-12'];
+  var HORIZON = ['tp-13', 'tp-14', 'tp-15'];
+
+  var CATEGORY_POOLS = {
+    shadow: TWILIGHT,
+    fog: TWILIGHT,
+    rain: TWILIGHT,
+    trickster_abyss: ABYSS,
+    water: ABYSS,
+    calm: STILLNESS,
+    path: HORIZON,
+    road: HORIZON,
+    space: HORIZON
   };
 
   var TRACK_CATEGORY = {};
-  var CATEGORY_POOLS = {};
-  var i;
-  for (i = 0; i < LIVE_AUDIO_TRACKS.length; i += 1) {
-    var trackId = LIVE_AUDIO_TRACKS[i];
-    var trackCategory = trackId.split('-')[0];
-    TRACK_CATEGORY[trackId] = trackCategory;
-    if (!CATEGORY_POOLS[trackCategory]) CATEGORY_POOLS[trackCategory] = [];
-    CATEGORY_POOLS[trackCategory].push(trackId);
-  }
-  CATEGORY_POOLS.water = ['water-01', 'water-02', 'water-03', 'water-04'];
+  (function () {
+    var groups = [
+      [TWILIGHT, 'fog'],
+      [ABYSS, 'water'],
+      [STILLNESS, 'calm'],
+      [HORIZON, 'space']
+    ];
+    for (var g = 0; g < groups.length; g += 1) {
+      for (var j = 0; j < groups[g][0].length; j += 1) {
+        TRACK_CATEGORY[groups[g][0][j]] = groups[g][1];
+      }
+    }
+  })();
 
   var ctx = null;
   var bus = null;
@@ -85,6 +84,7 @@
     play: play,
     pause: pause,
     resume: resume,
+    setPaused: setPaused,
     setHold: setHold,
     setDepth: setDepth,
     stop: stop,
@@ -171,6 +171,11 @@
     resumeContext();
   }
 
+  function setPaused(value) {
+    if (value) pause();
+    else resume();
+  }
+
   function targetGain() {
     return MUSIC_GAIN * (hold ? HOLD_LEVEL : 1) * depth;
   }
@@ -202,7 +207,7 @@
   function resolveId(trackId) {
     var id = String(trackId || '');
     if (!id) return '';
-    return TRACK_ALIASES[id] || id;
+    return LIVE_AUDIO_TRACKS.indexOf(id) !== -1 ? id : '';
   }
 
   function poolFor(category) {
@@ -233,11 +238,7 @@
     var wanted = resolveId(trackId);
     var currentId = voice ? voice.id : '';
     var pool = poolFor(category);
-    var wantedFamily = wanted ? TRACK_CATEGORY[wanted] : '';
-    var familyMatches = !category || !wantedFamily || wantedFamily === category;
-    if (wanted && wantedFamily && familyMatches && wanted !== currentId) {
-      if (pool.indexOf(wanted) !== -1 || !CATEGORY_POOLS[category]) return wanted;
-    }
+    if (wanted && wanted !== currentId && pool.indexOf(wanted) !== -1) return wanted;
     if (wanted && wanted === currentId && pool.length === 1) return wanted;
     return chooseFromPool(pool, currentId);
   }

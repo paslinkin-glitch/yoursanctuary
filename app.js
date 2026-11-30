@@ -57,9 +57,7 @@
     presenceTimer: 0,
     presenceFadeTimer: 0,
     footerLabel: '',
-    footerLabelTimer: 0,
-    installPrompt: null,
-    installKind: ''
+    footerLabelTimer: 0
   };
 
   var I18N = {
@@ -70,11 +68,15 @@
       prompt: 'TOUCH TO ENTER THE SANCTUARY',
       portalLabel: 'Touch to enter the sanctuary',
       presence: 'IN SILENCE NOW',
-      stageAudio: 'AUDIO • NATURAL REVERBERATION',
+      stageAudio: 'AUDIO • VELVET TWILIGHT DRONE',
       stageAudioOff: 'AUDIO • SILENCED',
       stageAudioAria: 'Mute or unmute ambient sound',
       stageHold: 'HOLD TO PAUSE',
       stagePaused: 'PAUSED • RESUME',
+      fullscreen: 'FULL SCREEN',
+      fullscreenExit: 'EXIT FULL SCREEN',
+      fullscreenAria: 'Toggle browser full screen',
+      iosFullscreenHint: 'In Safari tap “Aa” in the address bar → “Hide Toolbar”',
       scene: 'SCENE',
       cycle: 'CYCLE',
       archetypes: {
@@ -91,9 +93,6 @@
       finaleCompleted: 'COMPLETED',
       finaleEcho: '“Your journey had its own rhythm.”',
       doorLabel: 'THE SANCTUARY WILL OPEN AGAIN IN',
-      iosTitle: 'Add Yoursanctuary to the home screen',
-      iosStep: 'In Safari, tap Share, then “Add to Home Screen”, then “Add”.',
-      iosOpen: 'Open in the browser',
       gift: 'Give silence',
       restart: 'Enter again',
       giftLine: 'Someone passed you 3 minutes of silence.',
@@ -103,16 +102,6 @@
       save: 'Save the card',
       lockKicker: 'The space is resting',
       lockHint: 'It will open by itself. Or swipe right to enter now.',
-      installedTitle: 'Your personal space is installed',
-      installedSub: 'Open the app to watch in full screen.',
-      installedBtn: 'Open the sanctuary',
-      install: 'Install app',
-      installTitle: 'Install Yoursanctuary',
-      installIosStep: 'In Safari, tap Share, then “Add to Home Screen”, then “Add”.',
-      installAndroidStep: 'In Chrome, open the menu ⋮ and choose “Install app” or “Add to Home screen”.',
-      installYandexStep: 'In Yandex Browser, open the menu ⋮ and choose “Add to Home screen”.',
-      installDefaultStep: 'Open the browser menu and choose “Install app” or “Add to Home screen”.',
-      installClose: 'Close',
       closed: 'The sanctuary is temporarily closed',
       giftShare: 'Three minutes of silence, from Yoursanctuary.'
     },
@@ -123,11 +112,15 @@
       prompt: 'КОСНИТЕСЬ, ЧТОБЫ ВОЙТИ',
       portalLabel: 'Коснитесь, чтобы войти в пространство',
       presence: 'СЕЙЧАС В ТИШИНЕ',
-      stageAudio: 'ЗВУК • ЕСТЕСТВЕННАЯ РЕВЕРБЕРАЦИЯ',
+      stageAudio: 'ЗВУК • БАРХАТНЫЙ СУМЕРЕЧНЫЙ ЭМБИЕНТ',
       stageAudioOff: 'ЗВУК • ОТКЛЮЧЁН',
       stageAudioAria: 'Выключить или включить звук',
       stageHold: 'УДЕРЖИВАЙТЕ ДЛЯ ПАУЗЫ',
       stagePaused: 'ПАУЗА • ПРОДОЛЖИТЬ',
+      fullscreen: 'ПОЛНЫЙ ЭКРАН',
+      fullscreenExit: 'ВЫЙТИ ИЗ ПОЛНОГО ЭКРАНА',
+      fullscreenAria: 'Переключить полноэкранный режим браузера',
+      iosFullscreenHint: 'В Safari нажмите «Aa» в адресной строке → «Скрыть панель инструментов»',
       scene: 'СЦЕНА',
       cycle: 'ЦИКЛ',
       archetypes: {
@@ -144,9 +137,6 @@
       finaleCompleted: 'ЗАВЕРШЕНО',
       finaleEcho: '«У твоего пути был свой собственный ритм.»',
       doorLabel: 'САНКТУАРИЙ ОТКРОЕТСЯ СНОВА ЧЕРЕЗ',
-      iosTitle: 'Добавить Yoursanctuary на домашний экран',
-      iosStep: 'В Safari нажмите «Поделиться», затем «На экран «Домой»», затем «Добавить».',
-      iosOpen: 'Открыть в браузере',
       gift: 'Подарить тишину',
       restart: 'Войти снова',
       giftLine: 'Тебе передали 3 минуты тишины.',
@@ -156,41 +146,47 @@
       save: 'Сохранить карточку',
       lockKicker: 'Пространство отдыхает',
       lockHint: 'Оно откроется само. Или свайпните вправо, чтобы войти сейчас.',
-      installedTitle: 'Твоё личное пространство установлено',
-      installedSub: 'Откройте приложение, чтобы смотреть во весь экран.',
-      installedBtn: 'Открыть пространство',
-      install: 'Установить приложение',
-      installTitle: 'Установить Yoursanctuary',
-      installIosStep: 'В Safari нажмите «Поделиться», затем «На экран «Домой»», затем «Добавить».',
-      installAndroidStep: 'В Chrome откройте меню ⋮ и выберите «Установить приложение» или «Добавить на главный экран».',
-      installYandexStep: 'В Яндекс Браузере откройте меню ⋮ и выберите «Добавить на главный экран».',
-      installDefaultStep: 'Откройте меню браузера и выберите «Установить приложение» или «Добавить на главный экран».',
-      installClose: 'Закрыть',
       closed: 'Пространство временно закрыто',
       giftShare: 'Три минуты тишины — от Yoursanctuary.'
     }
   };
 
   var STAGE_AUDIO_COPY = {
+    shadow: {
+      en: 'AUDIO • VELVET TWILIGHT DRONE',
+      ru: 'ЗВУК • БАРХАТНЫЙ СУМЕРЕЧНЫЙ ЭМБИЕНТ'
+    },
     fog: {
-      en: 'AUDIO • MIST OVER NORTHERN PINES',
-      ru: 'ЗВУК • ТУМАН НАД СЕВЕРНЫМИ СОСНАМИ'
+      en: 'AUDIO • VELVET TWILIGHT DRONE',
+      ru: 'ЗВУК • БАРХАТНЫЙ СУМЕРЕЧНЫЙ ЭМБИЕНТ'
     },
     rain: {
-      en: 'AUDIO • SOFT RAIN ON CEDAR BRANCHES',
-      ru: 'ЗВУК • ТИХИЙ ДОЖДЬ В ХВОЙНЫХ ВЕТВЯХ'
+      en: 'AUDIO • VELVET TWILIGHT DRONE',
+      ru: 'ЗВУК • БАРХАТНЫЙ СУМЕРЕЧНЫЙ ЭМБИЕНТ'
+    },
+    trickster_abyss: {
+      en: 'AUDIO • DEEP CURRENT SYNTHESIS',
+      ru: 'ЗВУК • ГЛУБОКОЕ ДЫХАНИЕ ПРОСТРАНСТВА'
     },
     water: {
-      en: 'AUDIO • DEEP OCEAN CURRENTS',
-      ru: 'ЗВУК • ГЛУБОКОЕ ДЫХАНИЕ ОКЕАНА'
+      en: 'AUDIO • DEEP CURRENT SYNTHESIS',
+      ru: 'ЗВУК • ГЛУБОКОЕ ДЫХАНИЕ ПРОСТРАНСТВА'
+    },
+    calm: {
+      en: 'AUDIO • STILLNESS IN SUSPENSION',
+      ru: 'ЗВУК • НЕВЕСОМОЕ СПОКОЙСТВИЕ'
+    },
+    path: {
+      en: 'AUDIO • DISTANT HORIZON PAD',
+      ru: 'ЗВУК • СВЕТ ДАЛЬНЕГО ГОРИЗОНТА'
     },
     road: {
-      en: 'AUDIO • QUIET FOREST PATHWAY',
-      ru: 'ЗВУК • ТИХАЯ ЛЕСНАЯ ТРОПА'
+      en: 'AUDIO • DISTANT HORIZON PAD',
+      ru: 'ЗВУК • СВЕТ ДАЛЬНЕГО ГОРИЗОНТА'
     },
     space: {
-      en: 'AUDIO • DISTANT DAWN HORIZON',
-      ru: 'ЗВУК • ДЫХАНИЕ РАССВЕТНОГО ГОРИЗОНТА'
+      en: 'AUDIO • DISTANT HORIZON PAD',
+      ru: 'ЗВУК • СВЕТ ДАЛЬНЕГО ГОРИЗОНТА'
     }
   };
 
@@ -305,9 +301,7 @@
     if (el.entrySubtitle) el.entrySubtitle.textContent = pack.subtitle;
     if (el.entryPrompt) el.entryPrompt.textContent = pack.prompt;
     if (el.enterBtn) el.enterBtn.setAttribute('aria-label', pack.portalLabel);
-    if (el.iosSheetTitle) el.iosSheetTitle.textContent = pack.iosTitle;
-    if (el.iosSheetStep) el.iosSheetStep.textContent = pack.iosStep;
-    if (el.iosBrowserLink) el.iosBrowserLink.textContent = pack.iosOpen;
+    if (el.iosSheetStep) el.iosSheetStep.textContent = pack.iosFullscreenHint;
     if (el.entryNote) {
       el.entryNote.textContent = state.gift ? pack.giftLine : '';
       el.entryNote.hidden = !state.gift;
@@ -327,11 +321,7 @@
     if (el.lightboxGift) el.lightboxGift.textContent = pack.gift;
     if (el.cardButton) el.cardButton.setAttribute('aria-label', pack.cardOpen);
     if (el.lightboxSave) el.lightboxSave.textContent = pack.save;
-    if (el.installedTitle) el.installedTitle.textContent = pack.installedTitle;
-    if (el.installedSub) el.installedSub.textContent = pack.installedSub;
-    if (el.installedBtn) el.installedBtn.textContent = pack.installedBtn;
-    if (el.installBtn) el.installBtn.textContent = pack.install;
-    renderInstallCopy(state.installKind || installKind());
+    renderFullscreenLabel();
     if (el.finaleNote) {
       if (state.finaleNoteKey) el.finaleNote.textContent = t(state.finaleNoteKey);
     }
@@ -430,7 +420,8 @@
     var pack = I18N[state.lang] || I18N.en;
     if (state.muted) return pack.stageAudioOff;
     var category = clip && clip.soundCategory ? String(clip.soundCategory) : '';
-    var copy = STAGE_AUDIO_COPY[category];
+    var stage = clip && clip.stage ? String(clip.stage) : '';
+    var copy = STAGE_AUDIO_COPY[category] || STAGE_AUDIO_COPY[stage];
     if (copy) return copy[state.lang] || copy.en;
     return pack.stageAudio;
   }
@@ -470,11 +461,11 @@
     state.paused = next;
     if (next) {
       window.SanctuaryPlayer.pause();
-      if (window.SanctuaryAudio.pause) window.SanctuaryAudio.pause();
+      if (window.SanctuaryAudio.setPaused) window.SanctuaryAudio.setPaused(true);
     } else if (!opts.silent) {
       window.SanctuaryPlayer.resume();
-      if (!state.muted && window.SanctuaryAudio.resume) {
-        window.SanctuaryAudio.resume();
+      if (!state.muted && window.SanctuaryAudio.setPaused) {
+        window.SanctuaryAudio.setPaused(false);
         var clip = currentClip();
         if (clip && !window.SanctuaryAudio.current()) {
           window.SanctuaryAudio.play(clip.soundCategory, clip.trackId);
@@ -725,7 +716,7 @@
     stopPresence();
 
     document.body.classList.add('is-inside');
-    if (el.installSheet) el.installSheet.hidden = true;
+    updateFullscreenVisibility();
     if (el.entry) {
       el.entry.classList.add('is-leaving');
       window.setTimeout(function () {
@@ -1290,8 +1281,7 @@
     }
     state.paused = false;
     applyPausedState();
-    if (el.installSheet) el.installSheet.hidden = true;
-    updateInstallVisibility();
+    updateFullscreenVisibility();
     startPresence();
     setFinaleNote('openNow');
     renderLanguage();
@@ -1303,8 +1293,6 @@
     if (el.entryHead) el.entryHead.hidden = true;
     if (el.entryPortal) el.entryPortal.hidden = true;
     if (el.iosSheet) el.iosSheet.hidden = true;
-    if (el.installSheet) el.installSheet.hidden = true;
-    if (el.installBtn) el.installBtn.hidden = true;
     if (el.entryLock) el.entryLock.hidden = false;
     updateLockText();
     window.clearInterval(state.lockTimer);
@@ -1508,10 +1496,24 @@
 
   /* ------------------------------------------------------------------ entry */
 
+  function fullscreenElement() {
+    return document.fullscreenElement || document.webkitFullscreenElement || null;
+  }
+
+  function supportsFullscreen() {
+    try {
+      var root = document.documentElement;
+      return Boolean(root && (typeof root.requestFullscreen === 'function'
+        || typeof root.webkitRequestFullscreen === 'function'));
+    } catch (_) {
+      return false;
+    }
+  }
+
   function requestFullscreen() {
     try {
       if (isStandalone()) return;
-      if (document.fullscreenElement || document.webkitFullscreenElement) return;
+      if (fullscreenElement()) return;
       var root = document.documentElement;
       if (!root) return;
       var ask = root.requestFullscreen || root.webkitRequestFullscreen;
@@ -1521,12 +1523,71 @@
     } catch (_) {}
   }
 
+  function exitFullscreen() {
+    try {
+      var leave = document.exitFullscreen || document.webkitExitFullscreen;
+      if (typeof leave !== 'function') return;
+      var result = leave.call(document);
+      if (result && typeof result.catch === 'function') result.catch(noop);
+    } catch (_) {}
+  }
+
+  function showIosFullscreenHint() {
+    try {
+      window.scrollTo(0, 1);
+    } catch (_) {}
+    if (el.iosSheet) el.iosSheet.hidden = false;
+    track('fullscreen_ios_hint', {});
+  }
+
+  function renderFullscreenLabel() {
+    if (!el.fullscreenBtn) return;
+    var active = Boolean(fullscreenElement());
+    el.fullscreenBtn.textContent = active ? t('fullscreenExit') : t('fullscreen');
+    el.fullscreenBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    el.fullscreenBtn.setAttribute('aria-label', t('fullscreenAria'));
+  }
+
+  function updateFullscreenVisibility() {
+    if (!el.fullscreenBtn) return;
+    var show = !state.inside && !state.finaleOpen;
+    el.fullscreenBtn.hidden = !show;
+    renderFullscreenLabel();
+  }
+
+  function handleFullscreenChange() {
+    if (fullscreenElement() && el.iosSheet) el.iosSheet.hidden = true;
+    renderFullscreenLabel();
+  }
+
+  function toggleFullscreen(event) {
+    if (event && event.stopPropagation) event.stopPropagation();
+    if (el.iosSheet) el.iosSheet.hidden = true;
+    if (fullscreenElement()) {
+      exitFullscreen();
+      track('fullscreen_exit', {});
+      return;
+    }
+    if (supportsFullscreen()) {
+      requestFullscreen();
+      track('fullscreen_request', {});
+      return;
+    }
+    if (isIos()) showIosFullscreenHint();
+  }
+
+  function bindFullscreen() {
+    updateFullscreenVisibility();
+    on(el.fullscreenBtn, 'click', toggleFullscreen);
+    on(document, 'fullscreenchange', handleFullscreenChange);
+    on(document, 'webkitfullscreenchange', handleFullscreenChange);
+  }
+
   function enter() {
     if (state.locked || state.inside) return;
     window.SanctuaryAudio.unlock();
     requestFullscreen();
     if (el.iosSheet) el.iosSheet.hidden = true;
-    if (el.installSheet) el.installSheet.hidden = true;
     if (!startSession()) {
       // No catalog: keep the entrance usable instead of a black screen.
       state.inside = false;
@@ -1615,105 +1676,6 @@
     });
   }
 
-  /* -------------------------------------------------------------------- pwa */
-
-  function installKind() {
-    try {
-      var ua = navigator.userAgent || '';
-      if (/yabrowser/i.test(ua)) return 'Yandex';
-      if (isIos()) return 'Ios';
-      if (/android/i.test(ua)) return 'Android';
-    } catch (_) {}
-    return 'Default';
-  }
-
-  function renderInstallCopy(kind) {
-    var pack = I18N[state.lang] || I18N.en;
-    var key = 'install' + (kind || 'Default') + 'Step';
-    if (!pack[key]) key = 'installDefaultStep';
-    if (el.installSheetTitle) el.installSheetTitle.textContent = pack.installTitle;
-    if (el.installSheetStep) el.installSheetStep.textContent = pack[key];
-    if (el.installSheetClose) el.installSheetClose.textContent = pack.installClose;
-  }
-
-  function updateInstallVisibility() {
-    if (!el.installBtn) return;
-    var standalone = isStandalone() || document.body.classList.contains('is-standalone');
-    var show = !standalone && !state.locked && !state.inside && !state.finaleOpen;
-    el.installBtn.hidden = !show;
-    if (!show && el.installSheet) el.installSheet.hidden = true;
-  }
-
-  function showInstallSheet() {
-    state.installKind = installKind();
-    renderInstallCopy(state.installKind);
-    if (el.installSheet) el.installSheet.hidden = false;
-  }
-
-  function hideInstallSheet() {
-    if (el.installSheet) el.installSheet.hidden = true;
-  }
-
-  function promptInstall() {
-    var prompt = state.installPrompt;
-    if (prompt && typeof prompt.prompt === 'function') {
-      state.installPrompt = null;
-      try {
-        prompt.prompt();
-      } catch (_) {
-        showInstallSheet();
-        return;
-      }
-      var choice = prompt.userChoice;
-      if (choice && typeof choice.then === 'function') {
-        choice.then(function () {
-          updateInstallVisibility();
-        }).catch(noop);
-      }
-      track('pwa_prompt', {});
-      return;
-    }
-    if (el.installSheet && !el.installSheet.hidden) {
-      hideInstallSheet();
-      return;
-    }
-    showInstallSheet();
-    track('pwa_install_hint', { kind: state.installKind });
-  }
-
-  function bindInstall() {
-    var standalone = isStandalone();
-    document.body.classList.toggle('is-standalone', standalone);
-    updateInstallVisibility();
-    renderInstallCopy(installKind());
-
-    on(window, 'beforeinstallprompt', function (event) {
-      if (event && event.preventDefault) event.preventDefault();
-      state.installPrompt = event;
-      updateInstallVisibility();
-    });
-
-    on(window, 'appinstalled', function () {
-      state.installPrompt = null;
-      if (el.installed) el.installed.hidden = false;
-      document.body.classList.add('is-standalone');
-      updateInstallVisibility();
-      track('pwa_installed', {});
-    });
-
-    on(el.installBtn, 'click', function (event) {
-      if (event && event.stopPropagation) event.stopPropagation();
-      promptInstall();
-    });
-
-    on(el.installSheetClose, 'click', hideInstallSheet);
-
-    on(el.installedBtn, 'click', function () {
-      if (el.installed) el.installed.hidden = true;
-      if (!state.inside && !state.locked) enter();
-    });
-  }
-
   /* -------------------------------------------------------------- analytics */
 
   window.trackSanctuaryEvent = window.trackSanctuaryEvent || function (name, props) {
@@ -1746,7 +1708,7 @@
       window.setTimeout(function () {
         if (!('serviceWorker' in navigator)) return;
         if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
-        navigator.serviceWorker.register('./sw.js?v=26').catch(noop);
+        navigator.serviceWorker.register('./sw.js?v=27').catch(noop);
       }, 2000);
     }, { once: true });
   }
@@ -1765,14 +1727,8 @@
     el.entryNote = byId('entryNote');
     el.enterBtn = byId('enterBtn');
     el.iosSheet = byId('iosSheet');
-    el.iosSheetTitle = byId('iosSheetTitle');
     el.iosSheetStep = byId('iosSheetStep');
-    el.iosBrowserLink = byId('iosBrowserLink');
-    el.installBtn = byId('installBtn');
-    el.installSheet = byId('installSheet');
-    el.installSheetTitle = byId('installSheetTitle');
-    el.installSheetStep = byId('installSheetStep');
-    el.installSheetClose = byId('installSheetClose');
+    el.fullscreenBtn = byId('installBtn');
     el.lang = byId('lang');
     el.stageCounter = byId('stageCounter');
     el.stageArchetype = byId('stageArchetype');
@@ -1806,10 +1762,6 @@
     el.lightboxSave = byId('lightboxSave');
     el.lightboxGift = byId('lightboxGift');
     el.lightboxClose = byId('lightboxClose');
-    el.installed = byId('installed');
-    el.installedTitle = byId('installedTitle');
-    el.installedSub = byId('installedSub');
-    el.installedBtn = byId('installedBtn');
     el.entryLock = byId('entryLock');
     el.lockTime = byId('entryLockTime');
     el.lockKicker = byId('entryLockKicker');
@@ -1854,7 +1806,7 @@
     window.SanctuaryMist.init({});
     bindEntry();
     bindGestures();
-    bindInstall();
+    bindFullscreen();
     attachAnalytics();
     attachServiceWorker();
 
