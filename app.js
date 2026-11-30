@@ -171,6 +171,18 @@
       en: 'AUDIO • VELVET TWILIGHT DRONE',
       ru: 'ЗВУК • БАРХАТНЫЙ СУМЕРЕЧНЫЙ ЭМБИЕНТ'
     },
+    city: {
+      en: 'AUDIO • NIGHT CITY PULSE',
+      ru: 'ЗВУК • НОЧНОЙ ПУЛЬС ГОРОДА'
+    },
+    fire: {
+      en: 'AUDIO • EMBER AND WARMTH',
+      ru: 'ЗВУК • ТЕПЛО И ОГОНЬ'
+    },
+    people: {
+      en: 'AUDIO • DISTANT VOICES',
+      ru: 'ЗВУК • ДАЛЁКИЕ ГОЛОСА'
+    },
     trickster_abyss: {
       en: 'AUDIO • DEEP CURRENT SYNTHESIS',
       ru: 'ЗВУК • ГЛУБОКОЕ ДЫХАНИЕ ПРОСТРАНСТВА'
@@ -435,11 +447,10 @@
         id = String(window.SanctuaryAudio.current() || '');
       }
     } catch (_) {}
-    if (id.indexOf('shadow-') === 0) return 'shadow';
-    if (id.indexOf('trickster-') === 0) return 'trickster_abyss';
-    if (id.indexOf('calm-') === 0) return 'calm';
-    if (id.indexOf('path-') === 0) return 'path';
-    return '';
+    if (!id) return '';
+    var prefix = id.split('-')[0];
+    if (prefix === 'trickster') return 'trickster_abyss';
+    return STAGE_AUDIO_COPY[prefix] ? prefix : '';
   }
 
   function stageAudioText(clip) {
@@ -1836,7 +1847,7 @@
       window.setTimeout(function () {
         if (!('serviceWorker' in navigator)) return;
         if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
-        navigator.serviceWorker.register('./sw.js?v=33').catch(noop);
+        navigator.serviceWorker.register('./sw.js?v=34').catch(noop);
       }, 2000);
     }, { once: true });
   }

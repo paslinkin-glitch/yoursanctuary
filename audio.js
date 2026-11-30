@@ -1,11 +1,9 @@
-/* Yoursanctuary — sound module (eight-second four-phase ambient cycles, deeper second circle). */
+/* Yoursanctuary — sound module (original Timeweb S3 tracks, deeper second circle). */
 (function () {
   'use strict';
 
-  var BASE_URL = 'https://twcstorage.ru';
-  var BUCKET_HOST = BASE_URL.replace('https://', '');
-  var STORAGE = 'https://s3.' + BUCKET_HOST + '/digital-sanctuary/audio-cycles/';
-  var CACHE_QUERY = '?v=33';
+  var STORAGE = 'https://s3.twcstorage.ru/digital-sanctuary/audio/';
+  var CACHE_QUERY = '?v=34';
 
   var MUSIC_GAIN = 0.26;
   var HIGHPASS_HZ = 175;
@@ -31,31 +29,59 @@
   var HOLD_RAMP = 0.30;
   var DEPTH_RAMP = 0.6;
 
-  var SHADOW = ['shadow-01', 'shadow-02', 'shadow-03', 'shadow-04'];
-  var TRICKSTER = ['trickster-01', 'trickster-02', 'trickster-03', 'trickster-04'];
-  var CALM = ['calm-01', 'calm-02', 'calm-03', 'calm-04'];
-  var PATH = ['path-01', 'path-02', 'path-03', 'path-04'];
-  var ALL_TRACKS = SHADOW.concat(TRICKSTER).concat(CALM).concat(PATH);
+  var CITY = ['city-01', 'city-02', 'city-03', 'city-04'];
+  var FIRE = ['fire-01', 'fire-02', 'fire-03'];
+  var FOG = ['fog-01', 'fog-02', 'fog-03', 'fog-04', 'fog-05'];
+  var PEOPLE = ['people-01', 'people-02', 'people-03'];
+  var RAIN = ['rain-01', 'rain-02', 'rain-03', 'rain-04'];
+  var ROAD = ['road-01', 'road-02', 'road-03', 'road-04'];
+  var SPACE = ['space-01', 'space-02', 'space-03'];
+  var WATER = ['water-01', 'water-02', 'water-03', 'water-04'];
+  var LIVE_AUDIO_TRACKS = CITY.concat(FIRE, FOG, PEOPLE, RAIN, ROAD, SPACE, WATER);
+
+  var TRACK_ALIASES = {
+    'fog-06': 'fog-01',
+    'fog-07': 'fog-02',
+    'fog-08': 'fog-03',
+    'fog-09': 'fog-04',
+    'rain-05': 'rain-01',
+    'rain-06': 'rain-02',
+    'road-05': 'road-01',
+    'road-06': 'road-02',
+    'space-04': 'space-01',
+    'space-05': 'space-02',
+    'water-05': 'water-01',
+    'water-06': 'water-02',
+    'water-07': 'water-03',
+    'water-08': 'water-04'
+  };
 
   var CATEGORY_POOLS = {
-    shadow: SHADOW,
-    fog: SHADOW,
-    rain: SHADOW,
-    trickster_abyss: TRICKSTER,
-    water: TRICKSTER,
-    calm: CALM,
-    path: PATH,
-    road: PATH,
-    space: PATH
+    city: CITY,
+    fire: FIRE,
+    fog: FOG,
+    people: PEOPLE,
+    rain: RAIN,
+    road: ROAD,
+    space: SPACE,
+    water: WATER,
+    shadow: FOG,
+    trickster_abyss: WATER,
+    calm: FOG.concat(WATER, SPACE),
+    path: ROAD.concat(SPACE)
   };
 
   var TRACK_CATEGORY = {};
   (function () {
     var groups = [
-      [SHADOW, 'fog'],
-      [TRICKSTER, 'water'],
-      [CALM, 'calm'],
-      [PATH, 'space']
+      [CITY, 'city'],
+      [FIRE, 'fire'],
+      [FOG, 'fog'],
+      [PEOPLE, 'people'],
+      [RAIN, 'rain'],
+      [ROAD, 'road'],
+      [SPACE, 'space'],
+      [WATER, 'water']
     ];
     for (var g = 0; g < groups.length; g += 1) {
       for (var j = 0; j < groups[g][0].length; j += 1) {
@@ -250,15 +276,14 @@
   function resolveId(trackId) {
     var id = String(trackId || '');
     if (!id) return '';
-    return ALL_TRACKS.indexOf(id) !== -1 ? id : '';
+    if (TRACK_ALIASES[id]) id = TRACK_ALIASES[id];
+    return LIVE_AUDIO_TRACKS.indexOf(id) !== -1 ? id : '';
   }
 
-  function poolFor(category, deep) {
+  function poolFor(category) {
     var key = String(category || '');
-    if (key === 'water') return deep ? CALM.concat(TRICKSTER) : TRICKSTER.concat(CALM);
-    if (key === 'space') return deep ? CALM.concat(PATH) : PATH.concat(CALM);
     if (CATEGORY_POOLS[key]) return CATEGORY_POOLS[key];
-    return ALL_TRACKS;
+    return LIVE_AUDIO_TRACKS;
   }
 
   function chooseFromPool(pool, exclude) {
@@ -280,12 +305,13 @@
     return chosen;
   }
 
-  function chooseTrack(category, trackId, deep) {
+  function chooseTrack(category, trackId) {
     var wanted = resolveId(trackId);
     var currentId = voice ? voice.id : '';
-    var pool = poolFor(category, deep);
-    if (wanted && wanted !== currentId && pool.indexOf(wanted) !== -1) return wanted;
-    if (wanted && wanted === currentId && pool.length === 1) return wanted;
+    var pool = poolFor(category);
+    if (wanted && wanted !== currentId && pool.indexOf(wanted) !== -1 && recent.indexOf(wanted) === -1) {
+      return wanted;
+    }
     return chooseFromPool(pool, currentId);
   }
 
@@ -295,7 +321,7 @@
   }
 
   function urlFor(name) {
-    return STORAGE + name + '.m4a' + CACHE_QUERY;
+    return STORAGE + name + '.mp3' + CACHE_QUERY;
   }
 
   function cachePut(url, buffer) {
@@ -548,7 +574,7 @@
       startVoice(id, category, buffer, request);
     }).catch(function () {
       if (request !== token) return;
-      var fallback = chooseFromPool(poolFor(category, deepTimbre), id);
+      var fallback = chooseFromPool(poolFor(category), id);
       if (!fallback || fallback === id) {
         armLoopTimer(voice);
         return;
@@ -582,7 +608,7 @@
     var wantedCategory = String(category || '');
     if (!wantedCategory) wantedCategory = TRACK_CATEGORY[resolveId(trackId)] || '';
 
-    var id = chooseTrack(wantedCategory, trackId, deep);
+    var id = chooseTrack(wantedCategory, trackId);
     if (!id) return;
     if (voice && voice.id === id) return;
     clearLoopTimers();
