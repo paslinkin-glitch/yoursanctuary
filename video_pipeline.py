@@ -510,9 +510,11 @@ def adapter_pixabay(ctx: dict, source: dict, query: str, category: str) -> list:
     if not key:
         raise PipelineError("PIXABAY_API_KEY is not set")
     limit = max(3, int(cfg["search"]["results_per_query"]))
+    min_width = int(cfg["filters"]["min_output_width"])
     url = ("https://pixabay.com/api/videos/?key=" + urllib.parse.quote(key)
            + "&q=" + urllib.parse.quote(short_query(query, 5))
-           + "&per_page=" + str(limit) + "&safesearch=true&video_type=film&order=latest")
+           + "&per_page=" + str(min(50, max(20, limit * 3)))
+           + "&safesearch=true&video_type=film&order=latest")
     data = http.fetch_json(url)
     found = []
     for hit in data.get("hits", []) or []:
@@ -520,24 +522,33 @@ def adapter_pixabay(ctx: dict, source: dict, query: str, category: str) -> list:
         best = None
         for name in ("large", "medium", "small", "tiny"):
             stream = videos.get(name) or {}
-            if stream.get("url"):
-                best = stream
-                break
+            if not stream.get("url"):
+                continue
+            width = int(stream.get("width") or 0)
+            height = int(stream.get("height") or 0)
+            usable = usable_width(width, height)
+            if usable < min_width:
+                continue
+            if best is None or usable > best[0]:
+                best = (usable, stream)
         if not best:
             continue
+        stream = best[1]
         found.append(candidate(
             source, category, query,
             item_id=str(hit.get("id") or ""),
             title=(hit.get("tags") or "").strip() or ("Pixabay video " + str(hit.get("id"))),
             page_url=hit.get("pageURL") or "",
-            file_url=best.get("url") or "",
+            file_url=stream.get("url") or "",
             author=hit.get("user") or "",
-            width=int(best.get("width") or 0),
-            height=int(best.get("height") or 0),
+            width=int(stream.get("width") or 0),
+            height=int(stream.get("height") or 0),
             duration_seconds=float(hit.get("duration") or 0),
-            size=int(best.get("size") or 0),
+            size=int(stream.get("size") or 0),
             license=source["license"], license_url=source["license_url"],
         ))
+        if len(found) >= limit:
+            break
     return found
 
 
