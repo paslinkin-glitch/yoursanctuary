@@ -239,29 +239,6 @@ class Http:
         except Exception:
             return 0, url, {"length": 0, "type": ""}
 
-    def resolve(self, url: str, referer: str = "") -> tuple:
-        """Follow redirects and report where a download endpoint really points.
-
-        Some stock sites answer HEAD with 405, so a one-byte ranged GET is used
-        as a fallback. Returns (final_url, length, content_type).
-        """
-        host = urllib.parse.urlparse(url).netloc
-        status, final, info = self.head(url, extra={"Referer": referer} if referer else None)
-        if status in (200, 206) and info["type"].startswith("video/"):
-            return final, info["length"], info["type"]
-        self._throttle(host)
-        headers = self._headers(url, {"Referer": referer} if referer else None)
-        headers["Range"] = "bytes=0-1"
-        request = urllib.request.Request(url, headers=headers)
-        try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
-                response.read(2)
-                length = int(response.headers.get("Content-Range", "bytes 0-1/0").rsplit("/", 1)[-1] or 0)
-                return response.geturl(), length, (response.headers.get("Content-Type") or "").lower()
-        except Exception:
-            return final, int(info["length"] or 0), str(info["type"] or "")
-
-
 def walk_json(node):
     yield node
     if isinstance(node, dict):
@@ -288,13 +265,19 @@ def display_size(width: int, height: int, rotation: int) -> tuple:
     return width, height
 
 
+STOP_WORDS = {"and", "with", "the", "into", "under", "over", "through", "along", "above",
+              "between", "surrounded", "covered", "cinematic", "footage", "very",
+              "at", "by", "in", "on", "of", "to", "for", "from", "as", "while", "a", "an"}
+
+
+def content_words(query: str) -> list:
+    words = [word for word in re.split(r"[^A-Za-z]+", query) if word]
+    return [word for word in words if word.lower() not in STOP_WORDS]
+
+
 def short_query(query: str, keep: int = 4) -> str:
     """Reduce a poetic phrase to the keywords a stock search engine expects."""
-    stop = {"and", "with", "the", "into", "under", "over", "through", "along", "above",
-            "between", "surrounded", "covered", "cinematic", "footage", "very",
-            "at", "by", "in", "on", "of", "to", "for", "from", "as", "while", "a", "an"}
-    words = [word for word in re.split(r"[^A-Za-z]+", query) if word]
-    words = [word for word in words if word.lower() not in stop]
+    words = content_words(query)
     if not words:
         return query
     if len(words) <= keep:
@@ -308,6 +291,17 @@ def short_query(query: str, keep: int = 4) -> str:
         if word.lower() not in {item.lower() for item in unique}:
             unique.append(word)
     return " ".join(unique) or query
+
+
+def mixkit_tags(query: str, limit: int = 4) -> list:
+    words = [word.lower() for word in content_words(query)]
+    tags = []
+    if len(words) >= 2:
+        tags.append("-".join(words[-2:]))
+    for word in reversed(words):
+        if word not in tags:
+            tags.append(word)
+    return tags[:limit]
 
 
 # ---------------------------------------------------------------------------
@@ -434,49 +428,72 @@ def adapter_pexels(ctx: dict, source: dict, query: str, category: str) -> list:
 
 
 def adapter_mixkit(ctx: dict, source: dict, query: str, category: str) -> list:
+    """Mixkit exposes tag pages and a predictable 1080p asset URL.
+
+    A tag page usually answers with landscape clips, so several tags are tried
+    until enough vertical clips pass the 9:16 width check.
+    """
     http: Http = ctx["http"]
     cfg: dict = ctx["cfg"]
     limit = int(cfg["search"]["results_per_query"])
-    search_url = "https://mixkit.co/free-stock-video/?q=" + urllib.parse.quote(short_query(query, 2))
-    body = http.fetch(search_url).decode("utf-8", "replace")
-    ids = []
-    for match in re.finditer(r"active_storage/video_items/(\d+)/[^\"'<>\s]*?-video-\d+\.mp4", body):
-        if match.group(1) not in ids:
-            ids.append(match.group(1))
-    if not ids:
-        for match in re.finditer(r'href="(/free-stock-video/[a-z0-9-]+-(\d+)/)"', body):
-            if match.group(2) not in ids:
-                ids.append(match.group(2))
+    min_width = int(cfg["filters"]["min_output_width"])
+    max_bytes = int(cfg["filters"]["max_source_mb"]) * 1024 * 1024
     found = []
-    for item_id in ids[:limit]:
-        slug = re.search(r"/free-stock-video/([a-z0-9-]+)-" + re.escape(item_id) + r"/", body)
-        title = slug.group(1).replace("-", " ") if slug else ("Mixkit clip " + item_id)
-        page_url = "https://mixkit.co/free-stock-video/download/" + item_id + "/?type=1080p"
-        final_url, length, content_type = http.resolve(page_url, referer="https://mixkit.co/free-stock-video/")
-        if ".mp4" not in final_url.lower() and "video/" not in content_type:
-            continue
-        if length and length > int(cfg["filters"]["max_source_mb"]) * 1024 * 1024:
-            continue
-        width = height = 0
+    inspected = 0
+    budget = max(6, limit * 2)
+    seen_ids = set()
+    for tag in mixkit_tags(query):
+        if len(found) >= limit or inspected >= budget:
+            break
+        url = "https://mixkit.co/free-stock-video/" + urllib.parse.quote(tag) + "/"
         try:
-            item_page = http.fetch("https://mixkit.co/free-stock-video/" + slug.group(1) + "-" + item_id + "/"
-                                   if slug else "https://mixkit.co/free-stock-video/")
-            dims = re.findall(r"(\d{3,4})\s*[x\u00d7]\s*(\d{3,4})",
-                              item_page.decode("utf-8", "replace"))
-            for raw_w, raw_h in dims:
+            body = http.fetch(url).decode("utf-8", "replace")
+        except Exception as error:
+            log("mixkit tag " + tag + " failed: " + str(error)[:120], "!!")
+            continue
+        items = []
+        local = set()
+        for match in re.finditer(r'href="(/free-stock-video/[a-z0-9-]+-(\d+)/)"', body):
+            if match.group(2) in seen_ids or match.group(2) in local:
+                continue
+            local.add(match.group(2))
+            items.append((match.group(1), match.group(2)))
+        log("mixkit tag \"" + tag + "\": " + str(len(items)) + " new clips", "  ")
+        for path, item_id in items:
+            if len(found) >= limit or inspected >= budget:
+                break
+            seen_ids.add(item_id)
+            inspected += 1
+            page_url = "https://mixkit.co" + path
+            try:
+                page = http.fetch(page_url).decode("utf-8", "replace")
+            except Exception as error:
+                log("mixkit page " + item_id + " failed: " + str(error)[:120], "!!")
+                continue
+            width = height = 0
+            for raw_w, raw_h in re.findall(r"(\d{3,4})\s*[x\u00d7]\s*(\d{3,4})", page):
                 w, h = int(raw_w), int(raw_h)
                 if usable_width(w, h) > usable_width(width, height):
                     width, height = w, h
-        except Exception:
-            pass
-        found.append(candidate(
-            source, category, query,
-            item_id=item_id, title=title,
-            page_url="https://mixkit.co/free-stock-video/" + (slug.group(1) + "-" if slug else "") + item_id + "/",
-            file_url=final_url, author="Mixkit",
-            width=width, height=height, size=int(length or 0),
-            license=source["license"], license_url=source["license_url"],
-        ))
+            if usable_width(width, height) < min_width:
+                continue
+            title = ""
+            title_match = re.search(r"<title>(.*?)</title>", page, re.S | re.I)
+            if title_match:
+                title = strip_tags(title_match.group(1)).replace(" - Free Stock Video", "").strip()
+            asset = "https://assets.mixkit.co/videos/" + item_id + "/" + item_id + "-1080.mp4"
+            status, final_url, info = http.head(asset, extra={"Referer": page_url})
+            if status != 200 or not str(info["type"]).startswith("video/"):
+                continue
+            if info["length"] and info["length"] > max_bytes:
+                continue
+            found.append(candidate(
+                source, category, query,
+                item_id=item_id, title=title or ("Mixkit clip " + item_id),
+                page_url=page_url, file_url=final_url, author="Mixkit",
+                width=width, height=height, size=int(info["length"] or 0),
+                license=source["license"], license_url=source["license_url"],
+            ))
     return found
 
 
@@ -513,55 +530,6 @@ def adapter_pixabay(ctx: dict, source: dict, query: str, category: str) -> list:
             height=int(best.get("height") or 0),
             duration_seconds=float(hit.get("duration") or 0),
             size=int(best.get("size") or 0),
-            license=source["license"], license_url=source["license_url"],
-        ))
-    return found
-
-
-def adapter_mixkit(ctx: dict, source: dict, query: str, category: str) -> list:
-    http: Http = ctx["http"]
-    cfg = ctx["cfg"]
-    limit = int(cfg["search"]["results_per_query"])
-    search_url = "https://mixkit.co/free-stock-video/?q=" + urllib.parse.quote(short_query(query, 2))
-    body = http.fetch(search_url).decode("utf-8", "replace")
-    items = []
-    for match in re.finditer(r'href="(/free-stock-video/[a-z0-9-]+-(\d+)/)"', body):
-        if match.group(2) not in [entry[1] for entry in items]:
-            items.append((match.group(1), match.group(2)))
-    found = []
-    for path, item_id in items[:limit]:
-        page_url = "https://mixkit.co" + path
-        try:
-            page = http.fetch(page_url).decode("utf-8", "replace")
-        except Exception as error:
-            log("mixkit page " + item_id + " failed: " + str(error)[:120], "!!")
-            continue
-        dims = re.findall(r"(\d{3,4})\s*[x×]\s*(\d{3,4})", page)
-        width = height = 0
-        for raw_w, raw_h in dims:
-            w, h = int(raw_w), int(raw_h)
-            if h >= w and usable_width(w, h) > usable_width(width, height):
-                width, height = w, h
-        if not (width and height):
-            for raw_w, raw_h in dims:
-                w, h = int(raw_w), int(raw_h)
-                if usable_width(w, h) > usable_width(width, height):
-                    width, height = w, h
-        title = ""
-        title_match = re.search(r"<title>(.*?)</title>", page, re.S | re.I)
-        if title_match:
-            title = strip_tags(title_match.group(1)).replace(" - Free Stock Video", "").strip()
-        download = "https://mixkit.co/free-stock-video/download/" + item_id + "/?type=1080p"
-        status, final_url, info = http.head(download, extra={"Referer": page_url})
-        if status >= 400 or ".mp4" not in final_url.lower():
-            continue
-        if info["length"] and info["length"] > int(cfg["filters"]["max_source_mb"]) * 1024 * 1024:
-            continue
-        found.append(candidate(
-            source, category, query,
-            item_id=item_id, title=title or ("Mixkit clip " + item_id),
-            page_url=page_url, file_url=final_url, author="Mixkit",
-            width=width, height=height, size=int(info["length"] or 0),
             license=source["license"], license_url=source["license_url"],
         ))
     return found
