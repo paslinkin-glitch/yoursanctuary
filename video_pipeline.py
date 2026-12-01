@@ -1469,8 +1469,10 @@ def run_pipeline(cfg: dict, sources_all: list, args) -> int:
     max_found = int(args.max_found or cfg["search"]["max_found_per_run"])
     max_downloads = int(args.max_downloads or limits["max_downloads_per_run"])
     max_steps = int(cfg["search"].get("max_steps_per_run") or 0)
-    per_category_limit = int(limits.get("max_per_category_downloads") or 0)
-    per_source_category = int(limits.get("max_per_source_category") or 0)
+    per_category_limit = int(getattr(args, "per_category_downloads", 0)
+                             or limits.get("max_per_category_downloads") or 0)
+    per_source_category = int(getattr(args, "per_source_category", 0)
+                              or limits.get("max_per_source_category") or 0)
     per_source_limit = int(getattr(args, "per_source_downloads", 0) or 0)
     per_source_count = {}
     category_count = {}
@@ -1787,6 +1789,10 @@ def parse_args(argv=None):
     parser.add_argument("--max-downloads", type=int, default=0)
     parser.add_argument("--per-source-downloads", type=int, default=0,
                         help="take at most N clips from one source (smoke test default: 1)")
+    parser.add_argument("--per-category-downloads", type=int, default=0,
+                        help="override download.max_per_category_downloads for this run")
+    parser.add_argument("--per-source-category", type=int, default=0,
+                        help="override download.max_per_source_category for this run")
     parser.add_argument("--dry-run", action="store_true", help="search only, never download")
     parser.add_argument("--no-upload", action="store_true", help="keep files local, skip S3")
     parser.add_argument("--keep-files", action="store_true", help="copy results into reports/keep")

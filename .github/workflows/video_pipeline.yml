@@ -27,6 +27,14 @@ on:
         description: "hard ceiling of downloads this run (0 = config.json value)"
         type: string
         default: "0"
+      per_category:
+        description: "clips per category (0 = config.json value)"
+        type: string
+        default: "0"
+      per_source_category:
+        description: "clips per source inside one category (0 = config.json value)"
+        type: string
+        default: "0"
       upload:
         description: "upload originals and results to Timeweb S3"
         type: boolean
@@ -53,6 +61,8 @@ env:
   PIPELINE_SOURCE: ${{ github.event.inputs.source || '' }}
   PIPELINE_MAX_FOUND: ${{ github.event.inputs.max_found || '0' }}
   PIPELINE_MAX_DOWNLOADS: ${{ github.event.inputs.max_downloads || '0' }}
+  PIPELINE_PER_CATEGORY: ${{ github.event.inputs.per_category || '0' }}
+  PIPELINE_PER_SOURCE_CATEGORY: ${{ github.event.inputs.per_source_category || '0' }}
   PIPELINE_UPLOAD: ${{ github.event.inputs.upload || 'true' }}
   PIPELINE_DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
 
@@ -106,6 +116,8 @@ jobs:
           if [ -n "${PIPELINE_SOURCE}" ]; then ARGS="${ARGS} --source ${PIPELINE_SOURCE}"; fi
           if [ "${PIPELINE_MAX_FOUND}" != "0" ]; then ARGS="${ARGS} --max-found ${PIPELINE_MAX_FOUND}"; fi
           if [ "${PIPELINE_MAX_DOWNLOADS}" != "0" ]; then ARGS="${ARGS} --max-downloads ${PIPELINE_MAX_DOWNLOADS}"; fi
+          if [ "${PIPELINE_PER_CATEGORY}" != "0" ]; then ARGS="${ARGS} --per-category-downloads ${PIPELINE_PER_CATEGORY}"; fi
+          if [ "${PIPELINE_PER_SOURCE_CATEGORY}" != "0" ]; then ARGS="${ARGS} --per-source-category ${PIPELINE_PER_SOURCE_CATEGORY}"; fi
           if [ "${PIPELINE_UPLOAD}" = "false" ]; then ARGS="${ARGS} --no-upload"; fi
           if [ "${PIPELINE_DRY_RUN}" = "true" ]; then ARGS="${ARGS} --dry-run"; fi
           echo "python video_pipeline.py ${ARGS}"
