@@ -156,7 +156,7 @@ YOURSANCTUARY/
 | 21 | Wikimedia Commons | auto | MediaWiki API, лицензия берётся из метаданных |
 | 22 | Internet Archive | auto | advanced search API + метаданные элемента |
 | 23 | NASA Image and Video Library | auto | `images-api.nasa.gov` |
-| 26 | Library of Congress | auto | JSON-вид каталога, только элементы с прямым видеофайлом |
+| 26 | Library of Congress | auto | JSON-вид каталога, только элементы с прямым видеофайлом; из GitHub Actions часто отвечает 429 и пропускается до конца прогона |
 | 29 | Prelinger Archives | auto | тот же адаптер archive.org, коллекция `prelinger` |
 | 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 24, 25, 27, 28, 31–38, 43 | Videvo, Vidsplay, Motion Places, Mazwai, Dareful, Life of Vids, Splitshire, Distill, Vecteezy, Freepik, Clipstill, Ignite Motion, Beachfront B-Roll, Free Nature Stock, Stock Footage for Free, NPS, NOAA, Europeana, Smithsonian, USGS, NOAA Ocean Exploration, NOAA Fisheries, NASA Earth Observatory, NASA SVS, EUMETSAT, ESA, MBARI, DVIDS | manual | нужен аккаунт, API-ключ, Vimeo-хостинг, защита от ботов или нестабильная вёрстка |
 | 15, 30, 39, 40, 41, 42, 44–50 | Videezy, British Pathé, Monterey Bay Aquarium, National Geographic, YouTube, Vimeo, Pond5, Storyblocks, Artgrid, Filmsupply, Envato, Motion Array, Adobe Stock | disabled | платный контент или условия сервиса прямо запрещают скачивание |
@@ -299,7 +299,41 @@ python video_pipeline.py --mode smoke --source mixkit --dry-run --no-upload
 
 ---
 
-## 13. Частые вопросы
+## 13. Что проверено в облаке
+
+Каждый пункт ниже — результат реальных запусков в GitHub Actions, а не заявление.
+
+| Проверка | Результат |
+| --- | --- |
+| Запуск скрипта в Actions | проходит, `--self-test` 334 проверки |
+| Поиск по нескольким источникам | Mixkit, Pixabay, Wikimedia, Internet Archive, NASA, LOC, Prelinger |
+| CSV-каталог | `reports/catalogue.csv` + `YOURSANCTUARY/REPORTS/catalogue.csv` |
+| Скачивание | 12 файлов за прогоны, от 13 до 193 МБ |
+| SHA-256 и дубли | повторный запуск не скачал ни одного уже готового файла |
+| Горизонтальное видео | исходники 3840×2160 и 1920×1080 обрезаны по центру |
+| Вертикальное видео | 1080×1920 и 2160×3840 без обрезки по композиции |
+| Итоговый стандарт | 9 роликов: 1080×1920, 30.0 fps, 7.0 с (один 6.967 с), без звука |
+| Удаление звука | в готовых файлах аудиопотока нет (FFprobe) |
+| Загрузка в S3 | `HTTP/2 200`, `video/mp4`, размеры совпадают |
+| Повторный запуск | курсор перешёл со шага 6 на шаг 32, повторов нет |
+| Восстановление после ошибки | битая загрузка NASA (4.3 ГБ) и блокировка LOC не остановили прогон |
+
+Ограничения, которые видно в отчёте:
+
+- **Pexels** и **Coverr** ждут бесплатный API-ключ (`PEXELS_API_KEY`,
+  `COVERR_API_KEY`). Без ключа они честно показывают `NO_KEY`.
+- **Library of Congress** из серверных сетей GitHub отвечает `429` с
+  `Retry-After: 1200`; скрипт не ждёт 20 минут, а пропускает источник до конца
+  прогона и пишет `BLOCKED`.
+- **Pixabay, Wikimedia, Internet Archive** дают в основном горизонтальные
+  клипы 1080p. Такие файлы отклоняются по правилу «не растягивать» и остаются в
+  каталоге со статусом `SKIPPED` — это видимая часть работы, а не ошибка.
+- **NASA** отдаёт мастера по 4 ГБ; скрипт берёт самый крупный файл, который
+  проходит лимит размера, и проверяет размер до скачивания.
+- Поворот камеры реализован и покрыт unit-проверками (`display_size`,
+  autorotate FFmpeg), но повёрнутый исходник в тестовых прогонах не встретился.
+
+## 14. Частые вопросы
 
 **Почему часть источников не качает?** Они помечены `manual` или `disabled`:
 аккаунт, платная лицензия, защита от ботов или условия сервиса. Это записано в

@@ -1244,7 +1244,10 @@ def item_record(cand: dict) -> dict:
 def storage_keys(cfg: dict, record: dict, extension: str) -> tuple:
     storage = cfg["storage"]
     base = record["id"]
-    original = storage["originals_prefix"] + "/" + record["category"] + "/" + base + extension
+    title_slug = slug(record.get("title", ""), 40)
+    suffix = "-" + title_slug if title_slug and title_slug != "clip" else ""
+    original = (storage["originals_prefix"] + "/" + record["category"] + "/"
+                + base + suffix + extension)
     processed = storage["processed_prefix"] + "/" + record["category"] + "/" + base + ".mp4"
     return original, processed
 
