@@ -710,13 +710,26 @@ def adapter_nasa(ctx: dict, source: dict, query: str, category: str) -> list:
         links = [link for link in links if link.lower().endswith((".mp4", ".mov", ".webm"))]
         if not links:
             continue
+
+        def preference(link: str) -> int:
+            for index, marker in enumerate(("~orig", "~large", "~medium", "~small", "~mobile")):
+                if marker in link:
+                    return index
+            return 9
+
+        links.sort(key=preference)
         best = ""
-        for marker in ("~orig", "~large", "~medium", "~small", "~mobile"):
-            match = [link for link in links if marker in link]
-            if match:
-                best = match[0]
-                break
-        best = best or links[0]
+        best_size = 0
+        for link in links[:4]:
+            status, final_url, info = http.head(link)
+            if status != 200:
+                continue
+            if info["length"] and info["length"] > int(cfg["filters"]["max_source_mb"]) * 1024 * 1024:
+                continue
+            best, best_size = final_url, int(info["length"] or 0)
+            break
+        if not best:
+            continue
         found.append(candidate(
             source, category, query,
             item_id=nasa_id,
@@ -725,7 +738,7 @@ def adapter_nasa(ctx: dict, source: dict, query: str, category: str) -> list:
             file_url=best,
             author=str(payload.get("secondary_creator") or payload.get("center") or "NASA"),
             license=source["license"], license_url=source["license_url"],
-            duration_seconds=0.0,
+            size=best_size,
         ))
     return found
 
