@@ -20,7 +20,6 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
-import html as html_mod
 import json
 import os
 import re
@@ -194,11 +193,15 @@ class Http:
                     self.blocked[host] = last
                     raise PipelineError(url + " -> " + last + " (source refuses automated access)")
                 if error.code in (429, 503):
-                    pause = 25
+                    pause = 20
                     try:
-                        pause = max(5, int(error.headers.get("Retry-After") or 0) or 25)
+                        pause = int(error.headers.get("Retry-After") or 0) or 20
                     except Exception:
-                        pause = 25
+                        pause = 20
+                    if pause > 60:
+                        self.blocked[host] = "HTTP " + str(error.code) + ", retry-after " + str(pause) + "s"
+                        raise PipelineError(url + " -> " + self.blocked[host]
+                                            + " (source asked to wait too long, skipped for this run)")
                     if attempt + 1 < attempts:
                         log("rate limited by " + host + ", cooling down " + str(pause) + "s", "!!")
                         time.sleep(pause)
@@ -236,13 +239,27 @@ class Http:
         except Exception:
             return 0, url, {"length": 0, "type": ""}
 
+    def resolve(self, url: str, referer: str = "") -> tuple:
+        """Follow redirects and report where a download endpoint really points.
 
-def normalize_markup(text: str) -> str:
-    text = html_mod.unescape(text)
-    return (text.replace("\\/", "/")
-                .replace("\\u002F", "/")
-                .replace("\\u002f", "/")
-                .replace("\\u0026", "&"))
+        Some stock sites answer HEAD with 405, so a one-byte ranged GET is used
+        as a fallback. Returns (final_url, length, content_type).
+        """
+        host = urllib.parse.urlparse(url).netloc
+        status, final, info = self.head(url, extra={"Referer": referer} if referer else None)
+        if status in (200, 206) and info["type"].startswith("video/"):
+            return final, info["length"], info["type"]
+        self._throttle(host)
+        headers = self._headers(url, {"Referer": referer} if referer else None)
+        headers["Range"] = "bytes=0-1"
+        request = urllib.request.Request(url, headers=headers)
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                response.read(2)
+                length = int(response.headers.get("Content-Range", "bytes 0-1/0").rsplit("/", 1)[-1] or 0)
+                return response.geturl(), length, (response.headers.get("Content-Type") or "").lower()
+        except Exception:
+            return final, int(info["length"] or 0), str(info["type"] or "")
 
 
 def walk_json(node):
@@ -352,43 +369,6 @@ def candidate_problem(item: dict, cfg: dict) -> tuple:
 # ---------------------------------------------------------------------------
 # adapters
 # ---------------------------------------------------------------------------
-def parse_mp4_links(text: str) -> list:
-    found = {}
-    normalized = normalize_markup(text)
-    patterns = [
-        r"https?://[^\s\"'<>()\\]+?\.mp4",
-        r"https?://[^\s\"'<>()\\]+?\.webm",
-        r"https?://[^\s\"'<>()\\]+?\.ogv",
-    ]
-    for pattern in patterns:
-        for match in re.finditer(pattern, normalized, re.I):
-            url = html_mod.unescape(match.group(0)).rstrip("),;")
-            found.setdefault(url.split("?", 1)[0], url)
-    for match in re.finditer(
-            r"<meta[^>]+(?:property|name)=[\"'](?:og:video(?::secure_url)?|twitter:player:stream)[\"']"
-            r"[^>]*content=[\"']([^\"']+)[\"']", normalized, re.I):
-        url = html_mod.unescape(match.group(1))
-        found.setdefault(url.split("?", 1)[0], url)
-    for match in re.finditer(
-            r"<meta[^>]+content=[\"']([^\"']+)[\"'][^>]*(?:property|name)="
-            r"[\"'](?:og:video(?::secure_url)?|twitter:player:stream)[\"']", normalized, re.I):
-        url = html_mod.unescape(match.group(1))
-        found.setdefault(url.split("?", 1)[0], url)
-    for match in re.finditer(
-            r"<script[^>]*type=[\"']application/ld\+json[\"'][^>]*>(.*?)</script>", normalized, re.S | re.I):
-        try:
-            data = json.loads(match.group(1).strip())
-        except Exception:
-            continue
-        for node in walk_json(data):
-            if isinstance(node, dict):
-                for key in ("contentUrl", "contentURL"):
-                    value = node.get(key)
-                    if isinstance(value, str) and value.lower().startswith("http"):
-                        found.setdefault(value.split("?", 1)[0], value)
-    return list(found.values())
-
-
 def pick_best_link(links: list, width: int = 0, height: int = 0) -> str:
     def rank(url: str) -> tuple:
         name = urllib.parse.urlparse(url).path.lower()
@@ -407,59 +387,97 @@ def pick_best_link(links: list, width: int = 0, height: int = 0) -> str:
 
 
 def adapter_pexels(ctx: dict, source: dict, query: str, category: str) -> list:
+    """Pexels video API. Their HTML search answers datacenter IPs with HTTP 403."""
     http: Http = ctx["http"]
     cfg = ctx["cfg"]
+    key = os.environ.get("PEXELS_API_KEY", "").strip()
+    if not key:
+        raise PipelineError("PEXELS_API_KEY is not set")
     limit = int(cfg["search"]["results_per_query"])
-    search_url = "https://www.pexels.com/search/videos/" + urllib.parse.quote(short_query(query, 4)) + "/"
-    body = http.fetch(search_url).decode("utf-8", "replace")
-    ids = []
-    for match in re.finditer(r"https://www\.pexels\.com/video/[a-z0-9-]*?-(\d+)/", body):
-        if match.group(1) not in ids:
-            ids.append(match.group(1))
+    url = ("https://api.pexels.com/videos/search?query=" + urllib.parse.quote(short_query(query, 3))
+           + "&per_page=" + str(min(20, max(limit, 4)))
+           + "&orientation=portrait&size=large")
+    data = http.fetch_json(url, extra={"Authorization": key})
     found = []
-    for clip in ids[:limit]:
-        page_url = "https://www.pexels.com/video/" + clip + "/"
-        try:
-            page = http.fetch(page_url).decode("utf-8", "replace")
-        except Exception as error:
-            log("pexels page " + clip + " failed: " + str(error)[:120], "!!")
-            continue
-        links = parse_mp4_links(page)
-        title = ""
-        author = ""
-        title_match = re.search(r"<title>(.*?)</title>", page, re.S | re.I)
-        if title_match:
-            title = strip_tags(title_match.group(1)).replace(" - Pexels", "").strip()
-        for node in walk_json(_safe_json(page)):
-            if isinstance(node, dict):
-                if node.get("name") and isinstance(node.get("name"), str) and not title:
-                    title = node["name"].strip()
-                author_node = node.get("author")
-                if isinstance(author_node, dict) and author_node.get("name"):
-                    author = str(author_node["name"]).strip()
-                elif isinstance(author_node, str) and author_node.strip():
-                    author = author_node.strip()
-        best = pick_best_link(links)
+    for hit in data.get("videos", []) or []:
+        best = None
+        for stream in hit.get("video_files") or []:
+            if str(stream.get("file_type") or "") != "video/mp4":
+                continue
+            width = int(stream.get("width") or 0)
+            height = int(stream.get("height") or 0)
+            if width and height and usable_width(width, height) < int(cfg["filters"]["min_output_width"]):
+                continue
+            if not stream.get("link"):
+                continue
+            score = (usable_width(width, height), height)
+            if best is None or score > best[0]:
+                best = (score, stream)
         if not best:
             continue
+        stream = best[1]
+        user = hit.get("user") or {}
         found.append(candidate(
             source, category, query,
-            item_id=clip, title=title or ("Pexels clip " + clip),
-            page_url=page_url, file_url=best, author=author,
+            item_id=str(hit.get("id") or ""),
+            title=("Pexels clip " + str(hit.get("id"))) + " " + short_query(query, 2),
+            page_url=str(hit.get("url") or ""),
+            file_url=str(stream.get("link") or ""),
+            author=str(user.get("name") or "") if isinstance(user, dict) else "",
+            width=int(stream.get("width") or 0),
+            height=int(stream.get("height") or 0),
+            duration_seconds=float(hit.get("duration") or 0),
+            fps=float(stream.get("fps") or 0),
             license=source["license"], license_url=source["license_url"],
         ))
     return found
 
 
-def _safe_json(page: str) -> dict:
-    for match in re.finditer(
-            r"<script[^>]*type=[\"']application/ld\+json[\"'][^>]*>(.*?)</script>", page, re.S | re.I):
-        try:
-            data = json.loads(match.group(1).strip())
-        except Exception:
+def adapter_mixkit(ctx: dict, source: dict, query: str, category: str) -> list:
+    http: Http = ctx["http"]
+    cfg: dict = ctx["cfg"]
+    limit = int(cfg["search"]["results_per_query"])
+    search_url = "https://mixkit.co/free-stock-video/?q=" + urllib.parse.quote(short_query(query, 2))
+    body = http.fetch(search_url).decode("utf-8", "replace")
+    ids = []
+    for match in re.finditer(r"active_storage/video_items/(\d+)/[^\"'<>\s]*?-video-\d+\.mp4", body):
+        if match.group(1) not in ids:
+            ids.append(match.group(1))
+    if not ids:
+        for match in re.finditer(r'href="(/free-stock-video/[a-z0-9-]+-(\d+)/)"', body):
+            if match.group(2) not in ids:
+                ids.append(match.group(2))
+    found = []
+    for item_id in ids[:limit]:
+        slug = re.search(r"/free-stock-video/([a-z0-9-]+)-" + re.escape(item_id) + r"/", body)
+        title = slug.group(1).replace("-", " ") if slug else ("Mixkit clip " + item_id)
+        page_url = "https://mixkit.co/free-stock-video/download/" + item_id + "/?type=1080p"
+        final_url, length, content_type = http.resolve(page_url, referer="https://mixkit.co/free-stock-video/")
+        if ".mp4" not in final_url.lower() and "video/" not in content_type:
             continue
-        return data
-    return {}
+        if length and length > int(cfg["filters"]["max_source_mb"]) * 1024 * 1024:
+            continue
+        width = height = 0
+        try:
+            item_page = http.fetch("https://mixkit.co/free-stock-video/" + slug.group(1) + "-" + item_id + "/"
+                                   if slug else "https://mixkit.co/free-stock-video/")
+            dims = re.findall(r"(\d{3,4})\s*[x\u00d7]\s*(\d{3,4})",
+                              item_page.decode("utf-8", "replace"))
+            for raw_w, raw_h in dims:
+                w, h = int(raw_w), int(raw_h)
+                if usable_width(w, h) > usable_width(width, height):
+                    width, height = w, h
+        except Exception:
+            pass
+        found.append(candidate(
+            source, category, query,
+            item_id=item_id, title=title,
+            page_url="https://mixkit.co/free-stock-video/" + (slug.group(1) + "-" if slug else "") + item_id + "/",
+            file_url=final_url, author="Mixkit",
+            width=width, height=height, size=int(length or 0),
+            license=source["license"], license_url=source["license_url"],
+        ))
+    return found
 
 
 def adapter_pixabay(ctx: dict, source: dict, query: str, category: str) -> list:
@@ -1780,9 +1798,11 @@ def load_configuration(args) -> tuple:
     if args.mode == "smoke":
         cfg["search"]["results_per_query"] = 2
         cfg["search"]["queries_per_category_per_run"] = 1
+        cfg["search"]["max_steps_per_run"] = 16
         cfg["search"]["max_found_per_run"] = 40
         cfg["download"]["max_downloads_per_run"] = 12
         cfg["download"]["max_total_source_mb"] = 600
+        cfg["download"]["max_run_seconds"] = 900
         if not args.per_source_downloads:
             args.per_source_downloads = 1
     cfg["run_upload"] = bool(cfg["storage"].get("upload_state", True))

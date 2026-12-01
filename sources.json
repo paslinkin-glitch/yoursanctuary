@@ -19,13 +19,15 @@
       "name": "Pexels",
       "url": "https://www.pexels.com/videos/",
       "group": "stock",
-      "mode": "auto",
+      "mode": "api_key",
       "adapter": "pexels",
-      "requires_env": [],
+      "requires_env": [
+        "PEXELS_API_KEY"
+      ],
       "collection": null,
       "license": "Pexels License",
       "license_url": "https://www.pexels.com/license/",
-      "note": "Search page + clip pages are parsed for direct mp4 files.",
+      "note": "HTML search answers datacenter IPs with HTTP 403, so the official video API is used (free key).",
       "enabled": true
     },
     {
