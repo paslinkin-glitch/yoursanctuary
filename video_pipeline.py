@@ -471,17 +471,23 @@ def adapter_mixkit(ctx: dict, source: dict, query: str, category: str) -> list:
                 log("mixkit page " + item_id + " failed: " + str(error)[:120], "!!")
                 continue
             width = height = 0
-            for raw_w, raw_h in re.findall(r"(\d{3,4})\s*[x\u00d7]\s*(\d{3,4})", page):
-                w, h = int(raw_w), int(raw_h)
-                if usable_width(w, h) > usable_width(width, height):
-                    width, height = w, h
-            if usable_width(width, height) < min_width:
+            level = ""
+            options = {}
+            for match in re.finditer(r"type=(\d+p)[\s\S]{0,300}?download-resolution\">(\d{3,4})x(\d{3,4})<",
+                                     page):
+                options[match.group(1)] = (int(match.group(2)), int(match.group(3)))
+            for named, suffix in (("1080p", "1080"), ("2160p", "2160")):
+                if named in options and usable_width(*options[named]) >= min_width:
+                    width, height = options[named]
+                    level = suffix
+                    break
+            if not level:
                 continue
             title = ""
             title_match = re.search(r"<title>(.*?)</title>", page, re.S | re.I)
             if title_match:
                 title = strip_tags(title_match.group(1)).replace(" - Free Stock Video", "").strip()
-            asset = "https://assets.mixkit.co/videos/" + item_id + "/" + item_id + "-1080.mp4"
+            asset = "https://assets.mixkit.co/videos/" + item_id + "/" + item_id + "-" + level + ".mp4"
             status, final_url, info = http.head(asset, extra={"Referer": page_url})
             if status != 200 or not str(info["type"]).startswith("video/"):
                 continue

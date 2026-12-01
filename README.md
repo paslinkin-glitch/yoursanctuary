@@ -151,7 +151,7 @@ YOURSANCTUARY/
 | --- | --- | --- | --- |
 | 1 | Pexels | api_key | официальный видео-API: HTML-поиск отвечает 403 на серверные адреса, ключ `PEXELS_API_KEY` |
 | 2 | Pixabay | api_key | официальный API видео, ключ `PIXABAY_API_KEY` |
-| 3 | Mixkit | auto | поиск + страница ролика + эндпоинт скачивания 1080p |
+| 3 | Mixkit | auto | страницы тегов + прямой файл: вертикальный 1080p, иначе 4K, который обрезается до 9:16 без растяжения |
 | 4 | Coverr | api_key | публичный API требует бесплатный ключ |
 | 21 | Wikimedia Commons | auto | MediaWiki API, лицензия берётся из метаданных |
 | 22 | Internet Archive | auto | advanced search API + метаданные элемента |
