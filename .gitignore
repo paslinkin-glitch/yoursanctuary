@@ -17,3 +17,8 @@ Thumbs.db
 
 cleanup-report.json
 audio-audit-report.json
+
+# Video pipeline: working media and CSV reports never belong in the repository
+work/
+reports/
+pipeline.log
