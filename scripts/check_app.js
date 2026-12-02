@@ -271,11 +271,11 @@ function auditQualitySelection() {
   const phone = { mobile: true, connection: { effectiveType: '4g', downlink: 10, rtt: 50 } };
   const desktop = { connection: { effectiveType: '4g', downlink: 10, rtt: 50 } };
 
-  check('quality: a modern 4G phone gets 720', pick(phone) === CLIP.url720, pick(phone));
-  check('quality: a modern Wi-Fi phone gets 720', pick({ mobile: true }) === CLIP.url720);
-  check('quality: a tablet gets 720', pick({
+  check('quality: a modern 4G phone gets 1080', pick(phone) === CLIP.url1080, pick(phone));
+  check('quality: a modern Wi-Fi phone gets 1080', pick({ mobile: true }) === CLIP.url1080);
+  check('quality: a tablet gets 1080', pick({
     userAgent: 'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'
-  }) === CLIP.url720);
+  }) === CLIP.url1080);
   check('quality: a modern desktop gets 1080', pick(desktop) === CLIP.url1080);
   check('quality: a 3G phone gets 720', pick({
     mobile: true, connection: { effectiveType: '3g', downlink: 0.8, rtt: 450 }

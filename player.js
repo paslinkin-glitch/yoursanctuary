@@ -119,7 +119,6 @@
   }
 
   function wantsLightStream() {
-    if (isMobileDevice()) return true;
     if (Date.now() < lightUntil) return true;
     var info = connectionInfo();
     if (info.saveData) return true;
@@ -219,7 +218,7 @@
   }
 
   function handOver(target, outgoing, fade) {
-    if (!target) return;
+    if (!target || target.readyState < 2) return;
     var duration = Number(fade);
     if (!isFinite(duration) || duration <= 0) duration = FADE_MS;
     activeFade = duration;
@@ -410,7 +409,7 @@
 
   function promote(incoming, seq, src, fade) {
     if (seq !== showSeq || pending !== incoming || pendingSrc !== src) return;
-    var outgoing = current;
+    var outgoing = current === incoming ? next : current;
     pending = null;
     pendingSrc = '';
     current = incoming;
@@ -559,10 +558,16 @@
       } else {
         whenReady(current, READY_TIMEOUT_MS).then(function (ready) {
           if (seq !== showSeq) return;
-          handOver(current, next, fade);
-          play(current);
-          notifyStart();
-          if (nextClip) schedulePrewarm(nextClip);
+          if (current.readyState >= 2) {
+            handOver(current, next, fade);
+            play(current);
+            notifyStart();
+            if (nextClip) schedulePrewarm(nextClip);
+          } else {
+            pending = current;
+            pendingSrc = src;
+            retryLoad(current, seq, src, fade);
+          }
         });
       }
       return true;
