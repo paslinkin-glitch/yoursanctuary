@@ -76,9 +76,9 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: session-audio-report
+          name: score-report
           path: |
-            audio-session-v*-report.json
-            audio-session-v*-report.md
+            audio-score-report.json
+            audio-score-report.md
           if-no-files-found: warn
           retention-days: 30

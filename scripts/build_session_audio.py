@@ -229,7 +229,7 @@ def add_bed(
     mono = np.zeros(length, dtype=np.float64)
     for index, value in enumerate(freqs):
         snapped = round(value * seconds) / seconds
-        mono += math.sin(math.tau * snapped * t + phase * (index + 1)) / len(freqs)
+        mono += np.sin(math.tau * snapped * t + phase * (index + 1)) / len(freqs)
     mono *= env * amp
     buffer[0] += mono
     buffer[1] += mono
