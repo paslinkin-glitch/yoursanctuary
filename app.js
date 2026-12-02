@@ -181,36 +181,36 @@
   };
 
   var FAUST_PART2_CAPTIONS = [
-    { ru: '«В ночной тиши шумит старинный лес...»', en: '“In nightly stillness rustles the ancient wood...”', stages: ['shadow'], sounds: ['fog', 'rain'] },
-    { ru: '«Земля в тумане спит, дыханье затая.»', en: '“The earth sleeps veiled in mist, holding its breath.”', stages: ['shadow', 'calm'], sounds: ['fog'] },
-    { ru: '«В глубокой мгле рождается покой.»', en: '“In deepest shadow, quietness is born.”', stages: ['shadow', 'trickster_abyss'], sounds: ['fog'] },
-    { ru: '«Сквозь сумрак ветвей проступает тайна.»', en: '“Through twilight boughs an ancient secret stirs.”', stages: ['shadow'], sounds: ['fog', 'rain'] },
-    { ru: '«Всё преходящее — лишь только символ.»', en: '“All things transitory are but a parable.”', stages: ['calm', 'path'], sounds: ['space'] },
-    { ru: '«Стремится поток, низвергаясь со скал...»', en: '“The torrent plunges headlong down the crags...”', stages: ['trickster_abyss'], sounds: ['water'] },
-    { ru: '«В брызгах кипящих рождается радуга.»', en: '“From seething spray the shifting rainbow rises.”', stages: ['trickster_abyss'], sounds: ['water', 'rain'] },
-    { ru: '«Вся жизнь наша — в этом цветном отраженье.»', en: '“Our life is mirrored in that colored gleam.”', stages: ['calm', 'path'], sounds: ['water', 'space'] },
-    { ru: '«Стихия дышит мощью первозданной.»', en: '“The elements breathe forth primeval might.”', stages: ['trickster_abyss'], sounds: ['water', 'rain'] },
-    { ru: '«Утихла буря; воздух чист и свеж.»', en: '“The storm is hushed; the air is pure and cool.”', stages: ['calm'], sounds: ['space', 'rain'] },
-    { ru: '«Над гладью вод стелется утренний пар.»', en: '“Above the glassy water drifts the morning mist.”', stages: ['calm'], sounds: ['water', 'fog'] },
-    { ru: '«Душа, как озеро, прозрачна и тиха.»', en: '“The soul, like silent waters, lies serene.”', stages: ['calm'], sounds: ['water'] },
-    { ru: '«Лишь тот достоин жизни и свободы, кто каждый день за них идёт на бой.»', en: '“He only earns his freedom and existence who daily conquers them anew.”', stages: ['path'], sounds: ['road', 'space'], onlyStage: 'path' },
-    { ru: '«Вперёд, к вершинам, где светлеет даль!»', en: '“Onward to summits where the distance clears!”', stages: ['path'], sounds: ['road', 'space'] },
-    { ru: '«Сквозь пелену тумана виден берег.»', en: '“Through veils of mist the further shore appears.”', stages: ['calm', 'path'], sounds: ['fog', 'water'] },
-    { ru: '«Спускайся вглубь — к истокам бытия.»', en: '“Descend into the depths, to being’s source.”', stages: ['trickster_abyss'], sounds: ['water', 'fog'] },
-    { ru: '«В безмолвии веков хранится мудрость.»', en: '“Within the silence of the ages wisdom dwells.”', stages: ['shadow', 'calm'], sounds: ['fog', 'space'] },
-    { ru: '«Камень и мох помнят начало времён.»', en: '“Stone and moss remember the dawn of time.”', stages: ['shadow', 'calm'], sounds: ['fog', 'road'] },
-    { ru: '«Тёмные воды несут отражение звёзд.»', en: '“Dark waters bear the quiet light of stars.”', stages: ['trickster_abyss', 'calm'], sounds: ['water'] },
-    { ru: '«Шагай бесшумно сквозь древнюю чащу.»', en: '“Tread silently through the primeval grove.”', stages: ['shadow'], sounds: ['fog', 'rain'] },
-    { ru: '«Волна за волной — вечный пульс океана.»', en: '“Wave upon wave — the ocean’s endless pulse.”', stages: ['trickster_abyss'], sounds: ['water'] },
-    { ru: '«Гранит стоит незыблемо в прибое.»', en: '“The granite stands unshaken in the surf.”', stages: ['trickster_abyss', 'path'], sounds: ['water'] },
-    { ru: '«Бездна молчит, открывая простор.»', en: '“The abyss is silent, opening vast expanse.”', stages: ['trickster_abyss'], sounds: ['space', 'fog', 'water'] },
-    { ru: '«Плывут облака, меняя очертанья.»', en: '“Clouds drift above, reshaping every form.”', stages: ['calm', 'path'], sounds: ['space'] },
-    { ru: '«Серебряный свет разлился над рекой.»', en: '“A silver radiance spreads across the stream.”', stages: ['calm', 'path'], sounds: ['water'] },
-    { ru: '«Здесь время замедляет свой бег.»', en: '“Here time itself slows down its hurried course.”', stages: ['calm'], sounds: ['fog', 'space'] },
-    { ru: '«Пробуждается мир в тишине рассвета.»', en: '“The world awakens in the hush of dawn.”', stages: ['calm', 'path'], sounds: ['space'] },
-    { ru: '«Хребет горный ведёт прямо к солнцу.»', en: '“The mountain ridge leads straight into the sun.”', stages: ['path'], sounds: ['road', 'space'] },
-    { ru: '«Остановись, мгновенье! Ты прекрасно!»', en: '“Stay awhile, moment! You are so fair!”', stages: ['path', 'calm'], sounds: ['space'] },
-    { ru: '«Недостижимое здесь обретает плоть.»', en: '“The unattainable here turns into deed.”', stages: ['path'], sounds: ['road'] }
+    { ru: 'В ночной тиши шумит старинный лес...', en: 'In nightly stillness rustles the ancient wood...', stages: ['shadow'], sounds: ['fog', 'rain'] },
+    { ru: 'Земля в тумане спит, дыханье затая.', en: 'The earth sleeps veiled in mist, holding its breath.', stages: ['shadow', 'calm'], sounds: ['fog'] },
+    { ru: 'В глубокой мгле рождается покой.', en: 'In deepest shadow, quietness is born.', stages: ['shadow', 'trickster_abyss'], sounds: ['fog'] },
+    { ru: 'Сквозь сумрак ветвей проступает тайна.', en: 'Through twilight boughs an ancient secret stirs.', stages: ['shadow'], sounds: ['fog', 'rain'] },
+    { ru: 'Всё преходящее — лишь только символ.', en: 'All things transitory are but a parable.', stages: ['calm', 'path'], sounds: ['space'] },
+    { ru: 'Стремится поток, низвергаясь со скал...', en: 'The torrent plunges headlong down the crags...', stages: ['trickster_abyss'], sounds: ['water'] },
+    { ru: 'В брызгах кипящих рождается радуга.', en: 'From seething spray the shifting rainbow rises.', stages: ['trickster_abyss'], sounds: ['water', 'rain'] },
+    { ru: 'Вся жизнь наша — в этом цветном отраженье.', en: 'Our life is mirrored in that colored gleam.', stages: ['calm', 'path'], sounds: ['water', 'space'] },
+    { ru: 'Стихия дышит мощью первозданной.', en: 'The elements breathe forth primeval might.', stages: ['trickster_abyss'], sounds: ['water', 'rain'] },
+    { ru: 'Утихла буря; воздух чист и свеж.', en: 'The storm is hushed; the air is pure and cool.', stages: ['calm'], sounds: ['space', 'rain'] },
+    { ru: 'Над гладью вод стелется утренний пар.', en: 'Above the glassy water drifts the morning mist.', stages: ['calm'], sounds: ['water', 'fog'] },
+    { ru: 'Душа, как озеро, прозрачна и тиха.', en: 'The soul, like silent waters, lies serene.', stages: ['calm'], sounds: ['water'] },
+    { ru: 'Лишь тот достоин жизни и свободы, кто каждый день за них идёт на бой.', en: 'He only earns his freedom and existence who daily conquers them anew.', stages: ['path'], sounds: ['road', 'space'], onlyStage: 'path' },
+    { ru: 'Вперёд, к вершинам, где светлеет даль!', en: 'Onward to summits where the distance clears!', stages: ['path'], sounds: ['road', 'space'] },
+    { ru: 'Сквозь пелену тумана виден берег.', en: 'Through veils of mist the further shore appears.', stages: ['calm', 'path'], sounds: ['fog', 'water'] },
+    { ru: 'Спускайся вглубь — к истокам бытия.', en: 'Descend into the depths, to being’s source.', stages: ['trickster_abyss'], sounds: ['water', 'fog'] },
+    { ru: 'В безмолвии веков хранится мудрость.', en: 'Within the silence of the ages wisdom dwells.', stages: ['shadow', 'calm'], sounds: ['fog', 'space'] },
+    { ru: 'Камень и мох помнят начало времён.', en: 'Stone and moss remember the dawn of time.', stages: ['shadow', 'calm'], sounds: ['fog', 'road'] },
+    { ru: 'Тёмные воды несут отражение звёзд.', en: 'Dark waters bear the quiet light of stars.', stages: ['trickster_abyss', 'calm'], sounds: ['water'] },
+    { ru: 'Шагай бесшумно сквозь древнюю чащу.', en: 'Tread silently through the primeval grove.', stages: ['shadow'], sounds: ['fog', 'rain'] },
+    { ru: 'Волна за волной — вечный пульс океана.', en: 'Wave upon wave — the ocean’s endless pulse.', stages: ['trickster_abyss'], sounds: ['water'] },
+    { ru: 'Гранит стоит незыблемо в прибое.', en: 'The granite stands unshaken in the surf.', stages: ['trickster_abyss', 'path'], sounds: ['water'] },
+    { ru: 'Бездна молчит, открывая простор.', en: 'The abyss is silent, opening vast expanse.', stages: ['trickster_abyss'], sounds: ['space', 'fog', 'water'] },
+    { ru: 'Плывут облака, меняя очертанья.', en: 'Clouds drift above, reshaping every form.', stages: ['calm', 'path'], sounds: ['space'] },
+    { ru: 'Серебряный свет разлился над рекой.', en: 'A silver radiance spreads across the stream.', stages: ['calm', 'path'], sounds: ['water'] },
+    { ru: 'Здесь время замедляет свой бег.', en: 'Here time itself slows down its hurried course.', stages: ['calm'], sounds: ['fog', 'space'] },
+    { ru: 'Пробуждается мир в тишине рассвета.', en: 'The world awakens in the hush of dawn.', stages: ['calm', 'path'], sounds: ['space'] },
+    { ru: 'Хребет горный ведёт прямо к солнцу.', en: 'The mountain ridge leads straight into the sun.', stages: ['path'], sounds: ['road', 'space'] },
+    { ru: 'Остановись, мгновенье! Ты прекрасно!', en: 'Stay awhile, moment! You are so fair!', stages: ['path', 'calm'], sounds: ['space'] },
+    { ru: 'Недостижимое здесь обретает плоть.', en: 'The unattainable here turns into deed.', stages: ['path'], sounds: ['road'] }
   ];
 
   var STAGE_AUDIO_COPY = {
@@ -2103,7 +2103,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=55').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=56').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

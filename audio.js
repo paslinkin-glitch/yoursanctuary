@@ -899,6 +899,21 @@
     }
   }
 
+  function hardMuteOnUnload() {
+    if (!ctx) return;
+    var now = ctx.currentTime;
+    try {
+      if (bus) {
+        bus.gain.cancelScheduledValues(now);
+        bus.gain.setValueAtTime(0, now);
+      }
+    } catch (_) {}
+    try {
+      var attempt = ctx.suspend();
+      if (attempt && typeof attempt.catch === 'function') attempt.catch(function () {});
+    } catch (_) {}
+  }
+
   ['touchstart', 'touchend', 'pointerdown', 'mousedown', 'click'].forEach(function (type) {
     document.addEventListener(type, onUserGesture, { passive: true });
   });
@@ -945,8 +960,7 @@
   });
 
   if (window.addEventListener) {
-    window.addEventListener('pagehide', function () {
-      stop();
-    });
+    window.addEventListener('pagehide', hardMuteOnUnload);
+    window.addEventListener('beforeunload', hardMuteOnUnload);
   }
 })();
