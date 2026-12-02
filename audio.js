@@ -4,7 +4,7 @@
 
   var STORAGE = 'https://s3.twcstorage.ru';
   var AUDIO_PATH = '/digital-sanctuary/audio-dreampop/';
-  var CACHE_QUERY = '?v=54';
+  var CACHE_QUERY = '?v=1';
 
   var MUSIC_GAIN = 0.24;
   var HIGHPASS_HZ = 180;
@@ -200,7 +200,7 @@
 
   function restorePlayback() {
     if (!ctx || uiPaused || document.hidden) return;
-    if (busDucked || !voice) smoothBusIn(0.25);
+    if (busDucked || !voice) smoothBusIn(0.32);
     else rampBus(0.25);
     if (deepTimbre) startBreath();
     else stopBreath();
@@ -361,8 +361,8 @@
     try {
       var param = bus.gain;
       param.cancelScheduledValues(now);
-      param.setValueAtTime(Math.max(0.0001, param.value), now);
-      param.exponentialRampToValueAtTime(0.0001, now + (seconds || 0.12));
+      param.setValueAtTime(Math.max(0, param.value), now);
+      param.linearRampToValueAtTime(0, now + (seconds || 0.24));
     } catch (_) {}
   }
 
@@ -374,8 +374,8 @@
     try {
       var param = bus.gain;
       param.cancelScheduledValues(now);
-      param.setValueAtTime(0.0001, now);
-      param.exponentialRampToValueAtTime(target, now + (seconds || 0.25));
+      param.setValueAtTime(0, now);
+      param.linearRampToValueAtTime(target, now + (seconds || 0.32));
     } catch (_) {}
   }
 
@@ -387,7 +387,7 @@
     if (!ctx) return;
     stopBreath();
     clearLoopTimers();
-    duckBus(0.14);
+    duckBus(0.24);
     window.clearTimeout(pauseTimer);
     pauseTimer = window.setTimeout(function () {
       pauseTimer = 0;
@@ -396,7 +396,7 @@
         var attempt = ctx.suspend();
         if (attempt && typeof attempt.catch === 'function') attempt.catch(function () {});
       } catch (_) {}
-    }, 180);
+    }, 300);
   }
 
   function resume() {
@@ -893,8 +893,8 @@
       var now = ctx.currentTime;
       try {
         bus.gain.cancelScheduledValues(now);
-        bus.gain.setValueAtTime(Math.max(0.0001, bus.gain.value), now);
-        bus.gain.exponentialRampToValueAtTime(MUSIC_GAIN, now + 0.4);
+        bus.gain.setValueAtTime(Math.max(0, bus.gain.value), now);
+        bus.gain.linearRampToValueAtTime(MUSIC_GAIN, now + 0.32);
       } catch (_) {}
     }
   }
@@ -909,7 +909,7 @@
     clearActivationTimer();
     stopBreath();
     clearLoopTimer(voice);
-    duckBus(0.12);
+    duckBus(0.24);
     window.clearTimeout(visibilityTimer);
     visibilityTimer = window.setTimeout(function () {
       visibilityTimer = 0;
@@ -918,7 +918,7 @@
         var attempt = ctx.suspend();
         if (attempt && typeof attempt.catch === 'function') attempt.catch(function () {});
       } catch (_) {}
-    }, 160);
+    }, 300);
   }
 
   function resumeFromVisibility() {

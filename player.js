@@ -119,6 +119,7 @@
   }
 
   function wantsLightStream() {
+    if (isMobileDevice()) return true;
     if (Date.now() < lightUntil) return true;
     var info = connectionInfo();
     if (info.saveData) return true;
@@ -489,10 +490,18 @@
     var src = sourceFor(clip);
     if (!src) return false;
     currentClip = clip;
-    if (currentSrc === src || nextSrc === src) return true;
+    if (currentSrc === src || nextSrc === src) {
+      prepare(current);
+      if (current && current.readyState < 1) {
+        try { current.load(); } catch (_) {}
+      }
+      return true;
+    }
     if (pending) return false;
     currentSrc = src;
     nextSrc = '';
+    prepare(current);
+    if (current) current.preload = 'auto';
     loadInto(current, clip, { autoplay: false });
     return true;
   }

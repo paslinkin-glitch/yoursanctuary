@@ -2014,7 +2014,23 @@
     track('enter', {});
   }
 
+  function primeEntryAudio() {
+    if (!window.SanctuaryAudio) return;
+    if (typeof window.SanctuaryAudio.unlock === 'function') window.SanctuaryAudio.unlock();
+    var session = state.session;
+    var first = session && session.clips && session.clips[0];
+    if (!first) return;
+    if (typeof window.SanctuaryAudio.warm === 'function') {
+      window.SanctuaryAudio.warm(first.soundCategory, first.trackId, 0);
+    }
+  }
+
   function bindEntry() {
+    on(el.entry, 'touchstart', primeEntryAudio, { passive: true });
+    on(el.entry, 'pointerdown', primeEntryAudio, { passive: true });
+    on(el.enterBtn, 'touchstart', primeEntryAudio, { passive: true });
+    on(el.enterBtn, 'pointerdown', primeEntryAudio, { passive: true });
+
     on(el.enterBtn, 'touchend', function () {
       window.SanctuaryAudio.unlock();
     }, { passive: true });
@@ -2087,7 +2103,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=54').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=55').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
