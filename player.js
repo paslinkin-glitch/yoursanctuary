@@ -38,6 +38,7 @@
   var stallSrc = '';
   var stallAt = 0;
   var stallRescue = false;
+  var stallPending = null;
   var suspended = { hidden: false, blur: false, pagehide: false };
 
   function isSuspended() {
@@ -59,6 +60,7 @@
   function autoResume(reason) {
     suspended[reason] = false;
     if (isSuspended() || manualPaused || frozen || document.hidden) return;
+    applyStallHandover();
     if (current && current.paused) play(current);
   }
 
@@ -207,6 +209,10 @@
         }
         return;
       }
+      if (manualPaused || document.hidden || isSuspended()) {
+        stallPending = { video: video, spare: spare, seq: seq, src: src, fallback: fallback, at: at };
+        return;
+      }
       nextSrc = '';
       currentSrc = fallback;
       current = spare;
@@ -218,6 +224,29 @@
       notifyReady();
       if (nextClip) schedulePrewarm(nextClip);
     });
+  }
+
+  function applyStallHandover() {
+    var pendingStall = stallPending;
+    if (!pendingStall) return false;
+    stallPending = null;
+    if (pendingStall.seq !== showSeq) return false;
+    if (pendingStall.video !== current || currentSrc !== pendingStall.src) return false;
+    var spare = pendingStall.spare;
+    if (!spare || spare === current || spare.readyState < 2) return false;
+    nextSrc = '';
+    currentSrc = pendingStall.fallback;
+    current = spare;
+    next = pendingStall.video;
+    try {
+      spare.currentTime = Math.max(0.04, Number(pendingStall.video.currentTime) || pendingStall.at);
+    } catch (_) {}
+    play(spare);
+    handOver(spare, pendingStall.video, activeFade);
+    notifyStart();
+    notifyReady();
+    if (nextClip) schedulePrewarm(nextClip);
+    return true;
   }
 
   function rememberLightStream() {
@@ -631,6 +660,7 @@
     if (!current || !next) return false;
     clearStallWatch();
     stallRescue = false;
+    stallPending = null;
     frozen = false;
     manualPaused = false;
     var fade = opts && Number(opts.fadeMs);
@@ -721,6 +751,7 @@
   function resume() {
     manualPaused = false;
     if (isSuspended() || frozen || document.hidden) return;
+    applyStallHandover();
     if (current && current.paused) play(current);
   }
 
@@ -728,6 +759,7 @@
     manualPaused = true;
     clearStallWatch();
     stallRescue = false;
+    stallPending = null;
     window.clearTimeout(warmTimer);
     clearPauseTimers();
     pending = null;

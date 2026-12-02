@@ -811,6 +811,69 @@ async function auditStallRecovery() {
   guard.cleanup();
 }
 
+/* ------------------------------- stalled fallback meets pause or swipe */
+
+async function auditStallPause() {
+  /* A 720p rescue that finishes while the viewer is paused must not play.
+   * The ready file waits in the spare slot and takes over on resume. */
+  const h = createPlaybackHarness();
+  const errors = [];
+  h.player.onError = (clip) => errors.push(clip);
+  const first = sceneClip('pause-01');
+  h.ok(first.url1080, 8);
+  h.ok(first.url720, 300);
+  h.player.show(first);
+  await h.wait(40);
+  const playing = h.current();
+  playing.currentTime = 3.2;
+  playing.fire('waiting');
+  await h.wait(2100);
+  h.player.pause();
+  await h.wait(600);
+  check('player stall pause: the last visible frame stays on screen while the 720p finishes',
+    h.current() === playing && playing.classList.contains('is-current') &&
+    h.player.level() === '1080');
+  check('player stall pause: a ready 720p does not start playback during the pause',
+    playing.paused === true && h.inactive().paused === true &&
+    h.inactive().getAttribute('src') === first.url720 && errors.length === 0);
+  h.player.resume();
+  await h.wait(40);
+  const resumed = h.current();
+  check('player stall pause: resuming shows the loaded 720p',
+    Boolean(resumed) && resumed !== playing && resumed.classList.contains('is-current') &&
+    resumed.getAttribute('src') === first.url720 && h.player.level() === '720');
+  check('player stall pause: resuming continues from the same position',
+    Boolean(resumed) && resumed.currentTime >= 3.1 && resumed.currentTime <= 3.3 &&
+    resumed.paused === false,
+    resumed ? String(resumed.currentTime) : 'none');
+  check('player stall pause: the old frame fades out without an error',
+    !playing.classList.contains('is-current') && errors.length === 0);
+  h.cleanup();
+
+  /* A swipe during the 720p load wins; the old file becoming ready later
+   * must not change the scene selected last. */
+  const swipe = createPlaybackHarness();
+  swipe.ok(first.url1080, 8);
+  swipe.ok(first.url720, 300);
+  const second = sceneClip('pause-02');
+  swipe.ok(second.url1080, 10);
+  swipe.player.show(first);
+  await swipe.wait(40);
+  swipe.current().fire('waiting');
+  await swipe.wait(2100);
+  const target = swipe.player.pickUrl(second);
+  swipe.player.show(second);
+  await swipe.wait(500);
+  const chosen = swipe.current();
+  check('player stall swipe: the fast swipe wins while the old 720p is loading',
+    Boolean(chosen) && chosen.getAttribute('src') === target,
+    chosen ? chosen.getAttribute('src') : 'none');
+  await swipe.wait(1200);
+  check('player stall swipe: late 720p readiness never replaces the swiped scene',
+    swipe.current() === chosen && chosen.getAttribute('src') === target,
+    swipe.current() ? swipe.current().getAttribute('src') : 'none');
+  swipe.cleanup();
+}
 
 /* ---------------------------------------- threshold fog gate (runtime) */
 
@@ -1607,6 +1670,7 @@ async function onlineAudit() {
   auditQualitySelection();
   await auditPlaybackResilience();
   await auditStallRecovery();
+  await auditStallPause();
   await auditThresholdFog();
   await auditPauseError();
   await auditAudioActivation();
