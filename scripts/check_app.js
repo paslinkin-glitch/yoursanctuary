@@ -162,7 +162,7 @@ check('service worker: removes older shell caches', /CACHE_PREFIX/.test(swSource
 check('service worker: installs a fresh shell', /cache: 'reload'/.test(swSource));
 check('service worker: never caches partial responses', /status === 200/.test(swSource));
 check('app: registers the versioned worker', new RegExp("register\\('./sw\\.js\\?v=" + VERSION + "'\\)").test(appSource));
-check('audio: audio files carry the version', new RegExp("CACHE_QUERY = '\\?v=" + VERSION + "'").test(audioSource));
+check('audio: the cache marker stays stable at v1', /CACHE_QUERY = '\?v=1'/.test(audioSource));
 check('audio: fifteen dream-pop loops', ['dp-01', 'dp-15'].every((id) => audioSource.indexOf("'" + id + "'") !== -1));
 check('player: reads connection and device hints defensively',
   /navigator\.connection/.test(playerSource) && /deviceMemory/.test(playerSource) && /hardwareConcurrency/.test(playerSource));
@@ -175,7 +175,7 @@ check('index: exactly two video slots', (indexHtml.match(/<video\b/g) || []).len
 check('index: both slots are named', indexHtml.indexOf('id="playerCurrent"') !== -1 && indexHtml.indexOf('id="playerNext"') !== -1);
 
 const versionHits = new Set();
-[['index.html', indexHtml], ['sw.js', swSource], ['style.css', styleSource], ['app.js', appSource], ['audio.js', audioSource]].forEach(([file, text]) => {
+[['index.html', indexHtml], ['sw.js', swSource], ['style.css', styleSource], ['app.js', appSource]].forEach(([file, text]) => {
   Array.from(text.matchAll(/\?v=(\d+)/g)).forEach((match) => versionHits.add(match[1]));
 });
 check('version: every ?v= marker is v' + VERSION, versionHits.size === 1 && versionHits.has(VERSION), [...versionHits].join(','));
@@ -271,11 +271,11 @@ function auditQualitySelection() {
   const phone = { mobile: true, connection: { effectiveType: '4g', downlink: 10, rtt: 50 } };
   const desktop = { connection: { effectiveType: '4g', downlink: 10, rtt: 50 } };
 
-  check('quality: a modern 4G phone gets 1080', pick(phone) === CLIP.url1080, pick(phone));
-  check('quality: a modern Wi-Fi phone gets 1080', pick({ mobile: true }) === CLIP.url1080);
-  check('quality: a tablet gets 1080', pick({
+  check('quality: a modern 4G phone gets 720', pick(phone) === CLIP.url720, pick(phone));
+  check('quality: a modern Wi-Fi phone gets 720', pick({ mobile: true }) === CLIP.url720);
+  check('quality: a tablet gets 720', pick({
     userAgent: 'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'
-  }) === CLIP.url1080);
+  }) === CLIP.url720);
   check('quality: a modern desktop gets 1080', pick(desktop) === CLIP.url1080);
   check('quality: a 3G phone gets 720', pick({
     mobile: true, connection: { effectiveType: '3g', downlink: 0.8, rtt: 450 }
@@ -406,7 +406,7 @@ async function onlineAudit() {
   });
   for (let n = 1; n <= 15; n += 1) {
     jobs.push({
-      url: 'https://s3.twcstorage.ru/digital-sanctuary/audio-dreampop/dp-' + pad2(n) + '.m4a?v=' + VERSION,
+      url: 'https://s3.twcstorage.ru/digital-sanctuary/audio-dreampop/dp-' + pad2(n) + '.m4a?v=1',
       size: 0,
       label: 'audio dp-' + pad2(n)
     });

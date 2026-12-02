@@ -906,12 +906,33 @@
       if (bus) {
         bus.gain.cancelScheduledValues(now);
         bus.gain.setValueAtTime(0, now);
+        bus.gain.value = 0;
       }
     } catch (_) {}
+    var entries = liveVoices.slice();
+    if (voice && entries.indexOf(voice) === -1) entries.push(voice);
+    for (var i = 0; i < entries.length; i += 1) {
+      var segments = entries[i] && entries[i].segments ? entries[i].segments : [];
+      for (var j = 0; j < segments.length; j += 1) {
+        var seg = segments[j];
+        if (!seg || seg.stopped) continue;
+        seg.stopped = true;
+        try { seg.source.stop(0); } catch (_) {}
+        try { seg.source.disconnect(); } catch (_) {}
+      }
+    }
+    voice = null;
+    liveVoices = [];
+    clearActivationTimer();
+    clearLoopTimers();
+    breathOsc = null;
+    breathGain = null;
     try {
-      var attempt = ctx.suspend();
-      if (attempt && typeof attempt.catch === 'function') attempt.catch(function () {});
+      var closing = ctx.close();
+      if (closing && typeof closing.catch === 'function') closing.catch(function () {});
     } catch (_) {}
+    ctx = null;
+    bus = null;
   }
 
   ['touchstart', 'touchend', 'pointerdown', 'mousedown', 'click'].forEach(function (type) {

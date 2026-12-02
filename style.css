@@ -309,14 +309,15 @@ button {
   width: auto;
   max-width: none;
   margin: 0;
-  color: rgba(245, 245, 240, 0.96);
+  color: rgba(245, 245, 240, 0.98);
   font-family: 'Cormorant Garamond', serif;
   font-style: italic;
   font-weight: 300;
-  font-size: clamp(1.22rem, 4.7vw, 1.68rem);
-  line-height: 1.2;
-  letter-spacing: 0.015em;
+  font-size: clamp(1.26rem, 4.8vw, 1.74rem);
+  line-height: 1.24;
+  letter-spacing: 0.045em;
   text-align: left;
+  text-transform: uppercase;
   text-wrap: pretty;
   overflow-wrap: break-word;
   opacity: 1;
@@ -327,8 +328,9 @@ button {
 }
 
 #caption.is-long-quote {
-  font-size: clamp(1.02rem, 4vw, 1.42rem);
-  line-height: 1.2;
+  font-size: clamp(1.06rem, 4.1vw, 1.44rem);
+  line-height: 1.24;
+  letter-spacing: 0.035em;
 }
 
 .caption.is-visible {
@@ -702,7 +704,7 @@ button {
   inset: -2%;
   z-index: 0;
   background-color: #0a0a0d;
-  background-image: url("./assets/entry-bay.jpg?v=56");
+  background-image: url("./assets/entry-bay.jpg?v=57");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -715,12 +717,12 @@ button {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=56") 1x,
-      url("./assets/entry-bay.jpg?v=56") 1x
+      url("./assets/entry-bay-4k.webp?v=57") 1x,
+      url("./assets/entry-bay.jpg?v=57") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=56") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=56") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=57") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=57") type("image/jpeg")
     );
   }
 }
@@ -1630,7 +1632,7 @@ button {
     position: absolute;
     inset: -12%;
     z-index: 0;
-    background: #070709 url("./assets/entry-bay.jpg?v=56") center center / cover no-repeat;
+    background: #070709 url("./assets/entry-bay.jpg?v=57") center center / cover no-repeat;
     filter: blur(38px) brightness(0.26) saturate(0.85);
     pointer-events: none;
   }
