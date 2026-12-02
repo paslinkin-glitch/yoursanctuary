@@ -4,7 +4,8 @@
 Search free-licensed footage in the sources listed in sources.json, download the
 allowed files, verify them with FFprobe, crop them strictly in the centre to
 9:16, encode 1080x1920 / 30 fps / 7 s / H.264 / yuv420p / no audio / faststart,
-upload originals and results to Timeweb S3 and write a CSV catalogue.
+save originals and results to a local folder (or Timeweb S3) and write a CSV
+catalogue.
 
 No AI, no computer vision, no frame analysis: categories come from the search
 query, the title and the description only.
@@ -13,6 +14,7 @@ Usage:
     python video_pipeline.py --self-test
     python video_pipeline.py --mode smoke --source mixkit --no-upload
     python video_pipeline.py --mode full
+    python video_pipeline.py --mode full --s3
 """
 
 from __future__ import annotations
@@ -1005,18 +1007,38 @@ def verify_clip(path: Path, cfg: dict) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# s3 and state
+# storage (local folder by default, Timeweb S3 optional)
 # ---------------------------------------------------------------------------
 class Storage:
-    def __init__(self, cfg: dict, enabled: bool):
+    """Where originals, results and reports are written.
+
+    ``backend`` is either ``local`` (a folder on this computer) or ``s3``.
+    Both expose the same three calls used by the pipeline: ``store_file``,
+    ``put_bytes``/``put_json`` and ``get_json``.
+    """
+
+    def __init__(self, cfg: dict, backend: str = "local", local_root: str = ""):
         self.cfg = cfg
-        self.enabled = enabled
-        self.bucket = os.environ.get("S3_BUCKET", "").strip()
-        self.prefix = cfg["storage"]["reports_prefix"]
+        self.backend = backend
+        self.enabled = True
+        self.bucket = ""
+        self.root = None
         self._client = None
-        if enabled and not (self.bucket and os.environ.get("S3_ACCESS_KEY")
-                            and os.environ.get("S3_SECRET_KEY")):
-            raise PipelineError("S3 credentials are incomplete: need S3_BUCKET, S3_ACCESS_KEY, S3_SECRET_KEY")
+        storage = cfg["storage"]
+        if backend == "local":
+            raw = local_root or storage.get("local_root") or ""
+            if not raw:
+                raise PipelineError("storage.local_root is empty: set the target folder")
+            self.root = Path(raw).expanduser()
+            self.local_root = self.root
+        elif backend == "s3":
+            self.bucket = os.environ.get("S3_BUCKET", "").strip()
+            if not (self.bucket and os.environ.get("S3_ACCESS_KEY")
+                    and os.environ.get("S3_SECRET_KEY")):
+                raise PipelineError(
+                    "S3 credentials are incomplete: need S3_BUCKET, S3_ACCESS_KEY, S3_SECRET_KEY")
+        else:
+            raise PipelineError("unknown storage backend: " + str(backend))
 
     @property
     def client(self):
@@ -1036,21 +1058,51 @@ class Storage:
             )
         return self._client
 
-    def upload_file(self, path: Path, key: str, content_type: str, cache: str, acl: str) -> None:
+    def describe(self) -> str:
+        if self.backend == "local":
+            return "local folder " + str(self.root)
+        return "s3 bucket " + self.bucket
+
+    def store_file(self, path: Path, key: str, content_type: str, cache: str, acl: str) -> str:
+        """Copy a finished file into storage and return its final locator."""
+        if self.backend == "local":
+            target = self.root / Path(key.replace("\\", "/"))
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, target)
+            log("saved " + str(target), "ok")
+            return str(target)
         self.client.upload_file(
             str(path), self.bucket, key,
             ExtraArgs={"ACL": acl, "ContentType": content_type,
                        "CacheControl": cache, "ContentEncoding": "identity"})
         log("uploaded s3://" + self.bucket + "/" + key, "ok")
+        return "s3://" + self.bucket + "/" + key
 
-    def put_json(self, key: str, payload: dict) -> None:
-        body = json.dumps(payload, ensure_ascii=False, indent=1).encode("utf-8")
+    def put_bytes(self, key: str, body: bytes, content_type: str) -> None:
+        if self.backend == "local":
+            target = self.root / Path(key.replace("\\", "/"))
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(body)
+            return
         self.client.put_object(Bucket=self.bucket, Key=key, Body=body,
-                               ContentType="application/json",
+                               ContentType=content_type,
                                ACL=self.cfg["storage"]["acl_reports"],
                                CacheControl="no-cache")
 
+    def put_json(self, key: str, payload: dict) -> None:
+        self.put_bytes(key, json.dumps(payload, ensure_ascii=False, indent=1).encode("utf-8"),
+                       "application/json")
+
     def get_json(self, key: str):
+        if self.backend == "local":
+            path = self.root / Path(key.replace("\\", "/"))
+            if not path.exists():
+                return None
+            try:
+                return read_json(path)
+            except Exception as error:
+                log("state unreadable at " + str(path) + ": " + str(error)[:120], "!!")
+                return None
         try:
             response = self.client.get_object(Bucket=self.bucket, Key=key)
             return json.loads(response["Body"].read().decode("utf-8"))
@@ -1059,13 +1111,21 @@ class Storage:
             return None
 
     def state_key(self) -> str:
-        return self.prefix + "/state.json"
+        return self.cfg["storage"]["reports_prefix"] + "/state.json"
 
     def catalog_key(self) -> str:
-        return self.prefix + "/catalogue.csv"
+        return self.cfg["storage"]["reports_prefix"] + "/catalogue.csv"
 
     def sources_key(self) -> str:
-        return self.prefix + "/sources.csv"
+        return self.cfg["storage"]["reports_prefix"] + "/sources.csv"
+
+
+def apply_backend_prefixes(cfg: dict, backend: str) -> None:
+    storage = cfg["storage"]
+    if backend == "local":
+        storage["originals_prefix"] = "ORIGINALS"
+        storage["processed_prefix"] = "PROCESSED"
+        storage["reports_prefix"] = "REPORTS"
 
 
 def empty_state() -> dict:
@@ -1125,18 +1185,12 @@ def save_state(state: dict, storage: Storage, stats: dict, remote: bool = True) 
     if remote and storage.enabled:
         try:
             storage.put_json(storage.state_key(), state)
-            with CATALOG_PATH.open("rb") as handle:
-                storage.client.put_object(
-                    Bucket=storage.bucket, Key=storage.catalog_key(), Body=handle.read(),
-                    ContentType="text/csv; charset=utf-8",
-                    ACL=storage.cfg["storage"]["acl_reports"], CacheControl="no-cache")
-            with SOURCES_CSV_PATH.open("rb") as handle:
-                storage.client.put_object(
-                    Bucket=storage.bucket, Key=storage.sources_key(), Body=handle.read(),
-                    ContentType="text/csv; charset=utf-8",
-                    ACL=storage.cfg["storage"]["acl_reports"], CacheControl="no-cache")
+            storage.put_bytes(storage.catalog_key(), CATALOG_PATH.read_bytes(),
+                              "text/csv; charset=utf-8")
+            storage.put_bytes(storage.sources_key(), SOURCES_CSV_PATH.read_bytes(),
+                              "text/csv; charset=utf-8")
         except Exception as error:
-            log("state upload failed: " + str(error)[:200], "!!")
+            log("state save failed: " + str(error)[:200], "!!")
 
 
 # ---------------------------------------------------------------------------
@@ -1338,17 +1392,16 @@ def process_one(cand: dict, ctx: dict, state: dict, stats: dict) -> dict:
     original_key, processed_key = storage_keys(cfg, record, extension)
     if storage.enabled:
         try:
-            storage.upload_file(source_path, original_key, content_type_for(extension),
-                                cfg["storage"]["originals_cache_control"],
-                                cfg["storage"]["acl_media"])
-            storage.upload_file(target_path, processed_key, "video/mp4",
-                                cfg["storage"]["processed_cache_control"],
-                                cfg["storage"]["acl_media"])
+            original_locator = storage.store_file(
+                source_path, original_key, content_type_for(extension),
+                cfg["storage"]["originals_cache_control"], cfg["storage"]["acl_media"])
+            processed_locator = storage.store_file(
+                target_path, processed_key, "video/mp4",
+                cfg["storage"]["processed_cache_control"], cfg["storage"]["acl_media"])
         except Exception as error:
-            record["original_s3_path"] = original_key if source_path.exists() else ""
-            return remember("DOWNLOADED", "UPLOAD_FAILED", "upload_failed:" + str(error)[:200])
-        record["original_s3_path"] = original_key
-        record["processed_s3_path"] = processed_key
+            return remember("DOWNLOADED", "STORAGE_FAILED", "storage_failed:" + str(error)[:200])
+        record["original_s3_path"] = original_locator
+        record["processed_s3_path"] = processed_locator
         stats[cand["source_id"]]["uploaded"] += 1
         status_process = "PROCESSED"
     else:
@@ -1415,18 +1468,21 @@ def select_catalog(cfg: dict, args) -> list:
 
 
 def run_pipeline(cfg: dict, sources_all: list, args) -> int:
-    upload = bool(cfg["run_upload"]) and not args.no_upload
+    backend = "s3" if getattr(args, "s3", False) else str(cfg["storage"].get("backend") or "local")
+    apply_backend_prefixes(cfg, backend)
+    save_enabled = bool(cfg["run_upload"]) and not args.no_upload
     needs_encoder = int(args.max_downloads or cfg["download"]["max_downloads_per_run"]) > 0
     if needs_encoder and (shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None):
-        log("ffmpeg/ffprobe not found in PATH", "!!")
+        log("ffmpeg/ffprobe not found in PATH: install FFmpeg to download and encode locally", "!!")
         return 2
     if not needs_encoder:
         log("search-only run: no download, no encoding", "ok")
-    storage = Storage(cfg, upload)
-    if upload:
-        log("s3 target: " + storage.bucket + " prefix " + cfg["storage"]["root_prefix"], "ok")
+    storage = Storage(cfg, backend, getattr(args, "local_root", "") or "")
+    storage.enabled = save_enabled
+    if save_enabled:
+        log("saving files to " + storage.describe(), "ok")
     else:
-        log("upload disabled: files stay local and are deleted after verification", "!!")
+        log("--no-upload: files are not saved anywhere, only the catalogue is written", "!!")
 
     state = load_state(storage, STATE_PATH)
     http = Http(cfg)
@@ -1612,11 +1668,11 @@ def run_pipeline(cfg: dict, sources_all: list, args) -> int:
     shutil.rmtree(WORK, ignore_errors=True)
     save_state(state, storage, stats)
     INTERRUPT_SAVE["fn"] = None
-    summarize(state, stats, counters, budget, cfg, upload)
+    summarize(state, stats, counters, budget, cfg, save_enabled)
     return 0
 
 
-def summarize(state: dict, stats: dict, counters: dict, budget: dict, cfg: dict, upload: bool) -> None:
+def summarize(state: dict, stats: dict, counters: dict, budget: dict, cfg: dict, saved: bool) -> None:
     items = state["items"].values()
     log("=" * 72, "ok")
     log("catalogue: %d items" % len(state["items"]), "ok")
@@ -1624,11 +1680,12 @@ def summarize(state: dict, stats: dict, counters: dict, budget: dict, cfg: dict,
         count = len([item for item in items if item.get("download_status") == status])
         if count:
             log("  download %-18s %d" % (status, count))
-    for status in ("PROCESSED", "PROCESSED_LOCAL_ONLY", "REJECTED", "NEEDS_REVIEW", "FAILED", "SKIPPED", "DUPLICATE"):
+    for status in ("PROCESSED", "PROCESSED_LOCAL_ONLY", "REJECTED", "NEEDS_REVIEW",
+                   "FAILED", "STORAGE_FAILED", "SKIPPED", "DUPLICATE"):
         count = len([item for item in items if item.get("process_status") == status])
         if count:
             log("  process  %-18s %d" % (status, count))
-    log("this run: found %d, downloaded %d, processed %d, uploaded %d, source traffic %s"
+    log("this run: found %d, downloaded %d, processed %d, saved %d, source traffic %s"
         % (counters["found"], counters["downloaded"], counters["processed"],
            counters["uploaded"], human_bytes(budget["bytes"])), "ok")
     for name in sorted(stats):
@@ -1641,8 +1698,13 @@ def summarize(state: dict, stats: dict, counters: dict, budget: dict, cfg: dict,
             % (row["source"], row["status"], row["mode"], row["found"], row["downloaded"],
                row["processed"], row["uploaded"], row["error"][:90]))
     log("reports: " + str(CATALOG_PATH), "ok")
-    if upload:
-        log("s3: " + cfg["storage"]["processed_prefix"] + "/<category>/", "ok")
+    if saved:
+        if cfg["storage"].get("backend") == "local":
+            root = str(cfg["storage"].get("local_root"))
+            log("results: " + root + "\\PROCESSED\\<category>\\", "ok")
+            log("catalogue copy: " + root + "\\REPORTS\\catalogue.csv", "ok")
+        else:
+            log("results: s3://" + cfg["storage"]["root_prefix"] + "/PROCESSED/<category>/", "ok")
 
 
 # ---------------------------------------------------------------------------
@@ -1794,7 +1856,12 @@ def parse_args(argv=None):
     parser.add_argument("--per-source-category", type=int, default=0,
                         help="override download.max_per_source_category for this run")
     parser.add_argument("--dry-run", action="store_true", help="search only, never download")
-    parser.add_argument("--no-upload", action="store_true", help="keep files local, skip S3")
+    parser.add_argument("--no-upload", action="store_true",
+                        help="do not save files anywhere, only write the catalogue")
+    parser.add_argument("--local-root", default="",
+                        help="folder for originals and results (overrides config storage.local_root)")
+    parser.add_argument("--s3", action="store_true",
+                        help="save to Timeweb S3 instead of the local folder")
     parser.add_argument("--keep-files", action="store_true", help="copy results into reports/keep")
     return parser.parse_args(argv)
 

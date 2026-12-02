@@ -36,9 +36,14 @@ on:
         type: string
         default: "0"
       upload:
-        description: "upload originals and results to Timeweb S3"
+        description: "save the files (local folder of the runner, or S3 when storage = s3)"
         type: boolean
         default: true
+      storage:
+        description: "local = pack results into an artifact, s3 = upload to Timeweb S3"
+        type: choice
+        options: [local, s3]
+        default: local
       dry_run:
         description: "search only: no download, no encode, no upload"
         type: boolean
@@ -64,6 +69,7 @@ env:
   PIPELINE_PER_CATEGORY: ${{ github.event.inputs.per_category || '0' }}
   PIPELINE_PER_SOURCE_CATEGORY: ${{ github.event.inputs.per_source_category || '0' }}
   PIPELINE_UPLOAD: ${{ github.event.inputs.upload || 'true' }}
+  PIPELINE_STORAGE: ${{ github.event.inputs.storage || 'local' }}
   PIPELINE_DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
 
 jobs:
@@ -119,9 +125,12 @@ jobs:
           if [ "${PIPELINE_PER_CATEGORY}" != "0" ]; then ARGS="${ARGS} --per-category-downloads ${PIPELINE_PER_CATEGORY}"; fi
           if [ "${PIPELINE_PER_SOURCE_CATEGORY}" != "0" ]; then ARGS="${ARGS} --per-source-category ${PIPELINE_PER_SOURCE_CATEGORY}"; fi
           if [ "${PIPELINE_UPLOAD}" = "false" ]; then ARGS="${ARGS} --no-upload"; fi
+          if [ "${PIPELINE_STORAGE}" = "s3" ]; then ARGS="${ARGS} --s3"; else ARGS="${ARGS} --local-root /home/runner/video-out"; fi
           if [ "${PIPELINE_DRY_RUN}" = "true" ]; then ARGS="${ARGS} --dry-run"; fi
           echo "python video_pipeline.py ${ARGS}"
           python video_pipeline.py ${ARGS} 2>&1 | tee pipeline.log
+          echo "--- saved tree ---"
+          find /home/runner/video-out -maxdepth 3 -type f -printf '%p %k KB\n' 2>/dev/null | head -n 40 || true
 
       - name: Show the catalogue
         if: always()
@@ -139,7 +148,7 @@ jobs:
           PY
 
       - name: Verify public access to the uploaded files
-        if: always() && env.PIPELINE_UPLOAD != 'false'
+        if: always() && env.PIPELINE_UPLOAD != 'false' && env.PIPELINE_STORAGE == 's3'
         env:
           S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
           S3_BUCKET: ${{ secrets.S3_BUCKET }}
@@ -180,4 +189,15 @@ jobs:
             reports/*.csv
             pipeline.log
           retention-days: 14
+          if-no-files-found: warn
+
+      - name: Pack the clips for download
+        if: always() && env.PIPELINE_UPLOAD != 'false' && env.PIPELINE_STORAGE != 's3'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sanctuary-clips
+          path: |
+            /home/runner/video-out/PROCESSED/**
+            /home/runner/video-out/REPORTS/**
+          retention-days: 3
           if-no-files-found: warn

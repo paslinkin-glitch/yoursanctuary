@@ -22,3 +22,8 @@ audio-audit-report.json
 work/
 reports/
 pipeline.log
+
+# Local pipeline run: portable FFmpeg, downloads, logs
+.tools/
+video-out/
+_tmp/

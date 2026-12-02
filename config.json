@@ -11,7 +11,9 @@
     "originals_cache_control": "public, max-age=604800",
     "upload_state": true,
     "endpoint_default": "https://s3.twcstorage.ru",
-    "region_default": "ru-1"
+    "region_default": "ru-1",
+    "backend": "local",
+    "local_root": "C:\\!Deepseek Harness\\yoursanctuary-video"
   },
   "search": {
     "results_per_query": 6,
