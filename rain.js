@@ -462,7 +462,7 @@
 
   function trailHalf(index) {
     var wave = 0.5 + 0.5 * Math.sin(index * 0.63 + 1.7);
-    return Math.max(0.65, baseRadius() * (0.075 + wave * 0.075));
+    return Math.max(2.4, baseRadius() * (0.3 + wave * 0.24));
   }
 
   function trailPath() {
