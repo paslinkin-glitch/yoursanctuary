@@ -163,11 +163,19 @@ check('service worker: installs a fresh shell', /cache: 'reload'/.test(swSource)
 check('service worker: never caches partial responses', /status === 200/.test(swSource));
 check('app: registers the versioned worker', new RegExp("register\\('./sw\\.js\\?v=" + VERSION + "'\\)").test(appSource));
 check('audio: four CC0 session layers are declared',
-  ['forest-wind.mp3', 'deep-water.mp3', 'calm-river.mp3', 'shore-seagulls.mp3']
-    .every((file) => audioSource.indexOf(file) !== -1));
+  ['forest-wind', 'deep-water', 'calm-river', 'shore-seagulls']
+    .every((name) => audioSource.indexOf("'" + name + "'") !== -1));
 check('audio: layers are published from the S3 session folder',
-  /AUDIO_ROOT = 'https:\/\/s3\.twcstorage\.ru\/digital-sanctuary\/audio-session-v1\/'/.test(audioSource));
+  /AUDIO_ROOT = 'https:\/\/s3\.twcstorage\.ru\/digital-sanctuary\/audio-session-v2\/'/.test(audioSource));
 check('audio: no local audio assets are referenced', audioSource.indexOf('assets/audio') === -1);
+check('audio: the browser format is detected before a stream is built',
+  /function chooseFormat/.test(audioSource) && /canPlayType\(WEBM_TYPE\)/.test(audioSource));
+check('audio: crossOrigin is set before src',
+  audioSource.indexOf("el.crossOrigin = 'anonymous'") !== -1 &&
+  audioSource.indexOf("el.src = AUDIO_ROOT") > audioSource.indexOf("el.crossOrigin = 'anonymous'"));
+check('audio: a WebM error falls back to M4A',
+  /addEventListener\('error'/.test(audioSource) && /function onMediaError/.test(audioSource) &&
+  audioSource.indexOf("stream.name + '.m4a'") !== -1);
 check('audio: the layer follows the session stage', /STAGE_TRACK/.test(audioSource) && /threshold: 'threshold'/.test(audioSource));
 check('app: the layer is chosen by stage', /SanctuaryAudio\.play\(clip\.stage/.test(appSource) &&
   !/SanctuaryAudio\.play\(clip\.soundCategory/.test(appSource));
@@ -363,8 +371,11 @@ function makeAudioHarness(options) {
   function node() {
     return { connect() { return this; }, disconnect() {} };
   }
-  function FakeAudio(src) {
-    this.src = src;
+  function FakeAudio() {
+    this._src = '';
+    this._crossOrigin = '';
+    this.crossOriginSet = false;
+    this.srcBeforeCross = 0;
     this.preload = '';
     this.loop = false;
     this.currentTime = 0;
@@ -373,9 +384,21 @@ function makeAudioHarness(options) {
     this.volume = 1;
     this.playCalls = 0;
     this.pauseCalls = 0;
+    this.loadCalls = 0;
     this.handlers = {};
     audios.push(this);
   }
+  Object.defineProperty(FakeAudio.prototype, 'crossOrigin', {
+    get() { return this._crossOrigin; },
+    set(value) { this._crossOrigin = value; this.crossOriginSet = true; }
+  });
+  Object.defineProperty(FakeAudio.prototype, 'src', {
+    get() { return this._src; },
+    set(value) {
+      if (!this.crossOriginSet) this.srcBeforeCross += 1;
+      this._src = value;
+    }
+  });
   FakeAudio.prototype.addEventListener = function (type, handler) {
     if (!this.handlers[type]) this.handlers[type] = [];
     this.handlers[type].push(handler);
@@ -388,6 +411,9 @@ function makeAudioHarness(options) {
   FakeAudio.prototype.pause = function () {
     this.paused = true;
     this.pauseCalls += 1;
+  };
+  FakeAudio.prototype.load = function () {
+    this.loadCalls += 1;
   };
   function Ctx() {
     context = this;
@@ -420,6 +446,14 @@ function makeAudioHarness(options) {
 
   const doc = {
     hidden: false,
+    createElement(tag) {
+      return {
+        canPlayType(mime) {
+          if (opts.webm === false) return '';
+          return mime === 'audio/webm; codecs="opus"' ? 'probably' : '';
+        }
+      };
+    },
     addEventListener(type, handler) {
       if (!listeners[type]) listeners[type] = [];
       listeners[type].push(handler);
@@ -462,6 +496,12 @@ async function auditAudioActivation() {
   const forest = h.find('forest-wind');
   check('audio layer: the entry stage starts the forest', audio.current() === 'forest', audio.current());
   check('audio layer: the forest element is playing', Boolean(forest) && !forest.paused);
+  check('audio format: WebM/Opus is chosen when supported', /\.webm$/.test(forest.src), forest.src);
+  check('audio format: the stream comes from the S3 v2 folder', forest.src.indexOf('audio-session-v2') !== -1);
+  check('audio format: crossOrigin precedes src', forest.crossOrigin === 'anonymous' && forest.srcBeforeCross === 0,
+    String(forest.srcBeforeCross));
+  check('audio format: only the selected format is loaded',
+    h.audios.every((item) => /\.webm$/.test(item.src)) && h.audios.length === 1);
   check('audio layer: the master bus is audible', Boolean(h.gains[0]) && h.gains[0].gain.value > 0.2,
     String(h.gains[0] && h.gains[0].gain.value));
 
@@ -569,6 +609,34 @@ async function auditAudioActivation() {
   await tab.wait(30);
   check('audio pause: the pause control resumes the layer', !tabCalm.paused && tab.audio.current() === 'calm');
 
+  const fallbackH = makeAudioHarness();
+  fallbackH.audio.unlock();
+  fallbackH.audio.play('entry', 0);
+  await fallbackH.wait(40);
+  const fallbackForest = fallbackH.find('forest-wind');
+  const audiosBefore = fallbackH.audios.length;
+  check('audio fallback: WebM plays first', /\.webm$/.test(fallbackForest.src));
+  (fallbackForest.handlers.error || []).forEach((handler) => handler());
+  check('audio fallback: a WebM error switches to M4A', /\.m4a$/.test(fallbackForest.src), fallbackForest.src);
+  check('audio fallback: the same element is reused', fallbackH.audios.length === audiosBefore);
+  check('audio fallback: the M4A fallback keeps crossOrigin', fallbackForest.crossOrigin === 'anonymous' &&
+    fallbackForest.srcBeforeCross === 0);
+  check('audio fallback: the fallback is reloaded and playing',
+    fallbackForest.loadCalls > 0 && !fallbackForest.paused);
+  const fallbackEvents = fallbackForest.handlers.error || [];
+  fallbackEvents.forEach((handler) => handler());
+  check('audio fallback: a second error does not loop', /\.m4a$/.test(fallbackForest.src));
+
+  const m4aH = makeAudioHarness({ webm: false });
+  m4aH.audio.unlock();
+  m4aH.audio.play('entry', 0);
+  await m4aH.wait(40);
+  const m4aForest = m4aH.find('forest-wind');
+  check('audio format: browsers without WebM load M4A only', Boolean(m4aForest) && /\.m4a$/.test(m4aForest.src),
+    m4aForest && m4aForest.src);
+  check('audio format: the M4A-only stream sets crossOrigin first',
+    Boolean(m4aForest) && m4aForest.crossOrigin === 'anonymous' && m4aForest.srcBeforeCross === 0);
+
   try { tab.audio.stop(); } catch (_) {}
   try { fast.audio.stop(); } catch (_) {}
   try { late.audio.stop(); } catch (_) {}
@@ -592,11 +660,13 @@ async function onlineAudit() {
     jobs.push({ url: clip.url720, size: clip.size720, label: '720 ' + clip.sourceId });
     jobs.push({ url: clip.url1080, size: clip.size, label: '1080 ' + clip.sourceId });
   });
-  ['forest-wind.mp3', 'deep-water.mp3', 'calm-river.mp3', 'shore-seagulls.mp3'].forEach((file) => {
-    jobs.push({
-      url: 'https://s3.twcstorage.ru/digital-sanctuary/audio-session-v1/' + file,
-      size: 0,
-      label: 'audio ' + file
+  ['forest-wind', 'deep-water', 'calm-river', 'shore-seagulls'].forEach((name) => {
+    ['webm', 'm4a'].forEach((ext) => {
+      jobs.push({
+        url: 'https://s3.twcstorage.ru/digital-sanctuary/audio-session-v2/' + name + '.' + ext,
+        size: 0,
+        label: 'audio ' + name + '.' + ext
+      });
     });
   });
 

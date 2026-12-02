@@ -2,7 +2,8 @@
 (function () {
   'use strict';
 
-  var AUDIO_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-session-v1/';
+  var AUDIO_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-session-v2/';
+  var WEBM_TYPE = 'audio/webm; codecs="opus"';
   var MUSIC_GAIN = 0.62;
   var HOLD_LEVEL = 0.45;
   var CROSSFADE = 2.4;
@@ -18,10 +19,10 @@
   var RETRY_MAX = 40;
 
   var TRACKS = {
-    forest: { file: 'forest-wind.mp3', level: 0.9 },
-    abyss: { file: 'deep-water.mp3', level: 1 },
-    calm: { file: 'calm-river.mp3', level: 0.95 },
-    shore: { file: 'shore-seagulls.mp3', level: 1 }
+    forest: { name: 'forest-wind', level: 0.9 },
+    abyss: { name: 'deep-water', level: 1 },
+    calm: { name: 'calm-river', level: 0.95 },
+    shore: { name: 'shore-seagulls', level: 1 }
   };
 
   var STAGE_TRACK = {
@@ -88,6 +89,17 @@
     return key === 'threshold' ? 'abyss' : key;
   }
 
+  function chooseFormat() {
+    try {
+      var probe = document.createElement('audio');
+      if (probe && typeof probe.canPlayType === 'function' &&
+          probe.canPlayType(WEBM_TYPE)) return 'webm';
+    } catch (_) {}
+    return 'm4a';
+  }
+
+  var preferredFormat = chooseFormat();
+
   function levelFor(key) {
     return key === 'threshold' ? THRESHOLD_GAIN : TRACKS[key].level;
   }
@@ -150,13 +162,14 @@
     if (!def) return null;
     var el;
     try {
-      el = new window.Audio(AUDIO_ROOT + def.file);
+      el = new window.Audio();
     } catch (_) {
       el = document.createElement('audio');
-      el.src = AUDIO_ROOT + def.file;
     }
+    el.crossOrigin = 'anonymous';
     el.preload = 'auto';
     el.loop = false;
+    el.src = AUDIO_ROOT + def.name + '.' + preferredFormat;
     var gain = ctx.createGain();
     gain.gain.value = 0;
     var src = null;
@@ -169,6 +182,9 @@
     gain.connect(master);
     var stream = {
       key: wanted,
+      name: def.name,
+      format: preferredFormat,
+      fallback: false,
       el: el,
       gain: gain,
       src: src,
@@ -178,8 +194,27 @@
     };
     el.addEventListener('ended', function () { onEnded(stream); });
     el.addEventListener('timeupdate', function () { onTimeUpdate(stream); });
+    el.addEventListener('error', function () { onMediaError(stream); });
     streams[wanted] = stream;
     return stream;
+  }
+
+  function onMediaError(stream) {
+    if (!stream || stream.format !== 'webm' || stream.fallback) return;
+    stream.fallback = true;
+    stream.format = 'm4a';
+    try {
+      stream.el.crossOrigin = 'anonymous';
+      stream.el.src = AUDIO_ROOT + stream.name + '.m4a';
+      if (typeof stream.el.load === 'function') stream.el.load();
+    } catch (_) {
+      return;
+    }
+    if (stream.key === fileKey(activeKey) && !stopped && !uiPaused && !hidden()) {
+      var my = token;
+      playElement(stream, my);
+      rampStream(stream, levelFor(activeKey), RESUME_FADE);
+    }
   }
 
   function cancelPause(stream) {
