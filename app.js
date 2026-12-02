@@ -1115,6 +1115,7 @@
     if (!window.SanctuaryRain || state.index !== RAIN_INDEX) return false;
     var started = window.SanctuaryRain.start({
       source: rainSource,
+      body: rainBody,
       onGesturePrime: function () {
         if (window.SanctuaryAudio) window.SanctuaryAudio.unlock();
       },
@@ -1136,6 +1137,12 @@
     var following = rainFollowing();
     if (!following || !window.SanctuaryPlayer || typeof window.SanctuaryPlayer.nextReady !== 'function') return null;
     return window.SanctuaryPlayer.nextReady(following) || null;
+  }
+
+  function rainBody() {
+    var player = window.SanctuaryPlayer;
+    if (!player || typeof player.active !== 'function') return null;
+    return player.active() || null;
   }
 
   function revealRain() {

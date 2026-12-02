@@ -293,6 +293,9 @@ check('app: the threshold fog waits for player readiness',
   /SanctuaryPlayer\.onReady = handleFrameReady/.test(appSource) &&
   /function maybeStartMist/.test(appSource) &&
   /state\.mistPending = mistNow;/.test(appSource));
+check('app: the rain overlay receives both existing video elements',
+  /source: rainSource/.test(appSource) && /body: rainBody/.test(appSource) &&
+  /function rainBody/.test(appSource) && /player\.active\(\)/.test(appSource));
 check('app: the rain scene is the second frame', /var RAIN_INDEX = 1;/.test(appSource));
 check('app: every transition clears the rain effect',
   /stopRain\(\);\s*\n\s*if \(window\.SanctuaryMist && index !== state\.mistIndex/.test(appSource));
@@ -331,6 +334,36 @@ check('mist: the brush disperses soft edges',
 check('mist: no Canvas 2D means no activation',
   /if \(!canvas \|\| !ctx \|\| !fogCtx \|\| !maskCtx\) return false;/.test(mistSource));
 check('rain: no Canvas 2D means no activation', /if \(!canvas \|\| !ctx\) return false;/.test(rainSource));
+check('rain: the single drop starts about 700 ms after readiness', /var AUTO_DELAY_MS = 700;/.test(rainSource));
+check('rain: the drop body is asymmetric with a thin neck and heavy lower bulb',
+  /function dropPath/.test(rainSource) && /bezierCurveTo/.test(rainSource) &&
+  /y - r \* 2\.25/.test(rainSource) && /y \+ r \* 1\.58/.test(rainSource));
+check('rain: the body refracts the visible scene-2 frame and the trail uses scene 3',
+  /function bodyVideo/.test(rainSource) && /function trailVideo/.test(rainSource) &&
+  /opt\.body/.test(rainSource) && /opt\.source/.test(rainSource));
+check('rain: cropGap keeps the object-fit cover geometry',
+  /function cropGap\(video, dx, dy, dw, dh\)/.test(rainSource) &&
+  /Math\.max\(width \/ vw, height \/ vh\)/.test(rainSource) &&
+  /offsetX = \(width - vw \* scale\) \/ 2/.test(rainSource));
+check('rain: the persistent clearing is about a third of the screen',
+  /width \/ 3/.test(rainSource) && /function openGap/.test(rainSource));
+check('rain: an early tap keeps the last point and opens there when ready',
+  /pendingTap = point/.test(rainSource) && /function ensurePending/.test(rainSource) &&
+  /openGap\(pendingTap\)/.test(rainSource));
+check('rain: the old white ovals and halos are gone',
+  !/buildSprite/.test(rainSource) && !/sprite/.test(rainSource) &&
+  !/createRadialGradient/.test(rainSource) && !/ellipse\(/.test(rainSource) &&
+  !/getImageData/.test(rainSource));
+check('rain: the moving dashed outline is gone but the edge keeps weak glints',
+  !/setLineDash/.test(rainSource) && !/lineDashOffset/.test(rainSource) &&
+  /function dropHighlights/.test(rainSource) && !/shadowBlur/.test(rainSource));
+check('rain: drawing stays local Canvas 2D and makes no requests',
+  !/fetch\(/.test(rainSource) && !/XMLHttpRequest/.test(rainSource) && !/filter:/.test(rainSource));
+check('rain: stop clears the pending touch and the trace',
+  /window\.clearTimeout\(pendingTimer\)/.test(rainSource) &&
+  /pendingTap = null/.test(rainSource) && /trail = \[\]/.test(rainSource) && /gap = null/.test(rainSource));
+check('rain: reduced motion keeps the drop still', /reduceMotion/.test(rainSource) &&
+  /auto\.still = true/.test(rainSource));
 check('index: rain canvas exists', indexHtml.indexOf('id="rainCanvas"') !== -1 &&
   indexHtml.indexOf('class="rain-canvas"') !== -1);
 check('index: rain.js is loaded before the app', indexHtml.indexOf('rain.js') !== -1 &&
@@ -1129,7 +1162,7 @@ function createAppHarness(options) {
     startCalls: 0, stopCalls: 0, tapCalls: 0, revealCalls: 0, active: false,
     lastOptions: null, lastTap: null, nextReadyCalls: []
   };
-  const spareVideo = { id: 'playerNext', readyState: 2 };
+  const spareVideo = { id: 'playerNext', readyState: 2, videoWidth: 1080, videoHeight: 1920 };
 
   function later(fn, ms) {
     const id = setTimeout(() => {
@@ -1226,7 +1259,7 @@ function createAppHarness(options) {
       return true;
     },
     active() {
-      return { readyState: 3 };
+      return { id: 'playerCurrent', readyState: 3, videoWidth: 1080, videoHeight: 1920 };
     },
     duration() {
       return 7;
@@ -1361,7 +1394,7 @@ function createAppHarness(options) {
     'toggleMute: toggleMute, nextFrame: nextFrame, previousFrame: previousFrame, ' +
     'enter: enter, startSession: startSession, prepareEntrance: prepareEntrance, ' +
     'previewFirstFrame: previewFirstFrame, startRain: startRain, stopRain: stopRain, ' +
-    'rainTap: rainTap, rainSource: rainSource, revealRain: revealRain, syncRain: syncRain, ' +
+    'rainTap: rainTap, rainSource: rainSource, rainBody: rainBody, revealRain: revealRain, syncRain: syncRain, ' +
     'suspendRuntime: suspendRuntime };\n})();'
   );
   vm.createContext(sandbox);
@@ -1428,6 +1461,12 @@ function canvasHarness(options) {
       },
       beginPath() {},
       ellipse() {},
+      arc() {},
+      bezierCurveTo() {},
+      quadraticCurveTo() {},
+      closePath() {},
+      clip() {},
+      setLineDash() {},
       fill() {},
       stroke() {},
       moveTo() {},
@@ -1437,6 +1476,9 @@ function canvasHarness(options) {
       translate() {},
       scale() {},
       createRadialGradient() {
+        return { addColorStop() {} };
+      },
+      createLinearGradient() {
         return { addColorStop() {} };
       }
     };
@@ -1642,8 +1684,11 @@ async function auditRainScene() {
   check('rain: a tap starts no extra video load',
     h.showCalls.length === showsBefore && h.warmCalls.length === warmsBefore,
     String(h.showCalls.length - showsBefore) + ' / ' + String(h.warmCalls.length - warmsBefore));
-  check('rain: a tap without a ready trail fires the drops at once',
+  check('rain: a tap without a ready trail still fires the local response at once',
     Boolean(h.rainState.lastTap) && h.rainState.lastTap.source === null);
+  check('rain: the overlay receives the visible scene-2 video as the drop body',
+    typeof h.rainState.lastOptions.body === 'function' &&
+    h.rainState.lastOptions.body().id === 'playerCurrent');
   check('rain: a tap asks only for the following scene',
     h.rainState.nextReadyCalls.length === 1 &&
     h.rainState.nextReadyCalls[0] === state.session.clips[2],
@@ -1839,13 +1884,16 @@ async function auditRainGap() {
     armed.rainState.revealCalls === 0);
   armed.player.onReady(armed.state().session.clips[1]);
   await armed.wait(20);
-  check('rain auto: the first visible frame arms the left drop',
+  check('rain auto: the first visible frame arms the drop',
     armed.rainState.revealCalls === 1, String(armed.rainState.revealCalls));
   check('rain auto: the reveal asks only for the following scene',
     typeof armed.rainState.lastOptions.source === 'function' &&
     armed.rainState.lastOptions.source() === armed.spareVideo &&
     armed.rainState.nextReadyCalls[armed.rainState.nextReadyCalls.length - 1] ===
       armed.state().session.clips[2]);
+  check('rain auto: the reveal also receives the visible scene-2 element',
+    typeof armed.rainState.lastOptions.body === 'function' &&
+    armed.rainState.lastOptions.body().id === 'playerCurrent');
 
   const dry = createAppHarness();
   await dry.enter();
@@ -1862,145 +1910,131 @@ async function auditRainGap() {
     armed.rainState.active === false && armed.state().rainActive === false);
   armed.cleanup();
 
-  const cut = createAppHarness();
-  await cut.enter();
-  const clips = cut.state().session.clips;
-  cut.app().showFrame(1);
-  await cut.wait(20);
-  fireSwipe(cut, 640, 500);
-  await cut.wait(20);
-  check('rain: the swipe from scene 2 lands on the trail scene 3',
-    cut.state().index === 2 && cut.state().rainActive === false);
-  check('rain: the 2 to 3 transition is a direct cut without extra dimming',
-    Boolean(cut.lastShow()) && cut.lastShow().clip === clips[2] &&
-    cut.lastShow().options.fadeMs === 1,
-    String(cut.lastShow() && cut.lastShow().options.fadeMs));
-  cut.cleanup();
+  /* A fast 2 → 3 → 2 gesture must stop, restart and stay on the rain scene. */
+  const quick = createAppHarness();
+  await quick.enter();
+  quick.app().showFrame(1);
+  quick.app().showFrame(2);
+  quick.app().showFrame(1);
+  await quick.wait(20);
+  check('rain quick 2 → 3 → 2: the overlay restarts exactly once',
+    quick.state().index === 1 && quick.rainState.startCalls === 2 &&
+    quick.rainState.stopCalls === 1 && quick.rainState.active === true &&
+    quick.state().rainActive === true,
+    String(quick.rainState.startCalls) + ' / ' + String(quick.rainState.stopCalls));
+  quick.app().showFrame(2);
+  await quick.wait(20);
+  check('rain quick 2 → 3 → 2: the last transition still clears the overlay',
+    quick.state().index === 2 && quick.rainState.stopCalls === 2 &&
+    quick.rainState.active === false);
+  quick.cleanup();
 
-  /* Framing: the gap must crop the same full-screen cover frame the player
-   * shows, under the real screen coordinates. */
+  /* Framing: one body frame for scene 2, one following frame for scene 3. */
   const framing = canvasHarness({ record: true });
   framing.run('rain.js');
   const framingApi = framing.sandbox.SanctuaryRain;
   framingApi.init({});
-  framingApi.start({});
-  const video = { readyState: 2, videoWidth: 360, videoHeight: 640 };
-  framingApi.tap(60, 420, video);
-  const left = framing.draws().filter((entry) => entry.length === 9)[0];
-  framingApi.tap(300, 420, video);
-  const right = framing.draws().filter((entry) => entry.length === 9)[1];
-  const scale = Math.max(390 / 360, 844 / 640);
-  const offsetX = (390 - 360 * scale) / 2;
-  const radius = Math.max(52, 390 / 6);
-  const expectLeft = (60 - radius - offsetX) / scale;
-  const expectRight = (300 - radius - offsetX) / scale;
-  check('rain crop: a left touch opens the left part of the next frame',
-    Boolean(left) && Math.abs(left[1] - expectLeft) < 0.6,
-    left ? String(left[1]) + ' / ' + String(expectLeft) : 'none');
-  check('rain crop: two horizontal touches open different regions',
-    Boolean(left) && Boolean(right) && right[1] > left[1] + 120 &&
-    Math.abs(right[1] - expectRight) < 0.6,
-    left && right ? String(left[1]) + ' / ' + String(right[1]) : 'none');
-  check('rain crop: both regions keep the same size and row',
-    Boolean(left) && Boolean(right) &&
-    Math.abs(left[3] - right[3]) < 0.01 && Math.abs(left[2] - right[2]) < 0.01);
-  check('rain crop: the manual gap spans a third of the screen width',
-    Math.abs(radius * 2 - 390 / 3) < 0.6, String(radius * 2));
-  framing.step(4000);
-  check('rain gap: the manual gap stays for the whole scene',
-    framingApi.snapshot().manual === true && framingApi.snapshot().gap === true);
+  const bodyVideo = { id: 'current', readyState: 2, videoWidth: 360, videoHeight: 640 };
+  const nextVideo = { id: 'following', readyState: 2, videoWidth: 1080, videoHeight: 1920 };
+  let lateSource = null;
+  framingApi.start({ body: () => bodyVideo, source: () => lateSource });
+  framingApi.reveal();
+  await waitMs(780);
+  const dropped = framingApi.snapshot();
+  check('rain auto: one drop appears in the left quarter after about 700 ms',
+    dropped.drops === 1 && dropped.gap === false && dropped.revealed === true &&
+    dropped.drop && dropped.drop.x < 390 * 0.35,
+    JSON.stringify(dropped.drop));
+  for (let frame = 0; frame < 24; frame += 1) framing.step(40);
+  const moved = framingApi.snapshot();
+  check('rain auto: the single drop keeps sliding down the glass',
+    moved.drop && moved.drop.y > dropped.drop.y + 20 && moved.trail > 1,
+    JSON.stringify(moved.drop));
+
+  framingApi.tap(110, 420, null);
+  const firstEarly = framingApi.snapshot();
+  check('rain tap: the first early touch answers at once without a clearing',
+    firstEarly.pending === true && firstEarly.press === true && firstEarly.gap === false,
+    JSON.stringify(firstEarly.pendingAt));
+  framingApi.tap(290, 430, null);
+  const secondEarly = framingApi.snapshot();
+  check('rain tap: two early touches keep the last point',
+    secondEarly.pending === true && secondEarly.pendingAt &&
+    Math.abs(secondEarly.pendingAt.x - 290) < 1 &&
+    Math.abs(secondEarly.pendingAt.y - 430) < 1,
+    JSON.stringify(secondEarly.pendingAt));
+
+  lateSource = nextVideo;
+  await waitMs(220);
+  const opened = framingApi.snapshot();
+  check('rain tap: the clearing opens at the last touch once the trail is ready',
+    opened.gap === true && opened.pending === false && opened.gapWidth === 130,
+    JSON.stringify({ gap: opened.gap, pending: opened.pending, width: opened.gapWidth }));
+
+  framing.step(30);
+  const draws = framing.draws().filter((entry) => entry.length === 9);
+  const bodyDraws = draws.filter((entry) => entry[0] === bodyVideo);
+  const trailDraws = draws.filter((entry) => entry[0] === nextVideo);
+  check('rain sources: the drop body refracts the visible scene-2 frame',
+    bodyDraws.length > 0 && bodyDraws.some((entry) => entry[7] > 10 && entry[8] > 10));
+  check('rain sources: the trail and clearing draw the following scene-3 frame',
+    trailDraws.length > 0);
+  const gapDraw = trailDraws.find((entry) => Math.abs(entry[7] - 130) < 0.6);
+  check('rain framing: the clearing is a third of the screen wide',
+    Boolean(gapDraw) && Math.abs(gapDraw[7] - 390 / 3) < 0.6,
+    gapDraw ? String(gapDraw[7]) : 'none');
+  const scale = Math.max(390 / 1080, 844 / 1920);
+  const offsetX = (390 - 1080 * scale) / 2;
+  const expectSx = (290 - 65 - offsetX) / scale;
+  check('rain framing: cropGap keeps the cover geometry under the touch point',
+    Boolean(gapDraw) && Math.abs(gapDraw[1] - expectSx) < 0.7,
+    gapDraw ? String(gapDraw[1]) + ' / ' + String(expectSx) : 'none');
+  check('rain framing: the clearing stays until the scene leaves',
+    framingApi.snapshot().gap === true);
   framingApi.stop();
+  check('rain stop: the clearing, the trace and the pending touch are gone',
+    framingApi.snapshot().gap === false && framingApi.snapshot().trail === 0 &&
+    framingApi.snapshot().pending === false);
+
+  /* A pending touch must not outlive a scene the viewer has already left. */
+  const leaving = canvasHarness();
+  leaving.run('rain.js');
+  const leavingApi = leaving.sandbox.SanctuaryRain;
+  leavingApi.init({});
+  leavingApi.start({ body: () => bodyVideo, source: () => null });
+  leavingApi.tap(120, 400, null);
+  const beforeLeave = leavingApi.snapshot();
+  leavingApi.stop();
+  await waitMs(300);
+  check('rain tap: leaving before the trail is ready drops the pending touch',
+    beforeLeave.pending === true && leavingApi.snapshot().pending === false &&
+    leavingApi.snapshot().gap === false);
+  leavingApi.stop();
 
   const calm = canvasHarness({ reduceMotion: true });
   calm.run('rain.js');
   const calmApi = calm.sandbox.SanctuaryRain;
   calmApi.init({});
-  let source = null;
-  calmApi.start({ source: () => source });
-  calmApi.reveal();
-  await waitMs(760);
-  const waiting = calmApi.snapshot();
-  check('rain auto: a still trace waits without an empty mask',
-    waiting.gap === false && waiting.still === true && waiting.auto === false);
-  source = video;
-  await waitMs(500);
-  check('rain auto: the first gap opens once the frame is ready',
-    calmApi.snapshot().auto === true && calmApi.snapshot().revealed === true &&
-    calmApi.snapshot().narrow === true);
-  const onceGap = calmApi.snapshot();
-  calmApi.reveal();
-  await waitMs(120);
-  check('rain auto: one automatic reveal per visit',
-    onceGap.auto === true && calmApi.snapshot().auto === true &&
-    calmApi.snapshot().revealed === true);
-  await waitMs(1050);
-  calmApi.reveal();
-  await waitMs(760);
-  check('rain auto: the automatic reveal never repeats after it fades',
-    calmApi.snapshot().auto === false && calmApi.snapshot().revealed === true);
+  calmApi.start({ body: () => bodyVideo, source: () => nextVideo });
+  calmApi.tap(120, 420, nextVideo);
+  check('rain reduced motion: a tap opens a still clearing without an animation loop',
+    calmApi.snapshot().gap === true && calmApi.snapshot().reduced === true &&
+    calm.rafCalls() === 0,
+    String(calm.rafCalls()));
   calmApi.stop();
-
-  const cancelled = canvasHarness({ reduceMotion: true });
-  cancelled.run('rain.js');
-  const cancelledApi = cancelled.sandbox.SanctuaryRain;
-  cancelledApi.init({});
-  cancelledApi.start({ source: () => video });
-  cancelledApi.reveal();
-  cancelledApi.tap(120, 400, video);
-  await waitMs(800);
-  check('rain auto: a manual touch cancels the automatic reveal',
-    cancelledApi.snapshot().manual === true && cancelledApi.snapshot().auto === false &&
-    cancelledApi.snapshot().revealed === true);
-  cancelledApi.stop();
-
-  const sliding = canvasHarness();
-  sliding.run('rain.js');
-  const slidingApi = sliding.sandbox.SanctuaryRain;
-  slidingApi.init({});
-  let lateSource = null;
-  slidingApi.start({ source: () => lateSource });
-  slidingApi.reveal();
-  await waitMs(760);
-  const dropped = slidingApi.snapshot();
-  check('rain auto: one noticeable drop starts on the left',
-    dropped.flowing === 1 && dropped.auto === false && Boolean(dropped.autoAt) &&
-    dropped.autoAt.x < 390 * 0.35,
-    JSON.stringify(dropped.autoAt));
-  for (let frame = 0; frame < 60; frame += 1) sliding.step(16);
-  check('rain auto: the drop keeps sliding over scene 2 while the frame is absent',
-    slidingApi.snapshot().auto === false && slidingApi.snapshot().revealed === false);
-  lateSource = video;
-  await waitMs(420);
-  check('rain auto: the first gap appears when the following frame arrives',
-    slidingApi.snapshot().auto === true && slidingApi.snapshot().revealed === true);
-  slidingApi.stop();
-
-  const leaving = canvasHarness();
-  leaving.run('rain.js');
-  const leavingApi = leaving.sandbox.SanctuaryRain;
-  leavingApi.init({});
-  leavingApi.start({ source: () => video });
-  leavingApi.reveal();
-  await waitMs(120);
-  leavingApi.stop();
-  await waitMs(760);
-  check('rain auto: leaving before the delay leaves no drop and no gap',
-    leavingApi.isActive() === false && leavingApi.snapshot().drops === 0 &&
-    leavingApi.snapshot().gap === false);
-  leavingApi.stop();
 
   const revisit = canvasHarness({ reduceMotion: true });
   revisit.run('rain.js');
   const revisitApi = revisit.sandbox.SanctuaryRain;
   revisitApi.init({});
-  revisitApi.start({ source: () => video });
+  revisitApi.start({ body: () => bodyVideo, source: () => null });
   revisitApi.reveal();
   revisitApi.stop();
-  revisitApi.start({ source: () => null });
-  await waitMs(800);
+  revisitApi.start({ body: () => bodyVideo, source: () => null });
+  await waitMs(760);
   check('rain auto: a new visit inherits no timer from the old one',
-    revisitApi.snapshot().auto === false && revisitApi.snapshot().revealed === false &&
-    revisitApi.snapshot().flowing === 0);
+    revisitApi.snapshot().gap === false && revisitApi.snapshot().pending === false &&
+    revisitApi.snapshot().drops === 0);
   revisitApi.stop();
 }
 
@@ -2032,9 +2066,9 @@ function auditCanvasAvailability() {
   const beforeTap = rainApi.snapshot();
   const tapped = rainApi.tap(195, 500, null);
   const afterTap = rainApi.snapshot();
-  check('rain: a tap merges edge drops into a flowing drop',
-    tapped === true && beforeTap.flowing === 0 && afterTap.flowing >= 1 && afterTap.drops <= beforeTap.drops + 1,
-    JSON.stringify(afterTap));
+  check('rain: a tap without a ready trail stores the point and shows a local press',
+    tapped === true && beforeTap.pending === false && afterTap.pending === true &&
+    afterTap.press === true, JSON.stringify(afterTap.pendingAt));
   check('rain: without a ready frame there is no clearing',
     beforeTap.gap === false && afterTap.gap === false);
   rainApi.stop();
