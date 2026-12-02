@@ -1,9 +1,9 @@
-name: Build session audio WebM and M4A
+name: Build the original five-part score
 
-# Manual, cloud-only. The runner downloads the four published CC0 masters from
-# s3://digital-sanctuary/audio-session-v1/, renders WebM/Opus and M4A/AAC,
-# uploads both to the next free audio-session-vN/ prefix and verifies public
-# HEAD, MIME, size, CORS and Range 206. Existing audio and video stay untouched.
+# Manual, cloud-only. The runner synthesises the E-D-A score from
+# scripts/build_session_audio.py, renders WebM/Opus and M4A/AAC, uploads both
+# to audio-score-v1/ and verifies public HEAD, MIME, size, CORS and one-byte
+# Range 206. No source media is downloaded and existing objects stay untouched.
 
 on:
   workflow_dispatch:
@@ -13,6 +13,10 @@ on:
         required: false
         default: false
         type: boolean
+  push:
+    paths:
+      - scripts/build_session_audio.py
+      - .github/workflows/build-session-audio.yml
 
 concurrency:
   group: build-session-audio
@@ -23,7 +27,7 @@ permissions:
 
 jobs:
   build:
-    name: Render and upload the four session layers
+    name: Render and upload the five score parts
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -48,13 +52,13 @@ jobs:
           ffmpeg -version | head -n 1
           ffprobe -version | head -n 1
 
-      - name: Install the S3 client
-        run: python -m pip install --quiet --disable-pip-version-check boto3
+      - name: Install the S3 client and score renderer
+        run: python -m pip install --quiet --disable-pip-version-check boto3 numpy
 
       - name: Verify the script compiles
         run: python -m py_compile scripts/build_session_audio.py
 
-      - name: Render and upload the four layers
+      - name: Render and upload the five parts
         env:
           S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
           S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
@@ -63,9 +67,9 @@ jobs:
           S3_REGION: ${{ secrets.S3_REGION }}
         run: |
           if [ "${{ inputs.dry_run }}" = "true" ]; then
-            python scripts/build_session_audio.py --dry-run
+            python scripts/build_session_audio.py --dry-run --prefix audio-score-v1/
           else
-            python scripts/build_session_audio.py --execute
+            python scripts/build_session_audio.py --execute --prefix audio-score-v1/
           fi
 
       - name: Upload the session audio report
