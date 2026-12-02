@@ -313,11 +313,11 @@ button {
   font-family: 'Cormorant Garamond', Georgia, serif;
   font-style: italic;
   font-weight: 400;
-  font-size: clamp(1.26rem, 4.8vw, 1.74rem);
-  line-height: 1.24;
-  letter-spacing: 0.045em;
+  font-size: clamp(1.38rem, 5.2vw, 1.88rem);
+  line-height: 1.2;
+  letter-spacing: 0.01em;
   text-align: left;
-  text-transform: uppercase;
+  text-transform: none;
   text-wrap: pretty;
   overflow-wrap: break-word;
   opacity: 1;
@@ -328,9 +328,10 @@ button {
 }
 
 #caption.is-long-quote {
-  font-size: clamp(1.06rem, 4.1vw, 1.44rem);
-  line-height: 1.24;
-  letter-spacing: 0.035em;
+  font-size: clamp(1.12rem, 4.3vw, 1.5rem);
+  line-height: 1.22;
+  letter-spacing: 0.005em;
+  text-transform: none;
 }
 
 .caption.is-visible {
@@ -704,7 +705,7 @@ button {
   inset: -2%;
   z-index: 0;
   background-color: #0a0a0d;
-  background-image: url("./assets/entry-bay.jpg?v=59");
+  background-image: url("./assets/entry-bay.jpg?v=60");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -717,12 +718,12 @@ button {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=59") 1x,
-      url("./assets/entry-bay.jpg?v=59") 1x
+      url("./assets/entry-bay-4k.webp?v=60") 1x,
+      url("./assets/entry-bay.jpg?v=60") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=59") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=59") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=60") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=60") type("image/jpeg")
     );
   }
 }
@@ -1632,7 +1633,7 @@ button {
     position: absolute;
     inset: -12%;
     z-index: 0;
-    background: #070709 url("./assets/entry-bay.jpg?v=59") center center / cover no-repeat;
+    background: #070709 url("./assets/entry-bay.jpg?v=60") center center / cover no-repeat;
     filter: blur(38px) brightness(0.26) saturate(0.85);
     pointer-events: none;
   }
