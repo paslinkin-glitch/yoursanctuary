@@ -2240,7 +2240,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=61').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=62').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

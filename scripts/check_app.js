@@ -141,14 +141,58 @@ check('unified: the threshold is the 30th scene', UNIFIED[29].order === 30 && UN
 check('unified: the threshold is fog or rain', ['fog', 'rain'].indexOf(UNIFIED[29].soundCategory) !== -1, UNIFIED[29].soundCategory);
 check('unified: scene 3 is the V1 snow trail', UNIFIED[2].sourceId === 'sc-10' && Number(UNIFIED[2].sourceOrder) === 10,
   UNIFIED[2].sourceId + ' / ' + UNIFIED[2].sourceOrder);
-check('unified: scene 10 is the PEXELS rain on branches',
-  /^px-03-/.test(String(UNIFIED[9].sourceId)) && Number(UNIFIED[9].sourceOrder) === 3 && UNIFIED[9].soundCategory === 'rain',
-  UNIFIED[9].sourceId + ' / ' + UNIFIED[9].soundCategory);
-check('unified: the swapped scenes keep distinct media', UNIFIED[2].url720 !== UNIFIED[9].url720);
+check('unified: scene 6 is the PEXELS rain on branches',
+  /^px-03-/.test(String(UNIFIED[5].sourceId)) && Number(UNIFIED[5].sourceOrder) === 3 && UNIFIED[5].soundCategory === 'rain',
+  UNIFIED[5].sourceId + ' / ' + UNIFIED[5].soundCategory);
+check('unified: scenes 3 and 6 keep distinct media', UNIFIED[2].url720 !== UNIFIED[5].url720);
 check('unified: first six scenes are the entry', UNIFIED.slice(0, 6).every((clip) => clip.stage === 'entry'));
 check('unified: last six scenes are the horizon', UNIFIED.slice(54).every((clip) => clip.stage === 'horizon'));
 check('unified: every V1 scene is used once', usedBySource.v1.size === 30 && [...v1Numbers].every((n) => usedBySource.v1.has(n)));
 check('unified: every PEXELS scene is used once', usedBySource.pexels.size === 30 && [...pxNumbers].every((n) => usedBySource.pexels.has(n)));
+
+/* YS-002: the whole published order against an independent reference. The
+ * catalogue comes from the sourceId prefix, never from clip.id, which is only
+ * a position in the feed, and sourceNumber is the number inside its own
+ * catalogue. A silent fillFrom() padding after a broken TABLE cannot match. */
+const REFERENCE_ORDER = [
+  ['v1', 5], ['pexels', 1], ['v1', 10], ['pexels', 17], ['v1', 9], ['pexels', 3],
+  ['v1', 3], ['v1', 2], ['v1', 7], ['pexels', 4], ['pexels', 16], ['v1', 16],
+  ['pexels', 2], ['v1', 8], ['pexels', 5], ['v1', 18], ['pexels', 19],
+  ['pexels', 6], ['pexels', 18], ['pexels', 8], ['v1', 14], ['pexels', 21],
+  ['v1', 12], ['pexels', 9], ['v1', 28], ['v1', 15], ['v1', 17],
+  ['pexels', 22], ['pexels', 24],
+  ['pexels', 15],
+  ['v1', 21], ['pexels', 10], ['v1', 24], ['v1', 20],
+  ['pexels', 11], ['v1', 19], ['pexels', 25], ['v1', 22],
+  ['v1', 6], ['pexels', 7], ['pexels', 12], ['v1', 4],
+  ['v1', 13], ['pexels', 26], ['v1', 23], ['pexels', 27],
+  ['v1', 25], ['pexels', 20], ['pexels', 13], ['v1', 26],
+  ['pexels', 29], ['v1', 29], ['v1', 27], ['pexels', 28],
+  ['v1', 30], ['v1', 1], ['pexels', 14], ['v1', 11], ['pexels', 23], ['pexels', 30]
+];
+const catalogueOf = (clip) => (/^px-/.test(String(clip.sourceId)) ? 'pexels' : 'v1');
+const actualPairs = UNIFIED.map((clip) => catalogueOf(clip) + ':' + Number(clip.sourceNumber));
+const referencePairs = REFERENCE_ORDER.map((pair) => pair[0] + ':' + pair[1]);
+check('unified order: the reference holds 60 distinct pairs',
+  referencePairs.length === 60 && new Set(referencePairs).size === 60, String(referencePairs.length));
+check('unified order: 60 of 60 scenes match the reference',
+  actualPairs.length === 60 && referencePairs.every((pair, index) => actualPairs[index] === pair),
+  actualPairs.map((pair, index) => (pair === referencePairs[index] ? '' : (index + 1) + ':' + pair))
+    .filter((entry) => entry).slice(0, 6).join(' '));
+check('unified order: 60 unique source pairs',
+  actualPairs.length === 60 && new Set(actualPairs).size === 60, String(new Set(actualPairs).size));
+check('unified order: every scene resolves inside its own catalogue', UNIFIED.every((clip) => {
+  const catalogue = catalogueOf(clip);
+  const source = (catalogue === 'pexels' ? PX : V1).find((scene) => scene.id === clip.sourceId);
+  if (!source) return false;
+  const number = catalogue === 'pexels' ? Number(source.order) : Number(/(\d+)$/.exec(source.id)[1]);
+  return Number(clip.sourceNumber) === number && Number(clip.sourceOrder) === Number(source.order);
+}));
+check('unified order: both urls trace back to the source clip', UNIFIED.every((clip) => {
+  const source = (catalogueOf(clip) === 'pexels' ? PX : V1).find((scene) => scene.id === clip.sourceId);
+  return Boolean(source) && clip.url720 === source.url720 && clip.url1080 === source.url1080 &&
+    clip.url === source.url;
+}));
 
 /* --------------------------------------------------------------------- files */
 
