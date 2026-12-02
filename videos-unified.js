@@ -165,7 +165,7 @@
       clip.sourceId = base.id;
       clip.sourceNumber = kind === 'P' ? Number(base.order) : number;
       clip.sourceOrder = Number(base.order) || null;
-      clip.sourceFile = kind === 'P' ? 'px-' + pad2(number) + '-' + String(base.id).replace(/^px-\d+-/, '') + '.mp4' : 'sc-' + pad2(number) + '.mp4';
+      clip.sourceFile = String(base.fileHash || base.id) + '.mp4';
       clip.missing = false;
       clip.stage = stage;
       clip.archetype = STAGES[stage].en;
