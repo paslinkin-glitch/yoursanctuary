@@ -1,4 +1,4 @@
-/* Yoursanctuary — one approved drop on the wet glass of scene 2. */
+/* Yoursanctuary — wet glass with one gathered drop on scene 2. */
 (function () {
   'use strict';
 
@@ -6,18 +6,28 @@
   var DPR_LIMIT = 2;
   var AUTO_DELAY_MS = 700;
   var RETRY_MS = 140;
-  var RESPAWN_MS = 900;
   var DROP_SCALE = 0.032;
   var DROP_MIN = 10;
   var DROP_MAX = 30;
-  var SLIDE_SECONDS = 9.5;
-  var TRAIL_STEP = 5;
-  var TRAIL_SECONDS = 7.5;
-  var TRAIL_KEEP = 0.18;
-  var COLLECT_PULL = 0.09;
+  var SLIDE_SECONDS = 24;
+  var PATH_RADII = 6.2;
+  var TRAIL_STEP = 4;
+  var TRAIL_SECONDS = 2.4;
+  var TRAIL_SPAN = 9.2;
   var NECK_TOP = 2.55;
   var NECK_TAIL = 2.35;
-  var SEED = 20261206;
+  var BEAD_MIN = 0.15;
+  var BEAD_MAX = 0.44;
+  var BEAD_PATH_COUNT = 4;
+  var BEAD_SIDE_COUNT = 3;
+  var BEAD_CRAWL_MIN = 0.6;
+  var BEAD_CRAWL_MAX = 2.2;
+  var MERGE_STEP = 12;
+  var NEAR_MERGES = 4;
+  var MERGE_MS = 190;
+  var GROW_STEP = 0.03;
+  var GAP_RETRIES = 60;
+  var SEED = 20261207;
 
   var canvas = null;
   var ctx = null;
@@ -44,10 +54,12 @@
     armAt: 0,
     collected: false
   };
+  var beads = [];
   var gap = null;
+  var gapTimer = 0;
   var trail = [];
-  var pendingTap = null;
-  var pendingTimer = 0;
+  var trailX = 0;
+  var trailY = 0;
   var press = null;
   var drag = null;
   var seed = SEED;
@@ -221,15 +233,14 @@
     dpr = 1;
     lastTime = 0;
     pausedAt = 0;
-    gap = null;
+    closeGap();
     trail = [];
-    pendingTap = null;
+    trailX = 0;
+    trailY = 0;
     press = null;
     drag = null;
     seed = SEED;
     resetAuto();
-    window.clearTimeout(pendingTimer);
-    pendingTimer = 0;
     canvas.hidden = false;
     canvas.classList.add('is-visible');
     resize();
@@ -281,11 +292,25 @@
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var i;
     if (auto.drop) {
       auto.drop.x *= sx;
       auto.drop.y *= sy;
       auto.drop.baseX *= sx;
+      auto.drop.pathEnd *= sy;
       auto.drop.r = baseRadius() * auto.drop.scale;
+    }
+    for (i = 0; i < beads.length; i += 1) {
+      var bead = beads[i];
+      bead.x *= sx;
+      bead.y *= sy;
+      bead.baseX *= sx;
+      bead.baseY *= sy;
+      bead.fromX *= sx;
+      bead.fromY *= sy;
+      bead.travel *= sy;
+      bead.r = baseRadius() * bead.size;
+      bead.travelMax = bead.r * (5 + bead.size * 4);
     }
     if (press) {
       press.x *= sx;
@@ -294,23 +319,23 @@
     if (drag) {
       drag.startX *= sx;
       drag.startY *= sy;
+      drag.lastX *= sx;
+      drag.lastY *= sy;
       drag.dropX *= sx;
       drag.startDropY *= sy;
       drag.offsetY *= sy;
     }
-    for (var i = 0; i < trail.length; i += 1) {
+    for (i = 0; i < trail.length; i += 1) {
       trail[i].x *= sx;
       trail[i].y *= sy;
     }
+    trailX *= sx;
+    trailY *= sy;
     if (gap) {
       gap.x = clamp(gap.x * sx, width / 6, width - width / 6);
       gap.y = clamp(gap.y * sy, 0, height);
       gap.width = Math.max(24, width / 3);
       gap.height = Math.min(height * 0.72, width * 2.2);
-    }
-    if (pendingTap) {
-      pendingTap.x = clamp(pendingTap.x * sx, 0, width);
-      pendingTap.y = clamp(pendingTap.y * sy, 0, height);
     }
   }
 
@@ -341,6 +366,7 @@
     auto.still = false;
     auto.armAt = 0;
     auto.collected = false;
+    beads = [];
   }
 
   function reveal() {
@@ -359,95 +385,175 @@
     if (!active || auto.revealed || auto.drop || auto.still || width <= 0 || height <= 0) return false;
     auto.revealed = true;
     var now = nowMs();
-    if (reduceMotion) {
-      auto.still = true;
-      auto.drop = {
-        x: width * 0.24,
-        y: height * 0.42,
-        r: baseRadius() * 1.05,
-        scale: 1.05,
-        stretch: 1,
-        phase: 0,
-        baseX: width * 0.24,
-        wobble: 0
-      };
-      trail = [{
-        x: auto.drop.x,
-        y: Math.max(0, auto.drop.y - auto.drop.r * NECK_TAIL),
-        born: now
-      }];
-      paint(now);
-      return true;
-    }
     var radius = baseRadius();
+    var x = width * 0.24;
+    var y = reduceMotion ? height * 0.42 : height * 0.13;
+    auto.still = reduceMotion;
     auto.drop = {
-      x: width * 0.24,
-      y: height * 0.13,
+      x: x,
+      y: y,
       r: radius,
       scale: 1,
       stretch: 1,
       phase: random() * TAU,
-      baseX: width * 0.24,
-      wobble: Math.min(10, width * 0.014)
+      baseX: x,
+      wobble: Math.min(10, width * 0.014),
+      pathEnd: y + radius * PATH_RADII,
+      merged: 0,
+      required: 0,
+      near: null
     };
-    trail = [{
-      x: auto.drop.x,
-      y: Math.max(0, auto.drop.y - radius * NECK_TAIL),
-      born: now
-    }];
+    beads = buildBeads(auto.drop);
+    trail = reduceMotion ? [] : [{ x: x, y: y, born: now }];
+    trailX = x;
+    trailY = y;
     lastTime = 0;
-    if (!canAnimate()) paint(now);
+    paint(now);
     return true;
   }
 
-  function collectPull() {
-    return Math.max(44, height * COLLECT_PULL);
+  function makeBead(x, y, size, drift, path) {
+    var r = baseRadius() * size;
+    return {
+      x: x,
+      y: y,
+      baseX: x,
+      baseY: y,
+      size: size,
+      r: r,
+      drift: drift,
+      still: drift <= 0,
+      travel: 0,
+      travelMax: r * (5 + size * 4),
+      path: Boolean(path),
+      phase: random() * TAU,
+      tilt: (random() * 2 - 1) * 0.7,
+      squash: 0.8 + random() * 0.28,
+      lean: (random() * 2 - 1) * 0.18,
+      glint: 0.4 + random() * 0.9,
+      merged: false,
+      mergeAt: 0,
+      fromX: x,
+      fromY: y
+    };
+  }
+
+  function buildBeads(drop) {
+    var list = [];
+    var r = drop.r;
+    var i;
+    for (i = 0; i < BEAD_PATH_COUNT; i += 1) {
+      var dist = r * (1.75 + i * 1.5 + random() * 0.3);
+      var lateral = (random() * 2 - 1) * r * (0.35 + i * 0.12);
+      var size = BEAD_MIN + random() * (BEAD_MAX - BEAD_MIN);
+      var drift = i % 2 === 0 ? 0 : BEAD_CRAWL_MIN + random() * (BEAD_CRAWL_MAX - BEAD_CRAWL_MIN);
+      list.push(makeBead(
+        clamp(drop.x + lateral, 4, width - 4),
+        clamp(drop.y + dist, 4, height - 4),
+        size,
+        drift,
+        true
+      ));
+    }
+    for (i = 0; i < BEAD_SIDE_COUNT; i += 1) {
+      var angle = (i / BEAD_SIDE_COUNT) * TAU + 0.6 + random() * 0.7;
+      var span = r * (2.5 + random() * 2.4);
+      var sideDrift = i === 1 ? BEAD_CRAWL_MIN + random() * (BEAD_CRAWL_MAX - BEAD_CRAWL_MIN) : 0;
+      list.push(makeBead(
+        clamp(drop.x + Math.cos(angle) * span * 1.3, 4, width - 4),
+        clamp(drop.y + Math.sin(angle) * span * 0.82, 4, height - 4),
+        BEAD_MIN + random() * (BEAD_MAX - BEAD_MIN),
+        sideDrift,
+        false
+      ));
+    }
+    return list;
+  }
+
+  function nearestBeads(drop) {
+    var order = [];
+    var i;
+    for (i = 0; i < beads.length; i += 1) {
+      if (beads[i].path && !beads[i].merged) order.push(beads[i]);
+    }
+    for (i = 0; i < beads.length; i += 1) {
+      if (!beads[i].path && !beads[i].merged) order.push(beads[i]);
+    }
+    order.sort(function (a, b) {
+      var da = (a.x - drop.x) * (a.x - drop.x) + (a.y - drop.y) * (a.y - drop.y);
+      var db = (b.x - drop.x) * (b.x - drop.x) + (b.y - drop.y) * (b.y - drop.y);
+      return da - db;
+    });
+    return order.slice(0, NEAR_MERGES);
   }
 
   function appendTrail(drop, now) {
-    var tailY = drop.y - drop.r * NECK_TAIL * (drop.stretch || 1);
-    var last = trail.length ? trail[trail.length - 1] : null;
-    if (last && Math.abs(last.y - tailY) < TRAIL_STEP) return;
-    trail.push({
-      x: drop.x + Math.sin(tailY * 0.05 + (drop.phase || 0)) * drop.r * 0.16,
-      y: Math.max(-40, tailY),
-      born: now
-    });
-    if (trail.length > 260) trail.shift();
+    var dx = drop.x - trailX;
+    var dy = drop.y - trailY;
+    var dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist < TRAIL_STEP) return;
+    var steps = Math.min(40, Math.max(1, Math.floor(dist / TRAIL_STEP)));
+    for (var i = 1; i <= steps; i += 1) {
+      var q = i / steps;
+      trail.push({
+        x: trailX + dx * q,
+        y: trailY + dy * q,
+        born: now - (steps - i) * 12
+      });
+    }
+    trailX = drop.x;
+    trailY = drop.y;
+    while (trail.length > 80) trail.shift();
+  }
+
+  function pruneTrail(now) {
+    var drop = auto.drop;
+    var i;
+    for (i = trail.length - 1; i >= 0; i -= 1) {
+      var point = trail[i];
+      if (now - (point.born || 0) > TRAIL_SECONDS * 1000) {
+        trail.splice(i, 1);
+        continue;
+      }
+      if (!drop) continue;
+      var dx = point.x - drop.x;
+      var dy = point.y - drop.y;
+      if (dx * dx + dy * dy > drop.r * drop.r * TRAIL_SPAN * TRAIL_SPAN) trail.splice(i, 1);
+    }
+  }
+
+  function updateBeads(dt) {
+    var i;
+    for (i = 0; i < beads.length; i += 1) {
+      var bead = beads[i];
+      if (bead.merged || bead.still) continue;
+      var step = bead.drift * dt;
+      if (step <= 0) continue;
+      bead.travel = Math.min(bead.travelMax, bead.travel + step);
+      bead.y = bead.baseY + bead.travel;
+      bead.x = bead.baseX + Math.sin((bead.y + bead.phase * 40) / 54) * bead.r * 0.35;
+    }
   }
 
   function update(dt, now) {
-    var i;
-    if (auto.drop && !auto.still && !drag) {
+    if (auto.drop && !auto.still && !drag && !auto.collected) {
       var drop = auto.drop;
-      drop.y += (height / SLIDE_SECONDS) * dt;
+      if (drop.y < drop.pathEnd) {
+        drop.y = Math.min(drop.pathEnd, drop.y + (height / SLIDE_SECONDS) * dt);
+      }
       drop.x = drop.baseX + Math.sin((drop.y + drop.phase) / 92) * drop.wobble;
-      var target = 1 + Math.min(0.16, (drop.y / height) * 0.16);
+      var target = 1 + Math.min(0.13, (drop.y / height) * 0.13);
       drop.stretch += (target - drop.stretch) * Math.min(1, dt * 6);
       appendTrail(drop, now);
-      if (drop.y - drop.r > height + 48) {
-        auto.drop = null;
-        trail = [];
-        if (!auto.collected) {
-          auto.revealed = false;
-          window.clearTimeout(auto.timer);
-          auto.timer = window.setTimeout(function () {
-            auto.timer = 0;
-            beginAuto();
-          }, RESPAWN_MS);
-        }
-      }
     }
+    updateBeads(dt);
     if (press && now - press.at > 900) press = null;
     if (gap && now - gap.openedAt < 260) {
       gap.grow = clamp((now - gap.openedAt) / 260, 0, 1);
     } else if (gap) {
       gap.grow = 1;
     }
-    if (pendingTap && !pendingTimer) ensurePending();
-    for (i = trail.length - 1; i >= 0; i -= 1) {
-      if (trail[i].y > height + 80) trail.splice(i, 1);
-    }
+    pruneTrail(now);
   }
 
   function paint(now) {
@@ -455,6 +561,7 @@
     ctx.clearRect(0, 0, width, height);
     drawGap(now);
     drawTrail(now);
+    drawBeads(now);
     drawDrop(now);
     drawPress();
   }
@@ -515,17 +622,53 @@
     ctx.closePath();
   }
 
+  function closeGap() {
+    if (gapTimer) {
+      window.clearTimeout(gapTimer);
+      gapTimer = 0;
+    }
+    if (gap) {
+      gap.timer = 0;
+      gap = null;
+    }
+  }
+
+  function requestGapFrame() {
+    if (!active || !gap || gap.video) return;
+    var video = trailVideo();
+    if (video) {
+      gap.video = video;
+      if (!canAnimate()) paint(nowMs());
+      else lastTime = 0;
+      return;
+    }
+    if (gap.tries >= GAP_RETRIES || gap.timer) return;
+    gap.tries += 1;
+    var target = gap;
+    var timer = window.setTimeout(function () {
+      if (gapTimer === timer) gapTimer = 0;
+      if (gap !== target || !gap) return;
+      gap.timer = 0;
+      requestGapFrame();
+    }, RETRY_MS);
+    gapTimer = timer;
+    gap.timer = timer;
+  }
+
   function drawGap(now) {
     if (!gap) return;
-    var video = trailVideo();
-    if (!video) return;
+    if (!gap.video || !ready(gap.video)) {
+      gap.video = null;
+      requestGapFrame();
+      return;
+    }
     var grow = gap.grow === undefined ? 1 : gap.grow;
     ctx.save();
     gapPath(gap, grow);
     ctx.clip();
     var left = gap.x - gap.width / 2;
     var top = gap.y - gap.height / 2;
-    drawCover(video, left, top, gap.width, gap.height, 1);
+    drawCover(gap.video, left, top, gap.width, gap.height, 1);
     ctx.restore();
     ctx.save();
     gapPath(gap, grow);
@@ -537,11 +680,11 @@
 
   function trailHalf(index, now) {
     var point = trail[index];
-    if (!point) return 0.5;
+    if (!point) return 0;
     var wave = 0.5 + 0.5 * Math.sin(index * 0.63 + 1.7);
     var age = Math.max(0, (typeof now === 'number' ? now : nowMs()) - (point.born || 0)) / 1000;
-    var thin = clamp(1 - age / TRAIL_SECONDS, TRAIL_KEEP, 1);
-    return Math.max(0.5, baseRadius() * (0.16 + wave * 0.15) * thin);
+    var thin = clamp(1 - age / TRAIL_SECONDS, 0, 1);
+    return baseRadius() * (0.34 + wave * 0.2) * thin;
   }
 
   function trailPath(now) {
@@ -563,13 +706,29 @@
     return true;
   }
 
+  function trailBounds() {
+    var minX = width;
+    var maxX = 0;
+    var minY = height;
+    var maxY = 0;
+    var i;
+    for (i = 0; i < trail.length; i += 1) {
+      if (trail[i].x < minX) minX = trail[i].x;
+      if (trail[i].x > maxX) maxX = trail[i].x;
+      if (trail[i].y < minY) minY = trail[i].y;
+      if (trail[i].y > maxY) maxY = trail[i].y;
+    }
+    return { minX: minX, maxX: maxX, minY: minY, maxY: maxY };
+  }
+
   function drawTrail(now) {
     if (trail.length < 2) return;
+    var video = bodyVideo();
+    var bounds = trailBounds();
     var first = trail[0];
     var last = trail[trail.length - 1];
-    var minY = Math.min(first.y, last.y);
-    var maxY = Math.max(first.y, last.y);
-    var video = trailVideo();
+    var boxWidth = Math.max(2, bounds.maxX - bounds.minX);
+    var boxHeight = Math.max(2, bounds.maxY - bounds.minY);
     if (video) {
       ctx.save();
       if (!trailPath(now)) {
@@ -577,7 +736,9 @@
         return;
       }
       ctx.clip();
-      drawCover(video, 0, minY, width, Math.max(1, maxY - minY), 1);
+      drawCover(video, bounds.minX - 8, bounds.minY - 8, boxWidth + 16, boxHeight + 16, 1.05, 0, 0);
+      ctx.fillStyle = 'rgba(236,244,247,0.2)';
+      ctx.fillRect(bounds.minX - 8, bounds.minY - 8, boxWidth + 16, boxHeight + 16);
       ctx.restore();
     }
     ctx.save();
@@ -585,10 +746,123 @@
       ctx.restore();
       return;
     }
-    ctx.lineWidth = Math.max(0.7, baseRadius() * 0.05);
-    ctx.strokeStyle = video ? 'rgba(238,247,250,0.18)' : 'rgba(18,26,30,0.22)';
+    var sheen = ctx.createLinearGradient(first.x, first.y, last.x, last.y);
+    sheen.addColorStop(0, 'rgba(240,248,250,0)');
+    sheen.addColorStop(0.55, 'rgba(240,248,250,0.12)');
+    sheen.addColorStop(1, 'rgba(246,251,253,0.28)');
+    ctx.lineWidth = 0.8;
+    ctx.strokeStyle = sheen;
     ctx.stroke();
     ctx.restore();
+  }
+
+  function beadPoint(bead, angle) {
+    var rad = bead.r * (1 + 0.12 * Math.cos(angle * 2 + bead.tilt) + 0.07 * Math.sin(angle * 3 + bead.phase));
+    var px = bead.x + Math.cos(angle) * rad * (1 + 0.14 * Math.max(0, Math.sin(angle))) +
+      bead.lean * bead.r * Math.sin(angle);
+    var py = bead.y + Math.sin(angle) * rad * bead.squash * (Math.sin(angle) > 0 ? 1.06 : 0.94);
+    return { x: px, y: py };
+  }
+
+  function beadPath(bead) {
+    var steps = 14;
+    var points = [];
+    var i;
+    for (i = 0; i < steps; i += 1) points.push(beadPoint(bead, (i / steps) * TAU));
+    ctx.beginPath();
+    ctx.moveTo((points[0].x + points[steps - 1].x) / 2, (points[0].y + points[steps - 1].y) / 2);
+    for (i = 0; i < steps; i += 1) {
+      var current = points[i];
+      var next = points[(i + 1) % steps];
+      ctx.quadraticCurveTo(current.x, current.y, (current.x + next.x) / 2, (current.y + next.y) / 2);
+    }
+    ctx.closePath();
+  }
+
+  function beadEdge(bead) {
+    var start = Math.PI * 0.12;
+    var end = Math.PI * 0.88;
+    var steps = 10;
+    var grad = ctx.createLinearGradient(bead.x, bead.y - bead.r * 0.3, bead.x, bead.y + bead.r * 1.1);
+    grad.addColorStop(0, 'rgba(8,12,14,0)');
+    grad.addColorStop(0.62, 'rgba(8,12,14,0.08)');
+    grad.addColorStop(1, 'rgba(8,12,14,0.28)');
+    ctx.save();
+    ctx.lineWidth = Math.max(0.7, bead.r * 0.16);
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = grad;
+    ctx.beginPath();
+    for (var i = 0; i <= steps; i += 1) {
+      var point = beadPoint(bead, start + (end - start) * (i / steps));
+      if (i === 0) ctx.moveTo(point.x, point.y);
+      else ctx.lineTo(point.x, point.y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function beadGlint(bead) {
+    var r = bead.r;
+    var length = r * (0.5 + bead.glint * 0.4);
+    var gx = bead.x - r * 0.36;
+    var gy = bead.y - r * 0.46;
+    var grad = ctx.createLinearGradient(gx, gy, gx + r * 0.08, gy + length);
+    grad.addColorStop(0, 'rgba(250,253,255,0)');
+    grad.addColorStop(0.42, 'rgba(250,253,255,0.36)');
+    grad.addColorStop(1, 'rgba(250,253,255,0)');
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineWidth = Math.max(0.55, r * 0.1);
+    ctx.strokeStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(gx, gy);
+    ctx.quadraticCurveTo(gx - r * 0.16, gy + length * 0.55, gx + r * 0.1, gy + length);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function beadView(bead, now) {
+    if (!bead.merged) return bead;
+    if (!auto.drop) return null;
+    var progress = clamp((now - bead.mergeAt) / MERGE_MS, 0, 1);
+    if (progress >= 1) return null;
+    var ease = 1 - (1 - progress) * (1 - progress);
+    return {
+      x: bead.fromX + (auto.drop.x - bead.fromX) * ease,
+      y: bead.fromY + (auto.drop.y - bead.fromY) * ease,
+      r: Math.max(0.4, bead.r * (1 - 0.72 * ease)),
+      stretch: 1,
+      phase: bead.phase,
+      tilt: bead.tilt,
+      squash: bead.squash,
+      lean: bead.lean,
+      glint: bead.glint
+    };
+  }
+
+  function drawBeads(now) {
+    if (!beads.length) return;
+    var video = bodyVideo();
+    for (var i = 0; i < beads.length; i += 1) {
+      var bead = beadView(beads[i], now);
+      if (!bead) continue;
+      ctx.save();
+      beadPath(bead);
+      ctx.clip();
+      if (video) {
+        drawRefractedBody(video, bead, 6);
+      } else {
+        ctx.fillStyle = 'rgba(206,221,227,0.16)';
+        ctx.fillRect(bead.x - bead.r * 1.4, bead.y - bead.r * 1.5, bead.r * 2.8, bead.r * 3);
+      }
+      ctx.restore();
+      beadEdge(bead);
+      ctx.save();
+      beadPath(bead);
+      ctx.clip();
+      beadGlint(bead);
+      ctx.restore();
+    }
   }
 
   function dropPath(drop) {
@@ -634,17 +908,17 @@
     ctx.closePath();
   }
 
-  function drawRefractedBody(video, drop) {
+  function drawRefractedBody(video, drop, strips) {
     var r = drop.r;
     var s = drop.stretch || 1;
     var left = drop.x - r * 1.3;
     var top = drop.y - r * (NECK_TOP + 0.12) * s;
     var w = r * 2.6;
     var h = r * (NECK_TOP + 1.85) * s;
-    var strips = 16;
-    for (var i = 0; i < strips; i += 1) {
-      var q0 = i / strips;
-      var q1 = (i + 1) / strips;
+    var count = strips || 16;
+    for (var i = 0; i < count; i += 1) {
+      var q0 = i / count;
+      var q1 = (i + 1) / count;
       var p = (q0 + q1) / 2;
       var zoom = 1.02 + 0.2 * Math.pow(p, 1.7);
       var shiftX = (p - 0.5) * r * 0.18;
@@ -761,32 +1035,54 @@
   }
 
   function beginDrag(x, y) {
-    if (!active || !ctx || !auto.drop) return false;
+    if (!active || !ctx || !auto.drop || auto.collected) return false;
     var point = localPoint(x, y);
     var drop = auto.drop;
     if (!hitDrop(point, drop)) return false;
     drag = {
       startX: point.x,
       startY: point.y,
+      lastX: point.x,
+      lastY: point.y,
       dropX: drop.x,
       startDropY: drop.y,
       offsetY: point.y - drop.y,
       moved: false,
+      travel: 0,
+      baseMerged: drop.merged,
       at: nowMs()
     };
+    if (!drop.near || !drop.near.length) {
+      drop.near = nearestBeads(drop);
+      drop.required = Math.min(NEAR_MERGES, drop.near.length);
+    }
     drop.baseX = drop.x;
     press = { x: point.x, y: point.y, at: nowMs() };
     if (!canAnimate()) paint(nowMs());
     return true;
   }
 
-  function dropTouchesTrail(drop) {
-    if (trail.length < 2) return false;
-    var tailY = drop.y - drop.r * NECK_TAIL * (drop.stretch || 1);
-    var last = trail[trail.length - 1];
-    var dx = last.x - drop.x;
-    var dy = last.y - tailY;
-    return Math.sqrt(dx * dx + dy * dy) <= Math.max(14, drop.r * 1.5);
+  function mergeBead(bead, now) {
+    if (!bead || bead.merged) return false;
+    bead.merged = true;
+    bead.mergeAt = now;
+    bead.fromX = bead.x;
+    bead.fromY = bead.y;
+    return true;
+  }
+
+  function gatherBeads(drop, now) {
+    if (auto.collected || !drag || !drop.near) return;
+    var required = drop.required || 0;
+    var base = drag.baseMerged;
+    while (drop.merged < required && drag.travel >= MERGE_STEP * (drop.merged - base + 1)) {
+      var bead = drop.near[drop.merged];
+      if (bead) mergeBead(bead, now);
+      drop.merged += 1;
+      drop.scale = clamp(drop.scale + GROW_STEP, 1, 1.2);
+      drop.r = baseRadius() * drop.scale;
+    }
+    if (drop.merged >= required) collectDrop(drop);
   }
 
   function collectDrop(drop) {
@@ -807,6 +1103,17 @@
     if (!drag || !auto.drop) return false;
     var point = localPoint(x, y);
     var drop = auto.drop;
+    var sx = point.x - drag.lastX;
+    var sy = point.y - drag.lastY;
+    drag.travel += Math.sqrt(sx * sx + sy * sy);
+    drag.lastX = point.x;
+    drag.lastY = point.y;
+    if (auto.collected) {
+      drag.moved = true;
+      press = { x: point.x, y: point.y, at: nowMs() };
+      if (!canAnimate()) paint(nowMs());
+      return true;
+    }
     var r = drop.r;
     var s = drop.stretch || 1;
     drop.y = clamp(point.y - drag.offsetY, r * (NECK_TOP + 0.1) * s, height + r * 2.2);
@@ -817,10 +1124,7 @@
       Math.abs(point.y - drag.startY) > 3 || Math.abs(point.x - drag.startX) > 3;
     appendTrail(drop, nowMs());
     press = { x: point.x, y: point.y, at: nowMs() };
-    if (!auto.collected && drag.moved && trail.length > 1 &&
-      pull >= collectPull() && dropTouchesTrail(drop)) {
-      collectDrop(drop);
-    }
+    gatherBeads(drop, nowMs());
     if (!canAnimate()) paint(nowMs());
     return true;
   }
@@ -838,19 +1142,11 @@
     return true;
   }
 
-  function tap(x, y, video) {
+  function tap(x, y) {
     if (!active || !ctx) return false;
     var point = localPoint(x, y);
     press = { x: point.x, y: point.y, at: nowMs() };
-    if (auto.collected && ready(video)) {
-      openGap(point);
-      pendingTap = null;
-      window.clearTimeout(pendingTimer);
-      pendingTimer = 0;
-    } else if (auto.collected) {
-      pendingTap = point;
-      ensurePending();
-    }
+    if (auto.collected) openGap(point);
     if (typeof opt.onGesturePrime === 'function') {
       try { opt.onGesturePrime(); } catch (_) {}
     }
@@ -862,32 +1158,22 @@
   function openGap(point) {
     var gapWidth = Math.max(24, width / 3);
     var gapHeight = Math.min(height * 0.72, width * 2.2);
+    var cached = gap && gap.video ? gap.video : null;
+    closeGap();
     gap = {
       x: clamp(point.x, gapWidth / 2 + 4, width - gapWidth / 2 - 4),
       y: clamp(point.y, 0, height),
       width: gapWidth,
       height: gapHeight,
       openedAt: nowMs(),
-      grow: reduceMotion ? 1 : 0
+      grow: reduceMotion ? 1 : 0,
+      video: cached,
+      tries: 0,
+      timer: 0
     };
-    pendingTap = null;
+    if (!cached) requestGapFrame();
     press = null;
     return true;
-  }
-
-  function ensurePending() {
-    if (!active || pendingTimer || !pendingTap) return;
-    pendingTimer = window.setTimeout(function () {
-      pendingTimer = 0;
-      if (!active || !pendingTap) return;
-      var video = trailVideo();
-      if (video) {
-        openGap(pendingTap);
-        if (!canAnimate()) paint(nowMs());
-        return;
-      }
-      ensurePending();
-    }, RETRY_MS);
   }
 
   function stop() {
@@ -899,13 +1185,12 @@
     pausedAt = 0;
     window.clearTimeout(resizeTimer);
     resizeTimer = 0;
-    window.clearTimeout(pendingTimer);
-    pendingTimer = 0;
+    closeGap();
     unbind();
     resetAuto();
-    gap = null;
     trail = [];
-    pendingTap = null;
+    trailX = 0;
+    trailY = 0;
     press = null;
     drag = null;
     if (ctx) ctx.clearRect(0, 0, width, height);
@@ -918,6 +1203,18 @@
 
   function snapshot() {
     var now = nowMs();
+    var still = 0;
+    var drifting = 0;
+    var path = 0;
+    var sizes = [];
+    var i;
+    for (i = 0; i < beads.length; i += 1) {
+      if (beads[i].merged) continue;
+      if (beads[i].still) still += 1;
+      else drifting += 1;
+      if (beads[i].path) path += 1;
+      sizes.push(Math.round(beads[i].size * 100));
+    }
     return {
       active: active,
       drops: auto.drop ? 1 : 0,
@@ -925,16 +1222,29 @@
       still: auto.still,
       drop: auto.drop ? { x: Math.round(auto.drop.x), y: Math.round(auto.drop.y) } : null,
       stretch: auto.drop ? Math.round((auto.drop.stretch || 1) * 100) / 100 : 0,
+      scale: auto.drop ? Math.round(auto.drop.scale * 100) / 100 : 0,
+      beads: still + drifting,
+      beadStill: still,
+      beadDrifting: drifting,
+      beadPath: path,
+      beadSizes: sizes,
+      merged: auto.drop ? auto.drop.merged : 0,
+      required: auto.drop ? auto.drop.required : 0,
       trail: trail.length,
       trailWidth: trail.length ? Math.round(trailHalf(trail.length - 1, now) * 100) / 100 : 0,
       trailOldWidth: trail.length ? Math.round(trailHalf(0, now) * 100) / 100 : 0,
+      trailSpan: trail.length > 1
+        ? Math.round(Math.sqrt(
+          Math.pow(trail[trail.length - 1].x - trail[0].x, 2) +
+          Math.pow(trail[trail.length - 1].y - trail[0].y, 2)
+        ))
+        : 0,
       dragging: Boolean(drag),
       collected: Boolean(auto.collected),
       gap: Boolean(gap),
+      gapReady: Boolean(gap && gap.video && ready(gap.video)),
       gapWidth: gap ? Math.round(gap.width) : 0,
       gapAt: gap ? { x: Math.round(gap.x), y: Math.round(gap.y) } : null,
-      pending: Boolean(pendingTap),
-      pendingAt: pendingTap ? { x: Math.round(pendingTap.x), y: Math.round(pendingTap.y) } : null,
       press: Boolean(press),
       revealed: auto.revealed,
       reduced: reduceMotion

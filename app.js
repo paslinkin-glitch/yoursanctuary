@@ -1202,7 +1202,7 @@
   function rainTap(x, y) {
     if (!window.SanctuaryRain || state.index !== RAIN_INDEX) return false;
     if (typeof window.SanctuaryRain.isActive === 'function' && !window.SanctuaryRain.isActive()) return false;
-    window.SanctuaryRain.tap(x, y, rainSource());
+    window.SanctuaryRain.tap(x, y);
     return true;
   }
 
