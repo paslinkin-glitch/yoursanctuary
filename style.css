@@ -263,8 +263,8 @@ button {
   left: 0;
   right: 0;
   bottom: 0;
-  height: clamp(17rem, 44dvh, 27rem);
-  background: linear-gradient(to top, rgba(6, 7, 8, 0.92) 0%, rgba(6, 7, 8, 0.62) 40%, rgba(6, 7, 8, 0.2) 72%, rgba(6, 7, 8, 0) 100%);
+  height: clamp(16rem, 43dvh, 26rem);
+  background: linear-gradient(to top, rgba(6, 7, 8, 0.86) 0%, rgba(6, 7, 8, 0.66) 24%, rgba(6, 7, 8, 0.42) 48%, rgba(6, 7, 8, 0.2) 70%, rgba(6, 7, 8, 0.07) 86%, rgba(6, 7, 8, 0) 100%);
   pointer-events: none;
   z-index: -1;
 }
@@ -296,7 +296,7 @@ button {
 
 .stage-caption-row {
   display: flex;
-  align-items: baseline;
+  align-items: flex-end;
   justify-content: space-between;
   gap: clamp(0.8rem, 3vw, 1.5rem);
   width: 100%;
@@ -312,7 +312,7 @@ button {
   color: rgba(245, 245, 240, 0.96);
   font-family: 'Cormorant Garamond', Georgia, serif;
   font-style: italic;
-  font-weight: 400;
+  font-weight: 300;
   font-size: clamp(1.22rem, 4.7vw, 1.68rem);
   line-height: 1.2;
   letter-spacing: 0.015em;
@@ -357,18 +357,18 @@ button {
 
 .stage-bottom-bar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.18fr) auto minmax(0, 0.82fr);
   align-items: center;
-  gap: clamp(0.5rem, 2.2vw, 1.2rem);
+  gap: clamp(0.35rem, 1.7vw, 0.95rem);
   width: 100%;
-  margin-top: clamp(2.1rem, 5.4dvh, 3.2rem);
+  margin-top: clamp(1.7rem, 4.6dvh, 2.8rem);
 }
 
 .stage-audio {
   display: inline-flex;
   align-items: center;
   justify-self: start;
-  gap: 0.55em;
+  gap: clamp(0.3em, 0.7vw, 0.5em);
   min-width: 0;
   max-width: 100%;
   min-height: 1.6em;
@@ -377,9 +377,9 @@ button {
   opacity: 1;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   font-weight: 300;
-  font-size: clamp(0.46rem, 1.45vw, 0.6rem);
+  font-size: clamp(0.42rem, 1.3vw, 0.58rem);
   line-height: 1.2;
-  letter-spacing: 0.16em;
+  letter-spacing: clamp(0.06em, 0.5vw, 0.14em);
   text-align: left;
   text-transform: uppercase;
   pointer-events: auto;
@@ -396,33 +396,86 @@ button {
   min-height: auto;
   overflow: hidden;
   white-space: nowrap;
-  text-overflow: ellipsis;
+  text-overflow: clip;
   text-align: left;
   color: rgba(245, 245, 240, 0.6);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   font-weight: 300;
-  font-size: clamp(0.46rem, 1.45vw, 0.6rem);
-  letter-spacing: 0.16em;
+  font-size: inherit;
+  letter-spacing: inherit;
   line-height: 1.2;
 }
 
-.stage-audio-wave {
+.eq-bars {
   flex: 0 0 auto;
-  width: clamp(1.35rem, 4.2vw, 1.7rem);
-  min-width: 1.35rem;
-  max-width: none;
-  height: clamp(0.55rem, 1.8vw, 0.7rem);
-  min-height: 0.55rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.14em;
+  width: auto;
+  min-width: 1.1em;
+  height: 0.9em;
+  font-size: 1.3em;
   overflow: visible;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 0.95;
-  stroke-linecap: round;
+  color: currentColor;
   transition: opacity 320ms var(--ease);
 }
 
-.stage-audio.is-muted .stage-audio-wave {
-  opacity: 0.35;
+.eq-bar {
+  display: block;
+  width: 0.1em;
+  min-width: 0.07em;
+  height: 100%;
+  border-radius: 1em;
+  background: currentColor;
+  transform-origin: center;
+  transform: scaleY(0.2);
+  opacity: 0.7;
+  animation: eqBreath 2.6s ease-in-out infinite alternate;
+  transition: transform 700ms var(--ease), opacity 700ms var(--ease);
+}
+
+.eq-bar:nth-child(2) {
+  animation-duration: 2.05s;
+  animation-delay: -0.7s;
+}
+
+.eq-bar:nth-child(3) {
+  animation-duration: 3.15s;
+  animation-delay: -1.4s;
+}
+
+.eq-bar:nth-child(4) {
+  animation-duration: 2.4s;
+  animation-delay: -0.35s;
+}
+
+@keyframes eqBreath {
+  0% {
+    transform: scaleY(0.16);
+    opacity: 0.55;
+  }
+
+  50% {
+    transform: scaleY(0.62);
+    opacity: 0.85;
+  }
+
+  100% {
+    transform: scaleY(0.94);
+    opacity: 1;
+  }
+}
+
+.stage-audio.is-muted .eq-bar,
+.stage-audio.is-paused .eq-bar {
+  animation: none;
+  transform: scaleY(0.14);
+  opacity: 0.5;
+}
+
+.stage-audio.is-muted .eq-bars {
+  opacity: 0.5;
 }
 
 .stage-audio:hover,
@@ -449,7 +502,7 @@ button {
   width: clamp(1.65rem, 5.6vw, 2.05rem);
   height: clamp(1.85rem, 6.2vw, 2.3rem);
   color: rgba(245, 245, 240, 0.62);
-  transition: transform 380ms var(--ease), color 380ms var(--ease);
+  transition: transform 420ms var(--ease), color 420ms var(--ease), filter 420ms var(--ease);
 }
 
 .stage-reticle svg {
@@ -464,9 +517,16 @@ button {
 }
 
 .reticle-ring {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: portalSpin 24s linear infinite;
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  animation: portalSpin 26s linear infinite;
+  will-change: transform;
+}
+
+.reticle-north {
+  fill: rgba(245, 245, 240, 0.92);
+  stroke: none;
+  transition: fill 320ms var(--ease);
 }
 
 .reticle-axis {
@@ -479,14 +539,24 @@ button {
   animation-play-state: paused;
 }
 
+.stage.is-paused .reticle-north {
+  fill: rgba(245, 245, 240, 0.62);
+}
+
 .stage-reticle.is-holding {
-  transform: scale(0.72);
+  transform: scale(0.86);
   color: rgba(245, 245, 240, 0.92);
+  filter: drop-shadow(0 0 0.3em rgba(214, 199, 178, 0.55));
 }
 
 .stage-reticle.is-holding svg,
 .stage.is-paused .stage-reticle svg {
   stroke: rgba(245, 245, 240, 0.92);
+}
+
+.stage.is-paused .stage-reticle {
+  color: rgba(245, 245, 240, 0.9);
+  filter: drop-shadow(0 0 0.22em rgba(214, 199, 178, 0.32));
 }
 
 .stage-hold-hint {
@@ -502,15 +572,15 @@ button {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   font-style: normal;
   font-weight: 300;
-  font-size: clamp(0.46rem, 1.45vw, 0.6rem);
+  font-size: clamp(0.42rem, 1.3vw, 0.58rem);
   line-height: 1.2;
-  letter-spacing: 0.16em;
+  letter-spacing: clamp(0.06em, 0.5vw, 0.14em);
   text-align: right;
   text-transform: uppercase;
   white-space: nowrap;
   overflow: hidden;
   overflow-wrap: normal;
-  text-overflow: ellipsis;
+  text-overflow: clip;
   text-shadow: 0 0.0625rem 0.75rem rgba(6, 6, 7, 0.6);
   pointer-events: auto;
   touch-action: manipulation;
@@ -632,7 +702,7 @@ button {
   inset: -2%;
   z-index: 0;
   background-color: #0a0a0d;
-  background-image: url("./assets/entry-bay.jpg?v=53");
+  background-image: url("./assets/entry-bay.jpg?v=54");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -645,12 +715,12 @@ button {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=53") 1x,
-      url("./assets/entry-bay.jpg?v=53") 1x
+      url("./assets/entry-bay-4k.webp?v=54") 1x,
+      url("./assets/entry-bay.jpg?v=54") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=53") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=53") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=54") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=54") type("image/jpeg")
     );
   }
 }
@@ -1560,7 +1630,7 @@ button {
     position: absolute;
     inset: -12%;
     z-index: 0;
-    background: #070709 url("./assets/entry-bay.jpg?v=53") center center / cover no-repeat;
+    background: #070709 url("./assets/entry-bay.jpg?v=54") center center / cover no-repeat;
     filter: blur(38px) brightness(0.26) saturate(0.85);
     pointer-events: none;
   }
@@ -1769,6 +1839,7 @@ button {
 @media (prefers-reduced-motion: reduce) {
   .caption,
   .entry,
+  .eq-bar,
   .mist-canvas,
   .player-video,
   .stage-videos,
@@ -1779,6 +1850,7 @@ button {
   }
 
   .entry-bg,
+  .eq-bar,
   .fs-arrow-hint,
   .portal-ring-outer,
   .portal-arrow,
