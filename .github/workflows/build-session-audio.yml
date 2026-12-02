@@ -1,0 +1,80 @@
+name: Build session audio WebM and M4A
+
+# Manual, cloud-only. The runner downloads the four published CC0 masters from
+# s3://digital-sanctuary/audio-session-v1/, renders WebM/Opus and M4A/AAC,
+# uploads both to the next free audio-session-vN/ prefix and verifies public
+# HEAD, MIME, size, CORS and Range 206. Existing audio and video stay untouched.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "true = render locally only, never touch the bucket"
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: build-session-audio
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Render and upload the four session layers
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install FFmpeg
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
+
+      - name: Install the S3 client
+        run: python -m pip install --quiet --disable-pip-version-check boto3
+
+      - name: Verify the script compiles
+        run: python -m py_compile scripts/build_session_audio.py
+
+      - name: Render and upload the four layers
+        env:
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+          S3_BUCKET: ${{ secrets.S3_BUCKET }}
+          S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
+          S3_REGION: ${{ secrets.S3_REGION }}
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            python scripts/build_session_audio.py --dry-run
+          else
+            python scripts/build_session_audio.py --execute
+          fi
+
+      - name: Upload the session audio report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: session-audio-report
+          path: |
+            audio-session-v*-report.json
+            audio-session-v*-report.md
+          if-no-files-found: warn
+          retention-days: 30
