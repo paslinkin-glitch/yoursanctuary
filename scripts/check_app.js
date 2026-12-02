@@ -1796,6 +1796,57 @@ function makeAudioHarness(options) {
     'shore-seagulls': 90
   };
 
+  function createClock() {
+    let now = 0;
+    let sequence = 0;
+    const pending = new Map();
+    return {
+      setTimeout(fn, ms) {
+        sequence += 1;
+        pending.set(sequence, {
+          at: now + Math.max(0, Number(ms) || 0),
+          order: sequence,
+          fn
+        });
+        return sequence;
+      },
+      clearTimeout(id) {
+        pending.delete(Number(id));
+      },
+      advance(ms) {
+        const target = now + Math.max(0, Number(ms) || 0);
+        while (true) {
+          let pickId = 0;
+          let pick = null;
+          pending.forEach((timer, id) => {
+            if (timer.at > target) return;
+            if (!pick || timer.at < pick.at || (timer.at === pick.at && timer.order < pick.order)) {
+              pick = timer;
+              pickId = id;
+            }
+          });
+          if (!pick) break;
+          pending.delete(pickId);
+          now = Math.max(now, pick.at);
+          try { pick.fn(); } catch (_) {}
+        }
+        now = target;
+      },
+      now: () => now
+    };
+  }
+
+  const clock = opts.virtualClock ? createClock() : null;
+  function scheduleTimer(fn, ms) {
+    return clock ? clock.setTimeout(fn, ms) : setTimeout(fn, ms);
+  }
+  function unscheduleTimer(id) {
+    return clock ? clock.clearTimeout(id) : clearTimeout(id);
+  }
+  async function settle() {
+    for (let tick = 0; tick < 8; tick += 1) await Promise.resolve();
+  }
+
   function node() {
     return { connect() { return this; }, disconnect() {} };
   }
@@ -1894,7 +1945,7 @@ function makeAudioHarness(options) {
       const base = String(name).replace(/\.(webm|m4a)$/, '');
       const wait = Number((opts.decodeDelay || {})[base] || 0);
       const fail = opts.decodeFail ? opts.decodeFail(base, name) : false;
-      setTimeout(() => {
+      scheduleTimer(() => {
         if (fail) {
           if (failed) failed(new Error('decode'));
           return;
@@ -1912,7 +1963,7 @@ function makeAudioHarness(options) {
     this.resume = () => {
       const self = this;
       return new Promise((resolve) => {
-        setTimeout(() => {
+        scheduleTimer(() => {
           self.state = 'running';
           resolve();
         }, opts.resumeDelay === undefined ? 8 : opts.resumeDelay);
@@ -1944,7 +1995,7 @@ function makeAudioHarness(options) {
   const sandbox = {
     console, Promise, Map, Math, Number, String, Boolean, isFinite,
     document: doc,
-    setTimeout, clearTimeout
+    setTimeout: scheduleTimer, clearTimeout: unscheduleTimer
   };
   sandbox.window = sandbox;
   sandbox.AudioContext = Ctx;
@@ -1981,7 +2032,16 @@ function makeAudioHarness(options) {
     findAmbience: (name) => audios.filter((item) => item.src.indexOf(name) !== -1)[0] || null,
     gainForPart: (part) => gains.filter((item) => item.__part === part)[0] || null,
     gainForAmbience: (key) => gains.filter((item) => item.__key === key)[0] || null,
-    wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    wait(ms) {
+      if (!clock) return new Promise((resolve) => setTimeout(resolve, ms));
+      clock.advance(ms);
+      return settle();
+    },
+    tick(ms) {
+      if (!clock) return new Promise((resolve) => setTimeout(resolve, ms));
+      clock.advance(ms);
+      return settle();
+    },
     setHidden(value) {
       doc.hidden = value;
       (listeners.visibilitychange || []).forEach((handler) => handler());
@@ -2196,6 +2256,39 @@ async function auditAudioScore() {
   [h, mute, paused, tab, late, fallback, noWebm].forEach((item) => {
     try { item.audio.stop(0.1); } catch (_) {}
   });
+}
+
+/* --------------------------------------- ambience restart timers (runtime) */
+
+async function auditAmbienceRestart() {
+  const calmFirst = makeAudioHarness({ virtualClock: true });
+  calmFirst.audio.unlock();
+  for (const scene of [26, 27, 28, 27]) {
+    calmFirst.audio.play(scene);
+    await calmFirst.wait(20);
+  }
+  const calm = calmFirst.findAmbience('calm-river');
+  const deep = calmFirst.findAmbience('deep-water');
+  await calmFirst.tick(1500);
+  check('ambience 27 → 28 → 27: calm-river keeps playing after 1.5 s and deep-water is stopped',
+    Boolean(calm) && Boolean(deep) && calm.paused === false && deep.paused === true,
+    'calm.paused=' + (calm ? calm.paused : 'none') + ' deep.paused=' + (deep ? deep.paused : 'none'));
+  calmFirst.audio.stop(0.1);
+
+  const deepFirst = makeAudioHarness({ virtualClock: true });
+  deepFirst.audio.unlock();
+  for (const scene of [28, 27, 28]) {
+    deepFirst.audio.play(scene);
+    await deepFirst.wait(20);
+  }
+  const calmBack = deepFirst.findAmbience('calm-river');
+  const deepBack = deepFirst.findAmbience('deep-water');
+  await deepFirst.tick(1500);
+  check('ambience 28 → 27 → 28: deep-water keeps playing after 1.5 s and calm-river is stopped',
+    Boolean(calmBack) && Boolean(deepBack) && deepBack.paused === false && calmBack.paused === true,
+    'deep.paused=' + (deepBack ? deepBack.paused : 'none') +
+    ' calm.paused=' + (calmBack ? calmBack.paused : 'none'));
+  deepFirst.audio.stop(0.1);
 }
 
 /* -------------------------------------------------------------------- online */
@@ -2420,6 +2513,7 @@ async function auditSceneLifecycle() {
   await auditPauseError();
   await auditSceneLifecycle();
   await auditAudioScore();
+  await auditAmbienceRestart();
   const total = passed + failures.length;
   if (failures.length) {
     console.log('FAILED ' + failures.length + ' of ' + total);

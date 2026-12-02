@@ -510,7 +510,7 @@
       src = null;
     }
     gain.connect(master);
-    var node = { key: key, el: el, gain: gain, src: src, retried: false };
+    var node = { key: key, el: el, gain: gain, src: src, retried: false, pauseTimer: 0 };
     el.addEventListener('error', function () {
       if (node.retried || preferredFormat !== 'webm') return;
       node.retried = true;
@@ -529,12 +529,28 @@
     ambienceTimers[key] = 0;
   }
 
+  function clearAmbiencePause(node) {
+    if (!node || !node.pauseTimer) return;
+    window.clearTimeout(node.pauseTimer);
+    node.pauseTimer = 0;
+  }
+
+  function scheduleAmbiencePause(node, seconds) {
+    if (!node) return;
+    clearAmbiencePause(node);
+    node.pauseTimer = window.setTimeout(function () {
+      node.pauseTimer = 0;
+      try { node.el.pause(); } catch (_) {}
+    }, Math.max(0, Number(seconds) || 0) * 1000 + 80);
+  }
+
   function startAmbience(key) {
     if (muted || stopped || uiPaused || hidden() || !ctx) return;
     if (key === 'shore' && shoreDone) return;
     var node = ensureAmbience(key);
     if (!node) return;
     var el = node.el;
+    clearAmbiencePause(node);
     try {
       if (el.paused) {
         if (key === 'shore') el.currentTime = 0;
@@ -567,12 +583,9 @@
       if (!has(ambience, key)) continue;
       var node = ambience[key];
       clearAmbienceTimer(key);
+      clearAmbiencePause(node);
       rampParam(node.gain.gain, 0, fade);
-      (function (item) {
-        window.setTimeout(function () {
-          try { item.el.pause(); } catch (_) {}
-        }, fade * 1000 + 80);
-      })(node);
+      scheduleAmbiencePause(node, fade);
     }
   }
 
