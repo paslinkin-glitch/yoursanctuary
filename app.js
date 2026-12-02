@@ -910,8 +910,14 @@
 
   function handleFrameError(clip) {
     if (!state.inside || state.finaleOpen) return;
-    if (!clip || clip !== currentClip()) return;
+    if (!clip) return;
+    var current = currentClip();
+    var following = state.index === RAIN_INDEX && state.session
+      ? state.session.clips[state.index + 1] || null
+      : null;
+    if (clip !== current && clip !== following) return;
     if (state.index === RAIN_INDEX) releaseRainLock();
+    if (clip !== current) return;
     if (state.paused) {
       state.pendingFrameError = clip;
       return;

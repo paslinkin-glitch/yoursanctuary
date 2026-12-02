@@ -1922,6 +1922,20 @@ async function auditRainScene() {
     exit.state().finaleOpen === true && exit.state().inside === false);
   exit.cleanup();
 
+  const trailFailed = createAppHarness();
+  await trailFailed.enter();
+  trailFailed.app().showFrame(1);
+  await trailFailed.wait(20);
+  trailFailed.player.onError(trailFailed.state().session.clips[2]);
+  check('rain: a failed following trail frame releases the gate without paging',
+    trailFailed.state().rainLocked === false && trailFailed.state().index === 1,
+    String(trailFailed.state().index));
+  fireSwipe(trailFailed, 640, 500);
+  await trailFailed.wait(20);
+  check('rain: after a failed trail frame the next swipe pages',
+    trailFailed.state().index === 2, String(trailFailed.state().index));
+  trailFailed.cleanup();
+
   const real = createAppHarness({ spareReady: true, realRain: true });
   await real.enter();
   real.app().showFrame(1);
