@@ -1,38 +1,52 @@
-/* Yoursanctuary — unified 60-scene registry. */
+/* Yoursanctuary — unified 60-scene registry (YS-006 montage). */
 (function () {
   'use strict';
 
   var TOTAL = 60;
-  var TABLE = [
-    // 1–6. Укрытие
-    ['v1', 5], ['pexels', 1], ['v1', 10], ['pexels', 17], ['v1', 9], ['pexels', 3],
 
-    // 7–17. Сумрачный лес
-    ['v1', 3], ['v1', 2], ['v1', 7], ['pexels', 4], ['pexels', 16], ['v1', 16],
-    ['pexels', 2], ['v1', 8], ['pexels', 5], ['v1', 18], ['pexels', 19],
+  /* The YS-006 montage, assembled from the owner's All.7z archive. Each row is
+     a stable source name: S = sc-NN.mp4, P = px-NN-*.mp4, K = px-4k-NN.mp4.
+     A K row is a confirmed archive name, never a guessed URL. */
+  var MONTAGE = [
+    ['S', 5], ['P', 1], ['S', 10], ['S', 29], ['S', 7], ['K', 1], ['K', 9], ['P', 2], ['P', 20], ['S', 9],
+    ['S', 3], ['P', 3], ['K', 3], ['S', 4], ['P', 5], ['S', 8], ['P', 18], ['S', 14], ['P', 8], ['P', 21],
+    ['P', 4], ['P', 29], ['K', 2], ['P', 16], ['P', 13], ['K', 6], ['S', 15], ['P', 22], ['P', 24], ['P', 15],
+    ['S', 21], ['S', 1], ['P', 7], ['S', 16], ['P', 11], ['S', 20], ['P', 10], ['P', 25], ['S', 19], ['S', 22],
+    ['P', 17], ['P', 12], ['S', 6], ['S', 27], ['K', 8], ['P', 28], ['S', 25], ['S', 26], ['S', 13], ['P', 14],
+    ['P', 19], ['P', 26], ['K', 10], ['P', 6], ['K', 5], ['P', 23], ['S', 23], ['S', 11], ['S', 28], ['P', 27]
+  ];
 
-    // 18–29. Спуск
-    ['pexels', 6], ['pexels', 18], ['pexels', 8], ['v1', 14], ['pexels', 21],
-    ['v1', 12], ['pexels', 9], ['v1', 28], ['v1', 15], ['v1', 17],
-    ['pexels', 22], ['pexels', 24],
+  /* The eight 4K Pexels recordings named by the archive, in archive order.
+     They are declared by name only: there is no catalogue URL for them yet. */
+  var K_FILES = {
+    1: 'px-4k-01.mp4',
+    2: 'px-4k-02.mp4',
+    3: 'px-4k-03.mp4',
+    5: 'px-4k-05.mp4',
+    6: 'px-4k-06.mp4',
+    8: 'px-4k-08.mp4',
+    9: 'px-4k-09.mp4',
+    10: 'px-4k-10.mp4'
+  };
 
-    // 30. Порог
-    ['pexels', 15],
-
-    // 31–38. Восхождение
-    ['v1', 21], ['pexels', 10], ['v1', 24], ['v1', 20],
-    ['pexels', 11], ['v1', 19], ['pexels', 25], ['v1', 22],
-
-    // 39–46. Возвращение в знакомый мир
-    ['v1', 6], ['pexels', 7], ['pexels', 12], ['v1', 4],
-    ['v1', 13], ['pexels', 26], ['v1', 23], ['pexels', 27],
-
-    // 47–54. Свой путь
-    ['v1', 25], ['pexels', 20], ['pexels', 13], ['v1', 26],
-    ['pexels', 29], ['v1', 29], ['v1', 27], ['pexels', 28],
-
-    // 55–60. Свобода
-    ['v1', 30], ['v1', 1], ['pexels', 14], ['v1', 11], ['pexels', 23], ['pexels', 30]
+  /* The order the published v63 site runs today. It stays active until every
+     K source of the YS-006 montage is confirmed: an incomplete montage must
+     never replace a complete session behind the viewer's back. */
+  var PUBLISHED = [
+    ['S', 5], ['P', 1], ['S', 10], ['P', 17], ['S', 9], ['P', 3],
+    ['S', 3], ['S', 2], ['S', 7], ['P', 4], ['P', 16], ['S', 16],
+    ['P', 2], ['S', 8], ['P', 5], ['S', 18], ['P', 19],
+    ['P', 6], ['P', 18], ['P', 8], ['S', 14], ['P', 21],
+    ['S', 12], ['P', 9], ['S', 28], ['S', 15], ['S', 17],
+    ['P', 22], ['P', 24],
+    ['P', 15],
+    ['S', 21], ['P', 10], ['S', 24], ['S', 20],
+    ['P', 11], ['S', 19], ['P', 25], ['S', 22],
+    ['S', 6], ['P', 7], ['P', 12], ['S', 4],
+    ['S', 13], ['P', 26], ['S', 23], ['P', 27],
+    ['S', 25], ['P', 20], ['P', 13], ['S', 26],
+    ['P', 29], ['S', 29], ['S', 27], ['P', 28],
+    ['S', 30], ['S', 1], ['P', 14], ['S', 11], ['P', 23], ['P', 30]
   ];
 
   var STAGES = {
@@ -62,11 +76,6 @@
     return (number < 10 ? '0' : '') + number;
   }
 
-  function numberFromId(id) {
-    var match = /(\d+)$/.exec(String(id || ''));
-    return match ? Number(match[1]) : null;
-  }
-
   function copyClip(clip) {
     var copy = {};
     for (var key in clip) {
@@ -89,76 +98,95 @@
     return Boolean(clip && (clip.url720 || clip.url1080 || clip.url));
   }
 
-  function collect(list, keyOf) {
-    var map = {};
-    if (!list || !list.length) return map;
-    for (var i = 0; i < list.length; i += 1) {
-      var clip = list[i];
-      if (!hasSource(clip)) continue;
-      var key = keyOf(clip);
-      if (key === null || key === undefined || key === '') continue;
-      if (!Object.prototype.hasOwnProperty.call(map, key)) map[key] = clip;
-    }
-    return map;
+  var v1List = globalList('VIDEOS_DATA') || [];
+  var pexelsList = globalList('VIDEOS_PEXELS') || globalList('VIDEOS_PEXELS_DATA') || [];
+
+  var bySource = { S: {}, P: {} };
+  var i;
+  for (i = 0; i < v1List.length; i += 1) {
+    var sc = v1List[i];
+    var scNumber = /(\d+)$/.exec(String(sc && sc.id ? sc.id : ''));
+    if (scNumber) bySource.S[Number(scNumber[1])] = sc;
+  }
+  for (i = 0; i < pexelsList.length; i += 1) {
+    var px = pexelsList[i];
+    if (px && px.order) bySource.P[Number(px.order)] = px;
   }
 
-  var v1List = globalList('VIDEOS_DATA');
-  var pexelsList = globalList('VIDEOS_PEXELS');
-  if (!pexelsList || !pexelsList.length) pexelsList = globalList('VIDEOS_PEXELS_DATA');
-
-  var v1 = collect(v1List, function (clip) {
-    return numberFromId(clip.id);
-  });
-  var pexels = collect(pexelsList, function (clip) {
-    return Number(clip.order);
-  });
-
-  var usedIds = {};
-  var usedUrls = {};
-  var unified = [];
-
-  function pushClip(base, source) {
-    if (!hasSource(base)) return false;
-    var order = unified.length + 1;
-    if (order > TOTAL) return false;
-    var idKey = source + ':' + String(base.id || base.order || '');
-    var urlKey = String(base.url720 || base.url1080 || base.url || '');
-    if (usedIds[idKey] || usedUrls[urlKey]) return false;
-    usedIds[idKey] = true;
-    usedUrls[urlKey] = true;
-
+  function missingClip(order, kind, number) {
     var stage = stageForOrder(order);
-    var clip = copyClip(base);
-    clip.id = 'u-' + pad2(order);
-    clip.order = order;
-    clip.sourceId = base.id;
-    clip.sourceNumber = source === 'v1' ? numberFromId(base.id) : Number(base.order);
-    clip.sourceOrder = Number(base.order) || null;
-    clip.stage = stage;
-    clip.archetype = STAGES[stage].en;
-    clip.stageLabel = { en: STAGES[stage].en, ru: STAGES[stage].ru };
-    unified.push(clip);
-    return true;
+    return {
+      id: 'u-' + pad2(order),
+      order: order,
+      sourceKind: kind,
+      sourceId: kind === 'K' ? 'px-4k-' + pad2(number) : kind + '-' + pad2(number),
+      sourceNumber: number,
+      sourceFile: kind === 'K' ? K_FILES[number] || '' : '',
+      missing: true,
+      url: '',
+      url720: '',
+      url1080: '',
+      size: 0,
+      size720: 0,
+      stage: stage,
+      archetype: STAGES[stage].en,
+      stageLabel: { en: STAGES[stage].en, ru: STAGES[stage].ru },
+      soundCategory: '',
+      trackId: '',
+      title: kind === 'K' ? K_FILES[number] || '' : ''
+    };
   }
 
-  for (var i = 0; i < TABLE.length && unified.length < TOTAL; i += 1) {
-    var row = TABLE[i];
-    var base = row[0] === 'v1' ? v1[row[1]] : pexels[row[1]];
-    pushClip(base, row[0]);
-  }
-
-  function fillFrom(list, source) {
-    if (!list || unified.length >= TOTAL) return;
-    for (var index = 0; index < list.length && unified.length < TOTAL; index += 1) {
-      pushClip(list[index], source);
+  function buildList(table, label) {
+    var clips = [];
+    var missing = [];
+    for (var index = 0; index < table.length && clips.length < TOTAL; index += 1) {
+      var kind = table[index][0];
+      var number = Number(table[index][1]);
+      var order = clips.length + 1;
+      var base = kind === 'K' ? null : bySource[kind][number];
+      if (!hasSource(base)) {
+        var gap = missingClip(order, kind, number);
+        gap.kind = label;
+        clips.push(gap);
+        missing.push({
+          position: order,
+          sourceId: gap.sourceId,
+          sourceFile: gap.sourceFile || (kind === 'S' ? 'sc-' + pad2(number) + '.mp4' : '')
+        });
+        continue;
+      }
+      var stage = stageForOrder(order);
+      var clip = copyClip(base);
+      clip.id = 'u-' + pad2(order);
+      clip.order = order;
+      clip.kind = label;
+      clip.sourceKind = kind;
+      clip.sourceId = base.id;
+      clip.sourceNumber = kind === 'P' ? Number(base.order) : number;
+      clip.sourceOrder = Number(base.order) || null;
+      clip.sourceFile = kind === 'P' ? 'px-' + pad2(number) + '-' + String(base.id).replace(/^px-\d+-/, '') + '.mp4' : 'sc-' + pad2(number) + '.mp4';
+      clip.missing = false;
+      clip.stage = stage;
+      clip.archetype = STAGES[stage].en;
+      clip.stageLabel = { en: STAGES[stage].en, ru: STAGES[stage].ru };
+      clips.push(clip);
     }
+    return { clips: clips, missing: missing };
   }
 
-  if (unified.length < TOTAL) {
-    fillFrom(v1List, 'v1');
-    fillFrom(pexelsList, 'pexels');
-  }
+  /* A short table stays short. A missing archive source becomes an explicit
+     gap with its exact filename, never another scene's video. */
+  var montage = buildList(MONTAGE, 'ys-006');
+  var published = buildList(PUBLISHED, 'v63');
 
-  window.VIDEOS_UNIFIED = unified;
-  window.VIDEOS_UNIFIED_TOTAL = unified.length;
+  var complete = montage.clips.length === TOTAL && montage.missing.length === 0;
+
+  window.VIDEOS_UNIFIED = montage.clips;
+  window.VIDEOS_UNIFIED_TOTAL = montage.clips.length;
+  window.VIDEOS_UNIFIED_COMPLETE = complete;
+  window.VIDEOS_UNIFIED_ACTIVE = complete;
+  window.VIDEOS_UNIFIED_MISSING = montage.missing;
+  window.VIDEOS_UNIFIED_PUBLISHED = published.clips;
+  window.VIDEOS_UNIFIED_PUBLISHED_TOTAL = published.clips.length;
 })();

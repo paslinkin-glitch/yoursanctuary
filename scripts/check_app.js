@@ -63,6 +63,7 @@ const W = sandbox.window;
 const V1 = W.VIDEOS_DATA;
 const PX = W.VIDEOS_PEXELS || W.VIDEOS_PEXELS_DATA;
 const UNIFIED = W.VIDEOS_UNIFIED;
+const PUBLISHED = W.VIDEOS_UNIFIED_PUBLISHED;
 const V1_JSON = JSON.parse(read('videos.json'));
 const PX_JSON = JSON.parse(read('videos-pexels.json'));
 const CATEGORIES = ['rain', 'fog', 'water', 'road', 'space'];
@@ -102,10 +103,20 @@ check('V1: sc-15 is the fifteenth scene', V1[14].id === 'sc-15' && V1[14].order 
 
 /* ------------------------------------------------------------------ unified */
 
-check('unified: 60 scenes', Array.isArray(UNIFIED) && UNIFIED.length === 60, String(UNIFIED && UNIFIED.length));
-check('unified: total mirrors the array', W.VIDEOS_UNIFIED_TOTAL === (UNIFIED && UNIFIED.length));
-check('unified: ids are unique', new Set(UNIFIED.map((clip) => clip.id)).size === UNIFIED.length);
-check('unified: physical urls are unique', new Set(UNIFIED.map((clip) => clip.url720 || clip.url || '')).size === UNIFIED.length);
+const MONTAGE_REFERENCE = [
+  ['S', 5], ['P', 1], ['S', 10], ['S', 29], ['S', 7], ['K', 1], ['K', 9], ['P', 2], ['P', 20], ['S', 9],
+  ['S', 3], ['P', 3], ['K', 3], ['S', 4], ['P', 5], ['S', 8], ['P', 18], ['S', 14], ['P', 8], ['P', 21],
+  ['P', 4], ['P', 29], ['K', 2], ['P', 16], ['P', 13], ['K', 6], ['S', 15], ['P', 22], ['P', 24], ['P', 15],
+  ['S', 21], ['S', 1], ['P', 7], ['S', 16], ['P', 11], ['S', 20], ['P', 10], ['P', 25], ['S', 19], ['S', 22],
+  ['P', 17], ['P', 12], ['S', 6], ['S', 27], ['K', 8], ['P', 28], ['S', 25], ['S', 26], ['S', 13], ['P', 14],
+  ['P', 19], ['P', 26], ['K', 10], ['P', 6], ['K', 5], ['P', 23], ['S', 23], ['S', 11], ['S', 28], ['P', 27]
+];
+
+const K_EXPECTED = {
+  1: 'px-4k-01.mp4', 2: 'px-4k-02.mp4', 3: 'px-4k-03.mp4', 5: 'px-4k-05.mp4',
+  6: 'px-4k-06.mp4', 8: 'px-4k-08.mp4', 9: 'px-4k-09.mp4', 10: 'px-4k-10.mp4'
+};
+const K_POSITIONS = [6, 7, 13, 23, 26, 45, 53, 55];
 
 const stageFor = (order) => {
   if (order <= 6) return 'entry';
@@ -118,81 +129,92 @@ const stageFor = (order) => {
   return 'horizon';
 };
 
-const usedBySource = { v1: new Set(), pexels: new Set() };
+const recordFor = (kind, number) => {
+  if (kind === 'P') return PX.find((scene) => Number(scene.order) === number) || null;
+  if (kind === 'S') return V1.find((scene) => Number(scene.order) === number) || null;
+  return null;
+};
+
+check('unified: 60 scenes', Array.isArray(UNIFIED) && UNIFIED.length === 60, String(UNIFIED && UNIFIED.length));
+check('unified: total mirrors the array', W.VIDEOS_UNIFIED_TOTAL === (UNIFIED && UNIFIED.length));
+check('unified: ids are unique', new Set(UNIFIED.map((clip) => clip.id)).size === UNIFIED.length);
+check('unified: the YS-006 montage is incomplete until the K clips arrive',
+  W.VIDEOS_UNIFIED_COMPLETE === false && W.VIDEOS_UNIFIED_ACTIVE === false);
+check('unified: the eight missing K sources are explicit',
+  JSON.stringify(W.VIDEOS_UNIFIED_MISSING.map((item) => item.position)) === JSON.stringify(K_POSITIONS),
+  (W.VIDEOS_UNIFIED_MISSING || []).map((item) => item.position).join(','));
+check('unified: the published v63 order stays complete and playable',
+  Array.isArray(PUBLISHED) && PUBLISHED.length === 60 && PUBLISHED.every((clip) => Boolean(clip.url) && !clip.missing));
+check('unified: no silent fillFrom() padding exists', !/fillFrom/.test(read('videos-unified.js')));
+
+const actualMontage = UNIFIED.map((clip) => [clip.sourceKind, Number(clip.sourceNumber)]);
+check('unified order: the reference holds 60 distinct rows',
+  MONTAGE_REFERENCE.length === 60 && new Set(MONTAGE_REFERENCE.map((row) => row.join(':'))).size === 60);
+check('unified order: 60 of 60 scenes match the YS-006 reference',
+  actualMontage.length === 60 && MONTAGE_REFERENCE.every((row, index) => row[0] === actualMontage[index][0] &&
+    Number(row[1]) === Number(actualMontage[index][1])),
+  actualMontage.map((row, index) => (MONTAGE_REFERENCE[index] &&
+    row[0] === MONTAGE_REFERENCE[index][0] && Number(row[1]) === Number(MONTAGE_REFERENCE[index][1])
+    ? '' : (index + 1) + ':' + row.join(''))).filter((entry) => entry).slice(0, 8).join(' '));
+
 UNIFIED.forEach((clip, index) => {
-  const order = clip.order;
-  const label = 'unified #' + (index + 1);
-  const isPexels = /^px-/.test(String(clip.sourceId));
-  const sourceClip = (isPexels ? PX : V1).find((scene) => scene.id === clip.sourceId);
-  check(label + ': order follows the array', order === index + 1, String(order));
+  const order = index + 1;
+  const expected = MONTAGE_REFERENCE[index];
+  const label = 'unified #' + order + ' (' + expected[0] + pad2(expected[1]) + ')';
+  const kind = expected[0];
+  const number = Number(expected[1]);
+  check(label + ': order follows the array', Number(clip.order) === order, String(clip.order));
   check(label + ': scene id follows the order', clip.id === 'u-' + pad2(order), clip.id);
   check(label + ': stage follows the order', clip.stage === stageFor(order), clip.stage + ' / ' + stageFor(order));
   check(label + ': archetype label is bilingual', Boolean(clip.stageLabel && clip.stageLabel.en && clip.stageLabel.ru), clip.id);
-  check(label + ': source scene exists', Boolean(sourceClip), String(clip.sourceId));
-  if (sourceClip) {
-    check(label + ': source order is preserved', Number(clip.sourceOrder) === Number(sourceClip.order), clip.sourceOrder + ' / ' + sourceClip.order);
-    check(label + ': source urls are preserved', clip.url720 === sourceClip.url720 && clip.url1080 === sourceClip.url1080, clip.id);
-    if (isPexels) usedBySource.pexels.add(Number(clip.sourceOrder));
-    else usedBySource.v1.add(Number(clip.sourceOrder));
+  if (kind === 'K') {
+    check(label + ': gap marked as missing', clip.missing === true);
+    check(label + ': exact archive name', clip.sourceFile === K_EXPECTED[number] && clip.sourceId === 'px-4k-' + pad2(number),
+      clip.sourceFile + ' / ' + clip.sourceId);
+    check(label + ': no guessed media url', !clip.url && !clip.url720 && !clip.url1080);
+    return;
   }
+  const sourceClip = recordFor(kind, number);
+  check(label + ': source scene exists', Boolean(sourceClip), String(clip.sourceId));
+  if (!sourceClip) return;
+  const expectedFile = kind === 'S' ? 'sc-' + pad2(number) + '.mp4' : sourceClip.id + '.mp4';
+  check(label + ': stable source file', clip.sourceFile === expectedFile, clip.sourceFile + ' / ' + expectedFile);
+  check(label + ': source order is preserved', Number(clip.sourceOrder) === Number(sourceClip.order), clip.sourceOrder + ' / ' + sourceClip.order);
+  check(label + ': source urls are preserved',
+    clip.url720 === sourceClip.url720 && clip.url1080 === sourceClip.url1080 && clip.url === sourceClip.url,
+    clip.id);
+  check(label + ': not marked missing', clip.missing === false);
 });
 
-check('unified: the threshold is the 30th scene', UNIFIED[29].order === 30 && UNIFIED[29].stage === 'threshold');
-check('unified: the threshold is fog or rain', ['fog', 'rain'].indexOf(UNIFIED[29].soundCategory) !== -1, UNIFIED[29].soundCategory);
-check('unified: scene 3 is the V1 snow trail', UNIFIED[2].sourceId === 'sc-10' && Number(UNIFIED[2].sourceOrder) === 10,
-  UNIFIED[2].sourceId + ' / ' + UNIFIED[2].sourceOrder);
-check('unified: scene 6 is the PEXELS rain on branches',
-  /^px-03-/.test(String(UNIFIED[5].sourceId)) && Number(UNIFIED[5].sourceOrder) === 3 && UNIFIED[5].soundCategory === 'rain',
-  UNIFIED[5].sourceId + ' / ' + UNIFIED[5].soundCategory);
-check('unified: scenes 3 and 6 keep distinct media', UNIFIED[2].url720 !== UNIFIED[5].url720);
-check('unified: first six scenes are the entry', UNIFIED.slice(0, 6).every((clip) => clip.stage === 'entry'));
-check('unified: last six scenes are the horizon', UNIFIED.slice(54).every((clip) => clip.stage === 'horizon'));
-check('unified: every V1 scene is used once', usedBySource.v1.size === 30 && [...v1Numbers].every((n) => usedBySource.v1.has(n)));
-check('unified: every PEXELS scene is used once', usedBySource.pexels.size === 30 && [...pxNumbers].every((n) => usedBySource.pexels.has(n)));
+const expectedFiles = MONTAGE_REFERENCE.map((row) => {
+  if (row[0] === 'K') return K_EXPECTED[row[1]];
+  if (row[0] === 'S') return 'sc-' + pad2(row[1]) + '.mp4';
+  const source = recordFor('P', Number(row[1]));
+  return source ? source.id + '.mp4' : '';
+});
+check('unified order: all 60 stable archive filenames match exactly',
+  JSON.stringify(UNIFIED.map((clip) => clip.sourceFile)) === JSON.stringify(expectedFiles),
+  UNIFIED.map((clip, index) => (clip.sourceFile === expectedFiles[index] ? '' : (index + 1) + ':' + clip.sourceFile))
+    .filter((entry) => entry).slice(0, 8).join(' '));
+check('unified: the 52 resolved sources are unique',
+  new Set(UNIFIED.filter((clip) => !clip.missing).map((clip) => clip.sourceFile)).size === 52);
 
-/* YS-002: the whole published order against an independent reference. The
- * catalogue comes from the sourceId prefix, never from clip.id, which is only
- * a position in the feed, and sourceNumber is the number inside its own
- * catalogue. A silent fillFrom() padding after a broken TABLE cannot match. */
-const REFERENCE_ORDER = [
-  ['v1', 5], ['pexels', 1], ['v1', 10], ['pexels', 17], ['v1', 9], ['pexels', 3],
-  ['v1', 3], ['v1', 2], ['v1', 7], ['pexels', 4], ['pexels', 16], ['v1', 16],
-  ['pexels', 2], ['v1', 8], ['pexels', 5], ['v1', 18], ['pexels', 19],
-  ['pexels', 6], ['pexels', 18], ['pexels', 8], ['v1', 14], ['pexels', 21],
-  ['v1', 12], ['pexels', 9], ['v1', 28], ['v1', 15], ['v1', 17],
-  ['pexels', 22], ['pexels', 24],
-  ['pexels', 15],
-  ['v1', 21], ['pexels', 10], ['v1', 24], ['v1', 20],
-  ['pexels', 11], ['v1', 19], ['pexels', 25], ['v1', 22],
-  ['v1', 6], ['pexels', 7], ['pexels', 12], ['v1', 4],
-  ['v1', 13], ['pexels', 26], ['v1', 23], ['pexels', 27],
-  ['v1', 25], ['pexels', 20], ['pexels', 13], ['v1', 26],
-  ['pexels', 29], ['v1', 29], ['v1', 27], ['pexels', 28],
-  ['v1', 30], ['v1', 1], ['pexels', 14], ['v1', 11], ['pexels', 23], ['pexels', 30]
-];
-const catalogueOf = (clip) => (/^px-/.test(String(clip.sourceId)) ? 'pexels' : 'v1');
-const actualPairs = UNIFIED.map((clip) => catalogueOf(clip) + ':' + Number(clip.sourceNumber));
-const referencePairs = REFERENCE_ORDER.map((pair) => pair[0] + ':' + pair[1]);
-check('unified order: the reference holds 60 distinct pairs',
-  referencePairs.length === 60 && new Set(referencePairs).size === 60, String(referencePairs.length));
-check('unified order: 60 of 60 scenes match the reference',
-  actualPairs.length === 60 && referencePairs.every((pair, index) => actualPairs[index] === pair),
-  actualPairs.map((pair, index) => (pair === referencePairs[index] ? '' : (index + 1) + ':' + pair))
-    .filter((entry) => entry).slice(0, 6).join(' '));
-check('unified order: 60 unique source pairs',
-  actualPairs.length === 60 && new Set(actualPairs).size === 60, String(new Set(actualPairs).size));
-check('unified order: every scene resolves inside its own catalogue', UNIFIED.every((clip) => {
-  const catalogue = catalogueOf(clip);
-  const source = (catalogue === 'pexels' ? PX : V1).find((scene) => scene.id === clip.sourceId);
-  if (!source) return false;
-  const number = catalogue === 'pexels' ? Number(source.order) : Number(/(\d+)$/.exec(source.id)[1]);
-  return Number(clip.sourceNumber) === number && Number(clip.sourceOrder) === Number(source.order);
-}));
-check('unified order: both urls trace back to the source clip', UNIFIED.every((clip) => {
-  const source = (catalogueOf(clip) === 'pexels' ? PX : V1).find((scene) => scene.id === clip.sourceId);
-  return Boolean(source) && clip.url720 === source.url720 && clip.url1080 === source.url1080 &&
-    clip.url === source.url;
-}));
+check('unified: preview positions 2, 3, 4 are the glass forest, the snow trail and the winter dusk',
+  /^px-01-/.test(UNIFIED[1].sourceFile) && UNIFIED[2].sourceFile === 'sc-10.mp4' && UNIFIED[3].sourceFile === 'sc-29.mp4',
+  [UNIFIED[1], UNIFIED[2], UNIFIED[3]].map((clip) => clip.sourceFile).join(' '));
+check('unified: position 12 is the ordinary rain-on-branches clip',
+  /^px-03-/.test(UNIFIED[11].sourceFile) && UNIFIED[11].soundCategory === 'rain', UNIFIED[11].sourceFile);
+check('unified: positions 28-29 are the sea and 30 is the interactive fog',
+  /^px-22-/.test(UNIFIED[27].sourceFile) && /^px-24-/.test(UNIFIED[28].sourceFile) &&
+  /^px-15-/.test(UNIFIED[29].sourceFile) && UNIFIED[29].stage === 'threshold');
+check('unified: position 31 is the lake', UNIFIED[30].sourceFile === 'sc-21.mp4');
+check('unified: position 41 is the blue slope and 46 the mountain walker',
+  /^px-17-/.test(UNIFIED[40].sourceFile) && /^px-28-/.test(UNIFIED[45].sourceFile));
+check('unified: the final frame is the after-sunset sea without gulls',
+  /^px-27-/.test(UNIFIED[59].sourceFile) && !/gull|seagull/i.test(String(UNIFIED[59].title)),
+  UNIFIED[59].sourceFile + ' / ' + UNIFIED[59].title);
+check('unified: S08 and K06 stay on positions 16 and 26',
+  UNIFIED[15].sourceFile === 'sc-08.mp4' && UNIFIED[25].sourceFile === 'px-4k-06.mp4');
 
 /* --------------------------------------------------------------------- files */
 
@@ -215,54 +237,83 @@ check('service worker: removes older shell caches', /CACHE_PREFIX/.test(swSource
 check('service worker: installs a fresh shell', /cache: 'reload'/.test(swSource));
 check('service worker: never caches partial responses', /status === 200/.test(swSource));
 check('app: registers the versioned worker', new RegExp("register\\('./sw\\.js\\?v=" + VERSION + "'\\)").test(appSource));
-check('audio: the score lives in its own free versioned S3 folder',
-  /SCORE_ROOT = 'https:\/\/s3\.twcstorage\.ru\/digital-sanctuary\/audio-score-v1\/'/.test(audioSource));
-check('audio: five compatible score parts are declared',
-  ['part1-entry', 'part2-descent', 'part3-threshold', 'part4-emergence', 'part5-return']
-    .every((name) => audioSource.indexOf("'" + name + "'") !== -1));
-check('audio: no local audio assets are referenced', audioSource.indexOf('assets/audio') === -1);
-check('audio: the browser format is detected before a part is loaded',
+check('audio: the six Scott Buckley recordings are declared by name',
+  ['The Distant Sun', 'Intervention', 'Undertow', 'In This Moment', 'The Climb']
+    .every((title) => audioSource.indexOf("'" + title + "'") !== -1));
+check('audio: every credit carries author, original, CC BY 4.0 and changes',
+  /author: 'Scott Buckley'/.test(audioSource) &&
+  /license: 'CC BY 4\.0'/.test(audioSource) &&
+  /licenseUrl: 'https:\/\/creativecommons\.org\/licenses\/by\/4\.0\/'/.test(audioSource) &&
+  /changes: 'Scene excerpt with entry and exit fades; no other edits\.'/.test(audioSource) &&
+  /page: 'https:\/\/www\.scottbuckley\.com\.au\/library\//.test(audioSource));
+check('audio: author pages are credits, never player urls',
+  /var sources = \{\};/.test(audioSource) &&
+  /window\.SANCTUARY_MUSIC_SOURCES/.test(audioSource) &&
+  !/sourceFor[\s\S]{0,160}\.page/.test(audioSource));
+check('audio: recordings and scene cues are separate objects',
+  /var RECORDINGS = \{/.test(audioSource) && /var CUE_SHEET = \[/.test(audioSource) &&
+  /function cueFor\(scene\)/.test(audioSource));
+check('audio: no synthetic score or old part files remain',
+  audioSource.indexOf('audio-score-v1') === -1 && audioSource.indexOf('part1-entry') === -1 &&
+  audioSource.indexOf('SCORE_ROOT') === -1 && audioSource.indexOf('SCENE_PART') === -1);
+check('audio: the browser format is detected before a recording is loaded',
   /function chooseFormat/.test(audioSource) && /canPlayType\(WEBM_TYPE\)/.test(audioSource));
 check('audio: a WebM load failure switches to M4A',
-  /preferredFormat = 'm4a'/.test(audioSource) && /return loadPart\(part\)/.test(audioSource));
-check('audio: ambience is fetched only for the allowed scenes',
-  /var SCENE_AMBIENCE = \{[\s\S]*?26: 'calm'[\s\S]*?27: 'calm'[\s\S]*?28: 'deep'[\s\S]*?29: 'deep'[\s\S]*?60: 'shore'[\s\S]*?\};/.test(audioSource));
+  /preferredFormat = 'm4a'/.test(audioSource) && /return loadRecording\(letter\)/.test(audioSource));
+check('audio: recordings are decoded AudioBuffers, loaded lazily',
+  /createBufferSource/.test(audioSource) && /decodeAudioData/.test(audioSource) &&
+  /function loadRecording/.test(audioSource) && /if \(buffers\[letter\]\) return Promise\.resolve/.test(audioSource));
+check('audio: stale loads and delayed starts are cancelled',
+  /AbortController/.test(audioSource) && /function abortLoads/.test(audioSource) &&
+  /function cancelTimer/.test(audioSource) && /my !== token/.test(audioSource));
+
+const cueSheetBlock = audioSource.match(/var CUE_SHEET = \[([\s\S]*?)\];/);
+const cueLetters = cueSheetBlock
+  ? Array.from(cueSheetBlock[1].matchAll(/'([A-F]?)'/g), (match) => match[1])
+  : [];
+const CUE_REFERENCE = 'ABECCCACCA' + 'ABBDDDCDDD' + 'CCCAABCDD' + '' + 'EEAAAEEAEA' +
+  'AAFFFFAADE' + 'CDDDCAEEDE';
+check('audio: the cue sheet keeps a header and 60 scene cues', cueLetters.length === 61,
+  String(cueLetters.length));
+check('audio: the 60 scene cues match the YS-006 music map',
+  cueLetters.slice(1).join('') === CUE_REFERENCE,
+  cueLetters.slice(1).join(''));
+check('audio: every letter is a scene entry awaiting its listened timecode',
+  /entry: null/.test(audioSource) && /entryPending: Boolean\(letter\)/.test(audioSource));
+check('audio: 2 → 3 pauses about 0.4 s into the sparse piano',
+  /3: \{ variant: 'sparse-piano', gap: 0\.4, in: 0\.8 \}/.test(audioSource));
+check('audio: 45 and 46 are different F replies', /45: \{ variant: 'restrained'/.test(audioSource) &&
+  /46: \{ variant: 'open'/.test(audioSource));
+check('audio: 29 is the separate, strained D reply',
+  /29: \{ variant: 'strained', out: 0\.8 \}/.test(audioSource));
+check('audio: 30 is musical silence and 31 enters with the lake',
+  /30: \{ variant: 'silence', silence: 0\.6, out: 0\.6 \}/.test(audioSource) &&
+  /31: \{ variant: 'lake', in: 0\.9 \}/.test(audioSource));
+check('audio: 59 hands the closing phrase to 60',
+  /59: \{ variant: 'tension', out: 0\.7 \}/.test(audioSource) &&
+  /60: \{ variant: 'closing', in: 0\.9 \}/.test(audioSource));
 const ambienceBlock = audioSource.match(/var SCENE_AMBIENCE = \{([\s\S]*?)\};/);
 const ambienceEntries = ambienceBlock
   ? Array.from(ambienceBlock[1].matchAll(/(\d+):\s*'([^']+)'/g), (match) => match[1] + ':' + match[2])
   : [];
-check('audio: the only ambience entries are 26-29 and 60',
-  ambienceEntries.join(',') === '26:calm,27:calm,28:deep,29:deep,60:shore',
+check('audio: the only ambience entries are the stream and the surf',
+  ambienceEntries.join(',') === '26:calm,27:calm,28:deep,29:deep',
   ambienceEntries.join(','));
-check('audio: forest-wind is gone from the new mix', audioSource.indexOf('forest-wind') === -1);
-check('audio: the score uses decoded AudioBuffers',
-  /createBufferSource/.test(audioSource) && /decodeAudioData/.test(audioSource) &&
-  /audio-score-v1/.test(audioSource));
-check('audio: the score is fetched lazily and cached per part',
-  /function loadPart/.test(audioSource) && /if \(buffers\[part\]\) return Promise\.resolve/.test(audioSource));
-check('audio: the threshold part is not looped',
-  /3: \{ file: 'part3-threshold', level: 0\.5, loop: false \}/.test(audioSource));
-
-const scenePartBlock = audioSource.match(/var SCENE_PART = \[([\s\S]*?)\];/);
-const SCENE_PART = scenePartBlock
-  ? scenePartBlock[1].split(',').map((value) => Number(value.trim())).filter((value) => !isNaN(value))
-  : [];
-function expectedPart(scene) {
-  if (scene <= 17) return 1;
-  if (scene <= 29) return 2;
-  if (scene === 30) return 3;
-  if (scene <= 46) return 4;
-  return 5;
-}
-check('audio: the explicit scene map has 61 entries', SCENE_PART.length === 61, String(SCENE_PART.length));
-for (let scene = 1; scene <= 60; scene += 1) {
-  check('audio: scene ' + scene + ' is bound to part ' + expectedPart(scene),
-    SCENE_PART[scene] === expectedPart(scene), String(SCENE_PART[scene]));
-}
-check('app: the audio is called with the scene number',
-  /SanctuaryAudio\.play\(state\.index \+ 1\)/.test(appSource) &&
+check('audio: the final scene has no shore-seagulls',
+  audioSource.indexOf('shore') === -1 && audioSource.indexOf('seagull') === -1);
+check('audio: every scene change enters its own cue', /function enterCue/.test(audioSource) &&
+  /activeCue\.id === cue\.id && activeScene === scene/.test(audioSource) &&
+  /stopActive\(cue\.fadeOut/.test(audioSource));
+check('audio: the threshold fades music and surf in about 0.6 s',
+  /var THRESHOLD_FADE = 0\.6;/.test(audioSource) && /function threshold/.test(audioSource));
+check('app: the audio is triggered only by the visible clip',
+  /SanctuaryPlayer\.onStart = startPendingAudio/.test(appSource) &&
+  /function startPendingAudio\(clip\)/.test(appSource) &&
+  /task\.clip !== clip/.test(appSource) &&
   /SanctuaryAudio\.play\(task\.scene\)/.test(appSource) &&
-  !/SanctuaryAudio\.play\(clip\.stage/.test(appSource));
+  !/SanctuaryAudio\.play\(state\.index \+ 1\)/.test(appSource));
+check('app: the pending cue is bound to the exact clip',
+  /state\.audioPending = state\.muted \? null : \{[\s\S]{0,80}scene: index \+ 1,[\s\S]{0,40}clip: clip/.test(appSource));
 check('app: the threshold silence follows the fog start',
   /SanctuaryAudio\.threshold\(\)/.test(appSource) &&
   /SanctuaryPlayer\.onReady = handleFrameReady/.test(appSource));
@@ -273,7 +324,14 @@ check('app: mute is hard-gated in the audio engine',
   /if \(state\.muted\) return;/.test(appSource));
 check('app: audio waits for the player instead of delaying the first frame',
   /window\.SanctuaryPlayer\.show\(clip, following, \{ fadeMs: fadeMs \}\);/.test(appSource) &&
-  !/state\.mistPending = mistNow;[\s\S]{0,220}startPendingAudio\(\);/.test(appSource));
+  !/state\.mistPending = mistNow;[\s\S]{0,220}startPendingAudio\(\)/.test(appSource));
+check('app: the incomplete montage is never activated',
+  /VIDEOS_UNIFIED_ACTIVE === true/.test(appSource) &&
+  /VIDEOS_UNIFIED_PUBLISHED/.test(appSource) &&
+  /clips\.length !== TOTAL/.test(appSource));
+check('app: the rain overlay receives both existing video elements',
+  /source: rainSource/.test(appSource) && /body: rainBody/.test(appSource) &&
+  /function rainBody/.test(appSource) && /player\.active\(\)/.test(appSource));
 check('player: reads connection and device hints defensively',
   /navigator\.connection/.test(playerSource) && /deviceMemory/.test(playerSource) && /hardwareConcurrency/.test(playerSource));
 check('player: prefers 1080 with a 720 fallback',
@@ -331,6 +389,33 @@ check('mist: the brush disperses soft edges',
 check('mist: no Canvas 2D means no activation',
   /if \(!canvas \|\| !ctx \|\| !fogCtx \|\| !maskCtx\) return false;/.test(mistSource));
 check('rain: no Canvas 2D means no activation', /if \(!canvas \|\| !ctx\) return false;/.test(rainSource));
+check('rain: the single drop starts about 700 ms after readiness', /var AUTO_DELAY_MS = 700;/.test(rainSource));
+check('rain: the drop body is asymmetric with a thin neck and heavy lower bulb',
+  /function dropPath/.test(rainSource) && /bezierCurveTo/.test(rainSource) &&
+  /y - r \* 2\.25/.test(rainSource) && /y \+ r \* 1\.58/.test(rainSource));
+check('rain: the body refracts the visible scene-2 frame and the trail uses scene 3',
+  /function bodyVideo/.test(rainSource) && /function trailVideo/.test(rainSource) &&
+  /opt\.body/.test(rainSource) && /opt\.source/.test(rainSource));
+check('rain: cropGap keeps the object-fit cover geometry',
+  /function cropGap\(video, dx, dy, dw, dh\)/.test(rainSource) &&
+  /Math\.max\(width \/ vw, height \/ vh\)/.test(rainSource) &&
+  /offsetX = \(width - vw \* scale\) \/ 2/.test(rainSource));
+check('rain: the persistent clearing is about a third of the screen',
+  /width \/ 3/.test(rainSource) && /function openGap/.test(rainSource));
+check('rain: an early tap keeps the last point and opens there when ready',
+  /pendingTap = point/.test(rainSource) && /function ensurePending/.test(rainSource) &&
+  /openGap\(pendingTap\)/.test(rainSource));
+check('rain: the old white ovals and halos are gone',
+  !/buildSprite/.test(rainSource) && !/sprite/.test(rainSource) &&
+  !/createRadialGradient/.test(rainSource) && !/ellipse\(/.test(rainSource) &&
+  !/getImageData/.test(rainSource));
+check('rain: drawing stays local Canvas 2D and makes no requests',
+  !/fetch\(/.test(rainSource) && !/XMLHttpRequest/.test(rainSource) && !/filter:/.test(rainSource));
+check('rain: stop clears the pending touch and the trace',
+  /window\.clearTimeout\(pendingTimer\)/.test(rainSource) &&
+  /pendingTap = null/.test(rainSource) && /trail = \[\]/.test(rainSource) && /gap = null/.test(rainSource));
+check('rain: reduced motion keeps the drop still', /reduceMotion/.test(rainSource) &&
+  /auto\.still = true/.test(rainSource));
 check('index: rain canvas exists', indexHtml.indexOf('id="rainCanvas"') !== -1 &&
   indexHtml.indexOf('class="rain-canvas"') !== -1);
 check('index: rain.js is loaded before the app', indexHtml.indexOf('rain.js') !== -1 &&
@@ -1129,7 +1214,7 @@ function createAppHarness(options) {
     startCalls: 0, stopCalls: 0, tapCalls: 0, revealCalls: 0, active: false,
     lastOptions: null, lastTap: null, nextReadyCalls: []
   };
-  const spareVideo = { id: 'playerNext', readyState: 2 };
+  const spareVideo = { id: 'playerNext', readyState: 2, videoWidth: 1080, videoHeight: 1920 };
 
   function later(fn, ms) {
     const id = setTimeout(() => {
@@ -1226,7 +1311,7 @@ function createAppHarness(options) {
       return true;
     },
     active() {
-      return { readyState: 3 };
+      return { id: 'playerCurrent', readyState: 3, videoWidth: 1080, videoHeight: 1920 };
     },
     duration() {
       return 7;
@@ -1325,6 +1410,9 @@ function createAppHarness(options) {
       rainState.tapCalls += 1;
       rainState.lastTap = { x: x, y: y, source: source || null };
       return true;
+    },
+    body() {
+      return { id: 'playerCurrent', readyState: 3, videoWidth: 1080, videoHeight: 1920 };
     }
   };
 
@@ -1341,7 +1429,9 @@ function createAppHarness(options) {
     SanctuaryPlayer: player,
     SanctuaryMist: mist,
     SanctuaryRain: rain,
-    VIDEOS_UNIFIED: UNIFIED
+    VIDEOS_UNIFIED: UNIFIED,
+    VIDEOS_UNIFIED_ACTIVE: false,
+    VIDEOS_UNIFIED_PUBLISHED: PUBLISHED
   };
   sandbox.window = sandbox;
   sandbox.self = sandbox;
@@ -1361,8 +1451,8 @@ function createAppHarness(options) {
     'toggleMute: toggleMute, nextFrame: nextFrame, previousFrame: previousFrame, ' +
     'enter: enter, startSession: startSession, prepareEntrance: prepareEntrance, ' +
     'previewFirstFrame: previewFirstFrame, startRain: startRain, stopRain: stopRain, ' +
-    'rainTap: rainTap, rainSource: rainSource, revealRain: revealRain, syncRain: syncRain, ' +
-    'suspendRuntime: suspendRuntime };\n})();'
+    'rainTap: rainTap, rainSource: rainSource, rainBody: rainBody, revealRain: revealRain, ' +
+    'syncRain: syncRain, startPendingAudio: startPendingAudio, suspendRuntime: suspendRuntime };\n})();'
   );
   vm.createContext(sandbox);
   vm.runInContext(source, sandbox, { filename: 'app.js' });
@@ -1428,6 +1518,12 @@ function canvasHarness(options) {
       },
       beginPath() {},
       ellipse() {},
+      arc() {},
+      bezierCurveTo() {},
+      quadraticCurveTo() {},
+      closePath() {},
+      clip() {},
+      setLineDash() {},
       fill() {},
       stroke() {},
       moveTo() {},
@@ -1437,6 +1533,9 @@ function canvasHarness(options) {
       translate() {},
       scale() {},
       createRadialGradient() {
+        return { addColorStop() {} };
+      },
+      createLinearGradient() {
         return { addColorStop() {} };
       }
     };
@@ -1642,8 +1741,11 @@ async function auditRainScene() {
   check('rain: a tap starts no extra video load',
     h.showCalls.length === showsBefore && h.warmCalls.length === warmsBefore,
     String(h.showCalls.length - showsBefore) + ' / ' + String(h.warmCalls.length - warmsBefore));
-  check('rain: a tap without a ready trail fires the drops at once',
+  check('rain: a tap without a ready trail still fires the local response at once',
     Boolean(h.rainState.lastTap) && h.rainState.lastTap.source === null);
+  check('rain: the overlay receives the visible scene-2 video as the drop body',
+    typeof h.rainState.lastOptions.body === 'function' &&
+    h.rainState.lastOptions.body().id === 'playerCurrent');
   check('rain: a tap asks only for the following scene',
     h.rainState.nextReadyCalls.length === 1 &&
     h.rainState.nextReadyCalls[0] === state.session.clips[2],
@@ -1839,13 +1941,16 @@ async function auditRainGap() {
     armed.rainState.revealCalls === 0);
   armed.player.onReady(armed.state().session.clips[1]);
   await armed.wait(20);
-  check('rain auto: the first visible frame arms the left drop',
+  check('rain auto: the first visible frame arms the drop',
     armed.rainState.revealCalls === 1, String(armed.rainState.revealCalls));
   check('rain auto: the reveal asks only for the following scene',
     typeof armed.rainState.lastOptions.source === 'function' &&
     armed.rainState.lastOptions.source() === armed.spareVideo &&
     armed.rainState.nextReadyCalls[armed.rainState.nextReadyCalls.length - 1] ===
       armed.state().session.clips[2]);
+  check('rain auto: the reveal also receives the visible scene-2 element',
+    typeof armed.rainState.lastOptions.body === 'function' &&
+    armed.rainState.lastOptions.body().id === 'playerCurrent');
 
   const dry = createAppHarness();
   await dry.enter();
@@ -1862,145 +1967,116 @@ async function auditRainGap() {
     armed.rainState.active === false && armed.state().rainActive === false);
   armed.cleanup();
 
-  const cut = createAppHarness();
-  await cut.enter();
-  const clips = cut.state().session.clips;
-  cut.app().showFrame(1);
-  await cut.wait(20);
-  fireSwipe(cut, 640, 500);
-  await cut.wait(20);
-  check('rain: the swipe from scene 2 lands on the trail scene 3',
-    cut.state().index === 2 && cut.state().rainActive === false);
-  check('rain: the 2 to 3 transition is a direct cut without extra dimming',
-    Boolean(cut.lastShow()) && cut.lastShow().clip === clips[2] &&
-    cut.lastShow().options.fadeMs === 1,
-    String(cut.lastShow() && cut.lastShow().options.fadeMs));
-  cut.cleanup();
+  /* A fast 2 → 3 → 2 gesture must stop, restart and stay on the rain scene. */
+  const quick = createAppHarness();
+  await quick.enter();
+  quick.app().showFrame(1);
+  quick.app().showFrame(2);
+  quick.app().showFrame(1);
+  await quick.wait(20);
+  check('rain quick 2 → 3 → 2: the overlay restarts exactly once',
+    quick.state().index === 1 && quick.rainState.startCalls === 2 &&
+    quick.rainState.stopCalls === 1 && quick.rainState.active === true &&
+    quick.state().rainActive === true,
+    String(quick.rainState.startCalls) + ' / ' + String(quick.rainState.stopCalls));
+  quick.app().showFrame(2);
+  await quick.wait(20);
+  check('rain quick 2 → 3 → 2: the last transition still clears the overlay',
+    quick.state().index === 2 && quick.rainState.stopCalls === 2 &&
+    quick.rainState.active === false);
+  quick.cleanup();
 
-  /* Framing: the gap must crop the same full-screen cover frame the player
-   * shows, under the real screen coordinates. */
+  /* Framing: one body frame for scene 2, one following frame for scene 3. */
   const framing = canvasHarness({ record: true });
   framing.run('rain.js');
   const framingApi = framing.sandbox.SanctuaryRain;
   framingApi.init({});
-  framingApi.start({});
-  const video = { readyState: 2, videoWidth: 360, videoHeight: 640 };
-  framingApi.tap(60, 420, video);
-  const left = framing.draws().filter((entry) => entry.length === 9)[0];
-  framingApi.tap(300, 420, video);
-  const right = framing.draws().filter((entry) => entry.length === 9)[1];
-  const scale = Math.max(390 / 360, 844 / 640);
-  const offsetX = (390 - 360 * scale) / 2;
-  const radius = Math.max(52, 390 / 6);
-  const expectLeft = (60 - radius - offsetX) / scale;
-  const expectRight = (300 - radius - offsetX) / scale;
-  check('rain crop: a left touch opens the left part of the next frame',
-    Boolean(left) && Math.abs(left[1] - expectLeft) < 0.6,
-    left ? String(left[1]) + ' / ' + String(expectLeft) : 'none');
-  check('rain crop: two horizontal touches open different regions',
-    Boolean(left) && Boolean(right) && right[1] > left[1] + 120 &&
-    Math.abs(right[1] - expectRight) < 0.6,
-    left && right ? String(left[1]) + ' / ' + String(right[1]) : 'none');
-  check('rain crop: both regions keep the same size and row',
-    Boolean(left) && Boolean(right) &&
-    Math.abs(left[3] - right[3]) < 0.01 && Math.abs(left[2] - right[2]) < 0.01);
-  check('rain crop: the manual gap spans a third of the screen width',
-    Math.abs(radius * 2 - 390 / 3) < 0.6, String(radius * 2));
-  framing.step(4000);
-  check('rain gap: the manual gap stays for the whole scene',
-    framingApi.snapshot().manual === true && framingApi.snapshot().gap === true);
+  const bodyVideo = { id: 'current', readyState: 2, videoWidth: 360, videoHeight: 640 };
+  const nextVideo = { id: 'following', readyState: 2, videoWidth: 1080, videoHeight: 1920 };
+  let lateSource = null;
+  framingApi.start({ body: () => bodyVideo, source: () => lateSource });
+  framingApi.reveal();
+  await waitMs(780);
+  const dropped = framingApi.snapshot();
+  check('rain auto: one drop appears in the left quarter after about 700 ms',
+    dropped.drops === 1 && dropped.gap === false && dropped.revealed === true &&
+    dropped.drop && dropped.drop.x < 390 * 0.35,
+    JSON.stringify(dropped.drop));
+  for (let frame = 0; frame < 24; frame += 1) framing.step(40);
+  const moved = framingApi.snapshot();
+  check('rain auto: the single drop keeps sliding down the glass',
+    moved.drop && moved.drop.y > dropped.drop.y + 20 && moved.trail > 1,
+    JSON.stringify(moved.drop));
+
+  framingApi.tap(110, 420, null);
+  const firstEarly = framingApi.snapshot();
+  check('rain tap: the first early touch answers at once without a clearing',
+    firstEarly.pending === true && firstEarly.press === true && firstEarly.gap === false,
+    JSON.stringify(firstEarly.pendingAt));
+  framingApi.tap(290, 430, null);
+  const secondEarly = framingApi.snapshot();
+  check('rain tap: two early touches keep the last point',
+    secondEarly.pending === true && secondEarly.pendingAt &&
+    Math.abs(secondEarly.pendingAt.x - 290) < 1 &&
+    Math.abs(secondEarly.pendingAt.y - 430) < 1,
+    JSON.stringify(secondEarly.pendingAt));
+
+  lateSource = nextVideo;
+  await waitMs(220);
+  const opened = framingApi.snapshot();
+  check('rain tap: the clearing opens at the last touch once the trail is ready',
+    opened.gap === true && opened.pending === false && opened.gapWidth === 130,
+    JSON.stringify({ gap: opened.gap, pending: opened.pending, width: opened.gapWidth }));
+
+  framing.step(30);
+  const draws = framing.draws().filter((entry) => entry.length === 9);
+  const bodyDraws = draws.filter((entry) => entry[0] === bodyVideo);
+  const trailDraws = draws.filter((entry) => entry[0] === nextVideo);
+  check('rain sources: the drop body refracts the visible scene-2 frame',
+    bodyDraws.length > 0 && bodyDraws.some((entry) => entry[7] > 10 && entry[8] > 10));
+  check('rain sources: the trail and clearing draw the following scene-3 frame',
+    trailDraws.length > 0);
+  const gapDraw = trailDraws.find((entry) => Math.abs(entry[7] - 130) < 0.6);
+  check('rain framing: the clearing is a third of the screen wide',
+    Boolean(gapDraw) && Math.abs(gapDraw[7] - 390 / 3) < 0.6,
+    gapDraw ? String(gapDraw[7]) : 'none');
+  const scale = Math.max(390 / 1080, 844 / 1920);
+  const offsetX = (390 - 1080 * scale) / 2;
+  const expectSx = (290 - 65 - offsetX) / scale;
+  check('rain framing: cropGap keeps the cover geometry under the touch point',
+    Boolean(gapDraw) && Math.abs(gapDraw[1] - expectSx) < 0.7,
+    gapDraw ? String(gapDraw[1]) + ' / ' + String(expectSx) : 'none');
+  check('rain framing: the clearing stays until the scene leaves',
+    framingApi.snapshot().gap === true);
   framingApi.stop();
+  check('rain stop: the clearing, the trace and the pending touch are gone',
+    framingApi.snapshot().gap === false && framingApi.snapshot().trail === 0 &&
+    framingApi.snapshot().pending === false);
 
   const calm = canvasHarness({ reduceMotion: true });
   calm.run('rain.js');
   const calmApi = calm.sandbox.SanctuaryRain;
   calmApi.init({});
-  let source = null;
-  calmApi.start({ source: () => source });
-  calmApi.reveal();
-  await waitMs(760);
-  const waiting = calmApi.snapshot();
-  check('rain auto: a still trace waits without an empty mask',
-    waiting.gap === false && waiting.still === true && waiting.auto === false);
-  source = video;
-  await waitMs(500);
-  check('rain auto: the first gap opens once the frame is ready',
-    calmApi.snapshot().auto === true && calmApi.snapshot().revealed === true &&
-    calmApi.snapshot().narrow === true);
-  const onceGap = calmApi.snapshot();
-  calmApi.reveal();
-  await waitMs(120);
-  check('rain auto: one automatic reveal per visit',
-    onceGap.auto === true && calmApi.snapshot().auto === true &&
-    calmApi.snapshot().revealed === true);
-  await waitMs(1050);
-  calmApi.reveal();
-  await waitMs(760);
-  check('rain auto: the automatic reveal never repeats after it fades',
-    calmApi.snapshot().auto === false && calmApi.snapshot().revealed === true);
+  calmApi.start({ body: () => bodyVideo, source: () => nextVideo });
+  calmApi.tap(120, 420, nextVideo);
+  check('rain reduced motion: a tap opens a still clearing without an animation loop',
+    calmApi.snapshot().gap === true && calmApi.snapshot().reduced === true &&
+    calm.rafCalls() === 0,
+    String(calm.rafCalls()));
   calmApi.stop();
-
-  const cancelled = canvasHarness({ reduceMotion: true });
-  cancelled.run('rain.js');
-  const cancelledApi = cancelled.sandbox.SanctuaryRain;
-  cancelledApi.init({});
-  cancelledApi.start({ source: () => video });
-  cancelledApi.reveal();
-  cancelledApi.tap(120, 400, video);
-  await waitMs(800);
-  check('rain auto: a manual touch cancels the automatic reveal',
-    cancelledApi.snapshot().manual === true && cancelledApi.snapshot().auto === false &&
-    cancelledApi.snapshot().revealed === true);
-  cancelledApi.stop();
-
-  const sliding = canvasHarness();
-  sliding.run('rain.js');
-  const slidingApi = sliding.sandbox.SanctuaryRain;
-  slidingApi.init({});
-  let lateSource = null;
-  slidingApi.start({ source: () => lateSource });
-  slidingApi.reveal();
-  await waitMs(760);
-  const dropped = slidingApi.snapshot();
-  check('rain auto: one noticeable drop starts on the left',
-    dropped.flowing === 1 && dropped.auto === false && Boolean(dropped.autoAt) &&
-    dropped.autoAt.x < 390 * 0.35,
-    JSON.stringify(dropped.autoAt));
-  for (let frame = 0; frame < 60; frame += 1) sliding.step(16);
-  check('rain auto: the drop keeps sliding over scene 2 while the frame is absent',
-    slidingApi.snapshot().auto === false && slidingApi.snapshot().revealed === false);
-  lateSource = video;
-  await waitMs(420);
-  check('rain auto: the first gap appears when the following frame arrives',
-    slidingApi.snapshot().auto === true && slidingApi.snapshot().revealed === true);
-  slidingApi.stop();
-
-  const leaving = canvasHarness();
-  leaving.run('rain.js');
-  const leavingApi = leaving.sandbox.SanctuaryRain;
-  leavingApi.init({});
-  leavingApi.start({ source: () => video });
-  leavingApi.reveal();
-  await waitMs(120);
-  leavingApi.stop();
-  await waitMs(760);
-  check('rain auto: leaving before the delay leaves no drop and no gap',
-    leavingApi.isActive() === false && leavingApi.snapshot().drops === 0 &&
-    leavingApi.snapshot().gap === false);
-  leavingApi.stop();
 
   const revisit = canvasHarness({ reduceMotion: true });
   revisit.run('rain.js');
   const revisitApi = revisit.sandbox.SanctuaryRain;
   revisitApi.init({});
-  revisitApi.start({ source: () => video });
+  revisitApi.start({ body: () => bodyVideo, source: () => null });
   revisitApi.reveal();
   revisitApi.stop();
-  revisitApi.start({ source: () => null });
-  await waitMs(800);
+  revisitApi.start({ body: () => bodyVideo, source: () => null });
+  await waitMs(760);
   check('rain auto: a new visit inherits no timer from the old one',
-    revisitApi.snapshot().auto === false && revisitApi.snapshot().revealed === false &&
-    revisitApi.snapshot().flowing === 0);
+    revisitApi.snapshot().gap === false && revisitApi.snapshot().pending === false &&
+    revisitApi.snapshot().drops === 0);
   revisitApi.stop();
 }
 
@@ -2032,9 +2108,9 @@ function auditCanvasAvailability() {
   const beforeTap = rainApi.snapshot();
   const tapped = rainApi.tap(195, 500, null);
   const afterTap = rainApi.snapshot();
-  check('rain: a tap merges edge drops into a flowing drop',
-    tapped === true && beforeTap.flowing === 0 && afterTap.flowing >= 1 && afterTap.drops <= beforeTap.drops + 1,
-    JSON.stringify(afterTap));
+  check('rain: a tap without a ready trail stores the point and shows a local press',
+    tapped === true && beforeTap.pending === false && afterTap.pending === true &&
+    afterTap.press === true, JSON.stringify(afterTap.pendingAt));
   check('rain: without a ready frame there is no clearing',
     beforeTap.gap === false && afterTap.gap === false);
   rainApi.stop();
@@ -2164,16 +2240,7 @@ function makeAudioHarness(options) {
   const listeners = {};
   let context = null;
 
-  const durations = {
-    'part1-entry': 48,
-    'part2-descent': 52,
-    'part3-threshold': 24,
-    'part4-emergence': 48,
-    'part5-return': 52,
-    'calm-river': 90,
-    'deep-water': 90,
-    'shore-seagulls': 90
-  };
+  const durations = { A: 184, B: 212, C: 212, D: 196, E: 188, F: 176, 'calm-river': 90, 'deep-water': 90 };
 
   function createClock() {
     let now = 0;
@@ -2223,7 +2290,7 @@ function makeAudioHarness(options) {
     return clock ? clock.clearTimeout(id) : clearTimeout(id);
   }
   async function settle() {
-    for (let tick = 0; tick < 8; tick += 1) await Promise.resolve();
+    for (let tick = 0; tick < 16; tick += 1) await Promise.resolve();
   }
 
   function node() {
@@ -2234,7 +2301,6 @@ function makeAudioHarness(options) {
     this._src = '';
     this._crossOrigin = '';
     this.crossOriginSet = false;
-    this.srcBeforeCross = 0;
     this.preload = '';
     this.loop = false;
     this.currentTime = 0;
@@ -2242,7 +2308,6 @@ function makeAudioHarness(options) {
     this.paused = true;
     this.playCalls = 0;
     this.pauseCalls = 0;
-    this.loadCalls = 0;
     this.handlers = {};
     audios.push(this);
   }
@@ -2252,10 +2317,7 @@ function makeAudioHarness(options) {
   });
   Object.defineProperty(FakeAudio.prototype, 'src', {
     get() { return this._src; },
-    set(value) {
-      if (!this.crossOriginSet) this.srcBeforeCross += 1;
-      this._src = value;
-    }
+    set(value) { this._src = value; }
   });
   FakeAudio.prototype.addEventListener = function (type, handler) {
     if (!this.handlers[type]) this.handlers[type] = [];
@@ -2270,7 +2332,7 @@ function makeAudioHarness(options) {
     this.paused = true;
     this.pauseCalls += 1;
   };
-  FakeAudio.prototype.load = function () { this.loadCalls += 1; };
+  FakeAudio.prototype.load = function () {};
 
   function Ctx() {
     context = this;
@@ -2322,7 +2384,6 @@ function makeAudioHarness(options) {
     this.decodeAudioData = (data, done, failed) => {
       const name = data && data.__name ? data.__name : '';
       const base = String(name).replace(/\.(webm|m4a)$/, '');
-      const wait = Number((opts.decodeDelay || {})[base] || 0);
       const fail = opts.decodeFail ? opts.decodeFail(base, name) : false;
       scheduleTimer(() => {
         if (fail) {
@@ -2332,12 +2393,12 @@ function makeAudioHarness(options) {
         if (done) {
           done({
             __name: name,
-            duration: durations[base] || 60,
+            duration: durations[base] || 180,
             sampleRate: 48000,
             numberOfChannels: 2
           });
         }
-      }, wait);
+      }, 0);
     };
     this.resume = () => {
       const self = this;
@@ -2371,12 +2432,21 @@ function makeAudioHarness(options) {
     removeEventListener() {}
   };
 
+  const musicSources = {};
+  ['A', 'B', 'C', 'D', 'E', 'F'].forEach((letter) => {
+    musicSources[letter] = {
+      webm: 'https://stub.test/music/' + letter + '.webm',
+      m4a: 'https://stub.test/music/' + letter + '.m4a'
+    };
+  });
+
   const sandbox = {
-    console, Promise, Map, Math, Number, String, Boolean, isFinite,
-    document: doc,
-    setTimeout: scheduleTimer, clearTimeout: unscheduleTimer
+    console, Promise, Map, Set, Math, Number, String, Boolean, Object, Array, JSON,
+    isFinite, document: doc, setTimeout: scheduleTimer, clearTimeout: unscheduleTimer,
+    AbortController
   };
   sandbox.window = sandbox;
+  sandbox.SANCTUARY_MUSIC_SOURCES = opts.noSources ? {} : musicSources;
   sandbox.AudioContext = Ctx;
   sandbox.Audio = FakeAudio;
   sandbox.fetch = function (url) {
@@ -2385,14 +2455,20 @@ function makeAudioHarness(options) {
     if (opts.failWebm && /\.webm$/.test(name)) {
       return Promise.resolve({ ok: false, status: 404, arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)) });
     }
-    return Promise.resolve({
-      ok: true,
-      status: 200,
-      arrayBuffer() {
-        const block = new ArrayBuffer(16);
-        block.__name = name;
-        return Promise.resolve(block);
-      }
+    const base = name.replace(/\.(webm|m4a)$/, '');
+    const wait = Number((opts.fetchDelay || {})[base] || 0);
+    return new Promise((resolve) => {
+      scheduleTimer(() => {
+        resolve({
+          ok: true,
+          status: 200,
+          arrayBuffer() {
+            const block = new ArrayBuffer(16);
+            block.__name = name;
+            return Promise.resolve(block);
+          }
+        });
+      }, wait);
     });
   };
   vm.createContext(sandbox);
@@ -2406,10 +2482,9 @@ function makeAudioHarness(options) {
     audios,
     fetchLog,
     context: () => context,
-    findPart: (name) => sources.filter((item) => item.name === name),
+    findPart: (letter) => sources.filter((item) => item.name === letter),
     active: () => sources.filter((item) => item.playing),
     findAmbience: (name) => audios.filter((item) => item.src.indexOf(name) !== -1)[0] || null,
-    gainForPart: (part) => gains.filter((item) => item.__part === part)[0] || null,
     gainForAmbience: (key) => gains.filter((item) => item.__key === key)[0] || null,
     wait(ms) {
       if (!clock) return new Promise((resolve) => setTimeout(resolve, ms));
@@ -2429,153 +2504,126 @@ function makeAudioHarness(options) {
 }
 
 async function auditAudioScore() {
+  /* 1 → 2 → 3 → 2: the cello, the piano phrase, the 0.4 s pause, the phrase
+     again. Every scene starts its own cue, never a continuation. */
   const h = makeAudioHarness();
   h.audio.unlock();
   h.audio.play(1);
   await h.wait(40);
-  const first = h.findPart('part1-entry');
-  check('audio score: scene 1 starts part 1', h.audio.current() === 'part1', h.audio.current());
-  check('audio score: the WebM score comes from the new S3 folder',
-    h.fetchLog.some((url) => url.indexOf('audio-score-v1/part1-entry.webm') !== -1), h.fetchLog[0] || 'none');
-  check('audio score: part 1 is one seamless loop',
-    first.length === 1 && first[0].loop === true, String(first.length));
-  check('audio score: opening the session fetches only part 1',
-    h.fetchLog.length === 1 && h.fetchLog[0].indexOf('part2-descent') === -1,
-    h.fetchLog.join(' | '));
-  check('audio score: the master bus is audible', h.gains[0].gain.value > 0.2,
+  check('audio cue: scene 1 enters recording A', h.audio.current() === 'A' &&
+    h.audio.snapshot().cue === 'A-01', h.audio.current() + ' / ' + h.audio.snapshot().cue);
+  check('audio cue: the recording is fetched lazily from its own source',
+    h.fetchLog.some((url) => /\/A\.webm$/.test(url)), h.fetchLog[0] || 'none');
+  check('audio cue: the master bus is audible', h.gains[0].gain.value > 0.2,
     String(h.gains[0].gain.value));
+  check('audio cue: the listening timecode is still pending',
+    h.audio.snapshot().entryPending === true);
 
-  const firstSource = first[0];
   h.audio.play(2);
+  await h.wait(40);
+  check('audio cue: scene 2 starts the distinguishable piano phrase B',
+    h.audio.current() === 'B' && h.audio.snapshot().cue === 'B-02' &&
+    h.findPart('B').length === 1, h.audio.current());
+  check('audio cue: the cello is released before the piano enters',
+    h.gains.filter((gain) => gain.__recording === 'A').every((gain) => gain.gain.value < 0.001));
+
   h.audio.play(3);
-  await h.wait(10);
-  check('audio score: a swipe inside part 1 keeps the sounding phrase',
-    h.findPart('part1-entry').length === 1 && h.findPart('part1-entry')[0] === firstSource);
-  check('audio score: scene 3 is the quieter snow state',
-    h.audio.snapshot().snow === true && h.gainForPart(1).gain.value < 0.8,
-    String(h.gainForPart(1).gain.value));
-  h.audio.play(17);
-  await h.wait(10);
-  check('audio score: leaving scene 3 restores the open tone',
-    h.audio.snapshot().snow === false && h.gainForPart(1).gain.value > 0.8,
-    String(h.gainForPart(1).gain.value));
+  await h.wait(80);
+  check('audio cue: 2 → 3 holds a roughly 0.4 s pause before the sparse piano',
+    h.audio.snapshot().cue === 'E-03' && h.findPart('E').length === 0 &&
+    h.audio.snapshot().playing === false);
+  await h.wait(420);
+  check('audio cue: the sparse piano E enters after the pause',
+    h.audio.current() === 'E' && h.findPart('E').length === 1 &&
+    h.findPart('E')[0].offset === 0);
 
-  h.audio.play(18);
-  await h.wait(30);
-  const descent = h.findPart('part2-descent');
-  check('audio score: scene 18 changes to the low descent part',
-    h.audio.current() === 'part2' && descent.length === 1 && descent[0].loop === true,
-    h.audio.current());
-  check('audio score: the old part fades before the new one enters',
-    h.gainForPart(1).gain.value < 0.001, String(h.gainForPart(1).gain.value));
+  h.audio.play(2);
+  await h.wait(40);
+  check('audio cue: 3 → 2 returns the same recognizable phrase B',
+    h.audio.current() === 'B' && h.audio.snapshot().cue === 'B-02' &&
+    h.findPart('B').length === 2 && h.findPart('B')[1].offset === 0,
+    String(h.findPart('B').length));
 
+  /* Stream ↔ sea and the separate strained D reply on 29. */
   h.audio.play(26);
-  await h.wait(30);
+  await h.wait(40);
   const calm = h.findAmbience('calm-river');
-  check('audio score: scene 26 adds the quiet stream only',
-    Boolean(calm) && !calm.paused && calm.src.indexOf('audio-session-v2') !== -1, calm ? calm.src : 'none');
-  check('audio score: the stream starts at a low level',
-    h.gainForAmbience('calm').gain.value > 0.01 && h.gainForAmbience('calm').gain.value < 0.2,
-    String(h.gainForAmbience('calm').gain.value));
+  check('audio ambience: scene 26 adds the quiet stream', Boolean(calm) && !calm.paused &&
+    calm.src.indexOf('audio-session-v2') !== -1, calm ? calm.src : 'none');
   const calmPlays = calm.playCalls;
   h.audio.play(27);
-  await h.wait(10);
-  check('audio score: scene 27 keeps the same stream without restarting it',
-    calm.playCalls === calmPlays && h.findPart('part2-descent').length === 1);
+  await h.wait(40);
+  check('audio ambience: scene 27 keeps the same stream without restarting it',
+    calm.playCalls === calmPlays);
   h.audio.play(28);
-  await h.wait(30);
+  await h.wait(40);
   const deep = h.findAmbience('deep-water');
-  check('audio score: scene 28 adds the quiet surf', Boolean(deep) && !deep.paused,
+  check('audio ambience: scene 28 moves to the deep sea', Boolean(deep) && !deep.paused,
     deep ? deep.src : 'none');
-  check('audio score: the stream fades under the surf',
-    h.gainForAmbience('calm').gain.value < 0.001,
-    String(h.gainForAmbience('calm').gain.value));
   const deepPlays = deep.playCalls;
   h.audio.play(29);
-  await h.wait(10);
-  check('audio score: scene 29 keeps the surf without restarting it', deep.playCalls === deepPlays);
-  check('audio score: forest-wind is never requested',
-    h.fetchLog.every((url) => url.indexOf('forest-wind') === -1));
+  await h.wait(40);
+  check('audio ambience: scene 29 keeps the same surf without restarting it',
+    deep.playCalls === deepPlays);
+  check('audio cue: 29 is a separate, strained D reply',
+    h.audio.snapshot().cue === 'D-29' && h.audio.snapshot().variant === 'strained' &&
+    h.audio.snapshot().scene === 29);
 
+  /* 29 → 30 → 31: silence and surf fade, then E enters with the lake. */
+  const beforeThirty = h.sources.length;
   h.audio.play(30);
-  await h.wait(10);
-  check('audio score: scene 30 waits for the actual fog',
-    h.audio.current() === 'part2' && h.audio.snapshot().threshold === false, h.audio.current());
-  h.audio.threshold();
-  await h.wait(50);
-  const threshold = h.findPart('part3-threshold');
-  check('audio score: the fog fades the descent into the threshold tail',
-    h.audio.current() === 'part3' && threshold.length === 1 && threshold[0].loop === false,
-    h.audio.current());
-  check('audio score: the threshold stops the surf and the stream',
-    h.gainForAmbience('deep').gain.value < 0.001 && h.gainForAmbience('calm').gain.value < 0.001);
-  check('audio score: the threshold part is a short tail, not a new phrase',
-    threshold[0].offset === 0 && threshold[0].buffer.duration === 24);
-
+  await h.wait(80);
+  check('audio cue: 30 is musical silence', h.audio.current() === '' &&
+    h.audio.snapshot().cue === 'silence-30' && h.audio.snapshot().threshold === true);
+  check('audio cue: 30 starts no new recording', h.sources.length === beforeThirty);
+  await h.wait(700);
+  check('audio ambience: the fog fades the stream and the surf',
+    h.gainForAmbience('calm').gain.value < 0.001 && h.gainForAmbience('deep').gain.value < 0.001);
   h.audio.play(31);
-  await h.wait(40);
-  const emergence = h.findPart('part4-emergence');
-  check('audio score: scene 31 returns with the open emergence part',
-    h.audio.current() === 'part4' && emergence.length === 1 && emergence[0].loop === true,
-    h.audio.current());
-  check('audio score: the emergence entrance starts at the top',
-    emergence[0].offset === 0);
+  await h.wait(60);
+  check('audio cue: 31 enters with E over the lake', h.audio.current() === 'E' &&
+    h.audio.snapshot().cue === 'E-31' && h.audio.snapshot().threshold === false);
 
-  h.audio.play(30);
-  await h.wait(20);
-  check('audio score: 31 → 30 returns to threshold silence',
-    h.audio.current() === 'part3' && h.audio.snapshot().playing === false,
-    h.audio.current() + ' / ' + String(h.audio.snapshot().playing));
-  h.audio.play(29);
+  /* 45 → 46: restrained F, then the open F theme. */
+  h.audio.play(45);
   await h.wait(40);
-  check('audio score: 30 → 29 restores the descent', h.audio.current() === 'part2',
-    h.audio.current());
-  h.audio.play(30);
-  h.audio.play(31);
-  await h.wait(40);
-  check('audio score: a repeated 30 → 31 entry returns to emergence',
-    h.audio.current() === 'part4' && h.findPart('part4-emergence').length >= 1);
-
+  check('audio cue: 45 is the restrained F reply', h.audio.snapshot().cue === 'F-45' &&
+    h.audio.snapshot().variant === 'restrained');
   h.audio.play(46);
-  await h.wait(10);
-  h.audio.play(47);
   await h.wait(40);
-  check('audio score: 46 → 47 changes to the return part', h.audio.current() === 'part5',
-    h.audio.current());
-  const returns = h.findPart('part5-return');
-  check('audio score: the return part loops seamlessly', returns.length === 1 && returns[0].loop === true);
+  check('audio cue: 46 opens the F theme as a separate reply',
+    h.audio.snapshot().cue === 'F-46' && h.audio.snapshot().variant === 'open' &&
+    h.findPart('F').length === 2, String(h.findPart('F').length));
+
+  /* 59 → 60: tension hands over to the closing E, with no gulls. */
   h.audio.play(59);
+  await h.wait(40);
+  check('audio cue: 59 keeps the D tension', h.audio.snapshot().cue === 'D-59' &&
+    h.audio.snapshot().variant === 'tension');
   h.audio.play(60);
   await h.wait(40);
-  check('audio score: 59 → 60 never restarts the return theme',
-    h.findPart('part5-return').length === 1);
-  const shore = h.findAmbience('shore-seagulls');
-  check('audio score: scene 60 adds the one short shore accent',
-    Boolean(shore) && !shore.paused, shore ? shore.src : 'none');
-  h.audio.stop(4.5);
-  await h.wait(20);
-  check('audio score: closing the session stops every part', h.audio.current() === '');
-  check('audio score: the closing fade silences the parts and the accent',
-    h.gains.filter((gain) => gain.__part || gain.__key)
-      .every((gain) => gain.gain.value < 0.001));
+  check('audio cue: 60 closes with E', h.audio.snapshot().cue === 'E-60' &&
+    h.audio.snapshot().variant === 'closing');
+  check('audio cue: 60 never starts shore-seagulls',
+    h.audios.every((item) => !/shore|seagull/i.test(item.src)) &&
+    h.fetchLog.every((url) => !/shore|seagull/i.test(url)));
 
+  /* Mute, pause, tab return, late loads and format fallback. */
   const mute = makeAudioHarness();
   mute.audio.unlock();
   mute.audio.play(20);
   await mute.wait(40);
   mute.audio.setMuted(true);
-  check('audio mute: muting stops the part at once',
+  check('audio mute: muting stops the recording at once',
     mute.audio.current() === '' && mute.audio.snapshot().playing === false);
   const muteFetches = mute.fetchLog.length;
   check('audio mute: a gesture while muted starts nothing',
     mute.audio.play(21) === false && mute.fetchLog.length === muteFetches);
   mute.audio.setMuted(false);
-  check('audio mute: unmuting alone does not start the theme',
-    mute.audio.current() === '');
+  check('audio mute: unmuting alone does not restart the cue', mute.audio.current() === '');
   mute.audio.play(21);
-  await mute.wait(30);
-  check('audio mute: the next explicit play returns only after unmute',
-    mute.audio.current() === 'part2');
+  await mute.wait(40);
+  check('audio mute: the next explicit play follows the new scene', mute.audio.current() === 'C');
 
   const paused = makeAudioHarness();
   paused.audio.unlock();
@@ -2583,12 +2631,13 @@ async function auditAudioScore() {
   await paused.wait(40);
   paused.context().currentTime = 10;
   paused.audio.setPaused(true);
-  check('audio pause: pausing stops the score', paused.audio.snapshot().playing === false);
+  check('audio pause: pausing stops the cue', paused.audio.snapshot().playing === false);
   const pausedSources = paused.sources.length;
   paused.audio.setPaused(false);
-  await paused.wait(40);
+  await paused.wait(60);
   const resumed = paused.sources[paused.sources.length - 1];
-  check('audio pause: resuming keeps the same part', paused.audio.current() === 'part1');
+  check('audio pause: resuming keeps the same scene cue', paused.audio.current() === 'C' &&
+    paused.audio.snapshot().cue === 'C-04');
   check('audio pause: resuming continues from the stored position',
     paused.sources.length > pausedSources && resumed.offset > 1, String(resumed.offset));
 
@@ -2597,47 +2646,54 @@ async function auditAudioScore() {
   tab.audio.play(5);
   await tab.wait(40);
   tab.setHidden(true);
-  check('audio tab: a hidden tab pauses the score', tab.audio.snapshot().playing === false);
+  check('audio tab: a hidden tab pauses the cue', tab.audio.snapshot().playing === false);
   tab.setHidden(false);
-  await tab.wait(40);
-  check('audio tab: returning to the tab resumes the score',
-    tab.audio.current() === 'part1' && tab.audio.snapshot().playing === true);
+  await tab.wait(60);
+  check('audio tab: returning to the tab resumes the same cue',
+    tab.audio.current() === 'C' && tab.audio.snapshot().playing === true);
 
-  const late = makeAudioHarness({ decodeDelay: { 'part1-entry': 60, 'part2-descent': 5 } });
+  const late = makeAudioHarness({ virtualClock: true, fetchDelay: { A: 80, B: 5 } });
   late.audio.unlock();
   late.audio.play(1);
   await late.wait(5);
-  late.audio.play(18);
-  await late.wait(90);
-  check('audio late start: the superseded part never takes the sound',
-    late.audio.current() === 'part2' && late.findPart('part1-entry').length === 0,
-    late.audio.current() + ' / ' + String(late.findPart('part1-entry').length));
+  late.audio.play(2);
+  await late.wait(120);
+  check('audio late start: the superseded recording never takes the sound',
+    late.audio.current() === 'B' && late.findPart('A').length === 0,
+    late.audio.current() + ' / ' + String(late.findPart('A').length));
 
   const fallback = makeAudioHarness({ failWebm: true });
   fallback.audio.unlock();
-  fallback.audio.play(1);
-  await fallback.wait(60);
-  const m4a = fallback.findPart('part1-entry');
+  fallback.audio.play(2);
+  await fallback.wait(100);
   check('audio fallback: a failed WebM switches to M4A',
-    fallback.audio.format() === 'm4a' && m4a.length === 1 &&
-    fallback.fetchLog.some((url) => url.indexOf('part1-entry.m4a') !== -1),
-    fallback.audio.format());
-  check('audio fallback: the M4A part still plays', fallback.audio.current() === 'part1');
+    fallback.audio.format() === 'm4a' &&
+    fallback.fetchLog.some((url) => /B\.m4a$/.test(url)) &&
+    fallback.audio.current() === 'B', fallback.audio.format());
 
   const noWebm = makeAudioHarness({ webm: false });
   noWebm.audio.unlock();
-  noWebm.audio.play(1);
-  await noWebm.wait(40);
+  noWebm.audio.play(2);
+  await noWebm.wait(100);
   check('audio format: a browser without WebM loads M4A only',
-    noWebm.audio.format() === 'm4a' &&
-    noWebm.fetchLog.every((url) => /\.m4a$/.test(url)));
+    noWebm.audio.format() === 'm4a' && noWebm.fetchLog.every((url) => /\.m4a$/.test(url)));
 
-  [h, mute, paused, tab, late, fallback, noWebm].forEach((item) => {
+  const silent = makeAudioHarness({ noSources: true });
+  silent.audio.unlock();
+  silent.audio.play(1);
+  await silent.wait(40);
+  check('audio delivery: without licensed sources the cue stays silent',
+    silent.fetchLog.length === 0 && silent.audio.snapshot().playing === false &&
+    silent.audio.snapshot().recording === 'A');
+  check('audio delivery: the credits are ready even before the files',
+    silent.audio.credits().length === 6 &&
+    silent.audio.credits().every((item) => item.license === 'CC BY 4.0' &&
+      item.author === 'Scott Buckley' && item.original.indexOf('scottbuckley.com.au') !== -1));
+
+  [h, mute, paused, tab, late, fallback, noWebm, silent].forEach((item) => {
     try { item.audio.stop(0.1); } catch (_) {}
   });
 }
-
-/* --------------------------------------- ambience restart timers (runtime) */
 
 async function auditAmbienceRestart() {
   const calmFirst = makeAudioHarness({ virtualClock: true });
@@ -2669,7 +2725,6 @@ async function auditAmbienceRestart() {
     ' calm.paused=' + (calmBack ? calmBack.paused : 'none'));
   deepFirst.audio.stop(0.1);
 }
-
 /* -------------------------------------------------------------------- online */
 
 async function head(url) {
@@ -2711,29 +2766,16 @@ async function rangeOne(url) {
   throw last;
 }
 
-const SCORE_FILES = [
-  'part1-entry', 'part2-descent', 'part3-threshold', 'part4-emergence', 'part5-return'
-];
-const SCORE_BASE = 'https://s3.twcstorage.ru/digital-sanctuary/audio-score-v1/';
-const AMBIENCE_FILES = ['calm-river', 'deep-water', 'shore-seagulls'];
+const AMBIENCE_FILES = ['calm-river', 'deep-water'];
 const AMBIENCE_BASE = 'https://s3.twcstorage.ru/digital-sanctuary/audio-session-v2/';
 
 async function onlineAudit() {
   const jobs = [];
-  UNIFIED.forEach((clip) => {
+  /* Only the published order has playable URLs; the YS-006 montage still has
+     eight declared K gaps and must not be probed as if it were complete. */
+  PUBLISHED.forEach((clip) => {
     jobs.push({ url: clip.url720, size: clip.size720, label: '720 ' + clip.sourceId });
     jobs.push({ url: clip.url1080, size: clip.size, label: '1080 ' + clip.sourceId });
-  });
-  SCORE_FILES.forEach((name) => {
-    ['webm', 'm4a'].forEach((ext) => {
-      jobs.push({
-        url: SCORE_BASE + name + '.' + ext,
-        size: 0,
-        min: 40000,
-        range: true,
-        label: 'score ' + name + '.' + ext
-      });
-    });
   });
   AMBIENCE_FILES.forEach((name) => {
     jobs.push({
@@ -2801,6 +2843,16 @@ async function auditSceneLifecycle() {
   check('scene audio: scene 2 is the rain scene', lastScene() === 2, String(lastScene()));
   start(2);
   check('scene audio: 2 → 3 passes the snow scene number', lastScene() === 3, String(lastScene()));
+
+  const beforeRepeat = h.audioCalls.length;
+  h.player.onStart(clips[2]);
+  check('scene audio: a repeated onStart of the same clip does not restart the cue',
+    h.audioCalls.length === beforeRepeat, String(h.audioCalls.length - beforeRepeat));
+
+  h.app().previousFrame();
+  h.player.onStart(clips[1]);
+  check('scene audio: a backward swipe returns the target scene cue',
+    state.index === 1 && lastScene() === 2, String(state.index) + ' / ' + String(lastScene()));
 
   const beforeStale = h.audioCalls.length;
   h.app().showFrame(5);

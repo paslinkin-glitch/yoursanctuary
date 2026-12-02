@@ -44,6 +44,64 @@ Timeweb S3 больше не обязателен: если он всё-таки
 
 ---
 
+## 1a. YS-006 — монтаж, мокрое стекло и музыка
+
+Ветка `ys-006` готовит следующий монтаж, но не заменяет опубликованный v63:
+в реестре `videos-unified.js` 60 позиций нового порядка, восемь из них — K-ролики
+`px-4k-01 … px-4k-10`, которых пока нет ни в каталоге, ни в манифесте. Поэтому
+`VIDEOS_UNIFIED_COMPLETE` и `VIDEOS_UNIFIED_ACTIVE` остаются `false`, приложение
+продолжает играть полный опубликованный порядок, а `fillFrom()` удалён: пустое
+место не заполняется чужим видео.
+
+Недостающие источники (позиция → файл): 6 → `px-4k-01.mp4`, 7 → `px-4k-09.mp4`,
+13 → `px-4k-03.mp4`, 23 → `px-4k-02.mp4`, 26 → `px-4k-06.mp4`,
+45 → `px-4k-08.mp4`, 53 → `px-4k-10.mp4`, 55 → `px-4k-05.mp4`.
+
+### Музыкальная карта
+
+Каждая буква — запись Scott Buckley; запись и реплика сцены в `audio.js` разделены.
+Точные секунды входа пока не назначены: они появятся только после прослушивания
+и будут записаны в поле `entry` каждой реплики. Сейчас `entry: null` — это честная
+заглушка, а не выдуманный таймкод.
+
+| Сцены | Записи |
+| --- | --- |
+| 01–10 | A B E C C C A C C A |
+| 11–20 | A B B D D D C D D D |
+| 21–30 | C C C A A B C D D Ø |
+| 31–40 | E E A A A E E A E A |
+| 41–50 | A A F F F F A A D E |
+| 51–60 | C D D D C A E E D E |
+
+`Ø` — музыкальная тишина на тумане (сцена 30), музыка и прибой гаснут примерно
+за 0,6 с. На 26–27 остаётся `calm-river`, на 28–29 — `deep-water`; на 60
+`shore-seagulls` не запускается.
+
+### Титры
+
+Scott Buckley — The Distant Sun (main mix), Intervention (Full Mix),
+Intervention (No Piano Melody), Undertow (main mix), In This Moment (Full Mix),
+The Climb (Full Mix). Автор: Scott Buckley. Лицензия: CC BY 4.0,
+<https://creativecommons.org/licenses/by/4.0/>. Оригиналы:
+<https://www.scottbuckley.com.au/library/the-distant-sun/>,
+<https://www.scottbuckley.com.au/library/intervention/>,
+<https://www.scottbuckley.com.au/library/undertow/>,
+<https://www.scottbuckley.com.au/library/in-this-moment/>,
+<https://www.scottbuckley.com.au/library/the-climb/>.
+Изменения: фрагмент сцены с плавным входом и выходом, без изменения темпа,
+тональности и содержания.
+
+### Чего ещё нет для поставки
+
+- разрешённых файлов WebM/Opus и M4A/AAC этих шести записей и их адресов в S3;
+- точных таймкодов входа для каждой из 60 сцен;
+- восьми K-роликов `px-4k-*` для полного монтажа.
+
+Пока файлов нет, `audio.js` не подставляет старую синтетическую партитуру: он
+проигрывает только разрешённые записи, а без них сцена остаётся без музыки.
+
+---
+
 ## 2. Как загрузить файлы скрипта в GitHub
 
 Вариант А — через веб-интерфейс GitHub:
