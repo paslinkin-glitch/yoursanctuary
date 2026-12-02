@@ -2167,6 +2167,8 @@ async function auditPauseError() {
   h.app().showFrame(10);
   await h.wait(20);
   h.app().setPaused(true);
+  check('error pause: the pause reaches the audio engine',
+    h.pauseCalls[h.pauseCalls.length - 1] === true);
   const resumesBefore = h.resumeCalls.length;
   h.player.onError(state.session.clips[9]);
   check('error pause: a stale failed frame is ignored',
@@ -2178,6 +2180,8 @@ async function auditPauseError() {
     String(state.pendingFrameError && state.pendingFrameError.id));
   h.app().setPaused(false);
   await h.wait(20);
+  check('error pause: the resume reaches the audio engine',
+    h.pauseCalls[h.pauseCalls.length - 1] === false);
   check('error pause: resuming handles the saved failure before the player',
     state.pendingFrameError === null && state.index === 11 && state.paused === false &&
     h.resumeCalls.length === resumesBefore,
