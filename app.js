@@ -42,6 +42,8 @@
     previewing: false,
     firstFrameReady: false,
     rainActive: false,
+    rainLocked: false,
+    rainCollected: false,
     mistStartTimer: 0,
     holdStart: 0,
     holdTimer: 0,
@@ -805,6 +807,8 @@
     state.mistPending = false;
     state.frameReady = false;
     state.pendingFrameError = null;
+    state.rainLocked = false;
+    state.rainCollected = false;
     state.inside = true;
     state.finaleOpen = false;
     state.dwell = [];
@@ -907,6 +911,7 @@
   function handleFrameError(clip) {
     if (!state.inside || state.finaleOpen) return;
     if (!clip || clip !== currentClip()) return;
+    if (state.index === RAIN_INDEX) releaseRainLock();
     if (state.paused) {
       state.pendingFrameError = clip;
       return;
@@ -1000,8 +1005,14 @@
     if (window.SanctuaryAudio && window.SanctuaryAudio.setDepth) window.SanctuaryAudio.setDepth(nextDepth);
   }
 
+  function rainBlocksFrames() {
+    return state.inside && state.index === RAIN_INDEX && state.rainActive &&
+      state.rainLocked && !state.rainCollected;
+  }
+
   function nextFrame(options) {
     if (state.paused) return;
+    if (rainBlocksFrames()) return;
     if (state.storyActive) return;
     if (!state.session) return;
     if (state.index >= state.session.clips.length - 1) {
@@ -1026,6 +1037,7 @@
 
   function previousFrame() {
     if (state.paused) return;
+    if (rainBlocksFrames()) return;
     if (state.storyActive) return;
     if (!state.session) return;
     if (state.index <= 0) return;
@@ -1102,8 +1114,14 @@
 
   /* ------------------------------------------------------------------ rain */
 
+  function releaseRainLock() {
+    state.rainLocked = false;
+  }
+
   function stopRain() {
     state.rainActive = false;
+    state.rainLocked = false;
+    state.rainCollected = false;
     if (!window.SanctuaryRain) return;
     if (typeof window.SanctuaryRain.isActive === 'function' && window.SanctuaryRain.isActive()) {
       window.SanctuaryRain.stop();
@@ -1112,20 +1130,34 @@
 
   function startRain() {
     state.rainActive = false;
+    state.rainLocked = false;
+    state.rainCollected = false;
     if (!window.SanctuaryRain || state.index !== RAIN_INDEX) return false;
-    var started = window.SanctuaryRain.start({
-      source: rainSource,
-      body: rainBody,
-      onGesturePrime: function () {
-        if (window.SanctuaryAudio) window.SanctuaryAudio.unlock();
-      },
-      onStart: function () {
-        state.rainActive = true;
-        track('rain_start', { frame: state.index + 1 });
-      }
-    });
+    var started = false;
+    try {
+      started = window.SanctuaryRain.start({
+        source: rainSource,
+        body: rainBody,
+        onGesturePrime: function () {
+          if (window.SanctuaryAudio) window.SanctuaryAudio.unlock();
+        },
+        onCollected: function () {
+          state.rainCollected = true;
+          state.rainLocked = false;
+          track('rain_collect', { frame: state.index + 1 });
+        },
+        onStart: function () {
+          state.rainActive = true;
+          track('rain_start', { frame: state.index + 1 });
+        }
+      });
+    } catch (_) {
+      started = false;
+    }
     if (started === false) return false;
     state.rainActive = true;
+    state.rainLocked = typeof window.SanctuaryRain.beginDrag === 'function';
+    if (state.frameReady) revealRain();
     return true;
   }
 
@@ -1166,6 +1198,23 @@
     if (typeof window.SanctuaryRain.isActive === 'function' && !window.SanctuaryRain.isActive()) return false;
     window.SanctuaryRain.tap(x, y, rainSource());
     return true;
+  }
+
+  function rainDragStart(x, y) {
+    if (!state.rainLocked || state.rainCollected) return false;
+    if (state.index !== RAIN_INDEX || !window.SanctuaryRain) return false;
+    if (typeof window.SanctuaryRain.beginDrag !== 'function') return false;
+    return window.SanctuaryRain.beginDrag(x, y) === true;
+  }
+
+  function rainDragMove(x, y) {
+    if (!window.SanctuaryRain || typeof window.SanctuaryRain.moveDrag !== 'function') return false;
+    return window.SanctuaryRain.moveDrag(x, y) !== false;
+  }
+
+  function rainDragEnd() {
+    if (!window.SanctuaryRain || typeof window.SanctuaryRain.endDrag !== 'function') return false;
+    return window.SanctuaryRain.endDrag() !== false;
   }
 
   /* ------------------------------------------------------------------ mist */
@@ -1289,13 +1338,25 @@
       if (!state.inside || state.finaleOpen || state.paused || state.storyActive || mistActive()) return;
       if (!event.touches || !event.touches.length) return;
       var touch = event.touches[0];
-      state.pointer = { x: touch.clientX, y: touch.clientY, at: nowMs(), moved: false };
-      beginHold();
+      var rainDrag = rainDragStart(touch.clientX, touch.clientY);
+      state.pointer = {
+        x: touch.clientX,
+        y: touch.clientY,
+        at: nowMs(),
+        moved: false,
+        rainDrag: rainDrag
+      };
+      if (!rainDrag) beginHold();
     }, { passive: true });
 
     on(el.stage, 'touchmove', function (event) {
       if (!state.pointer || !event.touches || !event.touches.length) return;
       var touch = event.touches[0];
+      if (state.pointer.rainDrag) {
+        state.pointer.moved = true;
+        rainDragMove(touch.clientX, touch.clientY);
+        return;
+      }
       if (Math.abs(touch.clientY - state.pointer.y) > 8 || Math.abs(touch.clientX - state.pointer.x) > 8) {
         state.pointer.moved = true;
         endHold(false);
@@ -1312,6 +1373,11 @@
       var end = event.changedTouches && event.changedTouches[0];
       var start = state.pointer;
       state.pointer = null;
+      if (start.rainDrag) {
+        endHold(true);
+        rainDragEnd();
+        return;
+      }
       var held = endHold(true);
       if (!end) return;
       var dy = end.clientY - start.y;
@@ -1336,12 +1402,24 @@
 
     on(el.stage, 'mousedown', function (event) {
       if (!state.inside || state.finaleOpen || state.paused || state.storyActive) return;
-      state.pointer = { x: event.clientX, y: event.clientY, at: nowMs(), moved: false };
-      beginHold();
+      var rainDrag = rainDragStart(event.clientX, event.clientY);
+      state.pointer = {
+        x: event.clientX,
+        y: event.clientY,
+        at: nowMs(),
+        moved: false,
+        rainDrag: rainDrag
+      };
+      if (!rainDrag) beginHold();
     });
 
     on(el.stage, 'mousemove', function (event) {
       if (!state.pointer) return;
+      if (state.pointer.rainDrag) {
+        state.pointer.moved = true;
+        rainDragMove(event.clientX, event.clientY);
+        return;
+      }
       if (Math.abs(event.clientY - state.pointer.y) > 8 || Math.abs(event.clientX - state.pointer.x) > 8) {
         state.pointer.moved = true;
         endHold(false);
@@ -1352,6 +1430,11 @@
       if (!state.inside || state.finaleOpen || state.paused || !state.pointer) return;
       var start = state.pointer;
       state.pointer = null;
+      if (start.rainDrag) {
+        endHold(true);
+        rainDragEnd();
+        return;
+      }
       var held = endHold(true);
       var dy = event.clientY - start.y;
       var dx = event.clientX - start.x;

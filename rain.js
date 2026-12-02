@@ -6,11 +6,17 @@
   var DPR_LIMIT = 2;
   var AUTO_DELAY_MS = 700;
   var RETRY_MS = 140;
+  var RESPAWN_MS = 900;
   var DROP_SCALE = 0.032;
   var DROP_MIN = 10;
   var DROP_MAX = 30;
   var SLIDE_SECONDS = 9.5;
   var TRAIL_STEP = 5;
+  var TRAIL_SECONDS = 7.5;
+  var TRAIL_KEEP = 0.18;
+  var COLLECT_PULL = 0.09;
+  var NECK_TOP = 2.55;
+  var NECK_TAIL = 2.35;
   var SEED = 20261206;
 
   var canvas = null;
@@ -30,12 +36,20 @@
   var resizeTimer = 0;
   var handlers = {};
   var opt = {};
-  var auto = { timer: 0, drop: null, revealed: false, still: false, armAt: 0 };
+  var auto = {
+    timer: 0,
+    drop: null,
+    revealed: false,
+    still: false,
+    armAt: 0,
+    collected: false
+  };
   var gap = null;
   var trail = [];
   var pendingTap = null;
   var pendingTimer = 0;
   var press = null;
+  var drag = null;
   var seed = SEED;
 
   var api = {
@@ -44,7 +58,11 @@
     stop: stop,
     tap: tap,
     reveal: reveal,
+    beginDrag: beginDrag,
+    moveDrag: moveDrag,
+    endDrag: endDrag,
     isActive: isActive,
+    isCollected: isCollected,
     snapshot: snapshot
   };
   window.SanctuaryRain = api;
@@ -83,6 +101,10 @@
 
   function isActive() {
     return active;
+  }
+
+  function isCollected() {
+    return Boolean(auto.collected);
   }
 
   function bindEnvironment() {
@@ -172,6 +194,18 @@
     }
   }
 
+  function localPoint(x, y) {
+    var rect = canvas && typeof canvas.getBoundingClientRect === 'function'
+      ? canvas.getBoundingClientRect()
+      : { left: 0, top: 0 };
+    var px = Number(x);
+    var py = Number(y);
+    return {
+      x: clamp(isFinite(px) ? px - (Number(rect.left) || 0) : width / 2, 0, width),
+      y: clamp(isFinite(py) ? py - (Number(rect.top) || 0) : height / 2, 0, height)
+    };
+  }
+
   function start(options) {
     if (options) {
       for (var key in options) {
@@ -191,6 +225,7 @@
     trail = [];
     pendingTap = null;
     press = null;
+    drag = null;
     seed = SEED;
     resetAuto();
     window.clearTimeout(pendingTimer);
@@ -249,11 +284,19 @@
     if (auto.drop) {
       auto.drop.x *= sx;
       auto.drop.y *= sy;
+      auto.drop.baseX *= sx;
       auto.drop.r = baseRadius() * auto.drop.scale;
     }
     if (press) {
       press.x *= sx;
       press.y *= sy;
+    }
+    if (drag) {
+      drag.startX *= sx;
+      drag.startY *= sy;
+      drag.dropX *= sx;
+      drag.startDropY *= sy;
+      drag.offsetY *= sy;
     }
     for (var i = 0; i < trail.length; i += 1) {
       trail[i].x *= sx;
@@ -297,6 +340,7 @@
     auto.revealed = false;
     auto.still = false;
     auto.armAt = 0;
+    auto.collected = false;
   }
 
   function reveal() {
@@ -314,6 +358,7 @@
   function beginAuto() {
     if (!active || auto.revealed || auto.drop || auto.still || width <= 0 || height <= 0) return false;
     auto.revealed = true;
+    var now = nowMs();
     if (reduceMotion) {
       auto.still = true;
       auto.drop = {
@@ -326,7 +371,12 @@
         baseX: width * 0.24,
         wobble: 0
       };
-      paint(nowMs());
+      trail = [{
+        x: auto.drop.x,
+        y: Math.max(0, auto.drop.y - auto.drop.r * NECK_TAIL),
+        born: now
+      }];
+      paint(now);
       return true;
     }
     var radius = baseRadius();
@@ -340,27 +390,52 @@
       baseX: width * 0.24,
       wobble: Math.min(10, width * 0.014)
     };
-    trail = [{ x: auto.drop.x, y: Math.max(0, auto.drop.y - radius * 2.2) }];
+    trail = [{
+      x: auto.drop.x,
+      y: Math.max(0, auto.drop.y - radius * NECK_TAIL),
+      born: now
+    }];
     lastTime = 0;
-    if (!canAnimate()) paint(nowMs());
+    if (!canAnimate()) paint(now);
     return true;
+  }
+
+  function collectPull() {
+    return Math.max(44, height * COLLECT_PULL);
+  }
+
+  function appendTrail(drop, now) {
+    var tailY = drop.y - drop.r * NECK_TAIL * (drop.stretch || 1);
+    var last = trail.length ? trail[trail.length - 1] : null;
+    if (last && Math.abs(last.y - tailY) < TRAIL_STEP) return;
+    trail.push({
+      x: drop.x + Math.sin(tailY * 0.05 + (drop.phase || 0)) * drop.r * 0.16,
+      y: Math.max(-40, tailY),
+      born: now
+    });
+    if (trail.length > 260) trail.shift();
   }
 
   function update(dt, now) {
     var i;
-    if (auto.drop && !auto.still) {
+    if (auto.drop && !auto.still && !drag) {
       var drop = auto.drop;
       drop.y += (height / SLIDE_SECONDS) * dt;
       drop.x = drop.baseX + Math.sin((drop.y + drop.phase) / 92) * drop.wobble;
-      drop.stretch = 1 + Math.min(0.16, (drop.y / height) * 0.16);
-      var tailY = drop.y - drop.r * 1.9 * drop.stretch;
-      var last = trail.length ? trail[trail.length - 1] : null;
-      if (!last || Math.abs(last.y - tailY) >= TRAIL_STEP) {
-        trail.push({ x: drop.x, y: Math.max(-40, tailY) });
-        if (trail.length > 260) trail.shift();
-      }
+      var target = 1 + Math.min(0.16, (drop.y / height) * 0.16);
+      drop.stretch += (target - drop.stretch) * Math.min(1, dt * 6);
+      appendTrail(drop, now);
       if (drop.y - drop.r > height + 48) {
         auto.drop = null;
+        trail = [];
+        if (!auto.collected) {
+          auto.revealed = false;
+          window.clearTimeout(auto.timer);
+          auto.timer = window.setTimeout(function () {
+            auto.timer = 0;
+            beginAuto();
+          }, RESPAWN_MS);
+        }
       }
     }
     if (press && now - press.at > 900) press = null;
@@ -380,7 +455,7 @@
     ctx.clearRect(0, 0, width, height);
     drawGap(now);
     drawTrail(now);
-    drawDrop();
+    drawDrop(now);
     drawPress();
   }
 
@@ -460,24 +535,28 @@
     ctx.restore();
   }
 
-  function trailHalf(index) {
+  function trailHalf(index, now) {
+    var point = trail[index];
+    if (!point) return 0.5;
     var wave = 0.5 + 0.5 * Math.sin(index * 0.63 + 1.7);
-    return Math.max(2.4, baseRadius() * (0.3 + wave * 0.24));
+    var age = Math.max(0, (typeof now === 'number' ? now : nowMs()) - (point.born || 0)) / 1000;
+    var thin = clamp(1 - age / TRAIL_SECONDS, TRAIL_KEEP, 1);
+    return Math.max(0.5, baseRadius() * (0.16 + wave * 0.15) * thin);
   }
 
-  function trailPath() {
+  function trailPath(now) {
     if (trail.length < 2) return false;
     var i;
     var half;
     ctx.beginPath();
-    half = trailHalf(0);
+    half = trailHalf(0, now);
     ctx.moveTo(trail[0].x - half, trail[0].y);
     for (i = 1; i < trail.length; i += 1) {
-      half = trailHalf(i);
+      half = trailHalf(i, now);
       ctx.lineTo(trail[i].x - half, trail[i].y);
     }
     for (i = trail.length - 1; i >= 0; i -= 1) {
-      half = trailHalf(i);
+      half = trailHalf(i, now);
       ctx.lineTo(trail[i].x + half, trail[i].y);
     }
     ctx.closePath();
@@ -493,7 +572,7 @@
     var video = trailVideo();
     if (video) {
       ctx.save();
-      if (!trailPath()) {
+      if (!trailPath(now)) {
         ctx.restore();
         return;
       }
@@ -502,7 +581,7 @@
       ctx.restore();
     }
     ctx.save();
-    if (!trailPath()) {
+    if (!trailPath(now)) {
       ctx.restore();
       return;
     }
@@ -517,19 +596,79 @@
     var s = drop.stretch || 1;
     var x = drop.x;
     var y = drop.y;
+    var top = y - r * NECK_TOP * s;
+    var bottom = y + r * 1.65 * s;
+    var span = bottom - top;
+    var steps = 24;
+    var left = [];
+    var right = [];
+    var i;
+    for (i = 0; i <= steps; i += 1) {
+      var q = i / steps;
+      var half;
+      if (q < 0.46) {
+        half = r * (0.13 + 0.11 * (q / 0.46));
+      } else {
+        var k = (q - 0.46) / 0.54;
+        half = r * (0.24 + 0.8 * Math.sin(Math.min(1, k / 0.82) * Math.PI * 0.5));
+        if (k > 0.82) {
+          var cut = (k - 0.82) / 0.18;
+          half *= Math.sqrt(Math.max(0, 1 - cut * cut * 0.95));
+        }
+      }
+      var lean = Math.sin(q * Math.PI) * r * 0.1 + q * q * r * 0.08;
+      var py = top + span * q;
+      left.push({ x: x + lean - half, y: py });
+      right.push({ x: x + lean + half * 0.94, y: py });
+    }
+    var edge = left.concat(right.reverse());
+    var n = edge.length;
     ctx.beginPath();
-    ctx.moveTo(x + r * 0.1, y - r * 2.25 * s);
-    ctx.bezierCurveTo(x + r * 0.14, y - r * 1.7 * s, x + r * 0.4, y - r * 1.2 * s,
-      x + r * 0.92, y - r * 0.3 * s);
-    ctx.bezierCurveTo(x + r * 1.12, y + r * 0.3 * s, x + r * 1.08, y + r * 1.0 * s,
-      x + r * 0.48, y + r * 1.42 * s);
-    ctx.bezierCurveTo(x + r * 0.1, y + r * 1.66 * s, x - r * 0.36, y + r * 1.58 * s,
-      x - r * 0.7, y + r * 1.2 * s);
-    ctx.bezierCurveTo(x - r * 1.08, y + r * 0.7 * s, x - r * 1.0, y - r * 0.2 * s,
-      x - r * 0.78, y - r * 0.62 * s);
-    ctx.bezierCurveTo(x - r * 0.42, y - r * 1.26 * s, x - r * 0.02, y - r * 1.78 * s,
-      x + r * 0.1, y - r * 2.25 * s);
+    ctx.moveTo((edge[0].x + edge[n - 1].x) / 2, (edge[0].y + edge[n - 1].y) / 2);
+    for (i = 0; i < n; i += 1) {
+      var current = edge[i];
+      var next = edge[(i + 1) % n];
+      ctx.quadraticCurveTo(current.x, current.y,
+        (current.x + next.x) / 2, (current.y + next.y) / 2);
+    }
     ctx.closePath();
+  }
+
+  function drawRefractedBody(video, drop) {
+    var r = drop.r;
+    var s = drop.stretch || 1;
+    var left = drop.x - r * 1.3;
+    var top = drop.y - r * (NECK_TOP + 0.12) * s;
+    var w = r * 2.6;
+    var h = r * (NECK_TOP + 1.85) * s;
+    var strips = 16;
+    for (var i = 0; i < strips; i += 1) {
+      var q0 = i / strips;
+      var q1 = (i + 1) / strips;
+      var p = (q0 + q1) / 2;
+      var zoom = 1.02 + 0.2 * Math.pow(p, 1.7);
+      var shiftX = (p - 0.5) * r * 0.18;
+      drawCover(video, left, top + h * q0, w, h * (q1 - q0) + 0.9, zoom, shiftX, 0);
+    }
+  }
+
+  function dropRim(drop) {
+    var r = drop.r;
+    var s = drop.stretch || 1;
+    var x = drop.x;
+    var y = drop.y;
+    var rim = ctx.createLinearGradient(x - r * 0.9, y - r * 1.5 * s, x + r, y + r * 1.7 * s);
+    rim.addColorStop(0, 'rgba(6,10,12,0)');
+    rim.addColorStop(0.42, 'rgba(6,10,12,0.08)');
+    rim.addColorStop(0.78, 'rgba(6,10,12,0.26)');
+    rim.addColorStop(1, 'rgba(6,10,12,0.42)');
+    ctx.save();
+    ctx.lineWidth = Math.max(1.1, r * 0.085);
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = rim;
+    dropPath(drop);
+    ctx.stroke();
+    ctx.restore();
   }
 
   function dropHighlights(drop) {
@@ -537,53 +676,43 @@
     var s = drop.stretch || 1;
     var x = drop.x;
     var y = drop.y;
+    var glint = ctx.createLinearGradient(x - r * 0.95, y + r * 0.05 * s, x - r * 0.2, y + r * 1.25 * s);
+    glint.addColorStop(0, 'rgba(250,253,255,0)');
+    glint.addColorStop(0.45, 'rgba(250,253,255,0.34)');
+    glint.addColorStop(1, 'rgba(250,253,255,0)');
     ctx.save();
     ctx.lineCap = 'round';
-    ctx.lineWidth = Math.max(0.55, r * 0.045);
-    ctx.strokeStyle = 'rgba(246,251,253,0.24)';
+    ctx.lineWidth = Math.max(0.9, r * 0.1);
+    ctx.strokeStyle = glint;
     ctx.beginPath();
-    ctx.moveTo(x - r * 0.74, y - r * 0.7 * s);
-    ctx.bezierCurveTo(x - r * 0.98, y - r * 0.25 * s, x - r * 0.99, y + r * 0.12 * s,
-      x - r * 0.84, y + r * 0.4 * s);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(246,251,253,0.18)';
-    ctx.beginPath();
-    ctx.moveTo(x + r * 0.68, y + r * 0.74 * s);
-    ctx.bezierCurveTo(x + r * 0.82, y + r * 1.0 * s, x + r * 0.58, y + r * 1.2 * s,
-      x + r * 0.32, y + r * 1.3 * s);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(248,252,254,0.3)';
-    ctx.beginPath();
-    ctx.moveTo(x + r * 0.02, y - r * 1.92 * s);
-    ctx.lineTo(x + r * 0.05, y - r * 1.58 * s);
+    ctx.moveTo(x - r * 0.8, y + r * 0.02 * s);
+    ctx.quadraticCurveTo(x - r * 1.0, y + r * 0.62 * s, x - r * 0.56, y + r * 1.1 * s);
     ctx.stroke();
     ctx.restore();
   }
 
-  function drawDrop() {
+  function drawDrop(now) {
     var drop = auto.drop;
     if (!drop) return;
     var video = bodyVideo();
+    var r = drop.r;
+    var s = drop.stretch || 1;
     ctx.save();
     dropPath(drop);
     ctx.clip();
     if (video) {
-      drawCover(video, drop.x - drop.r * 1.2, drop.y - drop.r * 2.3, drop.r * 2.4, drop.r * 3.9,
-        1.09, drop.r * 0.02, -drop.r * 0.02);
-      if (ctx.createLinearGradient) {
-        var shade = ctx.createLinearGradient(0, drop.y + drop.r * 0.1, 0, drop.y + drop.r * 1.6);
-        shade.addColorStop(0, 'rgba(5,9,11,0)');
-        shade.addColorStop(0.62, 'rgba(5,9,11,0.18)');
-        shade.addColorStop(1, 'rgba(5,9,11,0.38)');
-        ctx.fillStyle = shade;
-        ctx.fillRect(drop.x - drop.r * 1.3, drop.y - drop.r * 0.2, drop.r * 2.6, drop.r * 2);
-      }
+      drawRefractedBody(video, drop);
     } else {
-      ctx.fillStyle = 'rgba(10,16,20,0.2)';
-      ctx.fillRect(drop.x - drop.r * 1.2, drop.y - drop.r * 2.3, drop.r * 2.4, drop.r * 3.9);
+      ctx.fillStyle = 'rgba(12,18,22,0.18)';
+      ctx.fillRect(drop.x - r * 1.35, drop.y - r * NECK_TOP * s, r * 2.7, r * (NECK_TOP + 1.85) * s);
     }
     ctx.restore();
+    dropRim(drop);
+    ctx.save();
+    dropPath(drop);
+    ctx.clip();
     dropHighlights(drop);
+    ctx.restore();
   }
 
   function pressPath(point) {
@@ -622,24 +751,103 @@
     ctx.restore();
   }
 
+  function hitDrop(point, drop) {
+    var r = drop.r;
+    var s = drop.stretch || 1;
+    var top = drop.y - r * NECK_TOP * s - 10;
+    var bottom = drop.y + r * 1.8 * s + 8;
+    if (point.y < top || point.y > bottom) return false;
+    return Math.abs(point.x - drop.x) <= r * 1.2 + 10;
+  }
+
+  function beginDrag(x, y) {
+    if (!active || !ctx || !auto.drop) return false;
+    var point = localPoint(x, y);
+    var drop = auto.drop;
+    if (!hitDrop(point, drop)) return false;
+    drag = {
+      startX: point.x,
+      startY: point.y,
+      dropX: drop.x,
+      startDropY: drop.y,
+      offsetY: point.y - drop.y,
+      moved: false,
+      at: nowMs()
+    };
+    drop.baseX = drop.x;
+    press = { x: point.x, y: point.y, at: nowMs() };
+    if (!canAnimate()) paint(nowMs());
+    return true;
+  }
+
+  function dropTouchesTrail(drop) {
+    if (trail.length < 2) return false;
+    var tailY = drop.y - drop.r * NECK_TAIL * (drop.stretch || 1);
+    var last = trail[trail.length - 1];
+    var dx = last.x - drop.x;
+    var dy = last.y - tailY;
+    return Math.sqrt(dx * dx + dy * dy) <= Math.max(14, drop.r * 1.5);
+  }
+
+  function collectDrop(drop) {
+    if (!drop || auto.collected) return false;
+    auto.collected = true;
+    auto.revealed = true;
+    openGap({ x: drop.x, y: drop.y });
+    if (typeof opt.onCollected === 'function') {
+      try {
+        opt.onCollected({ x: Math.round(drop.x), y: Math.round(drop.y) });
+      } catch (_) {}
+    }
+    if (!canAnimate()) paint(nowMs());
+    return true;
+  }
+
+  function moveDrag(x, y) {
+    if (!drag || !auto.drop) return false;
+    var point = localPoint(x, y);
+    var drop = auto.drop;
+    var r = drop.r;
+    var s = drop.stretch || 1;
+    drop.y = clamp(point.y - drag.offsetY, r * (NECK_TOP + 0.1) * s, height + r * 2.2);
+    drop.x = clamp(drag.dropX + (point.x - drag.startX) * 0.55, width * 0.08, width * 0.92);
+    var pull = Math.max(0, drop.y - drag.startDropY);
+    drop.stretch = clamp(1 + pull / (r * 10) + 0.04, 1.02, 1.44);
+    drag.moved = drag.moved ||
+      Math.abs(point.y - drag.startY) > 3 || Math.abs(point.x - drag.startX) > 3;
+    appendTrail(drop, nowMs());
+    press = { x: point.x, y: point.y, at: nowMs() };
+    if (!auto.collected && drag.moved && trail.length > 1 &&
+      pull >= collectPull() && dropTouchesTrail(drop)) {
+      collectDrop(drop);
+    }
+    if (!canAnimate()) paint(nowMs());
+    return true;
+  }
+
+  function endDrag() {
+    if (!drag) return false;
+    var drop = auto.drop;
+    drag = null;
+    if (drop) {
+      var wobble = Math.sin((drop.y + drop.phase) / 92) * drop.wobble;
+      drop.baseX = drop.x - wobble;
+      if (reduceMotion) drop.stretch = 1;
+    }
+    if (!canAnimate()) paint(nowMs());
+    return true;
+  }
+
   function tap(x, y, video) {
     if (!active || !ctx) return false;
-    var px = Number(x);
-    var py = Number(y);
-    var rect = canvas && typeof canvas.getBoundingClientRect === 'function'
-      ? canvas.getBoundingClientRect()
-      : { left: 0, top: 0 };
-    var point = {
-      x: clamp(isFinite(px) ? px - (Number(rect.left) || 0) : width / 2, 0, width),
-      y: clamp(isFinite(py) ? py - (Number(rect.top) || 0) : height / 2, 0, height)
-    };
+    var point = localPoint(x, y);
     press = { x: point.x, y: point.y, at: nowMs() };
-    if (ready(video)) {
+    if (auto.collected && ready(video)) {
       openGap(point);
       pendingTap = null;
       window.clearTimeout(pendingTimer);
       pendingTimer = 0;
-    } else {
+    } else if (auto.collected) {
       pendingTap = point;
       ensurePending();
     }
@@ -699,6 +907,7 @@
     trail = [];
     pendingTap = null;
     press = null;
+    drag = null;
     if (ctx) ctx.clearRect(0, 0, width, height);
     if (canvas) {
       canvas.classList.remove('is-visible');
@@ -708,15 +917,22 @@
   }
 
   function snapshot() {
+    var now = nowMs();
     return {
       active: active,
       drops: auto.drop ? 1 : 0,
-      flowing: auto.drop && !auto.still ? 1 : 0,
+      flowing: auto.drop && !auto.still && !drag ? 1 : 0,
       still: auto.still,
       drop: auto.drop ? { x: Math.round(auto.drop.x), y: Math.round(auto.drop.y) } : null,
+      stretch: auto.drop ? Math.round((auto.drop.stretch || 1) * 100) / 100 : 0,
       trail: trail.length,
+      trailWidth: trail.length ? Math.round(trailHalf(trail.length - 1, now) * 100) / 100 : 0,
+      trailOldWidth: trail.length ? Math.round(trailHalf(0, now) * 100) / 100 : 0,
+      dragging: Boolean(drag),
+      collected: Boolean(auto.collected),
       gap: Boolean(gap),
       gapWidth: gap ? Math.round(gap.width) : 0,
+      gapAt: gap ? { x: Math.round(gap.x), y: Math.round(gap.y) } : null,
       pending: Boolean(pendingTap),
       pendingAt: pendingTap ? { x: Math.round(pendingTap.x), y: Math.round(pendingTap.y) } : null,
       press: Boolean(press),
