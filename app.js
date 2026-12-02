@@ -475,10 +475,11 @@
         id = String(window.SanctuaryAudio.current() || '');
       }
     } catch (_) {}
-    if (id === 'forest') return 'shadow';
-    if (id === 'abyss' || id === 'threshold') return 'trickster_abyss';
-    if (id === 'calm') return 'calm';
-    if (id === 'shore') return 'path';
+    if (id === 'part1') return 'shadow';
+    if (id === 'part2') return 'trickster_abyss';
+    if (id === 'part3') return 'trickster_abyss';
+    if (id === 'part4') return 'calm';
+    if (id === 'part5') return 'path';
     return '';
   }
 
@@ -555,7 +556,7 @@
           } else {
             var clip = currentClip();
             if (clip && !window.SanctuaryAudio.current()) {
-              window.SanctuaryAudio.play(clip.stage, state.index);
+              window.SanctuaryAudio.play(state.index + 1);
             }
           }
         }
@@ -579,17 +580,21 @@
     state.audioPending = null;
     window.clearTimeout(state.audioTimer);
     state.audioTimer = 0;
+    if (window.SanctuaryAudio && window.SanctuaryAudio.setMuted) {
+      window.SanctuaryAudio.setMuted(state.muted);
+    }
     if (state.muted) {
-      if (window.SanctuaryAudio) window.SanctuaryAudio.stop(0.35);
+      if (window.SanctuaryAudio && !window.SanctuaryAudio.setMuted) {
+        window.SanctuaryAudio.stop(0.35);
+      }
     } else if (clip && state.inside && !state.paused && !document.hidden) {
       if (window.SanctuaryAudio) {
         window.SanctuaryAudio.unlock();
-        window.SanctuaryAudio.play(clip.stage, state.index);
+        window.SanctuaryAudio.play(state.index + 1);
       }
     } else if (!state.muted && clip && state.inside) {
       state.audioPending = {
-        stage: clip.stage,
-        index: state.index
+        scene: state.index + 1
       };
     }
     pulse(5);
@@ -744,7 +749,7 @@
       } else {
         var clip = currentClip();
         if (clip && window.SanctuaryAudio && !window.SanctuaryAudio.current()) {
-          window.SanctuaryAudio.play(clip.stage, state.index);
+          window.SanctuaryAudio.play(state.index + 1);
         }
       }
     }
@@ -825,22 +830,23 @@
     if (window.SanctuaryAudio) {
       window.SanctuaryAudio.unlock();
       if (window.SanctuaryAudio.setPaused) window.SanctuaryAudio.setPaused(false);
-      window.SanctuaryAudio.warm(clips[0].stage, 0);
+      window.SanctuaryAudio.warm(1);
     }
     showFrame(0, { fadeMs: 520, silent: true });
     track('session_start', { scenes: clips.length });
     return true;
   }
 
-  function startPendingAudio() {
+  function startPendingAudio(clip) {
     window.clearTimeout(state.audioTimer);
     state.audioTimer = 0;
     if (state.paused || document.hidden) return;
+    if (clip && clip !== currentClip()) return;
     var task = state.audioPending;
     if (!task) return;
     state.audioPending = null;
     if (state.muted) return;
-    if (window.SanctuaryAudio) window.SanctuaryAudio.play(task.stage, task.index);
+    if (window.SanctuaryAudio) window.SanctuaryAudio.play(task.scene);
   }
 
   function warmFollowingFrame() {
@@ -851,7 +857,7 @@
     var active = player && typeof player.active === 'function' ? player.active() : null;
     if (!active || active.readyState < 2) return;
     if (window.SanctuaryAudio && typeof window.SanctuaryAudio.warm === 'function') {
-      window.SanctuaryAudio.warm(following.stage, state.index + 1);
+      window.SanctuaryAudio.warm(state.index + 2);
     }
   }
 
@@ -938,12 +944,8 @@
     state.mistStartTimer = 0;
     state.mistPending = mistNow;
     state.audioPending = state.muted ? null : {
-      stage: clip.stage,
-      index: index
+      scene: index + 1
     };
-    if (!state.muted && !document.hidden) {
-      startPendingAudio();
-    }
     window.SanctuaryPlayer.show(clip, following, { fadeMs: fadeMs });
     if (index === RAIN_INDEX) startRain();
     if (window.SanctuaryAudio && window.SanctuaryAudio.unlock) window.SanctuaryAudio.unlock();
@@ -1160,6 +1162,11 @@
       if (el.stage) el.stage.classList.remove('is-story-active');
       applyDepth(depthFor(state.index, state.session ? state.session.clips.length : 0));
       updateCaption(currentClip(), state.index);
+      return;
+    }
+    if (window.SanctuaryAudio) {
+      if (typeof window.SanctuaryAudio.threshold === 'function') window.SanctuaryAudio.threshold();
+      if (typeof window.SanctuaryAudio.warm === 'function') window.SanctuaryAudio.warm(state.index + 2);
     }
   }
 
@@ -1552,7 +1559,7 @@
     stopPresence();
 
     window.SanctuaryPlayer.pause();
-    window.SanctuaryAudio.stop();
+    if (window.SanctuaryAudio) window.SanctuaryAudio.stop(4.5);
     clearFrameTimers();
     cancelMistAdvance();
     stopRain();
@@ -1793,7 +1800,7 @@
     if (window.SanctuaryAudio) {
       window.SanctuaryAudio.unlock();
       if (window.SanctuaryAudio.setPaused) window.SanctuaryAudio.setPaused(false);
-      window.SanctuaryAudio.warm(clips[0].stage, 0);
+      window.SanctuaryAudio.warm(1);
     }
     showFrame(0, { fadeMs: 520 });
     track('session_restart', {});
@@ -2151,7 +2158,7 @@
     var first = session && session.clips && session.clips[0];
     if (!first) return;
     if (typeof window.SanctuaryAudio.warm === 'function') {
-      window.SanctuaryAudio.warm(first.stage, 0);
+      window.SanctuaryAudio.warm(1);
     }
   }
 
@@ -2233,7 +2240,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=60').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=61').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -2341,6 +2348,7 @@
     window.SanctuaryPlayer.onReady = handleFrameReady;
     window.SanctuaryPlayer.onError = handleFrameError;
     if (window.SanctuaryAudio) {
+      if (window.SanctuaryAudio.setMuted) window.SanctuaryAudio.setMuted(state.muted);
       window.SanctuaryAudio.onChange = function () {
         updateStageAudio(currentClip());
       };

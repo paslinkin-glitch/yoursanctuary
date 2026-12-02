@@ -5,9 +5,10 @@
  * node scripts/check_app.js [--online]
  *
  * Static: scene catalogues, the unified 60-scene registry, the service worker
- * shell, version markers, local paths, DOM ids and font files.
- * Online (optional): every 720p/1080p clip and the four session audio layers
- * answer with HTTP 200 and a non-empty body.
+ * shell, version markers, local paths, DOM ids, font files and the explicit
+ * 60-scene score/ambience binding.
+ * Online (optional): every 720p/1080p clip via HEAD, the five new score parts
+ * via HEAD plus a one-byte Range, and the three allowed ambience masters.
  */
 
 const fs = require('fs');
@@ -170,38 +171,65 @@ check('service worker: removes older shell caches', /CACHE_PREFIX/.test(swSource
 check('service worker: installs a fresh shell', /cache: 'reload'/.test(swSource));
 check('service worker: never caches partial responses', /status === 200/.test(swSource));
 check('app: registers the versioned worker', new RegExp("register\\('./sw\\.js\\?v=" + VERSION + "'\\)").test(appSource));
-check('audio: four CC0 session layers are declared',
-  ['forest-wind', 'deep-water', 'calm-river', 'shore-seagulls']
+check('audio: the score lives in its own free versioned S3 folder',
+  /SCORE_ROOT = 'https:\/\/s3\.twcstorage\.ru\/digital-sanctuary\/audio-score-v1\/'/.test(audioSource));
+check('audio: five compatible score parts are declared',
+  ['part1-entry', 'part2-descent', 'part3-threshold', 'part4-emergence', 'part5-return']
     .every((name) => audioSource.indexOf("'" + name + "'") !== -1));
-check('audio: layers are published from the S3 session folder',
-  /AUDIO_ROOT = 'https:\/\/s3\.twcstorage\.ru\/digital-sanctuary\/audio-session-v2\/'/.test(audioSource));
 check('audio: no local audio assets are referenced', audioSource.indexOf('assets/audio') === -1);
-check('audio: the browser format is detected before a stream is built',
+check('audio: the browser format is detected before a part is loaded',
   /function chooseFormat/.test(audioSource) && /canPlayType\(WEBM_TYPE\)/.test(audioSource));
-check('audio: crossOrigin is set before src',
-  audioSource.indexOf("el.crossOrigin = 'anonymous'") !== -1 &&
-  audioSource.indexOf("el.src = AUDIO_ROOT") > audioSource.indexOf("el.crossOrigin = 'anonymous'"));
-check('audio: a WebM error falls back to M4A',
-  /addEventListener\('error'/.test(audioSource) && /function onMediaError/.test(audioSource) &&
-  audioSource.indexOf("stream.name + '.m4a'") !== -1);
-check('audio: the layer follows the session stage', /STAGE_TRACK/.test(audioSource) && /threshold: 'threshold'/.test(audioSource));
-check('app: the layer is chosen by stage', /SanctuaryAudio\.play\(clip\.stage/.test(appSource) &&
-  !/SanctuaryAudio\.play\(clip\.soundCategory/.test(appSource));
+check('audio: a WebM load failure switches to M4A',
+  /preferredFormat = 'm4a'/.test(audioSource) && /return loadPart\(part\)/.test(audioSource));
+check('audio: ambience is fetched only for the allowed scenes',
+  /var SCENE_AMBIENCE = \{[\s\S]*?26: 'calm'[\s\S]*?27: 'calm'[\s\S]*?28: 'deep'[\s\S]*?29: 'deep'[\s\S]*?60: 'shore'[\s\S]*?\};/.test(audioSource));
+const ambienceBlock = audioSource.match(/var SCENE_AMBIENCE = \{([\s\S]*?)\};/);
+const ambienceEntries = ambienceBlock
+  ? Array.from(ambienceBlock[1].matchAll(/(\d+):\s*'([^']+)'/g), (match) => match[1] + ':' + match[2])
+  : [];
+check('audio: the only ambience entries are 26-29 and 60',
+  ambienceEntries.join(',') === '26:calm,27:calm,28:deep,29:deep,60:shore',
+  ambienceEntries.join(','));
+check('audio: forest-wind is gone from the new mix', audioSource.indexOf('forest-wind') === -1);
+check('audio: the score uses decoded AudioBuffers',
+  /createBufferSource/.test(audioSource) && /decodeAudioData/.test(audioSource) &&
+  /audio-score-v1/.test(audioSource));
+check('audio: the score is fetched lazily and cached per part',
+  /function loadPart/.test(audioSource) && /if \(buffers\[part\]\) return Promise\.resolve/.test(audioSource));
+check('audio: the threshold part is not looped',
+  /3: \{ file: 'part3-threshold', level: 0\.5, loop: false \}/.test(audioSource));
 
-const LAYER_BY_STAGE = {
-  entry: 'forest', shadow: 'forest', abyss: 'abyss', threshold: 'threshold',
-  awakening: 'calm', integration: 'calm', path: 'shore', horizon: 'shore'
-};
-const expectedLayers = UNIFIED.map((clip, index) => {
-  if (index <= 16) return 'forest';
-  if (index <= 28) return 'abyss';
-  if (index === 29) return 'threshold';
-  if (index <= 45) return 'calm';
-  return 'shore';
-});
-check('audio: the 60 scenes map to the four session layers',
-  UNIFIED.every((clip, index) => LAYER_BY_STAGE[clip.stage] === expectedLayers[index]) &&
-  UNIFIED[29].stage === 'threshold', UNIFIED[29].stage);
+const scenePartBlock = audioSource.match(/var SCENE_PART = \[([\s\S]*?)\];/);
+const SCENE_PART = scenePartBlock
+  ? scenePartBlock[1].split(',').map((value) => Number(value.trim())).filter((value) => !isNaN(value))
+  : [];
+function expectedPart(scene) {
+  if (scene <= 17) return 1;
+  if (scene <= 29) return 2;
+  if (scene === 30) return 3;
+  if (scene <= 46) return 4;
+  return 5;
+}
+check('audio: the explicit scene map has 61 entries', SCENE_PART.length === 61, String(SCENE_PART.length));
+for (let scene = 1; scene <= 60; scene += 1) {
+  check('audio: scene ' + scene + ' is bound to part ' + expectedPart(scene),
+    SCENE_PART[scene] === expectedPart(scene), String(SCENE_PART[scene]));
+}
+check('app: the audio is called with the scene number',
+  /SanctuaryAudio\.play\(state\.index \+ 1\)/.test(appSource) &&
+  /SanctuaryAudio\.play\(task\.scene\)/.test(appSource) &&
+  !/SanctuaryAudio\.play\(clip\.stage/.test(appSource));
+check('app: the threshold silence follows the fog start',
+  /SanctuaryAudio\.threshold\(\)/.test(appSource) &&
+  /SanctuaryPlayer\.onReady = handleFrameReady/.test(appSource));
+check('app: the final scene fades out over the closing session',
+  /SanctuaryAudio\.stop\(4\.5\)/.test(appSource));
+check('app: mute is hard-gated in the audio engine',
+  /SanctuaryAudio\.setMuted\(state\.muted\)/.test(appSource) &&
+  /if \(state\.muted\) return;/.test(appSource));
+check('app: audio waits for the player instead of delaying the first frame',
+  /window\.SanctuaryPlayer\.show\(clip, following, \{ fadeMs: fadeMs \}\);/.test(appSource) &&
+  !/state\.mistPending = mistNow;[\s\S]{0,220}startPendingAudio\(\);/.test(appSource));
 check('player: reads connection and device hints defensively',
   /navigator\.connection/.test(playerSource) && /deviceMemory/.test(playerSource) && /hardwareConcurrency/.test(playerSource));
 check('player: prefers 1080 with a 720 fallback',
@@ -1001,7 +1029,9 @@ class AppElement {
       fillRect() {}, clearRect() {}, beginPath() {}, closePath() {}, fill() {}, stroke() {},
       moveTo() {}, lineTo() {}, fillText() {}, setTransform() {}, translate() {}, scale() {},
       rotate() {}, rect() {}, clip() {}, quadraticCurveTo() {}, bezierCurveTo() {}, arcTo() {},
-      ellipse() {}, drawImage() {}, save() {}, restore() {},
+      ellipse() {}, arc() {}, drawImage() {}, save() {}, restore() {},
+      createLinearGradient() { return { addColorStop() {} }; },
+      createRadialGradient() { return { addColorStop() {} }; },
       measureText: (text) => ({ width: String(text).length * 7 })
     };
   }
@@ -1024,6 +1054,11 @@ function createAppHarness(options) {
   const showCalls = [];
   const warmCalls = [];
   const audioCalls = [];
+  const audioWarmCalls = [];
+  const muteCalls = [];
+  const thresholdCalls = [];
+  const stopCalls = [];
+  const pauseCalls = [];
   const resumeCalls = [];
   const mistState = { startCalls: 0, active: false, lastOptions: null };
   const rainState = {
@@ -1149,16 +1184,28 @@ function createAppHarness(options) {
     unlock() {
       return true;
     },
-    play(stage, index) {
-      audioCalls.push([stage, index]);
+    play(scene) {
+      audioCalls.push(scene);
     },
-    warm() {
+    warm(scene) {
+      audioWarmCalls.push(scene);
       return true;
     },
-    setPaused() {},
+    setPaused(value) {
+      pauseCalls.push(Boolean(value));
+    },
+    setMuted(value) {
+      muteCalls.push(Boolean(value));
+    },
+    threshold() {
+      thresholdCalls.push(true);
+      return true;
+    },
     setHold() {},
     setDepth() {},
-    stop() {},
+    stop(seconds) {
+      stopCalls.push(seconds);
+    },
     current() {
       return '';
     }
@@ -1242,7 +1289,8 @@ function createAppHarness(options) {
     /\}\)\(\);\s*$/,
     'window.__app = { state: state, showFrame: showFrame, maybeStartMist: maybeStartMist, ' +
     'handleFrameError: handleFrameError, handleFrameReady: handleFrameReady, ' +
-    'setPaused: setPaused, resumeRuntime: resumeRuntime };\n})();'
+    'setPaused: setPaused, resumeRuntime: resumeRuntime, endSession: endSession, ' +
+    'toggleMute: toggleMute, nextFrame: nextFrame, previousFrame: previousFrame };\n})();'
   );
   vm.createContext(sandbox);
   vm.runInContext(source, sandbox, { filename: 'app.js' });
@@ -1260,6 +1308,11 @@ function createAppHarness(options) {
     showCalls,
     warmCalls,
     audioCalls,
+    audioWarmCalls,
+    muteCalls,
+    thresholdCalls,
+    stopCalls,
+    pauseCalls,
     resumeCalls,
     mistState,
     rainState,
@@ -1706,13 +1759,14 @@ async function auditNextFrameReadiness() {
   h.cleanup();
 }
 
-/* ------------------------------------------------- audio layers (runtime) */
+/* ------------------------------------------------- audio score (runtime) */
 
-/* Four long recordings replace the old eight-second loops. The fake Web Audio
- * graph and fake <audio> elements keep the audit offline: no media is fetched
- * or decoded. The harness checks the stage-to-layer map, the in-layer swipe,
- * the abyss duck on the threshold, the 29 → 30 → 31 and 31 → 30 → 31 paths,
- * mute, pause, tab return and stale-start cancellation. */
+/* Five scene-bound score parts replace the old stage layers. The fake Web Audio
+ * graph and fake fetch/decode keep the audit offline: no media is fetched,
+ * decoded or played. It checks the explicit 60-scene map, in-part continuity,
+ * part changes, the threshold silence, the return path, the two allowed
+ * ambience entries plus the shore accent, mute, pause, tab return, a late load
+ * that must never start, and the M4A fallback. */
 
 function makeAudioHarness(options) {
   const opts = options || {};
@@ -1723,14 +1777,29 @@ function makeAudioHarness(options) {
     exponentialRampToValueAtTime(next) { this.value = next; },
     cancelScheduledValues() {}
   });
-  const audios = [];
+  const sources = [];
   const gains = [];
+  const filters = [];
+  const audios = [];
+  const fetchLog = [];
   const listeners = {};
   let context = null;
+
+  const durations = {
+    'part1-entry': 48,
+    'part2-descent': 52,
+    'part3-threshold': 24,
+    'part4-emergence': 48,
+    'part5-return': 52,
+    'calm-river': 90,
+    'deep-water': 90,
+    'shore-seagulls': 90
+  };
 
   function node() {
     return { connect() { return this; }, disconnect() {} };
   }
+
   function FakeAudio() {
     this._src = '';
     this._crossOrigin = '';
@@ -1739,9 +1808,8 @@ function makeAudioHarness(options) {
     this.preload = '';
     this.loop = false;
     this.currentTime = 0;
-    this.duration = 120;
+    this.duration = 90;
     this.paused = true;
-    this.volume = 1;
     this.playCalls = 0;
     this.pauseCalls = 0;
     this.loadCalls = 0;
@@ -1772,23 +1840,75 @@ function makeAudioHarness(options) {
     this.paused = true;
     this.pauseCalls += 1;
   };
-  FakeAudio.prototype.load = function () {
-    this.loadCalls += 1;
-  };
+  FakeAudio.prototype.load = function () { this.loadCalls += 1; };
+
   function Ctx() {
     context = this;
-    this.state = opts.startRunning ? 'running' : 'suspended';
-    this.currentTime = 0;
-    this.sampleRate = 44100;
+    this.state = opts.startRunning === false ? 'suspended' : 'running';
+    this.currentTime = 1;
+    this.sampleRate = 48000;
     this.destination = node();
     this.createGain = () => {
       const created = Object.assign(node(), { gain: audioParam(1) });
       gains.push(created);
       return created;
     };
+    this.createBiquadFilter = () => {
+      const created = Object.assign(node(), {
+        type: 'lowpass',
+        frequency: audioParam(9000),
+        Q: audioParam(0.5),
+        detune: audioParam(0)
+      });
+      filters.push(created);
+      return created;
+    };
+    this.createBufferSource = () => {
+      const created = Object.assign(node(), {
+        buffer: null,
+        loop: false,
+        name: '',
+        started: 0,
+        offset: 0,
+        stopCalls: 0,
+        playing: false,
+        start(when, offset) {
+          this.started = when === undefined ? context.currentTime : when;
+          this.offset = Number(offset) || 0;
+          this.name = this.buffer && this.buffer.__name
+            ? String(this.buffer.__name).replace(/\.(webm|m4a)$/, '')
+            : '';
+          this.playing = true;
+        },
+        stop() {
+          this.stopCalls += 1;
+          this.playing = false;
+        }
+      });
+      sources.push(created);
+      return created;
+    };
     this.createMediaElementSource = () => node();
-    this.createBufferSource = () => Object.assign(node(), { start() {}, stop() {}, buffer: null });
-    this.createBuffer = () => ({ duration: 0 });
+    this.decodeAudioData = (data, done, failed) => {
+      const name = data && data.__name ? data.__name : '';
+      const base = String(name).replace(/\.(webm|m4a)$/, '');
+      const wait = Number((opts.decodeDelay || {})[base] || 0);
+      const fail = opts.decodeFail ? opts.decodeFail(base, name) : false;
+      setTimeout(() => {
+        if (fail) {
+          if (failed) failed(new Error('decode'));
+          return;
+        }
+        if (done) {
+          done({
+            __name: name,
+            duration: durations[base] || 60,
+            sampleRate: 48000,
+            numberOfChannels: 2
+          });
+        }
+      }, wait);
+    };
     this.resume = () => {
       const self = this;
       return new Promise((resolve) => {
@@ -1820,6 +1940,7 @@ function makeAudioHarness(options) {
     },
     removeEventListener() {}
   };
+
   const sandbox = {
     console, Promise, Map, Math, Number, String, Boolean, isFinite,
     document: doc,
@@ -1828,16 +1949,38 @@ function makeAudioHarness(options) {
   sandbox.window = sandbox;
   sandbox.AudioContext = Ctx;
   sandbox.Audio = FakeAudio;
+  sandbox.fetch = function (url) {
+    fetchLog.push(String(url));
+    const name = String(url).split('/').pop();
+    if (opts.failWebm && /\.webm$/.test(name)) {
+      return Promise.resolve({ ok: false, status: 404, arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)) });
+    }
+    return Promise.resolve({
+      ok: true,
+      status: 200,
+      arrayBuffer() {
+        const block = new ArrayBuffer(16);
+        block.__name = name;
+        return Promise.resolve(block);
+      }
+    });
+  };
   vm.createContext(sandbox);
   vm.runInContext(read('audio.js'), sandbox, { filename: 'audio.js' });
 
   return {
     audio: sandbox.window.SanctuaryAudio,
-    audios,
+    sources,
     gains,
+    filters,
+    audios,
+    fetchLog,
     context: () => context,
-    find: (file) => audios.filter((item) => item.src.indexOf(file) !== -1)[0] || null,
-    gainOf: (item) => gains[audios.indexOf(item) + 1] || null,
+    findPart: (name) => sources.filter((item) => item.name === name),
+    active: () => sources.filter((item) => item.playing),
+    findAmbience: (name) => audios.filter((item) => item.src.indexOf(name) !== -1)[0] || null,
+    gainForPart: (part) => gains.filter((item) => item.__part === part)[0] || null,
+    gainForAmbience: (key) => gains.filter((item) => item.__key === key)[0] || null,
     wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     setHidden(value) {
       doc.hidden = value;
@@ -1846,173 +1989,262 @@ function makeAudioHarness(options) {
   };
 }
 
-async function auditAudioActivation() {
+async function auditAudioScore() {
   const h = makeAudioHarness();
-  const audio = h.audio;
-
-  audio.unlock();
-  audio.play('entry', 0);
+  h.audio.unlock();
+  h.audio.play(1);
   await h.wait(40);
-  const forest = h.find('forest-wind');
-  check('audio layer: the entry stage starts the forest', audio.current() === 'forest', audio.current());
-  check('audio layer: the forest element is playing', Boolean(forest) && !forest.paused);
-  check('audio format: WebM/Opus is chosen when supported', /\.webm$/.test(forest.src), forest.src);
-  check('audio format: the stream comes from the S3 v2 folder', forest.src.indexOf('audio-session-v2') !== -1);
-  check('audio format: crossOrigin precedes src', forest.crossOrigin === 'anonymous' && forest.srcBeforeCross === 0,
-    String(forest.srcBeforeCross));
-  check('audio format: only the selected format is loaded',
-    h.audios.every((item) => /\.webm$/.test(item.src)) && h.audios.length === 1);
-  check('audio layer: the master bus is audible', Boolean(h.gains[0]) && h.gains[0].gain.value > 0.2,
-    String(h.gains[0] && h.gains[0].gain.value));
+  const first = h.findPart('part1-entry');
+  check('audio score: scene 1 starts part 1', h.audio.current() === 'part1', h.audio.current());
+  check('audio score: the WebM score comes from the new S3 folder',
+    h.fetchLog.some((url) => url.indexOf('audio-score-v1/part1-entry.webm') !== -1), h.fetchLog[0] || 'none');
+  check('audio score: part 1 is one seamless loop',
+    first.length === 1 && first[0].loop === true, String(first.length));
+  check('audio score: opening the session fetches only part 1',
+    h.fetchLog.length === 1 && h.fetchLog[0].indexOf('part2-descent') === -1,
+    h.fetchLog.join(' | '));
+  check('audio score: the master bus is audible', h.gains[0].gain.value > 0.2,
+    String(h.gains[0].gain.value));
 
-  const forestPlays = forest.playCalls;
-  const forestTime = forest.currentTime;
-  audio.play('shadow', 1);
-  check('audio layer: a swipe inside a layer does not restart it',
-    audio.current() === 'forest' && forest.playCalls === forestPlays && forest.currentTime === forestTime);
+  const firstSource = first[0];
+  h.audio.play(2);
+  h.audio.play(3);
+  await h.wait(10);
+  check('audio score: a swipe inside part 1 keeps the sounding phrase',
+    h.findPart('part1-entry').length === 1 && h.findPart('part1-entry')[0] === firstSource);
+  check('audio score: scene 3 is the quieter snow state',
+    h.audio.snapshot().snow === true && h.gainForPart(1).gain.value < 0.8,
+    String(h.gainForPart(1).gain.value));
+  h.audio.play(17);
+  await h.wait(10);
+  check('audio score: leaving scene 3 restores the open tone',
+    h.audio.snapshot().snow === false && h.gainForPart(1).gain.value > 0.8,
+    String(h.gainForPart(1).gain.value));
 
-  audio.play('abyss', 17);
-  await h.wait(20);
-  const water = h.find('deep-water');
-  check('audio layer: the abyss stage starts the water', audio.current() === 'abyss', audio.current());
-  check('audio layer: the abyss element is playing', Boolean(water) && !water.paused);
-  check('audio layer: the forest fades out at the layer edge',
-    Math.abs(h.gainOf(forest).gain.value) < 0.001, String(h.gainOf(forest).gain.value));
-
-  const waterPlays = water.playCalls;
-  const waterTime = water.currentTime;
-  audio.play('threshold', 29);
-  await h.wait(20);
-  check('audio layer: the threshold keeps the abyss water', audio.current() === 'threshold', audio.current());
-  check('audio layer: the threshold does not restart the water',
-    water.playCalls === waterPlays && water.currentTime === waterTime);
-  check('audio layer: the threshold ducks the water nearly silent',
-    Math.abs(h.gainOf(water).gain.value - 0.035) < 0.0005, String(h.gainOf(water).gain.value));
-
-  audio.setDepth(0.45);
-  audio.setDepth(1);
-  audio.play('threshold', 29);
-  check('audio layer: mist clearing keeps the threshold duck',
-    audio.current() === 'threshold' && water.playCalls === waterPlays &&
-    Math.abs(h.gainOf(water).gain.value - 0.035) < 0.0005);
-
-  audio.play('awakening', 30);
-  await h.wait(20);
-  const calm = h.find('calm-river');
-  check('audio layer: the awakening stage starts the calm water', audio.current() === 'calm', audio.current());
-  check('audio layer: calm water plays at the 31st scene', Boolean(calm) && !calm.paused);
-  check('audio layer: the abyss water is gone behind calm water',
-    Math.abs(h.gainOf(water).gain.value) < 0.001, String(h.gainOf(water).gain.value));
-
-  audio.play('threshold', 29);
-  await h.wait(20);
-  check('audio layer: 31 → 30 returns to the ducked abyss',
-    audio.current() === 'threshold' && Math.abs(h.gainOf(water).gain.value - 0.035) < 0.0005);
-  check('audio layer: 31 → 30 fades calm water out',
-    Math.abs(h.gainOf(calm).gain.value) < 0.001, String(h.gainOf(calm).gain.value));
-
-  audio.play('awakening', 30);
-  await h.wait(20);
-  check('audio layer: 30 → 31 brings calm water back',
-    audio.current() === 'calm' && !calm.paused && Math.abs(h.gainOf(water).gain.value) < 0.001);
-
-  audio.play('horizon', 59);
-  await h.wait(20);
-  const shore = h.find('shore-seagulls');
-  check('audio layer: the horizon stage starts the shore', audio.current() === 'shore', audio.current());
-  check('audio layer: the shore element is playing', Boolean(shore) && !shore.paused);
-
-  audio.stop();
+  h.audio.play(18);
   await h.wait(30);
-  check('audio layer: the end stops the session track', audio.current() === '');
-  check('audio layer: the end fades every layer out',
-    h.audios.every((item) => Math.abs(h.gainOf(item).gain.value) < 0.001));
+  const descent = h.findPart('part2-descent');
+  check('audio score: scene 18 changes to the low descent part',
+    h.audio.current() === 'part2' && descent.length === 1 && descent[0].loop === true,
+    h.audio.current());
+  check('audio score: the old part fades before the new one enters',
+    h.gainForPart(1).gain.value < 0.001, String(h.gainForPart(1).gain.value));
 
-  audio.play('awakening', 30);
+  h.audio.play(26);
+  await h.wait(30);
+  const calm = h.findAmbience('calm-river');
+  check('audio score: scene 26 adds the quiet stream only',
+    Boolean(calm) && !calm.paused && calm.src.indexOf('audio-session-v2') !== -1, calm ? calm.src : 'none');
+  check('audio score: the stream starts at a low level',
+    h.gainForAmbience('calm').gain.value > 0.01 && h.gainForAmbience('calm').gain.value < 0.2,
+    String(h.gainForAmbience('calm').gain.value));
+  const calmPlays = calm.playCalls;
+  h.audio.play(27);
+  await h.wait(10);
+  check('audio score: scene 27 keeps the same stream without restarting it',
+    calm.playCalls === calmPlays && h.findPart('part2-descent').length === 1);
+  h.audio.play(28);
+  await h.wait(30);
+  const deep = h.findAmbience('deep-water');
+  check('audio score: scene 28 adds the quiet surf', Boolean(deep) && !deep.paused,
+    deep ? deep.src : 'none');
+  check('audio score: the stream fades under the surf',
+    h.gainForAmbience('calm').gain.value < 0.001,
+    String(h.gainForAmbience('calm').gain.value));
+  const deepPlays = deep.playCalls;
+  h.audio.play(29);
+  await h.wait(10);
+  check('audio score: scene 29 keeps the surf without restarting it', deep.playCalls === deepPlays);
+  check('audio score: forest-wind is never requested',
+    h.fetchLog.every((url) => url.indexOf('forest-wind') === -1));
+
+  h.audio.play(30);
+  await h.wait(10);
+  check('audio score: scene 30 waits for the actual fog',
+    h.audio.current() === 'part2' && h.audio.snapshot().threshold === false, h.audio.current());
+  h.audio.threshold();
+  await h.wait(50);
+  const threshold = h.findPart('part3-threshold');
+  check('audio score: the fog fades the descent into the threshold tail',
+    h.audio.current() === 'part3' && threshold.length === 1 && threshold[0].loop === false,
+    h.audio.current());
+  check('audio score: the threshold stops the surf and the stream',
+    h.gainForAmbience('deep').gain.value < 0.001 && h.gainForAmbience('calm').gain.value < 0.001);
+  check('audio score: the threshold part is a short tail, not a new phrase',
+    threshold[0].offset === 0 && threshold[0].buffer.duration === 24);
+
+  h.audio.play(31);
+  await h.wait(40);
+  const emergence = h.findPart('part4-emergence');
+  check('audio score: scene 31 returns with the open emergence part',
+    h.audio.current() === 'part4' && emergence.length === 1 && emergence[0].loop === true,
+    h.audio.current());
+  check('audio score: the emergence entrance starts at the top',
+    emergence[0].offset === 0);
+
+  h.audio.play(30);
   await h.wait(20);
-  check('audio layer: playback can restart after the end', audio.current() === 'calm' && !calm.paused);
+  check('audio score: 31 → 30 returns to threshold silence',
+    h.audio.current() === 'part3' && h.audio.snapshot().playing === false,
+    h.audio.current() + ' / ' + String(h.audio.snapshot().playing));
+  h.audio.play(29);
+  await h.wait(40);
+  check('audio score: 30 → 29 restores the descent', h.audio.current() === 'part2',
+    h.audio.current());
+  h.audio.play(30);
+  h.audio.play(31);
+  await h.wait(40);
+  check('audio score: a repeated 30 → 31 entry returns to emergence',
+    h.audio.current() === 'part4' && h.findPart('part4-emergence').length >= 1);
 
-  const late = makeAudioHarness({ resumeDelay: 10 });
-  late.audio.unlock();
-  late.audio.play('entry', 0);
-  late.audio.stop(0.2);
-  await late.wait(350);
-  check('audio late start: mute before activation starts nothing',
-    late.audio.current() === '' &&
-    late.audios.every((item) => item.paused && Math.abs(late.gainOf(item).gain.value) < 0.001));
+  h.audio.play(46);
+  await h.wait(10);
+  h.audio.play(47);
+  await h.wait(40);
+  check('audio score: 46 → 47 changes to the return part', h.audio.current() === 'part5',
+    h.audio.current());
+  const returns = h.findPart('part5-return');
+  check('audio score: the return part loops seamlessly', returns.length === 1 && returns[0].loop === true);
+  h.audio.play(59);
+  h.audio.play(60);
+  await h.wait(40);
+  check('audio score: 59 → 60 never restarts the return theme',
+    h.findPart('part5-return').length === 1);
+  const shore = h.findAmbience('shore-seagulls');
+  check('audio score: scene 60 adds the one short shore accent',
+    Boolean(shore) && !shore.paused, shore ? shore.src : 'none');
+  h.audio.stop(4.5);
+  await h.wait(20);
+  check('audio score: closing the session stops every part', h.audio.current() === '');
+  check('audio score: the closing fade silences the parts and the accent',
+    h.gains.filter((gain) => gain.__part || gain.__key)
+      .every((gain) => gain.gain.value < 0.001));
 
-  const fast = makeAudioHarness({ resumeDelay: 10 });
-  fast.audio.unlock();
-  fast.audio.play('entry', 0);
-  fast.audio.play('horizon', 59);
-  await fast.wait(70);
-  const skipped = fast.find('forest-wind');
-  check('audio fast swipe: only the latest layer is audible', fast.audio.current() === 'shore', fast.audio.current());
-  check('audio fast swipe: the superseded layer stays silent',
-    !skipped || Math.abs(fast.gainOf(skipped).gain.value) < 0.001);
+  const mute = makeAudioHarness();
+  mute.audio.unlock();
+  mute.audio.play(20);
+  await mute.wait(40);
+  mute.audio.setMuted(true);
+  check('audio mute: muting stops the part at once',
+    mute.audio.current() === '' && mute.audio.snapshot().playing === false);
+  const muteFetches = mute.fetchLog.length;
+  check('audio mute: a gesture while muted starts nothing',
+    mute.audio.play(21) === false && mute.fetchLog.length === muteFetches);
+  mute.audio.setMuted(false);
+  check('audio mute: unmuting alone does not start the theme',
+    mute.audio.current() === '');
+  mute.audio.play(21);
+  await mute.wait(30);
+  check('audio mute: the next explicit play returns only after unmute',
+    mute.audio.current() === 'part2');
+
+  const paused = makeAudioHarness();
+  paused.audio.unlock();
+  paused.audio.play(4);
+  await paused.wait(40);
+  paused.context().currentTime = 10;
+  paused.audio.setPaused(true);
+  check('audio pause: pausing stops the score', paused.audio.snapshot().playing === false);
+  const pausedSources = paused.sources.length;
+  paused.audio.setPaused(false);
+  await paused.wait(40);
+  const resumed = paused.sources[paused.sources.length - 1];
+  check('audio pause: resuming keeps the same part', paused.audio.current() === 'part1');
+  check('audio pause: resuming continues from the stored position',
+    paused.sources.length > pausedSources && resumed.offset > 1, String(resumed.offset));
 
   const tab = makeAudioHarness();
   tab.audio.unlock();
-  tab.audio.play('awakening', 30);
+  tab.audio.play(5);
   await tab.wait(40);
-  const tabCalm = tab.find('calm-river');
   tab.setHidden(true);
-  await tab.wait(420);
-  check('audio tab: a hidden tab pauses the layer', tabCalm.paused);
+  check('audio tab: a hidden tab pauses the score', tab.audio.snapshot().playing === false);
   tab.setHidden(false);
-  await tab.wait(30);
-  check('audio tab: returning to the tab resumes the layer', !tabCalm.paused);
-  tab.audio.setPaused(true);
-  await tab.wait(420);
-  check('audio pause: the pause control stops the layer', tabCalm.paused);
-  tab.audio.setPaused(false);
-  await tab.wait(30);
-  check('audio pause: the pause control resumes the layer', !tabCalm.paused && tab.audio.current() === 'calm');
+  await tab.wait(40);
+  check('audio tab: returning to the tab resumes the score',
+    tab.audio.current() === 'part1' && tab.audio.snapshot().playing === true);
 
-  const fallbackH = makeAudioHarness();
-  fallbackH.audio.unlock();
-  fallbackH.audio.play('entry', 0);
-  await fallbackH.wait(40);
-  const fallbackForest = fallbackH.find('forest-wind');
-  const audiosBefore = fallbackH.audios.length;
-  check('audio fallback: WebM plays first', /\.webm$/.test(fallbackForest.src));
-  (fallbackForest.handlers.error || []).forEach((handler) => handler());
-  check('audio fallback: a WebM error switches to M4A', /\.m4a$/.test(fallbackForest.src), fallbackForest.src);
-  check('audio fallback: the same element is reused', fallbackH.audios.length === audiosBefore);
-  check('audio fallback: the M4A fallback keeps crossOrigin', fallbackForest.crossOrigin === 'anonymous' &&
-    fallbackForest.srcBeforeCross === 0);
-  check('audio fallback: the fallback is reloaded and playing',
-    fallbackForest.loadCalls > 0 && !fallbackForest.paused);
-  const fallbackEvents = fallbackForest.handlers.error || [];
-  fallbackEvents.forEach((handler) => handler());
-  check('audio fallback: a second error does not loop', /\.m4a$/.test(fallbackForest.src));
+  const late = makeAudioHarness({ decodeDelay: { 'part1-entry': 60, 'part2-descent': 5 } });
+  late.audio.unlock();
+  late.audio.play(1);
+  await late.wait(5);
+  late.audio.play(18);
+  await late.wait(90);
+  check('audio late start: the superseded part never takes the sound',
+    late.audio.current() === 'part2' && late.findPart('part1-entry').length === 0,
+    late.audio.current() + ' / ' + String(late.findPart('part1-entry').length));
 
-  const m4aH = makeAudioHarness({ webm: false });
-  m4aH.audio.unlock();
-  m4aH.audio.play('entry', 0);
-  await m4aH.wait(40);
-  const m4aForest = m4aH.find('forest-wind');
-  check('audio format: browsers without WebM load M4A only', Boolean(m4aForest) && /\.m4a$/.test(m4aForest.src),
-    m4aForest && m4aForest.src);
-  check('audio format: the M4A-only stream sets crossOrigin first',
-    Boolean(m4aForest) && m4aForest.crossOrigin === 'anonymous' && m4aForest.srcBeforeCross === 0);
+  const fallback = makeAudioHarness({ failWebm: true });
+  fallback.audio.unlock();
+  fallback.audio.play(1);
+  await fallback.wait(60);
+  const m4a = fallback.findPart('part1-entry');
+  check('audio fallback: a failed WebM switches to M4A',
+    fallback.audio.format() === 'm4a' && m4a.length === 1 &&
+    fallback.fetchLog.some((url) => url.indexOf('part1-entry.m4a') !== -1),
+    fallback.audio.format());
+  check('audio fallback: the M4A part still plays', fallback.audio.current() === 'part1');
 
-  try { tab.audio.stop(); } catch (_) {}
-  try { fast.audio.stop(); } catch (_) {}
-  try { late.audio.stop(); } catch (_) {}
-  try { audio.stop(); } catch (_) {}
+  const noWebm = makeAudioHarness({ webm: false });
+  noWebm.audio.unlock();
+  noWebm.audio.play(1);
+  await noWebm.wait(40);
+  check('audio format: a browser without WebM loads M4A only',
+    noWebm.audio.format() === 'm4a' &&
+    noWebm.fetchLog.every((url) => /\.m4a$/.test(url)));
+
+  [h, mute, paused, tab, late, fallback, noWebm].forEach((item) => {
+    try { item.audio.stop(0.1); } catch (_) {}
+  });
 }
 
 /* -------------------------------------------------------------------- online */
 
 async function head(url) {
-  const response = await fetch(url, { method: 'HEAD', redirect: 'follow' });
-  return {
-    status: response.status,
-    length: Number(response.headers.get('content-length') || 0),
-    type: response.headers.get('content-type') || ''
-  };
+  let last = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const response = await fetch(url, { method: 'HEAD', redirect: 'follow' });
+      return {
+        status: response.status,
+        length: Number(response.headers.get('content-length') || 0),
+        type: response.headers.get('content-type') || ''
+      };
+    } catch (error) {
+      last = error;
+      await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
+    }
+  }
+  throw last;
 }
+
+async function rangeOne(url) {
+  let last = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const response = await fetch(url, {
+        headers: { Range: 'bytes=0-0', Origin: 'https://yoursanctuary.ru' },
+        redirect: 'follow'
+      });
+      return {
+        status: response.status,
+        range: response.headers.get('content-range') || '',
+        cors: response.headers.get('access-control-allow-origin') || ''
+      };
+    } catch (error) {
+      last = error;
+      await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
+    }
+  }
+  throw last;
+}
+
+const SCORE_FILES = [
+  'part1-entry', 'part2-descent', 'part3-threshold', 'part4-emergence', 'part5-return'
+];
+const SCORE_BASE = 'https://s3.twcstorage.ru/digital-sanctuary/audio-score-v1/';
+const AMBIENCE_FILES = ['calm-river', 'deep-water', 'shore-seagulls'];
+const AMBIENCE_BASE = 'https://s3.twcstorage.ru/digital-sanctuary/audio-session-v2/';
 
 async function onlineAudit() {
   const jobs = [];
@@ -2020,13 +2252,23 @@ async function onlineAudit() {
     jobs.push({ url: clip.url720, size: clip.size720, label: '720 ' + clip.sourceId });
     jobs.push({ url: clip.url1080, size: clip.size, label: '1080 ' + clip.sourceId });
   });
-  ['forest-wind', 'deep-water', 'calm-river', 'shore-seagulls'].forEach((name) => {
+  SCORE_FILES.forEach((name) => {
     ['webm', 'm4a'].forEach((ext) => {
       jobs.push({
-        url: 'https://s3.twcstorage.ru/digital-sanctuary/audio-session-v2/' + name + '.' + ext,
+        url: SCORE_BASE + name + '.' + ext,
         size: 0,
-        label: 'audio ' + name + '.' + ext
+        min: 40000,
+        range: true,
+        label: 'score ' + name + '.' + ext
       });
+    });
+  });
+  AMBIENCE_FILES.forEach((name) => {
+    jobs.push({
+      url: AMBIENCE_BASE + name + '.webm',
+      size: 0,
+      min: 10000,
+      label: 'ambience ' + name + '.webm'
     });
   });
 
@@ -2038,6 +2280,7 @@ async function onlineAudit() {
       cursor += 1;
       try {
         const result = await head(job.url);
+        if (job.range) result.range = await rangeOne(job.url);
         results.push({ job, result });
       } catch (error) {
         const cause = error && error.cause ? String(error.cause.code || error.cause.message || error.cause) : '';
@@ -2045,7 +2288,7 @@ async function onlineAudit() {
       }
     }
   }
-  await Promise.all(Array.from({ length: 8 }, worker));
+  await Promise.all(Array.from({ length: 4 }, worker));
 
   results.forEach(({ job, result, error }) => {
     if (error) {
@@ -2055,8 +2298,111 @@ async function onlineAudit() {
     check('online: ' + job.label + ' is 200', result.status === 200, String(result.status));
     check('online: ' + job.label + ' is media', /^(?:video|audio)\//.test(result.type), result.type);
     if (job.size) check('online: ' + job.label + ' size matches', result.length === job.size, result.length + ' / ' + job.size);
-    else check('online: ' + job.label + ' is not empty', result.length > 10000, String(result.length));
+    else check('online: ' + job.label + ' is not empty', result.length > (job.min || 10000), String(result.length));
+    if (job.range) {
+      check('online: ' + job.label + ' supports a one-byte Range',
+        Boolean(result.range) && result.range.status === 206 &&
+        result.range.range.indexOf('bytes 0-0/') === 0,
+        result.range ? result.range.status + ' ' + result.range.range : 'none');
+      check('online: ' + job.label + ' allows the site origin',
+        Boolean(result.range) && /^(?:\*|https:\/\/yoursanctuary\.ru)$/.test(result.range.cors || ''),
+        result.range ? result.range.cors : 'none');
+    }
   });
+}
+
+/* ---------------------------------------- scene audio hand-offs (runtime) */
+
+async function auditSceneLifecycle() {
+  const h = createAppHarness();
+  await h.enter();
+  const state = h.state();
+  const clips = state.session.clips;
+  const lastScene = () => h.audioCalls[h.audioCalls.length - 1];
+
+  function start(index) {
+    h.app().showFrame(index);
+    h.player.onStart(clips[index]);
+  }
+
+  start(1);
+  check('scene audio: scene 2 is the rain scene', lastScene() === 2, String(lastScene()));
+  start(2);
+  check('scene audio: 2 → 3 passes the snow scene number', lastScene() === 3, String(lastScene()));
+
+  const beforeStale = h.audioCalls.length;
+  h.app().showFrame(5);
+  h.player.onStart(clips[4]);
+  check('scene audio: a late start from the old scene is ignored',
+    h.audioCalls.length === beforeStale, String(h.audioCalls.length - beforeStale));
+
+  start(16);
+  check('scene audio: 17 starts the entry part', lastScene() === 17, String(lastScene()));
+  start(17);
+  check('scene audio: 17 → 18 hands over to the descent', lastScene() === 18, String(lastScene()));
+
+  start(24);
+  check('scene audio: 25 stays in the descent', lastScene() === 25, String(lastScene()));
+  start(25);
+  check('scene audio: 25 → 26 reaches the stream scene', lastScene() === 26, String(lastScene()));
+  start(26);
+  check('scene audio: 26 → 27 keeps the stream scene', lastScene() === 27, String(lastScene()));
+  start(27);
+  check('scene audio: 27 → 28 reaches the surf scene', lastScene() === 28, String(lastScene()));
+
+  start(28);
+  check('scene audio: 29 is the last descent scene', lastScene() === 29, String(lastScene()));
+  start(29);
+  check('scene audio: 29 → 30 nominally enters the threshold', lastScene() === 30, String(lastScene()));
+  check('scene audio: the threshold tail waits for the fog', h.thresholdCalls.length === 0);
+  h.player.onReady(clips[29]);
+  await h.wait(30);
+  check('scene audio: the fog starts the threshold tail', h.thresholdCalls.length === 1);
+  start(30);
+  check('scene audio: 30 → 31 returns with the emergence part', lastScene() === 31, String(lastScene()));
+
+  start(29);
+  check('scene audio: 31 → 30 returns to the threshold', lastScene() === 30, String(lastScene()));
+  start(28);
+  check('scene audio: 30 → 29 returns to the descent', lastScene() === 29, String(lastScene()));
+
+  start(45);
+  check('scene audio: 46 is the last emergence scene', lastScene() === 46, String(lastScene()));
+  start(46);
+  check('scene audio: 46 → 47 hands over to the return', lastScene() === 47, String(lastScene()));
+
+  start(58);
+  check('scene audio: 59 is the last return scene before the close', lastScene() === 59, String(lastScene()));
+  start(59);
+  check('scene audio: 59 → 60 reaches the final scene', lastScene() === 60, String(lastScene()));
+  check('scene audio: the final scene does not stop the score early', h.stopCalls.length === 0);
+  h.app().endSession();
+  check('scene audio: closing the session fades for 4.5 seconds',
+    h.stopCalls[h.stopCalls.length - 1] === 4.5, String(h.stopCalls[h.stopCalls.length - 1]));
+
+  const muted = createAppHarness();
+  await muted.enter();
+  const mutedState = muted.state();
+  const mutedClips = mutedState.session.clips;
+  muted.app().toggleMute();
+  check('scene audio: the mute control reaches the engine',
+    muted.muteCalls[muted.muteCalls.length - 1] === true);
+  const callsBefore = muted.audioCalls.length;
+  muted.app().showFrame(10);
+  muted.player.onStart(mutedClips[10]);
+  check('scene audio: a muted gesture starts no music',
+    muted.audioCalls.length === callsBefore, String(muted.audioCalls.length - callsBefore));
+  muted.app().toggleMute();
+  check('scene audio: the explicit unmute starts only the current scene',
+    muted.audioCalls[muted.audioCalls.length - 1] === 11,
+    String(muted.audioCalls[muted.audioCalls.length - 1]));
+  muted.app().showFrame(11);
+  muted.player.onStart(mutedClips[11]);
+  check('scene audio: the next gesture after unmute follows the new scene',
+    muted.audioCalls[muted.audioCalls.length - 1] === 12,
+    String(muted.audioCalls[muted.audioCalls.length - 1]));
+  muted.cleanup();
+  h.cleanup();
 }
 
 /* ---------------------------------------------------------------------- run */
@@ -2072,7 +2418,8 @@ async function onlineAudit() {
   await auditThresholdFog();
   await auditRainScene();
   await auditPauseError();
-  await auditAudioActivation();
+  await auditSceneLifecycle();
+  await auditAudioScore();
   const total = passed + failures.length;
   if (failures.length) {
     console.log('FAILED ' + failures.length + ' of ' + total);

@@ -1,56 +1,95 @@
-/* Yoursanctuary — four CC0 ambience recordings for the whole session. */
+/* Yoursanctuary — scene-bound score and sparse ambience. */
 (function () {
   'use strict';
 
-  var AUDIO_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-session-v2/';
+  var SCORE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-score-v1/';
+  var AMBIENCE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-session-v2/';
   var WEBM_TYPE = 'audio/webm; codecs="opus"';
-  var MUSIC_GAIN = 0.62;
+  var MUSIC_GAIN = 0.68;
   var HOLD_LEVEL = 0.45;
-  var CROSSFADE = 2.4;
-  var THRESHOLD_FADE = 1.8;
-  var THRESHOLD_GAIN = 0.035;
+  var IN_FADE = 1.25;
+  var OUT_FADE = 0.9;
+  var STOP_FADE = 4.5;
   var PAUSE_FADE = 0.3;
   var RESUME_FADE = 0.9;
-  var STOP_FADE = 3.5;
-  var LOOP_FADE = 1.2;
+  var THRESHOLD_FADE = 2.0;
   var MASTER_RAMP = 0.6;
   var HOLD_RAMP = 0.3;
-  var RETRY_MS = 100;
-  var RETRY_MAX = 40;
+  var SNOW_LEVEL = 0.55;
+  var SNOW_TONE = 2600;
+  var OPEN_TONE = 9000;
 
-  var TRACKS = {
-    forest: { name: 'forest-wind', level: 0.9 },
-    abyss: { name: 'deep-water', level: 1 },
-    calm: { name: 'calm-river', level: 0.95 },
-    shore: { name: 'shore-seagulls', level: 1 }
+  var PARTS = {
+    1: { file: 'part1-entry', level: 1, loop: true },
+    2: { file: 'part2-descent', level: 1, loop: true },
+    3: { file: 'part3-threshold', level: 0.5, loop: false },
+    4: { file: 'part4-emergence', level: 1, loop: true },
+    5: { file: 'part5-return', level: 0.95, loop: true }
   };
 
-  var STAGE_TRACK = {
-    entry: 'forest',
-    shadow: 'forest',
-    abyss: 'abyss',
-    threshold: 'threshold',
-    awakening: 'calm',
-    integration: 'calm',
-    path: 'shore',
-    horizon: 'shore'
+  /* Explicit scene binding: 1-17 entry, 18-29 descent, 30 threshold,
+     31-46 emergence, 47-60 return. Index 0 is unused. */
+  var SCENE_PART = [
+    0,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+    3,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5
+  ];
+
+  /* The only non-music additions. Everything else is score only. */
+  var SCENE_AMBIENCE = {
+    26: 'calm',
+    27: 'calm',
+    28: 'deep',
+    29: 'deep',
+    60: 'shore'
+  };
+
+  var AMBIENCE_FILE = {
+    calm: 'calm-river',
+    deep: 'deep-water',
+    shore: 'shore-seagulls'
+  };
+
+  var AMBIENCE_LEVEL = {
+    calm: 0.09,
+    deep: 0.11,
+    shore: 0.15
   };
 
   var ctx = null;
   var master = null;
-  var streams = {};
-  var activeKey = '';
-  var activeStage = '';
-  var pending = null;
-  var token = 0;
+  var highpass = null;
+  var toneFilter = null;
+  var active = null;
+  var activePart = 0;
+  var activeScene = 0;
+  var pendingScene = 0;
+  var positionAtPause = 0;
+  var buffers = {};
+  var loads = {};
+  var triedM4A = {};
+  var warmPart = 0;
+  var lastPart = 0;
+  var retainPart = 0;
+  var ambience = {};
+  var ambienceKey = '';
+  var ambienceTimers = {};
+  var shoreDone = false;
   var unlocked = false;
+  var muted = false;
   var uiPaused = false;
-  var stopped = false;
-  var awaitingAudible = false;
+  var hiddenPause = false;
+  var stopped = true;
+  var thresholdDone = false;
+  var thresholdMode = false;
+  var snow = false;
   var hold = false;
   var depth = 1;
-  var retryTimer = 0;
-  var retries = 0;
+  var token = 0;
+  var preferredFormat = chooseFormat();
 
   var api = {
     unlock: unlock,
@@ -59,16 +98,23 @@
     pause: function () { setPaused(true); },
     resume: function () { setPaused(false); },
     setPaused: setPaused,
+    setMuted: setMuted,
     setHold: setHold,
     setDepth: setDepth,
+    threshold: threshold,
     stop: stop,
     isUnlocked: function () { return unlocked; },
-    isDeep: function () { return false; },
+    isDeep: function () { return thresholdMode; },
     gain: function () { return MUSIC_GAIN; },
-    highpass: function () { return 0; },
-    current: function () { return activeKey; },
-    category: function () { return activeKey; },
-    stage: function () { return activeStage; },
+    highpass: function () { return 32; },
+    current: function () { return activePart ? 'part' + activePart : ''; },
+    category: function () { return activePart ? 'part' + activePart : ''; },
+    stage: function () { return activePart ? 'part' + activePart : ''; },
+    part: function () { return activePart; },
+    scene: function () { return activeScene; },
+    format: function () { return preferredFormat; },
+    position: position,
+    snapshot: snapshot,
     onChange: null
   };
   window.SanctuaryAudio = api;
@@ -85,9 +131,7 @@
     return Math.min(max, Math.max(min, value));
   }
 
-  function fileKey(key) {
-    return key === 'threshold' ? 'abyss' : key;
-  }
+  function noop() {}
 
   function chooseFormat() {
     try {
@@ -98,20 +142,24 @@
     return 'm4a';
   }
 
-  var preferredFormat = chooseFormat();
+  function fileFor(part) {
+    return PARTS[part] ? PARTS[part].file : '';
+  }
 
-  function levelFor(key) {
-    return key === 'threshold' ? THRESHOLD_GAIN : TRACKS[key].level;
+  function partFor(scene) {
+    var number = Math.round(Number(scene) || 0);
+    if (number < 1 || number >= SCENE_PART.length) return 0;
+    return SCENE_PART[number] || 0;
   }
 
   function fireChange() {
     if (typeof api.onChange !== 'function') return;
-    try { api.onChange(activeKey); } catch (_) {}
+    try { api.onChange(activePart ? 'part' + activePart : ''); } catch (_) {}
   }
 
   function rampParam(param, value, seconds) {
-    if (!param) return;
-    var now = ctx ? ctx.currentTime : 0;
+    if (!param || !ctx) return;
+    var now = ctx.currentTime;
     try {
       param.cancelScheduledValues(now);
       param.setValueAtTime(Number(param.value) || 0, now);
@@ -121,18 +169,18 @@
     }
   }
 
-  function rampStream(stream, value, seconds) {
-    if (!stream) return;
-    if (stream.src) rampParam(stream.gain.gain, value, seconds);
-    else {
-      try { stream.el.volume = clamp(value, 0, 1); } catch (_) {}
-    }
+  function masterTarget() {
+    return MUSIC_GAIN * depth * (hold ? HOLD_LEVEL : 1);
+  }
+
+  function partTarget(part) {
+    if (!PARTS[part]) return 0;
+    return PARTS[part].level * (snow ? SNOW_LEVEL : 1);
   }
 
   function rampMaster(seconds) {
     if (!master) return;
-    var target = MUSIC_GAIN * depth * (hold ? HOLD_LEVEL : 1);
-    rampParam(master.gain, target, seconds || MASTER_RAMP);
+    rampParam(master.gain, masterTarget(), seconds || MASTER_RAMP);
   }
 
   function ensureContext() {
@@ -150,16 +198,297 @@
     }
     master = ctx.createGain();
     master.gain.value = MUSIC_GAIN;
-    master.connect(ctx.destination);
+    highpass = ctx.createBiquadFilter();
+    highpass.type = 'highpass';
+    highpass.frequency.value = 32;
+    highpass.Q.value = 0.5;
+    toneFilter = ctx.createBiquadFilter();
+    toneFilter.type = 'lowpass';
+    toneFilter.frequency.value = OPEN_TONE;
+    toneFilter.Q.value = 0.45;
+    master.connect(highpass);
+    highpass.connect(toneFilter);
+    toneFilter.connect(ctx.destination);
     return ctx;
   }
 
-  function ensureStream(key) {
-    var wanted = fileKey(key);
-    if (streams[wanted]) return streams[wanted];
-    if (!ctx) return null;
-    var def = TRACKS[wanted];
-    if (!def) return null;
+  function decode(arrayBuffer) {
+    return new Promise(function (resolve, reject) {
+      var settled = false;
+      function done(buffer) {
+        if (settled) return;
+        settled = true;
+        resolve(buffer);
+      }
+      function failed(error) {
+        if (settled) return;
+        settled = true;
+        reject(error || new Error('decode'));
+      }
+      try {
+        var attempt = ctx.decodeAudioData(arrayBuffer, done, failed);
+        if (attempt && typeof attempt.then === 'function') attempt.then(done, failed);
+      } catch (error) {
+        failed(error);
+      }
+    });
+  }
+
+  function evict(keep) {
+    for (var key in buffers) {
+      if (!has(buffers, key)) continue;
+      var number = Number(key);
+      if (number === keep || number === activePart || number === warmPart) continue;
+      if (number === lastPart || number === retainPart || number === 3) continue;
+      delete buffers[number];
+    }
+  }
+
+  function loadPart(part) {
+    if (!ctx || !PARTS[part]) return Promise.reject(new Error('no context'));
+    if (buffers[part]) return Promise.resolve(buffers[part]);
+    if (loads[part]) return loads[part];
+    var url = SCORE_ROOT + fileFor(part) + '.' + preferredFormat;
+    var request;
+    try {
+      request = window.fetch(url, { mode: 'cors', credentials: 'omit' });
+    } catch (error) {
+      return Promise.reject(error);
+    }
+    loads[part] = request.then(function (response) {
+      if (!response || !response.ok) throw new Error('score http');
+      return response.arrayBuffer();
+    }).then(decode).then(function (buffer) {
+      if (!buffer || !buffer.duration) throw new Error('score decode');
+      buffers[part] = buffer;
+      evict(part);
+      return buffer;
+    }).catch(function (error) {
+      delete loads[part];
+      if (preferredFormat === 'webm' && !triedM4A[part]) {
+        triedM4A[part] = true;
+        preferredFormat = 'm4a';
+        return loadPart(part);
+      }
+      throw error;
+    });
+    return loads[part];
+  }
+
+  function ensureSource(part, offset) {
+    if (!ctx || !buffers[part] || muted || stopped) return null;
+    var buffer = buffers[part];
+    var source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = Boolean(PARTS[part].loop);
+    var gain = ctx.createGain();
+    gain.gain.value = 0;
+    gain.__part = part;
+    source.connect(gain);
+    gain.connect(master);
+    var startAt = Math.max(0, Number(offset) || 0);
+    if (buffer.duration > 0) startAt = startAt % buffer.duration;
+    var when = ctx.currentTime + 0.03;
+    try {
+      source.start(when, startAt);
+    } catch (_) {
+      return null;
+    }
+    try {
+      gain.gain.setValueAtTime(0, when);
+      gain.gain.linearRampToValueAtTime(partTarget(part), when + IN_FADE);
+    } catch (_) {
+      gain.gain.value = partTarget(part);
+    }
+    var record = {
+      part: part,
+      source: source,
+      gain: gain,
+      startedAt: when,
+      offset: startAt
+    };
+    source.onended = function () {
+      if (active === record) {
+        active.source = null;
+        active.gain = null;
+      }
+    };
+    active = record;
+    return record;
+  }
+
+  function stopActive(seconds) {
+    var record = active;
+    if (!record) return;
+    active = null;
+    var fade = Math.max(0.02, Number(seconds) || OUT_FADE);
+    var now = ctx ? ctx.currentTime : 0;
+    if (record.gain) {
+      try {
+        record.gain.gain.cancelScheduledValues(now);
+        record.gain.gain.setValueAtTime(Number(record.gain.gain.value) || 0, now);
+        record.gain.gain.linearRampToValueAtTime(0, now + fade);
+      } catch (_) {}
+    }
+    if (record.source) {
+      window.setTimeout(function () {
+        try { record.source.stop(); } catch (_) {}
+      }, fade * 1000 + 80);
+    }
+  }
+
+  function position() {
+    if (!active || !active.source || !buffers[active.part] || !ctx) return positionAtPause;
+    var duration = Number(buffers[active.part].duration) || 0;
+    if (!(duration > 0)) return positionAtPause;
+    var elapsed = Math.max(0, ctx.currentTime - active.startedAt);
+    var value = (elapsed + active.offset) % duration;
+    if (value < 0) value += duration;
+    return value;
+  }
+
+  function rampTone() {
+    if (!toneFilter) return;
+    rampParam(toneFilter.frequency, snow ? SNOW_TONE : OPEN_TONE, 1.35);
+  }
+
+  function rampActiveLevel() {
+    if (!active || !active.gain) return;
+    rampParam(active.gain.gain, partTarget(active.part), 1.1);
+  }
+
+  function switchTo(part, scene, offset) {
+    if (!PARTS[part]) return false;
+    var my = ++token;
+    if (activePart && activePart !== part) lastPart = activePart;
+    pendingScene = 0;
+    activePart = part;
+    activeScene = scene;
+    stopActive(OUT_FADE);
+    if (buffers[part]) {
+      ensureSource(part, offset || 0);
+      fireChange();
+      return true;
+    }
+    loadPart(part).then(function () {
+      if (my !== token || activePart !== part || muted || stopped || uiPaused || hidden()) return;
+      if (!ensureSource(part, offset || 0)) return;
+      fireChange();
+    }).catch(noop);
+    fireChange();
+    return true;
+  }
+
+  function enterThresholdSilence() {
+    thresholdMode = true;
+    snow = false;
+    rampTone();
+    ++token;
+    pendingScene = 0;
+    activePart = 3;
+    activeScene = 30;
+    stopActive(1.6);
+    stopAmbience(1.6);
+    fireChange();
+  }
+
+  function play(scene) {
+    var number = Math.round(Number(scene) || 0);
+    if (number < 1 || number >= SCENE_PART.length) return false;
+    if (muted) {
+      pendingScene = number;
+      return false;
+    }
+    if (!ensureContext()) return false;
+    if (!unlocked) unlock();
+    stopped = false;
+    if (uiPaused || hidden()) {
+      pendingScene = number;
+      return true;
+    }
+    if (ctx.state !== 'running') {
+      pendingScene = number;
+      resumeContext();
+      return true;
+    }
+    activeScene = number;
+    if (number > 30) retainPart = 0;
+    var wantSnow = number === 3;
+    if (wantSnow !== snow) {
+      snow = wantSnow;
+      rampTone();
+      rampActiveLevel();
+    }
+    if (number === 30) {
+      if (!thresholdDone) {
+        pendingScene = 0;
+        return true;
+      }
+      enterThresholdSilence();
+      updateAmbience(30);
+      return true;
+    }
+    if (thresholdMode) {
+      thresholdMode = false;
+      rampTone();
+    }
+    var part = partFor(number);
+    if (!part) return false;
+    if (part === activePart) {
+      if (!buffers[part]) {
+        switchTo(part, number, 0);
+        updateAmbience(number);
+        return true;
+      }
+      if (!active || !active.source) ensureSource(part, positionAtPause || 0);
+      else rampActiveLevel();
+      updateAmbience(number);
+      fireChange();
+      return true;
+    }
+    switchTo(part, number, 0);
+    updateAmbience(number);
+    return true;
+  }
+
+  function warm(scene) {
+    if (muted || !unlocked) return;
+    var part = partFor(scene);
+    if (!part || buffers[part] || loads[part]) return;
+    if (!ensureContext() || ctx.state !== 'running') return;
+    warmPart = part;
+    loadPart(part).catch(noop);
+  }
+
+  function threshold() {
+    if (!ctx) return false;
+    thresholdDone = true;
+    thresholdMode = true;
+    if (muted || stopped || uiPaused || hidden()) {
+      pendingScene = 30;
+      return true;
+    }
+    var my = ++token;
+    pendingScene = 0;
+    retainPart = activePart;
+    activePart = 3;
+    activeScene = 30;
+    snow = false;
+    rampTone();
+    stopActive(THRESHOLD_FADE);
+    stopAmbience(THRESHOLD_FADE);
+    loadPart(3).then(function () {
+      if (my !== token || muted || stopped || uiPaused || hidden()) return;
+      ensureSource(3, 0);
+      fireChange();
+    }).catch(noop);
+    fireChange();
+    return true;
+  }
+
+  function ensureAmbience(key) {
+    if (!ctx || !AMBIENCE_FILE[key]) return null;
+    if (ambience[key]) return ambience[key];
     var el;
     try {
       el = new window.Audio();
@@ -168,10 +497,11 @@
     }
     el.crossOrigin = 'anonymous';
     el.preload = 'auto';
-    el.loop = false;
-    el.src = AUDIO_ROOT + def.name + '.' + preferredFormat;
+    el.loop = key !== 'shore';
+    el.src = AMBIENCE_ROOT + AMBIENCE_FILE[key] + '.' + preferredFormat;
     var gain = ctx.createGain();
     gain.gain.value = 0;
+    gain.__key = key;
     var src = null;
     try {
       src = ctx.createMediaElementSource(el);
@@ -180,221 +510,95 @@
       src = null;
     }
     gain.connect(master);
-    var stream = {
-      key: wanted,
-      name: def.name,
-      format: preferredFormat,
-      fallback: false,
-      el: el,
-      gain: gain,
-      src: src,
-      started: false,
-      looping: false,
-      pauseTimer: 0
-    };
-    el.addEventListener('ended', function () { onEnded(stream); });
-    el.addEventListener('timeupdate', function () { onTimeUpdate(stream); });
-    el.addEventListener('error', function () { onMediaError(stream); });
-    streams[wanted] = stream;
-    return stream;
+    var node = { key: key, el: el, gain: gain, src: src, retried: false };
+    el.addEventListener('error', function () {
+      if (node.retried || preferredFormat !== 'webm') return;
+      node.retried = true;
+      try {
+        el.src = AMBIENCE_ROOT + AMBIENCE_FILE[key] + '.m4a';
+        if (typeof el.load === 'function') el.load();
+      } catch (_) {}
+    });
+    ambience[key] = node;
+    return node;
   }
 
-  function onMediaError(stream) {
-    if (!stream || stream.format !== 'webm' || stream.fallback) return;
-    stream.fallback = true;
-    stream.format = 'm4a';
+  function clearAmbienceTimer(key) {
+    if (!ambienceTimers[key]) return;
+    window.clearTimeout(ambienceTimers[key]);
+    ambienceTimers[key] = 0;
+  }
+
+  function startAmbience(key) {
+    if (muted || stopped || uiPaused || hidden() || !ctx) return;
+    if (key === 'shore' && shoreDone) return;
+    var node = ensureAmbience(key);
+    if (!node) return;
+    var el = node.el;
     try {
-      stream.el.crossOrigin = 'anonymous';
-      stream.el.src = AUDIO_ROOT + stream.name + '.m4a';
-      if (typeof stream.el.load === 'function') stream.el.load();
-    } catch (_) {
+      if (el.paused) {
+        if (key === 'shore') el.currentTime = 0;
+        var attempt = el.play();
+        if (attempt && typeof attempt.catch === 'function') attempt.catch(noop);
+      } else if (key === 'shore') {
+        el.currentTime = 0;
+      }
+    } catch (_) {}
+    rampParam(node.gain.gain, AMBIENCE_LEVEL[key], 1.5);
+    ambienceKey = key;
+    clearAmbienceTimer(key);
+    if (key === 'shore') {
+      shoreDone = true;
+      ambienceTimers[key] = window.setTimeout(function () {
+        ambienceTimers[key] = 0;
+        rampParam(node.gain.gain, 0, 2.4);
+        ambienceTimers[key] = window.setTimeout(function () {
+          ambienceTimers[key] = 0;
+          try { el.pause(); } catch (_) {}
+        }, 2500);
+      }, 4300);
+    }
+  }
+
+  function stopAmbience(seconds) {
+    var fade = Math.max(0.02, Number(seconds) || 1.2);
+    ambienceKey = '';
+    for (var key in ambience) {
+      if (!has(ambience, key)) continue;
+      var node = ambience[key];
+      clearAmbienceTimer(key);
+      rampParam(node.gain.gain, 0, fade);
+      (function (item) {
+        window.setTimeout(function () {
+          try { item.el.pause(); } catch (_) {}
+        }, fade * 1000 + 80);
+      })(node);
+    }
+  }
+
+  function updateAmbience(scene) {
+    var wanted = SCENE_AMBIENCE[scene] || '';
+    if (wanted === ambienceKey) return;
+    if (!wanted) {
+      stopAmbience(1.4);
       return;
     }
-    if (stream.key === fileKey(activeKey) && !stopped && !uiPaused && !hidden()) {
-      var my = token;
-      playElement(stream, my);
-      rampStream(stream, levelFor(activeKey), RESUME_FADE);
+    if (wanted === 'shore' && shoreDone) {
+      stopAmbience(1.0);
+      return;
     }
-  }
-
-  function cancelPause(stream) {
-    if (!stream || !stream.pauseTimer) return;
-    window.clearTimeout(stream.pauseTimer);
-    stream.pauseTimer = 0;
-  }
-
-  function schedulePause(stream, seconds) {
-    cancelPause(stream);
-    stream.pauseTimer = window.setTimeout(function () {
-      stream.pauseTimer = 0;
-      if (!stopped && !uiPaused && !hidden() && stream.key === fileKey(activeKey)) return;
-      try { stream.el.pause(); } catch (_) {}
-    }, Math.max(0, seconds) * 1000 + 70);
-  }
-
-  function playElement(stream, my) {
-    if (!stream) return;
-    if (!stream.started) {
-      try { stream.el.currentTime = 0; } catch (_) {}
-      stream.started = true;
-    }
-    var attempt = null;
-    try {
-      attempt = stream.el.play();
-    } catch (_) {
-      attempt = null;
-    }
-    if (attempt && typeof attempt.then === 'function') {
-      attempt.then(function () {
-        if (my !== token && stream.key !== fileKey(activeKey)) {
-          try { stream.el.pause(); } catch (_) {}
-        }
-      }, function () {});
-    }
-  }
-
-  function clearRetry() {
-    if (!retryTimer) return;
-    window.clearTimeout(retryTimer);
-    retryTimer = 0;
-  }
-
-  function scheduleRetry() {
-    if (retryTimer || !pending || retries >= RETRY_MAX) return;
-    retryTimer = window.setTimeout(function () {
-      retryTimer = 0;
-      retries += 1;
-      if (!ctx || !unlocked || uiPaused || hidden()) return;
-      if (ctx.state === 'running') {
-        activate();
-        return;
-      }
-      resumeContext();
-    }, RETRY_MS);
-  }
-
-  function activate() {
-    if (!ctx || !unlocked || uiPaused || hidden()) return false;
-    if (ctx.state !== 'running') return false;
-    clearRetry();
-    retries = 0;
-    if (pending) {
-      var task = pending;
-      pending = null;
-      startKey(task.key, task.stage);
-      return true;
-    }
-    if (activeKey && !stopped) {
-      var stream = streams[fileKey(activeKey)];
-      if (stream) {
-        var wasPaused = stream.el.paused;
-        cancelPause(stream);
-        if (wasPaused) playElement(stream, token);
-        if (awaitingAudible || wasPaused) rampStream(stream, levelFor(activeKey), CROSSFADE);
-        awaitingAudible = false;
-      }
-    }
-    return true;
-  }
-
-  function resumeContext() {
-    if (!ctx) return;
-    var attempt = null;
-    try {
-      attempt = ctx.resume();
-    } catch (_) {
-      attempt = null;
-    }
-    var settle = function () {
-      if (activate()) return;
-      scheduleRetry();
-    };
-    if (attempt && typeof attempt.then === 'function') attempt.then(settle, settle);
-    else settle();
-  }
-
-  function unlock(force) {
-    var context = ensureContext();
-    if (!context) return false;
-    unlocked = true;
-    if (context.state === 'running') {
-      activate();
-      return true;
-    }
-    if (force) retries = 0;
-    resumeContext();
-    return true;
-  }
-
-  function startKey(key, stage, silent) {
-    if (!key || !TRACKS[fileKey(key)]) return;
-    pending = null;
-    clearRetry();
-    retries = 0;
-    var my = ++token;
-    var stream = ensureStream(key);
-    if (!stream) return;
-    awaitingAudible = Boolean(silent);
-    var sameFile = Boolean(activeKey) && fileKey(activeKey) === fileKey(key);
-    activeKey = key;
-    activeStage = String(stage || '');
-    cancelPause(stream);
-    if (!sameFile) {
-      for (var name in streams) {
-        if (!has(streams, name)) continue;
-        var other = streams[name];
-        if (other === stream || !other.started) continue;
-        cancelPause(other);
-        rampStream(other, 0, CROSSFADE);
-        schedulePause(other, CROSSFADE);
-      }
-    }
-    if (stream.el.paused) playElement(stream, my);
-    rampStream(stream, silent ? 0 : levelFor(key), silent ? 0.02 : (sameFile ? THRESHOLD_FADE : CROSSFADE));
-    fireChange();
-  }
-
-  function play(stage, index) {
-    var key = STAGE_TRACK[String(stage || '')];
-    if (!key) return false;
-    stopped = false;
-    if (!ensureContext()) return false;
-    if (!unlocked) unlock();
-    if (uiPaused || hidden()) {
-      pending = { stage: String(stage || ''), key: key, index: index };
-      return true;
-    }
-    if (ctx.state !== 'running') {
-      startKey(key, stage, true);
-      resumeContext();
-      return true;
-    }
-    startKey(key, stage);
-    return true;
-  }
-
-  function warm(stage) {
-    var key = STAGE_TRACK[String(stage || '')];
-    if (!key) return;
-    if (!ensureContext()) return;
-    ensureStream(key);
+    stopAmbience(1.2);
+    startAmbience(wanted);
   }
 
   function pauseAudio() {
     if (uiPaused) return;
     uiPaused = true;
-    pending = null;
-    awaitingAudible = false;
-    clearRetry();
-    token += 1;
-    for (var name in streams) {
-      if (!has(streams, name)) continue;
-      var stream = streams[name];
-      if (!stream.started) continue;
-      cancelPause(stream);
-      rampStream(stream, 0, PAUSE_FADE);
-      schedulePause(stream, PAUSE_FADE);
-    }
+    if (activeScene) pendingScene = activeScene;
+    positionAtPause = position();
+    ++token;
+    stopActive(PAUSE_FADE);
+    stopAmbience(PAUSE_FADE);
   }
 
   function resumeAudio() {
@@ -407,21 +611,34 @@
       resumeContext();
       return;
     }
-    if (pending) {
-      activate();
+    if (muted || stopped) return;
+    if (pendingScene) {
+      var scene = pendingScene;
+      pendingScene = 0;
+      play(scene);
       return;
     }
-    if (!activeKey || stopped) return;
-    var stream = streams[fileKey(activeKey)];
-    if (!stream) return;
-    cancelPause(stream);
-    if (stream.el.paused) playElement(stream, token);
-    rampStream(stream, levelFor(activeKey), RESUME_FADE);
+    if (activeScene) {
+      play(activeScene);
+    }
   }
 
   function setPaused(value) {
     if (value) pauseAudio();
     else resumeAudio();
+  }
+
+  function setMuted(value) {
+    muted = Boolean(value);
+    if (!muted) return;
+    pendingScene = 0;
+    positionAtPause = 0;
+    ++token;
+    stopActive(0.35);
+    stopAmbience(0.35);
+    activePart = 0;
+    activeScene = 0;
+    fireChange();
   }
 
   function setHold(value) {
@@ -438,57 +655,104 @@
 
   function stop(seconds) {
     stopped = true;
-    pending = null;
-    awaitingAudible = false;
-    clearRetry();
-    token += 1;
-    var fade = typeof seconds === 'number' ? seconds : STOP_FADE;
-    for (var name in streams) {
-      if (!has(streams, name)) continue;
-      var stream = streams[name];
-      if (!stream.started) continue;
-      cancelPause(stream);
-      rampStream(stream, 0, fade);
-      schedulePause(stream, fade);
-    }
-    activeKey = '';
-    activeStage = '';
+    pendingScene = 0;
+    positionAtPause = 0;
+    thresholdDone = false;
+    thresholdMode = false;
+    snow = false;
+    ++token;
+    stopActive(typeof seconds === 'number' ? seconds : STOP_FADE);
+    stopAmbience(typeof seconds === 'number' ? seconds : STOP_FADE);
+    activePart = 0;
+    activeScene = 0;
+    shoreDone = false;
+    lastPart = 0;
+    retainPart = 0;
     fireChange();
   }
 
-  function onEnded(stream) {
-    if (stream.key !== fileKey(activeKey) || stopped || uiPaused || hidden()) return;
-    stream.looping = false;
-    try { stream.el.currentTime = 0; } catch (_) {}
-    var my = token;
-    playElement(stream, my);
-    rampStream(stream, levelFor(activeKey), LOOP_FADE);
+  function resumeContext() {
+    if (!ctx) return;
+    var attempt = null;
+    try {
+      attempt = ctx.resume();
+    } catch (_) {
+      attempt = null;
+    }
+    if (attempt && typeof attempt.then === 'function') {
+      attempt.then(function () { activate(); }, function () { activate(); });
+    } else {
+      activate();
+    }
   }
 
-  function onTimeUpdate(stream) {
-    if (stream.key !== fileKey(activeKey) || stopped || uiPaused || hidden() || stream.looping) return;
-    var duration = Number(stream.el.duration) || 0;
-    var current = Number(stream.el.currentTime) || 0;
-    var left = duration - current;
-    if (duration > 0 && left <= LOOP_FADE && left > 0.25) {
-      stream.looping = true;
-      rampStream(stream, 0, Math.max(0.2, left));
+  function activate() {
+    if (!ctx || !unlocked || muted || stopped || uiPaused || hidden()) return false;
+    if (ctx.state !== 'running') return false;
+    if (pendingScene) {
+      var scene = pendingScene;
+      pendingScene = 0;
+      play(scene);
+      return true;
     }
+    if (activeScene && (!active || !active.source)) {
+      play(activeScene);
+    }
+    return true;
+  }
+
+  function unlock() {
+    var context = ensureContext();
+    if (!context) return false;
+    unlocked = true;
+    if (context.state === 'running') {
+      activate();
+      return true;
+    }
+    resumeContext();
+    return true;
   }
 
   function onVisibility() {
-    if (!ctx || uiPaused || stopped || !activeKey) return;
-    var stream = streams[fileKey(activeKey)];
-    if (!stream) return;
+    if (!ctx) return;
     if (hidden()) {
-      cancelPause(stream);
-      rampStream(stream, 0, PAUSE_FADE);
-      schedulePause(stream, PAUSE_FADE);
+      if (uiPaused || stopped || muted || !activeScene) return;
+      hiddenPause = true;
+      positionAtPause = position();
+      ++token;
+      stopActive(PAUSE_FADE);
+      stopAmbience(PAUSE_FADE);
       return;
     }
-    cancelPause(stream);
-    if (stream.el.paused) playElement(stream, token);
-    rampStream(stream, levelFor(activeKey), RESUME_FADE);
+    if (!hiddenPause) return;
+    hiddenPause = false;
+    if (uiPaused || stopped || muted || !activeScene) return;
+    if (ctx.state !== 'running') {
+      resumeContext();
+      return;
+    }
+    play(activeScene);
+  }
+
+  function snapshot() {
+    var parts = [];
+    for (var key in buffers) {
+      if (has(buffers, key)) parts.push(Number(key));
+    }
+    return {
+      part: activePart,
+      scene: activeScene,
+      pending: pendingScene,
+      playing: Boolean(active && active.source),
+      offset: Math.round(position() * 1000) / 1000,
+      format: preferredFormat,
+      buffers: parts.sort(function (a, b) { return a - b; }),
+      threshold: thresholdMode,
+      snow: snow,
+      muted: muted,
+      paused: uiPaused,
+      stopped: stopped
+    };
   }
 
   if (typeof document !== 'undefined' && document.addEventListener) {
