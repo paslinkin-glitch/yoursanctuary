@@ -201,6 +201,12 @@ check('player: prefers 1080 with a 720 fallback',
   /return clip\.url720 \|\| clip\.url1080 \|\| clip\.url/.test(playerSource));
 check('player: a stalled or failed 1080 load can switch to 720',
   /function switchToFallback/.test(playerSource) && /rememberLightStream/.test(playerSource));
+check('player: readiness is reported separately from playback start', /onReady:\s*null/.test(playerSource) &&
+  /function notifyReady/.test(playerSource));
+check('app: the threshold fog waits for player readiness',
+  /SanctuaryPlayer\.onReady = handleFrameReady/.test(appSource) &&
+  /function maybeStartMist/.test(appSource) &&
+  /state\.mistPending = mistNow;/.test(appSource));
 check('index: exactly two video slots', (indexHtml.match(/<video\b/g) || []).length === 2);
 check('index: both slots are named', indexHtml.indexOf('id="playerCurrent"') !== -1 && indexHtml.indexOf('id="playerNext"') !== -1);
 
@@ -344,6 +350,753 @@ function auditQualitySelection() {
   check('quality: a bare url is the last resort', pick(phone, {
     id: 'bare', url: CLIP.url
   }) === CLIP.url);
+}
+
+/* ------------------------------------- playback resilience (runtime) */
+
+class FakeClassList {
+  constructor() {
+    this.set = new Set();
+  }
+  add(...names) {
+    names.forEach((name) => name && this.set.add(name));
+  }
+  remove(...names) {
+    names.forEach((name) => this.set.delete(name));
+  }
+  contains(name) {
+    return this.set.has(name);
+  }
+  toggle(name, force) {
+    const on = force === undefined ? !this.set.has(name) : Boolean(force);
+    if (on) this.set.add(name);
+    else this.set.delete(name);
+    return on;
+  }
+}
+
+class PlaybackVideo {
+  constructor(id, harness) {
+    this.id = id;
+    this.harness = harness;
+    this.classList = new FakeClassList();
+    this.style = { setProperty() {}, removeProperty() {} };
+    this.dataset = {};
+    this.attrs = {};
+    this.listeners = {};
+    this.readyState = 0;
+    this.paused = true;
+    this.duration = 7;
+    this.currentTime = 0;
+    this.playbackRate = 1;
+    this.error = null;
+    this.loads = 0;
+    this.playCalls = 0;
+    this.pauseCalls = 0;
+    this._src = '';
+    this._seq = 0;
+    this._timer = 0;
+  }
+  getAttribute(name) {
+    if (name === 'src') return this._src || null;
+    return this.attrs[name] === undefined ? null : this.attrs[name];
+  }
+  setAttribute(name, value) {
+    if (name === 'src') {
+      const next = String(value);
+      if (next !== this._src) {
+        this._src = next;
+        this.readyState = 0;
+        this.error = null;
+        this.paused = true;
+        this.currentTime = 0;
+        this.cancelLoad();
+      }
+      return;
+    }
+    this.attrs[name] = String(value);
+  }
+  removeAttribute(name) {
+    if (name === 'src') this._src = '';
+    else delete this.attrs[name];
+  }
+  cancelLoad() {
+    if (!this._timer) return;
+    clearTimeout(this._timer);
+    this.harness.timers.delete(this._timer);
+    this._timer = 0;
+  }
+  load() {
+    this.loads += 1;
+    this.cancelLoad();
+    const src = this._src;
+    if (!src) {
+      this.readyState = 0;
+      return;
+    }
+    const seq = (this._seq += 1);
+    const plan = this.harness.planFor(src);
+    this.readyState = 1;
+    this.error = null;
+    this._timer = this.harness.later(() => {
+      this._timer = 0;
+      if (seq !== this._seq || src !== this._src) return;
+      if (plan.error) {
+        this.readyState = 0;
+        this.error = { code: 4 };
+        this.fire('error');
+        return;
+      }
+      this.readyState = plan.readyState;
+      this.fire('loadeddata');
+      this.fire('canplay');
+      if (!this.paused) this.fire('playing');
+    }, plan.delay);
+  }
+  play() {
+    this.playCalls += 1;
+    this.paused = false;
+    if (this.readyState >= 2) {
+      this.harness.later(() => {
+        if (!this.paused && this.readyState >= 2) this.fire('playing');
+      }, 0);
+    }
+    return Promise.resolve();
+  }
+  pause() {
+    this.pauseCalls += 1;
+    this.paused = true;
+  }
+  addEventListener(type, handler) {
+    if (!handler) return;
+    (this.listeners[type] = this.listeners[type] || []).push(handler);
+  }
+  removeEventListener(type, handler) {
+    if (!this.listeners[type]) return;
+    this.listeners[type] = this.listeners[type].filter((item) => item !== handler);
+  }
+  fire(type) {
+    (this.listeners[type] || []).slice().forEach((handler) => handler({ type, target: this }));
+  }
+}
+
+function createPlaybackHarness() {
+  const plans = new Map();
+  const timers = new Set();
+  const documentListeners = {};
+
+  function later(fn, ms) {
+    const id = setTimeout(() => {
+      timers.delete(id);
+      fn();
+    }, Math.max(0, Number(ms) || 0));
+    timers.add(id);
+    return id;
+  }
+
+  const harness = {
+    timers,
+    later,
+    planFor(url) {
+      return plans.get(url) || { error: false, delay: 8, readyState: 4 };
+    },
+    fail(url, delay) {
+      plans.set(url, { error: true, delay: delay === undefined ? 5 : delay, readyState: 0 });
+    },
+    ok(url, delay, readyState) {
+      plans.set(url, {
+        error: false,
+        delay: delay === undefined ? 8 : delay,
+        readyState: readyState === undefined ? 4 : readyState
+      });
+    },
+    wait(ms) {
+      return new Promise((resolve) => later(resolve, ms));
+    },
+    cleanup() {
+      timers.forEach((id) => clearTimeout(id));
+      timers.clear();
+    }
+  };
+
+  const videos = {
+    playerCurrent: new PlaybackVideo('playerCurrent', harness),
+    playerNext: new PlaybackVideo('playerNext', harness)
+  };
+
+  const document = {
+    readyState: 'complete',
+    hidden: false,
+    addEventListener(type, handler) {
+      (documentListeners[type] = documentListeners[type] || []).push(handler);
+    },
+    removeEventListener() {},
+    getElementById(id) {
+      return videos[id] || null;
+    }
+  };
+
+  const navigator = {
+    userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36',
+    platform: 'Linux x86_64',
+    maxTouchPoints: 0,
+    hardwareConcurrency: 8,
+    deviceMemory: 8,
+    connection: { effectiveType: '4g', downlink: 10, rtt: 50 }
+  };
+
+  const sandbox = {
+    console, Date, Math, Promise, Number, String, Boolean, isFinite,
+    document, navigator, setTimeout, clearTimeout,
+    addEventListener() {},
+    removeEventListener() {}
+  };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(read('player.js'), sandbox, { filename: 'player.js' });
+
+  return Object.assign(harness, {
+    player: sandbox.SanctuaryPlayer,
+    videos,
+    current() {
+      return Object.keys(videos).map((id) => videos[id])
+        .filter((video) => video.classList.contains('is-current'))[0] || null;
+    },
+    watching() {
+      return Object.keys(videos).map((id) => videos[id])
+        .filter((video) => video.classList.contains('is-current') || video.classList.contains('is-outgoing'))[0] || null;
+    },
+    inactive() {
+      const current = Object.keys(videos).map((id) => videos[id])
+        .filter((video) => video.classList.contains('is-current'))[0] || null;
+      return Object.keys(videos).map((id) => videos[id]).filter((video) => video !== current)[0] || null;
+    }
+  });
+}
+
+function sceneClip(id, root) {
+  const base = root || 'https://example.test';
+  return {
+    id,
+    url: base + '/' + id + '.mp4',
+    url720: base + '/mp4-720/' + id + '.mp4',
+    url1080: base + '/mp4-1080/' + id + '.mp4'
+  };
+}
+
+async function auditPlaybackResilience() {
+  /* 1. A failed 1080p first clip must fall back to its 720p version, and the
+   * frame is not "started" until the incoming video is ready to show. */
+  const fallback = createPlaybackHarness();
+  const fallbackStarts = [];
+  const fallbackReady = [];
+  const fallbackErrors = [];
+  fallback.player.onStart = (clip) => fallbackStarts.push(clip);
+  fallback.player.onReady = (clip) => fallbackReady.push(clip);
+  fallback.player.onError = (clip) => fallbackErrors.push(clip);
+  const first = sceneClip('scene-01');
+  const second = sceneClip('scene-02');
+  fallback.fail(first.url1080, 5);
+  fallback.ok(first.url720, 25);
+  fallback.player.warm(first);
+  fallback.player.show(first, second);
+  await fallback.wait(10);
+  check('player fallback: a failed 1080 frame is not started before it can show',
+    fallbackStarts.length === 0 && fallback.player.snapshot().current.current === false);
+  await fallback.wait(90);
+  check('player fallback: the first 1080p failure loads the 720p version',
+    fallback.player.level() === '720' &&
+    Boolean(fallback.current()) && fallback.current().getAttribute('src') === first.url720);
+  check('player fallback: the frame starts only after the 720p video is ready',
+    fallbackStarts.length === 1 && fallbackReady.length === 1 &&
+    fallback.current().classList.contains('is-current'));
+  check('player fallback: no error is raised when 720p works', fallbackErrors.length === 0);
+  fallback.cleanup();
+
+  /* 1b. A slow but healthy 1080p load is not counted as started early. */
+  const slow = createPlaybackHarness();
+  const slowStarts = [];
+  slow.player.onStart = (clip) => slowStarts.push(clip);
+  slow.ok(first.url1080, 70);
+  slow.player.warm(first);
+  slow.player.show(first, second);
+  await slow.wait(20);
+  check('player readiness: a loading frame is not marked current',
+    slowStarts.length === 0 && slow.current() === null);
+  await slow.wait(90);
+  check('player readiness: a ready frame becomes current and starts once',
+    slowStarts.length === 1 && slow.current() !== null &&
+    slow.current().getAttribute('src') === first.url1080);
+  slow.cleanup();
+
+  /* 1c. When neither version can load, onError fires and nothing hangs on black. */
+  const dead = createPlaybackHarness();
+  const deadStarts = [];
+  const deadErrors = [];
+  dead.player.onStart = (clip) => deadStarts.push(clip);
+  dead.player.onError = (clip) => deadErrors.push(clip);
+  dead.fail(first.url1080, 5);
+  dead.fail(first.url720, 10);
+  dead.player.warm(first);
+  dead.player.show(first, second);
+  await dead.wait(120);
+  check('player failure: both versions failing calls onError exactly once',
+    deadErrors.length === 1 && deadErrors[0] === first, String(deadErrors.length));
+  check('player failure: a dead frame never becomes current or started',
+    deadStarts.length === 0 && dead.current() === null && dead.player.snapshot().pending === false);
+  dead.cleanup();
+
+  /* 2. Repeating the current clip must not replace the preloaded next clip. */
+  const loop = createPlaybackHarness();
+  const loops = [];
+  loop.player.onLoop = (clip) => loops.push(clip);
+  loop.ok(first.url1080, 8);
+  loop.ok(second.url1080, 8);
+  loop.player.show(first, second);
+  await loop.wait(40);
+  await loop.wait(430);
+  const preloaded = loop.inactive();
+  check('player loop: the following clip is preloaded into the second slot',
+    preloaded.getAttribute('src') === second.url1080 && preloaded.readyState >= 2);
+  const nextLoads = preloaded.loads;
+  const nextSource = preloaded.getAttribute('src');
+  const playing = loop.current();
+  playing.currentTime = 6.9;
+  playing.fire('timeupdate');
+  await loop.wait(40);
+  check('player loop: the repeat keeps the already loaded following clip',
+    preloaded.getAttribute('src') === nextSource && preloaded.loads === nextLoads,
+    String(preloaded.loads) + ' / ' + String(nextLoads));
+  check('player loop: the current clip restarts in place without a blank frame',
+    loop.current() === playing && playing.classList.contains('is-current') &&
+    playing.currentTime < 0.2 && loops.length === 1);
+  loop.cleanup();
+
+  /* 2b. The previous frame stays visible until the incoming frame is ready. */
+  const handoff = createPlaybackHarness();
+  handoff.ok(first.url1080, 8);
+  handoff.ok(second.url1080, 90);
+  handoff.player.show(first);
+  await handoff.wait(40);
+  const previous = handoff.current();
+  handoff.player.show(second);
+  check('player handoff: the previous frame stays current while the next loads',
+    handoff.current() === previous && previous.classList.contains('is-current'));
+  await handoff.wait(20);
+  check('player handoff: the previous frame is still on screen mid-load',
+    handoff.current() === previous);
+  await handoff.wait(100);
+  check('player handoff: the new frame takes over only when ready',
+    handoff.current() !== previous && handoff.current().getAttribute('src') === second.url1080);
+  handoff.cleanup();
+
+  /* 2c. Fast swipes: a stale load must not show an older scene after the
+   * latest swipe. A neighbour that is still loading is overtaken by the newly
+   * selected scene; the old neighbour never becomes current. */
+  const swipe = createPlaybackHarness();
+  const third = sceneClip('scene-03');
+  swipe.ok(first.url1080, 10);
+  swipe.ok(second.url1080, 250);
+  swipe.ok(third.url1080, 300);
+  swipe.player.show(first);
+  await swipe.wait(30);
+  swipe.player.show(second, third);
+  await swipe.wait(10);
+  swipe.player.show(first);
+  await swipe.wait(5);
+  const neighbour = swipe.inactive();
+  check('player swipe: the neighbour is loading before the fast swipes',
+    neighbour.getAttribute('src') === second.url1080 && neighbour.readyState < 2,
+    (neighbour.getAttribute('src') || 'none') + ' / ' + String(neighbour.readyState) + ' / ' +
+    String(swipe.current() && swipe.current().id));
+  swipe.player.show(second, third);
+  await swipe.wait(5);
+  swipe.player.show(third);
+  const seen = [];
+  for (let tick = 0; tick < 90; tick += 1) {
+    const current = swipe.current();
+    const source = current ? current.getAttribute('src') : '';
+    if (source && seen[seen.length - 1] !== source) seen.push(source);
+    await swipe.wait(5);
+  }
+  check('player swipe: the last selected scene wins after fast swipes',
+    Boolean(swipe.current()) && swipe.current().getAttribute('src') === third.url1080,
+    swipe.current() ? swipe.current().getAttribute('src') : 'none');
+  check('player swipe: the superseded scene never takes the screen',
+    seen.indexOf(second.url1080) === -1, seen.join(' > '));
+  swipe.cleanup();
+}
+
+
+/* ---------------------------------------- threshold fog gate (runtime) */
+
+class AppElement {
+  constructor(tag, id) {
+    this.tagName = String(tag || 'div').toUpperCase();
+    this.id = id || '';
+    this.classList = new FakeClassList();
+    this.style = { setProperty() {}, removeProperty() {}, getPropertyValue: () => '' };
+    this.listeners = {};
+    this.attrs = {};
+    this.dataset = {};
+    this.children = [];
+    this.hidden = false;
+    this.textContent = '';
+    this.width = 640;
+    this.height = 704;
+    this.offsetWidth = 0;
+    this._html = '';
+  }
+  get innerHTML() {
+    return this._html;
+  }
+  set innerHTML(value) {
+    this._html = String(value || '');
+    if (this._html === '') this.children = [];
+  }
+  addEventListener(type, handler) {
+    if (!handler) return;
+    (this.listeners[type] = this.listeners[type] || []).push(handler);
+  }
+  removeEventListener(type, handler) {
+    if (!this.listeners[type]) return;
+    this.listeners[type] = this.listeners[type].filter((item) => item !== handler);
+  }
+  fire(type, extra) {
+    const event = Object.assign(
+      { type, target: this, preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() {} },
+      extra || {}
+    );
+    (this.listeners[type] || []).slice().forEach((handler) => handler(event));
+    return event;
+  }
+  setAttribute(name, value) {
+    this.attrs[name] = String(value);
+  }
+  getAttribute(name) {
+    return this.attrs[name] === undefined ? null : this.attrs[name];
+  }
+  removeAttribute(name) {
+    delete this.attrs[name];
+  }
+  set className(value) {
+    this.classList = new FakeClassList();
+    String(value || '').split(/\s+/).forEach((name) => name && this.classList.add(name));
+  }
+  get className() {
+    return Array.from(this.classList.set).join(' ');
+  }
+  querySelectorAll() {
+    return [];
+  }
+  closest() {
+    return null;
+  }
+  getBoundingClientRect() {
+    return { width: 390, height: 844, left: 0, top: 0, right: 390, bottom: 844 };
+  }
+  getContext() {
+    return {
+      fillRect() {}, clearRect() {}, beginPath() {}, closePath() {}, fill() {}, stroke() {},
+      moveTo() {}, lineTo() {}, fillText() {}, setTransform() {}, translate() {}, scale() {},
+      rotate() {}, rect() {}, clip() {}, quadraticCurveTo() {}, bezierCurveTo() {}, arcTo() {},
+      ellipse() {}, drawImage() {}, save() {}, restore() {},
+      measureText: (text) => ({ width: String(text).length * 7 })
+    };
+  }
+  toDataURL() {
+    return 'data:image/png;base64,AAAA';
+  }
+  appendChild(child) {
+    this.children.push(child);
+    return child;
+  }
+  remove() {}
+}
+
+function createAppHarness(options) {
+  const opts = options || {};
+  const html = read('index.html');
+  const timers = new Set();
+  const elements = new Map();
+  const windowListeners = {};
+  const showCalls = [];
+  const warmCalls = [];
+  const audioCalls = [];
+  const mistState = { startCalls: 0, active: false, lastOptions: null };
+
+  function later(fn, ms) {
+    const id = setTimeout(() => {
+      timers.delete(id);
+      fn();
+    }, Math.max(0, Number(ms) || 0));
+    timers.add(id);
+    return id;
+  }
+  function cancel(id) {
+    timers.delete(id);
+    clearTimeout(id);
+    clearInterval(id);
+  }
+
+  Array.from(html.matchAll(/\sid="([^"]+)"/g), (match) => match[1]).forEach((id) => {
+    elements.set(id, new AppElement('div', id));
+  });
+
+  function element(id) {
+    if (!elements.has(id)) elements.set(id, new AppElement('div', id));
+    return elements.get(id);
+  }
+
+  const documentElement = new AppElement('html', '');
+  documentElement.lang = 'en';
+  const body = new AppElement('body', '');
+  const head = new AppElement('head', '');
+
+  const document = {
+    readyState: 'complete',
+    hidden: false,
+    documentElement,
+    body,
+    head,
+    fullscreenElement: null,
+    getElementById(id) {
+      return elements.has(id) ? elements.get(id) : null;
+    },
+    createElement(tag) {
+      return new AppElement(tag, '');
+    },
+    addEventListener() {},
+    removeEventListener() {},
+    exitFullscreen() {
+      return Promise.resolve();
+    }
+  };
+
+  const storage = new Map();
+  const localStorage = {
+    getItem: (key) => (storage.has(key) ? storage.get(key) : null),
+    setItem: (key, value) => storage.set(key, String(value)),
+    removeItem: (key) => storage.delete(key)
+  };
+
+  const navigator = {
+    userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120',
+    platform: 'Linux x86_64',
+    maxTouchPoints: 0,
+    vibrate() {
+      return true;
+    }
+  };
+
+  const location = {
+    search: opts.search || '',
+    href: 'https://yoursanctuary.example/' + (opts.search || ''),
+    origin: 'https://yoursanctuary.example',
+    pathname: '/',
+    hostname: 'yoursanctuary.example',
+    protocol: 'https:'
+  };
+
+  const player = {
+    ready: true,
+    onLoop: null,
+    onStart: null,
+    onReady: null,
+    onError: null,
+    init() {},
+    warm(clip) {
+      warmCalls.push(clip);
+    },
+    show(clip, following, playerOptions) {
+      showCalls.push({ clip, following, options: playerOptions });
+    },
+    setRate() {},
+    pause() {},
+    resume() {},
+    freezeForFinale() {
+      return true;
+    },
+    active() {
+      return { readyState: 3 };
+    },
+    duration() {
+      return 7;
+    },
+    level() {
+      return '1080';
+    },
+    snapshot() {
+      return {};
+    }
+  };
+
+  const audio = {
+    unlock() {
+      return true;
+    },
+    play(stage, index) {
+      audioCalls.push([stage, index]);
+    },
+    warm() {
+      return true;
+    },
+    setPaused() {},
+    setHold() {},
+    setDepth() {},
+    stop() {},
+    current() {
+      return '';
+    }
+  };
+
+  const mist = {
+    init() {},
+    start(config) {
+      mistState.startCalls += 1;
+      mistState.active = true;
+      mistState.lastOptions = config || null;
+      if (config && typeof config.onStart === 'function') config.onStart();
+      if (opts.mistBroken) {
+        mistState.active = false;
+        return false;
+      }
+      return true;
+    },
+    stop() {
+      mistState.active = false;
+    },
+    dissolve() {},
+    isActive() {
+      return mistState.active;
+    }
+  };
+
+  const sandbox = {
+    console, Date, Math, JSON, Promise, Map, Set, Array, Object, String, Number, Boolean,
+    RegExp, Error, URL, URLSearchParams, performance: { now: () => Date.now() },
+    document, navigator, location, history: { replaceState() {} }, localStorage,
+    setTimeout: later, clearTimeout: cancel, setInterval: later, clearInterval: cancel,
+    requestAnimationFrame: (fn) => later(fn, 16), cancelAnimationFrame: cancel,
+    scrollTo() {},
+    matchMedia: () => ({ matches: false, addEventListener() {} }),
+    open() {},
+    SanctuaryAudio: audio,
+    SanctuaryPlayer: player,
+    SanctuaryMist: mist,
+    VIDEOS_UNIFIED: UNIFIED
+  };
+  sandbox.window = sandbox;
+  sandbox.self = sandbox;
+  sandbox.addEventListener = (type, handler) => {
+    (windowListeners[type] = windowListeners[type] || []).push(handler);
+  };
+  sandbox.removeEventListener = (type, handler) => {
+    if (!windowListeners[type]) return;
+    windowListeners[type] = windowListeners[type].filter((item) => item !== handler);
+  };
+
+  const source = read('app.js').replace(
+    /\}\)\(\);\s*$/,
+    'window.__app = { state: state, showFrame: showFrame, maybeStartMist: maybeStartMist, ' +
+    'handleFrameError: handleFrameError };\n})();'
+  );
+  vm.createContext(sandbox);
+  vm.runInContext(source, sandbox, { filename: 'app.js' });
+
+  return {
+    sandbox,
+    element,
+    document,
+    storage,
+    player,
+    audio,
+    mist,
+    showCalls,
+    warmCalls,
+    audioCalls,
+    mistState,
+    state: () => sandbox.__app.state,
+    app: () => sandbox.__app,
+    lastShow: () => showCalls[showCalls.length - 1],
+    wait(ms) {
+      return new Promise((resolve) => later(resolve, ms));
+    },
+    async enter() {
+      element('enterBtn').fire('click');
+      await new Promise((resolve) => later(resolve, 30));
+    },
+    cleanup() {
+      timers.forEach((id) => clearTimeout(id));
+      timers.clear();
+    }
+  };
+}
+
+async function auditThresholdFog() {
+  const h = createAppHarness();
+  await h.enter();
+  const state = h.state();
+  check('threshold: the session keeps the 60-scene order and the 30th scene',
+    Boolean(state.session) && state.session.clips.length === 60 && state.mistIndex === 29,
+    state.session ? String(state.session.clips.length) + ' / ' + String(state.mistIndex) : 'none');
+  h.app().showFrame(29);
+  await h.wait(20);
+  check('threshold: scene 30 does not open the fog before its video is ready',
+    h.mistState.startCalls === 0 && state.mistPending === true && state.storyActive === false);
+  h.player.onStart(state.session.clips[29]);
+  await h.wait(10);
+  check('threshold: the audio start alone does not open the fog', h.mistState.startCalls === 0);
+  h.player.onReady(state.session.clips[29]);
+  await h.wait(20);
+  check('threshold: the fog opens once the scene 30 video is ready',
+    h.mistState.startCalls === 1 && state.mistPending === false && state.storyActive === true &&
+    h.element('stage').classList.contains('is-story-active'));
+  h.player.onReady(state.session.clips[29]);
+  await h.wait(10);
+  check('threshold: repeated readiness does not restart the fog',
+    h.mistState.startCalls === 1 && state.storyActive === true);
+  h.cleanup();
+
+  /* A ready frame that is not the threshold must not open the fog. */
+  const other = createAppHarness();
+  await other.enter();
+  other.app().showFrame(10);
+  await other.wait(20);
+  other.player.onReady(other.state().session.clips[10]);
+  await other.wait(20);
+  check('threshold: another scene never opens the fog',
+    other.mistState.startCalls === 0 && other.state().storyActive === false);
+  other.cleanup();
+
+  /* If both 1080p and 720p fail, the player reports an error and the session
+   * must move on instead of freezing behind a fog that never opened. */
+  const failed = createAppHarness();
+  await failed.enter();
+  const failedState = failed.state();
+  failed.app().showFrame(29);
+  await failed.wait(20);
+  failed.player.onError(failedState.session.clips[29]);
+  await failed.wait(20);
+  check('threshold: an unavailable scene 30 lets the session continue',
+    failedState.index === 30 && failedState.mistPending === false &&
+    failedState.storyActive === false && failed.mistState.startCalls === 0,
+    String(failedState.index));
+  check('threshold: the next frame is requested after the scene 30 failure',
+    failed.lastShow().clip === failedState.session.clips[30]);
+  failed.cleanup();
+
+  /* A fog implementation that refuses to start must release the stage. */
+  const broken = createAppHarness({ mistBroken: true });
+  await broken.enter();
+  broken.app().showFrame(29);
+  await broken.wait(20);
+  broken.player.onReady(broken.state().session.clips[29]);
+  await broken.wait(20);
+  check('threshold: a failed fog start leaves the session usable',
+    broken.state().storyActive === false && broken.state().mistPending === false &&
+    !broken.element('stage').classList.contains('is-story-active'));
+  broken.cleanup();
 }
 
 /* ------------------------------------------------- audio layers (runtime) */
@@ -680,7 +1433,8 @@ async function onlineAudit() {
         const result = await head(job.url);
         results.push({ job, result });
       } catch (error) {
-        results.push({ job, error: error.message });
+        const cause = error && error.cause ? String(error.cause.code || error.cause.message || error.cause) : '';
+        results.push({ job, error: error.message + (cause ? ' / ' + cause : '') });
       }
     }
   }
@@ -703,6 +1457,8 @@ async function onlineAudit() {
 (async () => {
   if (ONLINE) await onlineAudit();
   auditQualitySelection();
+  await auditPlaybackResilience();
+  await auditThresholdFog();
   await auditAudioActivation();
   const total = passed + failures.length;
   if (failures.length) {

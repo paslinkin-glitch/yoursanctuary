@@ -23,6 +23,7 @@
   var activeFade = FADE_MS;
   var showSeq = 0;
   var startedSeq = 0;
+  var readySeq = 0;
   var playbackRate = 1;
   var initiated = false;
   var warmTimer = 0;
@@ -58,6 +59,7 @@
     ready: false,
     onLoop: null,
     onStart: null,
+    onReady: null,
     onError: null,
     init: init,
     warm: warm,
@@ -217,6 +219,13 @@
     return whenReady(video, READY_TIMEOUT_MS);
   }
 
+  function visibleOther(target) {
+    var other = target === current ? next : current;
+    if (!other || other === target) return null;
+    if (!other.classList.contains('is-current') && !other.classList.contains('is-outgoing')) return null;
+    return other;
+  }
+
   function handOver(target, outgoing, fade) {
     if (!target || target.readyState < 2) return;
     var duration = Number(fade);
@@ -264,6 +273,17 @@
     }
   }
 
+  function notifyReady() {
+    if (!current || current.readyState < 2) return;
+    if (!currentClip || current.getAttribute('src') !== currentSrc) return;
+    if (!current.classList.contains('is-current')) return;
+    if (readySeq === showSeq) return;
+    readySeq = showSeq;
+    if (typeof api.onReady === 'function') {
+      try { api.onReady(currentClip); } catch (_) {}
+    }
+  }
+
   function notifyLoop() {
     if (typeof api.onLoop !== 'function') return;
     try { api.onLoop(currentClip); } catch (_) {}
@@ -281,6 +301,12 @@
     var src = currentSrc;
     var second = next;
     if (!clip || !src || !second || second === video) {
+      loopInFlight = false;
+      restartSameSlot(video);
+      return;
+    }
+    var secondSrc = second.getAttribute('src') || '';
+    if (secondSrc && secondSrc !== src && nextSrc === secondSrc) {
       loopInFlight = false;
       restartSameSlot(video);
       return;
@@ -410,15 +436,34 @@
   function promote(incoming, seq, src, fade) {
     if (seq !== showSeq || pending !== incoming || pendingSrc !== src) return;
     var outgoing = current === incoming ? next : current;
+    var visible = visibleOther(incoming);
     pending = null;
     pendingSrc = '';
     current = incoming;
     next = outgoing;
     currentSrc = src;
     nextSrc = '';
-    handOver(current, outgoing, fade);
+    handOver(current, visible, fade);
     play(current);
     notifyStart();
+    notifyReady();
+    if (nextClip) schedulePrewarm(nextClip);
+  }
+
+  function mediaReady(video) {
+    if (!video || video.readyState < 2) return;
+    var src = video.getAttribute('src') || '';
+    if (pending === video) {
+      if (pendingSrc && src === pendingSrc) promote(video, showSeq, pendingSrc, activeFade);
+      return;
+    }
+    if (pending) return;
+    if (video !== current || !currentSrc || src !== currentSrc) return;
+    if (video.classList.contains('is-current')) return;
+    handOver(video, visibleOther(video), activeFade);
+    play(video);
+    notifyStart();
+    notifyReady();
     if (nextClip) schedulePrewarm(nextClip);
   }
 
@@ -427,29 +472,17 @@
     video.dataset.sanctuaryBound = '1';
     prepare(video);
 
-    video.addEventListener('loadeddata', function () {
-      if (video !== current || video.classList.contains('is-current')) return;
-      handOver(video, next, activeFade);
-      play(video);
-      notifyStart();
-      if (nextClip) schedulePrewarm(nextClip);
-    });
-
-    video.addEventListener('canplay', function () {
-      if (video !== current || video.classList.contains('is-current')) return;
-      handOver(video, next, activeFade);
-      play(video);
-      notifyStart();
-      if (nextClip) schedulePrewarm(nextClip);
-    });
-
+    video.addEventListener('loadeddata', function () { mediaReady(video); });
+    video.addEventListener('canplay', function () { mediaReady(video); });
     video.addEventListener('playing', function () {
-      if (video !== current) return;
-      if (!video.classList.contains('is-current')) {
-        handOver(video, next, activeFade);
+      if (video === current) {
+        if (!video.classList.contains('is-current')) handOver(video, visibleOther(video), activeFade);
+        notifyStart();
+        notifyReady();
+        if (nextClip) schedulePrewarm(nextClip);
+        return;
       }
-      notifyStart();
-      if (nextClip) schedulePrewarm(nextClip);
+      mediaReady(video);
     });
 
     video.addEventListener('timeupdate', function () {
@@ -513,6 +546,7 @@
     manualPaused = false;
     var fade = opts && Number(opts.fadeMs);
     if (!isFinite(fade) || fade <= 0) fade = FADE_MS;
+    activeFade = fade;
     var src = sourceFor(clip);
     if (!src) return false;
 
@@ -521,53 +555,42 @@
     nextClip = following && following !== clip ? following : null;
 
     if (currentSrc === src && current.getAttribute('src') === src) {
-      pending = null;
-      pendingSrc = '';
-      activeFade = fade;
       if (current.readyState >= 2) {
-        handOver(current, next, fade);
+        pending = null;
+        pendingSrc = '';
+        if (!current.classList.contains('is-current')) handOver(current, visibleOther(current), fade);
         play(current);
         notifyStart();
+        notifyReady();
         if (nextClip) schedulePrewarm(nextClip);
       } else {
+        pending = current;
+        pendingSrc = src;
         whenReady(current, READY_TIMEOUT_MS).then(function (ready) {
-          if (seq !== showSeq) return;
-          handOver(current, next, fade);
-          play(current);
-          notifyStart();
-          if (nextClip) schedulePrewarm(nextClip);
+          if (seq !== showSeq || pending !== current || pendingSrc !== src) return;
+          if (ready) {
+            promote(current, seq, src, fade);
+            return;
+          }
+          retryLoad(current, seq, src, fade);
         });
       }
       return true;
     }
 
     if (nextSrc === src && next.getAttribute('src') === src) {
-      var readyBefore = next.readyState >= 2;
-      pending = null;
-      pendingSrc = '';
-      var previous = current;
-      current = next;
-      next = previous;
-      currentSrc = src;
-      nextSrc = '';
-      if (readyBefore) {
-        handOver(current, next, fade);
-        play(current);
-        notifyStart();
-        if (nextClip) schedulePrewarm(nextClip);
+      pending = next;
+      pendingSrc = src;
+      if (next.readyState >= 2) {
+        promote(next, seq, src, fade);
       } else {
-        whenReady(current, READY_TIMEOUT_MS).then(function (ready) {
-          if (seq !== showSeq) return;
-          if (current.readyState >= 2) {
-            handOver(current, next, fade);
-            play(current);
-            notifyStart();
-            if (nextClip) schedulePrewarm(nextClip);
-          } else {
-            pending = current;
-            pendingSrc = src;
-            retryLoad(current, seq, src, fade);
+        whenReady(next, READY_TIMEOUT_MS).then(function (ready) {
+          if (seq !== showSeq || pending !== next || pendingSrc !== src) return;
+          if (ready) {
+            promote(next, seq, src, fade);
+            return;
           }
+          retryLoad(next, seq, src, fade);
         });
       }
       return true;

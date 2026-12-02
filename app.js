@@ -35,6 +35,8 @@
     mistIndex: 0,
     mistDone: false,
     storyActive: false,
+    mistPending: false,
+    mistStartTimer: 0,
     holdStart: 0,
     holdTimer: 0,
     held: false,
@@ -657,9 +659,11 @@
     window.clearTimeout(state.audioTimer);
     window.clearTimeout(state.warmTimer);
     window.clearTimeout(state.prickTimer);
+    window.clearTimeout(state.mistStartTimer);
     state.audioTimer = 0;
     state.warmTimer = 0;
     state.prickTimer = 0;
+    state.mistStartTimer = 0;
   }
 
   function cancelMistAdvance() {
@@ -732,6 +736,7 @@
       }
     }
     resumeMistAdvance();
+    maybeStartMist();
     if (!state.inside && !state.finaleOpen) startPresence();
     maybeReloadForUpdate();
   }
@@ -770,6 +775,7 @@
     state.index = 0;
     state.mistDone = false;
     state.storyActive = false;
+    state.mistPending = false;
     state.inside = true;
     state.finaleOpen = false;
     state.dwell = [];
@@ -833,11 +839,38 @@
     }
   }
 
+  function handleFrameReady(clip) {
+    if (!state.mistPending || state.mistDone) return;
+    if (!clip || clip !== currentClip()) return;
+    window.clearTimeout(state.mistStartTimer);
+    state.mistStartTimer = window.setTimeout(function () {
+      state.mistStartTimer = 0;
+      maybeStartMist();
+    }, 0);
+  }
+
+  function maybeStartMist() {
+    if (!state.mistPending) return;
+    if (!state.inside || state.finaleOpen || state.paused || document.hidden) return;
+    if (!state.session || state.index !== state.mistIndex || state.mistDone) return;
+    if (mistActive()) {
+      state.mistPending = false;
+      return;
+    }
+    state.mistPending = false;
+    if (!window.SanctuaryMist) {
+      updateCaption(currentClip(), state.index);
+      return;
+    }
+    startMist();
+  }
+
   function handleFrameError(clip) {
     if (!state.inside || state.finaleOpen || state.paused) return;
     if (state.storyActive || mistActive()) return;
     clearFrameTimers();
     state.audioPending = null;
+    state.mistPending = false;
     track('frame_error', { index: state.index + 1, scene: clip && clip.id });
     if (!state.session || state.index >= state.session.clips.length - 1) {
       endSession();
@@ -868,9 +901,12 @@
     window.clearTimeout(state.audioTimer);
     window.clearTimeout(state.warmTimer);
     window.clearTimeout(state.prickTimer);
+    window.clearTimeout(state.mistStartTimer);
     state.audioTimer = 0;
     state.warmTimer = 0;
     state.prickTimer = 0;
+    state.mistStartTimer = 0;
+    state.mistPending = mistNow;
     state.audioPending = state.muted ? null : {
       stage: clip.stage,
       index: index
@@ -891,7 +927,6 @@
 
     if (mistNow) {
       hideCaption();
-      startMist();
     } else {
       updateCaption(clip, index);
     }
@@ -1027,7 +1062,7 @@
       if (el.stage) el.stage.classList.remove('is-story-active');
       return;
     }
-    window.SanctuaryMist.start({
+    var started = window.SanctuaryMist.start({
       onGesturePrime: function () {
         if (window.SanctuaryAudio) window.SanctuaryAudio.unlock();
       },
@@ -1050,6 +1085,12 @@
         if (el.stage) el.stage.classList.remove('is-story-active');
       }
     });
+    if (started === false) {
+      state.storyActive = false;
+      if (el.stage) el.stage.classList.remove('is-story-active');
+      applyDepth(depthFor(state.index, state.session ? state.session.clips.length : 0));
+      updateCaption(currentClip(), state.index);
+    }
   }
 
   /* ---------------------------------------------------------------- pulses */
@@ -1431,6 +1472,7 @@
     window.clearTimeout(state.entryTimer);
     state.entryTimer = 0;
     state.audioPending = null;
+    state.mistPending = false;
     state.depth = 1;
     if (window.SanctuaryMist && window.SanctuaryMist.isActive()) window.SanctuaryMist.stop();
 
@@ -1560,6 +1602,7 @@
     state.session = null;
     state.index = 0;
     state.storyActive = false;
+    state.mistPending = false;
     hideMotherThreshold();
     if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding', 'is-story-active');
     if (window.SanctuaryMist && window.SanctuaryMist.isActive()) window.SanctuaryMist.stop();
@@ -1631,6 +1674,7 @@
     state.quickSwipes = 0;
     state.mistDone = false;
     state.storyActive = false;
+    state.mistPending = false;
     state.completedAt = null;
     state.kind = 'even';
     state.sessionHash = 0;
@@ -2202,6 +2246,7 @@
 
     window.SanctuaryPlayer.init();
     window.SanctuaryPlayer.onStart = startPendingAudio;
+    window.SanctuaryPlayer.onReady = handleFrameReady;
     window.SanctuaryPlayer.onError = handleFrameError;
     if (window.SanctuaryAudio) {
       window.SanctuaryAudio.onChange = function () {
