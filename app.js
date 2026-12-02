@@ -36,6 +36,7 @@
     mistDone: false,
     storyActive: false,
     mistPending: false,
+    frameReady: false,
     mistStartTimer: 0,
     holdStart: 0,
     holdTimer: 0,
@@ -56,6 +57,7 @@
     muted: false,
     paused: false,
     audioPending: null,
+    pendingFrameError: null,
     cardUrl: '',
     lockTimer: 0,
     depth: 1,
@@ -533,17 +535,26 @@
       state.audioTimer = 0;
       window.SanctuaryPlayer.pause();
       if (window.SanctuaryAudio && window.SanctuaryAudio.setPaused) window.SanctuaryAudio.setPaused(true);
-    } else if (!opts.silent) {
-      window.SanctuaryPlayer.resume();
-      resumeMistAdvance();
-      if (!state.muted && window.SanctuaryAudio && window.SanctuaryAudio.setPaused) {
-        window.SanctuaryAudio.setPaused(false);
-        if (state.audioPending) {
-          startPendingAudio();
-        } else {
-          var clip = currentClip();
-          if (clip && !window.SanctuaryAudio.current()) {
-            window.SanctuaryAudio.play(clip.stage, state.index);
+    } else {
+      var pendingError = state.pendingFrameError;
+      state.pendingFrameError = null;
+      if (pendingError) {
+        handleFrameError(pendingError);
+        if (!state.muted && window.SanctuaryAudio && window.SanctuaryAudio.setPaused) {
+          window.SanctuaryAudio.setPaused(false);
+        }
+      } else if (!opts.silent) {
+        window.SanctuaryPlayer.resume();
+        resumeMistAdvance();
+        if (!state.muted && window.SanctuaryAudio && window.SanctuaryAudio.setPaused) {
+          window.SanctuaryAudio.setPaused(false);
+          if (state.audioPending) {
+            startPendingAudio();
+          } else {
+            var clip = currentClip();
+            if (clip && !window.SanctuaryAudio.current()) {
+              window.SanctuaryAudio.play(clip.stage, state.index);
+            }
           }
         }
       }
@@ -776,6 +787,8 @@
     state.mistDone = false;
     state.storyActive = false;
     state.mistPending = false;
+    state.frameReady = false;
+    state.pendingFrameError = null;
     state.inside = true;
     state.finaleOpen = false;
     state.dwell = [];
@@ -840,8 +853,9 @@
   }
 
   function handleFrameReady(clip) {
-    if (!state.mistPending || state.mistDone) return;
     if (!clip || clip !== currentClip()) return;
+    state.frameReady = true;
+    if (!state.mistPending || state.mistDone) return;
     window.clearTimeout(state.mistStartTimer);
     state.mistStartTimer = window.setTimeout(function () {
       state.mistStartTimer = 0;
@@ -853,6 +867,7 @@
     if (!state.mistPending) return;
     if (!state.inside || state.finaleOpen || state.paused || document.hidden) return;
     if (!state.session || state.index !== state.mistIndex || state.mistDone) return;
+    if (!state.frameReady) return;
     if (mistActive()) {
       state.mistPending = false;
       return;
@@ -866,7 +881,12 @@
   }
 
   function handleFrameError(clip) {
-    if (!state.inside || state.finaleOpen || state.paused) return;
+    if (!state.inside || state.finaleOpen) return;
+    if (!clip || clip !== currentClip()) return;
+    if (state.paused) {
+      state.pendingFrameError = clip;
+      return;
+    }
     if (state.storyActive || mistActive()) return;
     clearFrameTimers();
     state.audioPending = null;
@@ -892,6 +912,8 @@
       state.frameStartedAt = nowMs();
     }
     state.index = index;
+    state.frameReady = false;
+    state.pendingFrameError = null;
     var clip = clips[index];
     if (el.stage) el.stage.classList.toggle('is-deep-shadow', isDeepShadowFrame(clip));
     var following = clips[index + 1] || null;
@@ -1472,6 +1494,7 @@
     window.clearTimeout(state.entryTimer);
     state.entryTimer = 0;
     state.audioPending = null;
+    state.pendingFrameError = null;
     state.mistPending = false;
     state.depth = 1;
     if (window.SanctuaryMist && window.SanctuaryMist.isActive()) window.SanctuaryMist.stop();
@@ -1675,6 +1698,8 @@
     state.mistDone = false;
     state.storyActive = false;
     state.mistPending = false;
+    state.frameReady = false;
+    state.pendingFrameError = null;
     state.completedAt = null;
     state.kind = 'even';
     state.sessionHash = 0;

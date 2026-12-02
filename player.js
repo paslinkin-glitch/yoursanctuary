@@ -10,6 +10,7 @@
   var LOOP_RESTART_AT = 0.02;
   var LOOP_FADE_MS = 550;
   var RETRY_MS = 120;
+  var STALL_MS = 2000;
   var LIGHT_STREAM_MS = 10 * 60 * 1000;
 
   var current = null;
@@ -32,6 +33,11 @@
   var frozen = false;
   var manualPaused = false;
   var lightUntil = 0;
+  var stallTimer = 0;
+  var stallSeq = 0;
+  var stallSrc = '';
+  var stallAt = 0;
+  var stallRescue = false;
   var suspended = { hidden: false, blur: false, pagehide: false };
 
   function isSuspended() {
@@ -39,6 +45,7 @@
   }
 
   function pauseVideos() {
+    clearStallWatch();
     if (current) { try { current.pause(); } catch (_) {} }
     if (next) { try { next.pause(); } catch (_) {} }
   }
@@ -139,6 +146,78 @@
   function fallbackUrl(clip, src) {
     if (!clip || !clip.url720 || clip.url720 === src) return '';
     return clip.url720;
+  }
+
+  function clearStallWatch() {
+    window.clearTimeout(stallTimer);
+    stallTimer = 0;
+    stallSeq = 0;
+    stallSrc = '';
+    stallAt = 0;
+  }
+
+  function armStallWatch(video) {
+    if (!video || video !== current || pending || loopInFlight) return;
+    if (!video.classList.contains('is-current')) return;
+    if (document.hidden || isSuspended() || manualPaused || frozen) return;
+    if (video.paused || !currentClip || !currentSrc) return;
+    if (!fallbackUrl(currentClip, currentSrc)) return;
+    if (stallTimer && stallSeq === showSeq && stallSrc === currentSrc) return;
+    clearStallWatch();
+    stallSeq = showSeq;
+    stallSrc = currentSrc;
+    stallAt = Number(video.currentTime) || 0;
+    var seq = stallSeq;
+    var src = stallSrc;
+    var at = stallAt;
+    stallTimer = window.setTimeout(function () {
+      stallTimer = 0;
+      rescueStalled(video, seq, src, at);
+    }, STALL_MS);
+  }
+
+  function rescueStalled(video, seq, src, at) {
+    if (stallRescue) return;
+    if (seq !== showSeq || video !== current || currentSrc !== src) return;
+    if (document.hidden || isSuspended() || manualPaused || frozen) return;
+    if (pending || video.paused || !video.classList.contains('is-current')) return;
+    if (video.readyState >= 3 && video.currentTime > at + 0.05) return;
+    var clip = currentClip;
+    var fallback = fallbackUrl(clip, src);
+    var spare = next && next !== video ? next : null;
+    if (!fallback || !spare) return;
+    stallRescue = true;
+    clearStallWatch();
+    rememberLightStream();
+    window.clearTimeout(warmTimer);
+    nextSrc = fallback;
+    spare.classList.remove('is-outgoing');
+    spare.classList.remove('is-current');
+    prepare(spare);
+    spare.setAttribute('src', fallback);
+    try { spare.load(); } catch (_) {}
+    play(spare);
+    whenReady(spare, READY_TIMEOUT_MS * 2).then(function (ready) {
+      stallRescue = false;
+      if (seq !== showSeq || video !== current || currentSrc !== src || pending) return;
+      if (!ready) {
+        nextSrc = '';
+        if (typeof api.onError === 'function') {
+          try { api.onError(clip); } catch (_) {}
+        }
+        return;
+      }
+      nextSrc = '';
+      currentSrc = fallback;
+      current = spare;
+      next = video;
+      try { spare.currentTime = Math.max(0.04, Number(video.currentTime) || at); } catch (_) {}
+      play(spare);
+      handOver(spare, video, activeFade);
+      notifyStart();
+      notifyReady();
+      if (nextClip) schedulePrewarm(nextClip);
+    });
   }
 
   function rememberLightStream() {
@@ -476,6 +555,7 @@
     video.addEventListener('canplay', function () { mediaReady(video); });
     video.addEventListener('playing', function () {
       if (video === current) {
+        clearStallWatch();
         if (!video.classList.contains('is-current')) handOver(video, visibleOther(video), activeFade);
         notifyStart();
         notifyReady();
@@ -485,7 +565,14 @@
       mediaReady(video);
     });
 
+    video.addEventListener('waiting', function () { armStallWatch(video); });
+    video.addEventListener('stalled', function () { armStallWatch(video); });
+    video.addEventListener('pause', function () {
+      if (video === current) clearStallWatch();
+    });
+
     video.addEventListener('timeupdate', function () {
+      if (video === current && stallTimer && video.currentTime > stallAt + 0.2) clearStallWatch();
       if (video !== current || !currentClip || frozen || loopInFlight) return;
       var total = video.duration;
       if (!isFinite(total) || total <= 0) return;
@@ -542,6 +629,8 @@
     if (!clip) return false;
     init();
     if (!current || !next) return false;
+    clearStallWatch();
+    stallRescue = false;
     frozen = false;
     manualPaused = false;
     var fade = opts && Number(opts.fadeMs);
@@ -625,6 +714,7 @@
 
   function pause() {
     manualPaused = true;
+    clearStallWatch();
     pauseVideos();
   }
 
@@ -636,6 +726,8 @@
 
   function freezeForFinale() {
     manualPaused = true;
+    clearStallWatch();
+    stallRescue = false;
     window.clearTimeout(warmTimer);
     clearPauseTimers();
     pending = null;

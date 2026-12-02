@@ -201,6 +201,12 @@ check('player: prefers 1080 with a 720 fallback',
   /return clip\.url720 \|\| clip\.url1080 \|\| clip\.url/.test(playerSource));
 check('player: a stalled or failed 1080 load can switch to 720',
   /function switchToFallback/.test(playerSource) && /rememberLightStream/.test(playerSource));
+check('player: a visible stall retries the same clip in 720p through the spare slot',
+  /var STALL_MS = 2000/.test(playerSource) && /function rescueStalled/.test(playerSource) &&
+  /addEventListener\('waiting'/.test(playerSource) && /addEventListener\('stalled'/.test(playerSource));
+check('app: a video failure during pause is deferred until resume',
+  /state\.pendingFrameError = clip/.test(appSource) && /state\.frameReady = false/.test(appSource) &&
+  /if \(!state\.frameReady\) return;/.test(appSource));
 check('player: readiness is reported separately from playback start', /onReady:\s*null/.test(playerSource) &&
   /function notifyReady/.test(playerSource));
 check('app: the threshold fog waits for player readiness',
@@ -728,6 +734,84 @@ async function auditPlaybackResilience() {
 }
 
 
+/* ------------------------------------- stalled playback (runtime) */
+
+async function auditStallRecovery() {
+  /* 3. A 1080p frame that starts and then freezes must switch to the 720p
+   * version of the same clip through the spare slot, keeping the last frame. */
+  const stalled = createPlaybackHarness();
+  const stallErrors = [];
+  stalled.player.onError = (clip) => stallErrors.push(clip);
+  const first = sceneClip('stall-01');
+  const second = sceneClip('stall-02');
+  stalled.ok(first.url1080, 8);
+  stalled.ok(first.url720, 30);
+  stalled.player.show(first);
+  await stalled.wait(40);
+  const frozen = stalled.current();
+  check('player stall: the 1080p frame is playing',
+    Boolean(frozen) && frozen.getAttribute('src') === first.url1080 &&
+    stalled.player.level() === '1080' && frozen.classList.contains('is-current'));
+  frozen.currentTime = 3.2;
+  frozen.fire('waiting');
+  await stalled.wait(500);
+  check('player stall: the frozen frame stays visible during the two seconds',
+    stalled.current() === frozen && frozen.classList.contains('is-current') &&
+    stalled.player.level() === '1080');
+  await stalled.wait(1800);
+  const rescued = stalled.current();
+  check('player stall: a frozen 1080p switches to 720p of the same clip',
+    stalled.player.level() === '720' && Boolean(rescued) && rescued !== frozen &&
+    rescued.getAttribute('src') === first.url720 && rescued.classList.contains('is-current'),
+    (rescued ? rescued.getAttribute('src') : 'none') + ' / ' + stalled.player.level());
+  check('player stall: the 720p version resumes from the same moment',
+    Boolean(rescued) && rescued.currentTime >= 3.1 && rescued.currentTime <= 3.3,
+    rescued ? String(rescued.currentTime) : 'none');
+  check('player stall: the old frame fades out and no error is raised',
+    !frozen.classList.contains('is-current') && stallErrors.length === 0);
+  const loads = rescued.loads;
+  rescued.fire('waiting');
+  await stalled.wait(2300);
+  check('player stall: 720p never starts a second fallback',
+    stalled.current() === rescued && stalled.player.level() === '720' &&
+    rescued.loads === loads && stallErrors.length === 0);
+  stalled.cleanup();
+
+  /* 3a. A pause cancels the deferred fallback. */
+  const halted = createPlaybackHarness();
+  halted.ok(first.url1080, 8);
+  halted.player.show(first);
+  await halted.wait(40);
+  halted.current().fire('waiting');
+  halted.player.pause();
+  await halted.wait(2300);
+  check('player stall: a pause cancels the pending fallback',
+    halted.player.level() === '1080' &&
+    halted.current().getAttribute('src') === first.url1080);
+  halted.cleanup();
+
+  /* 3b. A fallback already in flight must never override a fast swipe. */
+  const guard = createPlaybackHarness();
+  guard.ok(first.url1080, 8);
+  guard.ok(first.url720, 300);
+  guard.ok(second.url1080, 10);
+  guard.player.show(first);
+  await guard.wait(40);
+  guard.current().fire('waiting');
+  await guard.wait(2100);
+  const swipeTarget = guard.player.pickUrl(second);
+  guard.player.show(second);
+  await guard.wait(500);
+  check('player stall: an in-flight fallback never overrides the fast swipe',
+    Boolean(guard.current()) && guard.current().getAttribute('src') === swipeTarget,
+    guard.current() ? guard.current().getAttribute('src') : 'none');
+  await guard.wait(900);
+  check('player stall: the superseded 720p never takes the screen',
+    Boolean(guard.current()) && guard.current().getAttribute('src') === swipeTarget);
+  guard.cleanup();
+}
+
+
 /* ---------------------------------------- threshold fog gate (runtime) */
 
 class AppElement {
@@ -823,6 +907,7 @@ function createAppHarness(options) {
   const showCalls = [];
   const warmCalls = [];
   const audioCalls = [];
+  const resumeCalls = [];
   const mistState = { startCalls: 0, active: false, lastOptions: null };
 
   function later(fn, ms) {
@@ -913,7 +998,9 @@ function createAppHarness(options) {
     },
     setRate() {},
     pause() {},
-    resume() {},
+    resume() {
+      resumeCalls.push(Date.now());
+    },
     freezeForFinale() {
       return true;
     },
@@ -999,7 +1086,8 @@ function createAppHarness(options) {
   const source = read('app.js').replace(
     /\}\)\(\);\s*$/,
     'window.__app = { state: state, showFrame: showFrame, maybeStartMist: maybeStartMist, ' +
-    'handleFrameError: handleFrameError };\n})();'
+    'handleFrameError: handleFrameError, handleFrameReady: handleFrameReady, ' +
+    'setPaused: setPaused, resumeRuntime: resumeRuntime };\n})();'
   );
   vm.createContext(sandbox);
   vm.runInContext(source, sandbox, { filename: 'app.js' });
@@ -1015,6 +1103,7 @@ function createAppHarness(options) {
     showCalls,
     warmCalls,
     audioCalls,
+    resumeCalls,
     mistState,
     state: () => sandbox.__app.state,
     app: () => sandbox.__app,
@@ -1058,6 +1147,27 @@ async function auditThresholdFog() {
     h.mistState.startCalls === 1 && state.storyActive === true);
   h.cleanup();
 
+  /* Returning to the tab while scene 30 is still loading must not open the fog:
+   * readiness is stored only for the scene that is on screen. */
+  const resumed = createAppHarness();
+  await resumed.enter();
+  const resumedState = resumed.state();
+  resumed.app().showFrame(29);
+  await resumed.wait(20);
+  check('threshold: a fresh scene starts without readiness',
+    resumedState.frameReady === false && resumedState.mistPending === true);
+  resumed.player.onReady(resumedState.session.clips[28]);
+  resumed.app().resumeRuntime();
+  await resumed.wait(20);
+  check('threshold: a tab return does not open the fog before scene 30 is ready',
+    resumed.mistState.startCalls === 0 && resumedState.frameReady === false &&
+    resumedState.storyActive === false && resumedState.mistPending === true);
+  resumed.player.onReady(resumedState.session.clips[29]);
+  await resumed.wait(20);
+  check('threshold: the fog opens once the ready scene returns from the background',
+    resumed.mistState.startCalls === 1 && resumedState.storyActive === true);
+  resumed.cleanup();
+
   /* A ready frame that is not the threshold must not open the fog. */
   const other = createAppHarness();
   await other.enter();
@@ -1097,6 +1207,44 @@ async function auditThresholdFog() {
     broken.state().storyActive === false && broken.state().mistPending === false &&
     !broken.element('stage').classList.contains('is-story-active'));
   broken.cleanup();
+}
+
+/* ------------------------------------- deferred video error (runtime) */
+
+async function auditPauseError() {
+  /* 2. A final video failure while the stage is paused is kept and handled
+   * before playback resumes; stale failures from older scenes are dropped. */
+  const h = createAppHarness();
+  await h.enter();
+  const state = h.state();
+  h.app().showFrame(10);
+  await h.wait(20);
+  h.app().setPaused(true);
+  const resumesBefore = h.resumeCalls.length;
+  h.player.onError(state.session.clips[9]);
+  check('error pause: a stale failed frame is ignored',
+    state.pendingFrameError === null && state.index === 10 && state.paused === true);
+  h.player.onError(state.session.clips[10]);
+  check('error pause: the current failure is kept while paused',
+    state.pendingFrameError === state.session.clips[10] && state.index === 10 &&
+    state.paused === true,
+    String(state.pendingFrameError && state.pendingFrameError.id));
+  h.app().setPaused(false);
+  await h.wait(20);
+  check('error pause: resuming handles the saved failure before the player',
+    state.pendingFrameError === null && state.index === 11 && state.paused === false &&
+    h.resumeCalls.length === resumesBefore,
+    String(state.index) + ' / ' + String(h.resumeCalls.length - resumesBefore));
+  check('error pause: the next scene is requested after the saved failure',
+    Boolean(h.lastShow()) && h.lastShow().clip === state.session.clips[11],
+    h.lastShow() ? h.lastShow().clip.id : 'none');
+  h.app().setPaused(true);
+  h.app().setPaused(false);
+  await h.wait(10);
+  check('error pause: an ordinary resume still resumes the player',
+    h.resumeCalls.length === resumesBefore + 1 &&
+    state.index === 11 && state.pendingFrameError === null);
+  h.cleanup();
 }
 
 /* ------------------------------------------------- audio layers (runtime) */
@@ -1458,7 +1606,9 @@ async function onlineAudit() {
   if (ONLINE) await onlineAudit();
   auditQualitySelection();
   await auditPlaybackResilience();
+  await auditStallRecovery();
   await auditThresholdFog();
+  await auditPauseError();
   await auditAudioActivation();
   const total = passed + failures.length;
   if (failures.length) {
