@@ -301,7 +301,7 @@ check('app: rain is started only on its own scene',
   /state\.index !== RAIN_INDEX/.test(appSource));
 check('app: a tap asks the player for the preloaded neighbour only',
   /SanctuaryPlayer\.nextReady\(following\)/.test(appSource) &&
-  /SanctuaryRain\.tap\(x, y, spare \|\| null\)/.test(appSource));
+  /SanctuaryRain\.tap\(x, y, rainSource\(\)\)/.test(appSource));
 check('player: the spare frame is offered only when ready for the expected scene',
   /function nextReady\(clip\)/.test(playerSource) &&
   /nextClip !== clip/.test(playerSource) &&
@@ -405,6 +405,26 @@ check('css: caption uses Cormorant Garamond 400 italic',
   /font-weight: 400;/.test(captionBlock), captionBlock.slice(0, 80));
 check('css: dynamic viewport floor on the stage', /\.stage \{[\s\S]*?min-height: 100svh/.test(styleSource));
 check('css: bottom inset is additive', /padding-bottom: calc\(env\(safe-area-inset-bottom, 0px\) \+/.test(styleSource));
+
+/* ------------------------------------------------------------ entrance */
+const entryBlock = (styleSource.match(/\n\.entry \{([\s\S]*?)\n\}/) || [])[1] || '';
+const enterBlock = (styleSource.match(/\n\.entry-enter \{([\s\S]*?)\n\}/) || [])[1] || '';
+check('entry: the entrance fades over 250 ms', /transition: opacity 250ms/.test(entryBlock));
+check('entry: the entrance keeps a 24 px inset around all four safe areas',
+  /calc\(env\(safe-area-inset-top, 0px\) \+ 24px\)/.test(entryBlock) &&
+  /calc\(env\(safe-area-inset-bottom, 0px\) \+ 24px\)/.test(entryBlock) &&
+  /max\(24px, env\(safe-area-inset-left, 0px\)\)/.test(entryBlock) &&
+  /max\(24px, env\(safe-area-inset-right, 0px\)\)/.test(entryBlock));
+check('entry: the first frame owns the screen instead of a photograph',
+  /background: transparent;/.test(entryBlock) && /body\.is-first-frame \.entry-bg/.test(styleSource));
+check('entry: the enter control is at least 48 px tall', /min-height: 48px;/.test(enterBlock));
+check('entry: the enter control is a real button in the entrance',
+  /<button class="entry-enter" id="enterBtn"/.test(indexHtml));
+check('entry: the keyboard enters with Enter and Space',
+  /on\(el\.enterBtn, 'keydown'/.test(appSource) && /'Enter'/.test(appSource) && /'Spacebar'/.test(appSource));
+check('entry: the entrance previews the first clip without a third video',
+  /function previewFirstFrame/.test(appSource) && /player\.show\(clips\[0\], null/.test(appSource) &&
+  (indexHtml.match(/<video\b/g) || []).length === 2);
 
 /* ------------------------------------------------- quality selection (runtime) */
 
@@ -1106,7 +1126,7 @@ function createAppHarness(options) {
   const resumeCalls = [];
   const mistState = { startCalls: 0, active: false, lastOptions: null };
   const rainState = {
-    startCalls: 0, stopCalls: 0, tapCalls: 0, active: false,
+    startCalls: 0, stopCalls: 0, tapCalls: 0, revealCalls: 0, active: false,
     lastOptions: null, lastTap: null, nextReadyCalls: []
   };
   const spareVideo = { id: 'playerNext', readyState: 2 };
@@ -1159,7 +1179,7 @@ function createAppHarness(options) {
     }
   };
 
-  const storage = new Map();
+  const storage = new Map(Object.entries(opts.storage || {}));
   const localStorage = {
     getItem: (key) => (storage.has(key) ? storage.get(key) : null),
     setItem: (key, value) => storage.set(key, String(value)),
@@ -1297,6 +1317,10 @@ function createAppHarness(options) {
     isActive() {
       return rainState.active;
     },
+    reveal() {
+      rainState.revealCalls += 1;
+      return !opts.rainBroken;
+    },
     tap(x, y, source) {
       rainState.tapCalls += 1;
       rainState.lastTap = { x: x, y: y, source: source || null };
@@ -1334,7 +1358,11 @@ function createAppHarness(options) {
     'window.__app = { state: state, showFrame: showFrame, maybeStartMist: maybeStartMist, ' +
     'handleFrameError: handleFrameError, handleFrameReady: handleFrameReady, ' +
     'setPaused: setPaused, resumeRuntime: resumeRuntime, endSession: endSession, ' +
-    'toggleMute: toggleMute, nextFrame: nextFrame, previousFrame: previousFrame };\n})();'
+    'toggleMute: toggleMute, nextFrame: nextFrame, previousFrame: previousFrame, ' +
+    'enter: enter, startSession: startSession, prepareEntrance: prepareEntrance, ' +
+    'previewFirstFrame: previewFirstFrame, startRain: startRain, stopRain: stopRain, ' +
+    'rainTap: rainTap, rainSource: rainSource, revealRain: revealRain, syncRain: syncRain, ' +
+    'suspendRuntime: suspendRuntime };\n})();'
   );
   vm.createContext(sandbox);
   vm.runInContext(source, sandbox, { filename: 'app.js' });
@@ -1380,6 +1408,9 @@ function createAppHarness(options) {
 function canvasHarness(options) {
   const opts = options || {};
   let rafCalls = 0;
+  let clock = 0;
+  const frames = [];
+  const draws = [];
 
   function makeContext() {
     return {
@@ -1392,7 +1423,9 @@ function canvasHarness(options) {
       setTransform() {},
       clearRect() {},
       fillRect() {},
-      drawImage() {},
+      drawImage(...args) {
+        if (opts.record) draws.push(args);
+      },
       beginPath() {},
       ellipse() {},
       fill() {},
@@ -1401,6 +1434,8 @@ function canvasHarness(options) {
       lineTo() {},
       save() {},
       restore() {},
+      translate() {},
+      scale() {},
       createRadialGradient() {
         return { addColorStop() {} };
       }
@@ -1450,13 +1485,14 @@ function canvasHarness(options) {
 
   const sandbox = {
     console, document,
-    performance: { now: () => Date.now() },
+    performance: { now: () => clock },
     matchMedia: () => ({ matches: Boolean(opts.reduceMotion), addEventListener() {} }),
     addEventListener() {},
     removeEventListener() {},
-    requestAnimationFrame() {
+    requestAnimationFrame(fn) {
       rafCalls += 1;
-      return 1;
+      frames.push(fn);
+      return frames.length;
     },
     cancelAnimationFrame() {},
     setTimeout,
@@ -1469,6 +1505,13 @@ function canvasHarness(options) {
   return {
     sandbox,
     rafCalls: () => rafCalls,
+    clock: () => clock,
+    draws: () => draws,
+    step(ms) {
+      clock += Math.max(0, Number(ms) || 16);
+      const queue = frames.splice(0, frames.length);
+      queue.forEach((fn) => fn(clock));
+    },
     run(file) {
       vm.runInContext(read(file), sandbox, { filename: file });
       return sandbox;
@@ -1667,6 +1710,298 @@ async function auditRainScene() {
     broken.state().rainActive === false && broken.state().index === 1 &&
     broken.rainState.active === false);
   broken.cleanup();
+}
+
+/* ------------------------------------------------------- entrance (runtime) */
+
+const waitMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function auditEntrance() {
+  const h = createAppHarness();
+  const state = h.state();
+  check('entrance: the first forest frame is previewed before entry',
+    h.showCalls.length === 1 && Boolean(h.showCalls[0]) &&
+    h.showCalls[0].clip === state.session.clips[0] && state.inside === false,
+    String(h.showCalls.length));
+  check('entrance: nothing is heard before the visitor enters',
+    h.audioCalls.length === 0 && h.state().inside === false);
+  check('entrance: the entrance is open and the button is available',
+    h.element('entryHead').hidden === false && h.element('enterBtn') !== null);
+
+  h.player.onReady(state.session.clips[0]);
+  check('entrance: a ready first frame marks the entrance',
+    state.firstFrameReady === true && h.document.body.classList.contains('is-first-frame'));
+
+  await h.enter();
+  check('entrance: a click enters the session on scene 1',
+    state.inside === true && state.index === 0 && state.session.clips.length === 60);
+  check('entrance: the entrance leaves over 250 ms',
+    h.element('entry').classList.contains('is-leaving'));
+  check('entrance: entering continues the previewed frame',
+    Boolean(h.lastShow()) && h.lastShow().clip === state.session.clips[0]);
+  await h.wait(320);
+  check('entrance: the entrance is gone after the fade', h.element('entry').hidden === true);
+  h.player.onStart(state.session.clips[0]);
+  check('entrance: the score starts with the first visible frame',
+    h.audioCalls.length === 1 && h.audioCalls[0] === 1, String(h.audioCalls[0]));
+  h.cleanup();
+
+  const keys = createAppHarness();
+  keys.element('enterBtn').fire('keydown', { key: 'Enter' });
+  await keys.wait(20);
+  check('entrance: the keyboard enters with Enter', keys.state().inside === true);
+  keys.cleanup();
+
+  const space = createAppHarness();
+  space.element('enterBtn').fire('keydown', { key: ' ' });
+  await space.wait(20);
+  check('entrance: the keyboard enters with Space', space.state().inside === true);
+  space.cleanup();
+
+  const touch = createAppHarness();
+  const touchEntry = touch.element('entry');
+  touchEntry.fire('touchstart', { touches: [{ clientX: 195, clientY: 700 }] });
+  touchEntry.fire('touchend', { changedTouches: [{ clientX: 195, clientY: 600 }] });
+  await touch.wait(20);
+  check('entrance: a touch swipe up enters', touch.state().inside === true);
+  touch.cleanup();
+
+  const mouse = createAppHarness();
+  const mouseEntry = mouse.element('entry');
+  mouseEntry.fire('mousedown', { clientX: 195, clientY: 720 });
+  mouseEntry.fire('mouseup', { clientY: 620 });
+  await mouse.wait(20);
+  check('entrance: a mouse swipe up enters', mouse.state().inside === true);
+  mouse.cleanup();
+
+  const muted = createAppHarness({ storage: { 'sanctuary.muted': '1' } });
+  check('entrance: a saved mute survives the new entrance', muted.state().muted === true);
+  await muted.enter();
+  muted.player.onStart(muted.state().session.clips[0]);
+  check('entrance: a muted visitor enters without the score',
+    muted.state().inside === true && muted.audioCalls.length === 0);
+  muted.cleanup();
+
+  const until = Date.now() + 3600000;
+  const locked = createAppHarness({ storage: { 'sanctuary.door.until': String(until) } });
+  check('door: a closed door keeps the entrance locked',
+    locked.state().locked === true && locked.element('entryLock').hidden === false &&
+    locked.showCalls.length === 0);
+  locked.element('enterBtn').fire('click');
+  await locked.wait(20);
+  check('door: the enter button does nothing while the door is closed',
+    locked.state().inside === false && locked.state().locked === true);
+  const door = locked.element('entry');
+  door.fire('touchstart', { touches: [{ clientX: 100, clientY: 400 }] });
+  door.fire('touchend', { changedTouches: [{ clientX: 220, clientY: 400 }] });
+  await locked.wait(20);
+  check('door: a horizontal swipe opens the door and previews the first frame',
+    locked.state().locked === false && locked.element('entryLock').hidden === true &&
+    locked.showCalls.length >= 1);
+  locked.cleanup();
+}
+
+/* ------------------------------------------- first frame continuity (player) */
+
+function auditFirstFrameContinuity() {
+  return (async () => {
+    const h = createPlaybackHarness();
+    const first = sceneClip('first-01');
+    const second = sceneClip('first-02');
+    h.ok(first.url1080, 8);
+    h.player.warm(first);
+    h.player.show(first, null, { fadeMs: 1 });
+    await h.wait(40);
+    const shown = h.current();
+    shown.currentTime = 3.4;
+    const loads = shown.loads;
+    const source = shown.getAttribute('src');
+    h.player.show(first, second);
+    await h.wait(40);
+    check('entrance continuity: entering does not reload the first clip',
+      h.current() === shown && shown.loads === loads && shown.getAttribute('src') === source,
+      String(shown.loads) + ' / ' + String(loads));
+    check('entrance continuity: the preview keeps its position',
+      shown.currentTime === 3.4 && shown.classList.contains('is-current'),
+      String(shown.currentTime));
+    h.cleanup();
+  })();
+}
+
+/* --------------------------------------------------- rain gap (runtime) */
+
+async function auditRainGap() {
+  const armed = createAppHarness({ spareReady: true });
+  await armed.enter();
+  armed.app().showFrame(1);
+  await armed.wait(20);
+  check('rain auto: readiness is the trigger, not the frame itself',
+    armed.rainState.revealCalls === 0);
+  armed.player.onReady(armed.state().session.clips[1]);
+  await armed.wait(20);
+  check('rain auto: the first visible frame arms the left drop',
+    armed.rainState.revealCalls === 1, String(armed.rainState.revealCalls));
+  check('rain auto: the reveal asks only for the following scene',
+    typeof armed.rainState.lastOptions.source === 'function' &&
+    armed.rainState.lastOptions.source() === armed.spareVideo &&
+    armed.rainState.nextReadyCalls[armed.rainState.nextReadyCalls.length - 1] ===
+      armed.state().session.clips[2]);
+
+  const dry = createAppHarness();
+  await dry.enter();
+  dry.app().showFrame(1);
+  dry.player.onReady(dry.state().session.clips[1]);
+  await dry.wait(20);
+  check('rain auto: an unready following scene gives no frame',
+    dry.rainState.lastOptions.source() === null);
+  dry.cleanup();
+
+  armed.app().showFrame(2);
+  await armed.wait(20);
+  check('rain auto: leaving scene 2 clears the effect and its timer',
+    armed.rainState.active === false && armed.state().rainActive === false);
+  armed.cleanup();
+
+  const cut = createAppHarness();
+  await cut.enter();
+  const clips = cut.state().session.clips;
+  cut.app().showFrame(1);
+  await cut.wait(20);
+  fireSwipe(cut, 640, 500);
+  await cut.wait(20);
+  check('rain: the swipe from scene 2 lands on the trail scene 3',
+    cut.state().index === 2 && cut.state().rainActive === false);
+  check('rain: the 2 to 3 transition is a direct cut without extra dimming',
+    Boolean(cut.lastShow()) && cut.lastShow().clip === clips[2] &&
+    cut.lastShow().options.fadeMs === 1,
+    String(cut.lastShow() && cut.lastShow().options.fadeMs));
+  cut.cleanup();
+
+  /* Framing: the gap must crop the same full-screen cover frame the player
+   * shows, under the real screen coordinates. */
+  const framing = canvasHarness({ record: true });
+  framing.run('rain.js');
+  const framingApi = framing.sandbox.SanctuaryRain;
+  framingApi.init({});
+  framingApi.start({});
+  const video = { readyState: 2, videoWidth: 360, videoHeight: 640 };
+  framingApi.tap(60, 420, video);
+  const left = framing.draws().filter((entry) => entry.length === 9)[0];
+  framingApi.tap(300, 420, video);
+  const right = framing.draws().filter((entry) => entry.length === 9)[1];
+  const scale = Math.max(390 / 360, 844 / 640);
+  const offsetX = (390 - 360 * scale) / 2;
+  const radius = Math.max(52, 390 / 6);
+  const expectLeft = (60 - radius - offsetX) / scale;
+  const expectRight = (300 - radius - offsetX) / scale;
+  check('rain crop: a left touch opens the left part of the next frame',
+    Boolean(left) && Math.abs(left[1] - expectLeft) < 0.6,
+    left ? String(left[1]) + ' / ' + String(expectLeft) : 'none');
+  check('rain crop: two horizontal touches open different regions',
+    Boolean(left) && Boolean(right) && right[1] > left[1] + 120 &&
+    Math.abs(right[1] - expectRight) < 0.6,
+    left && right ? String(left[1]) + ' / ' + String(right[1]) : 'none');
+  check('rain crop: both regions keep the same size and row',
+    Boolean(left) && Boolean(right) &&
+    Math.abs(left[3] - right[3]) < 0.01 && Math.abs(left[2] - right[2]) < 0.01);
+  check('rain crop: the manual gap spans a third of the screen width',
+    Math.abs(radius * 2 - 390 / 3) < 0.6, String(radius * 2));
+  framing.step(4000);
+  check('rain gap: the manual gap stays for the whole scene',
+    framingApi.snapshot().manual === true && framingApi.snapshot().gap === true);
+  framingApi.stop();
+
+  const calm = canvasHarness({ reduceMotion: true });
+  calm.run('rain.js');
+  const calmApi = calm.sandbox.SanctuaryRain;
+  calmApi.init({});
+  let source = null;
+  calmApi.start({ source: () => source });
+  calmApi.reveal();
+  await waitMs(760);
+  const waiting = calmApi.snapshot();
+  check('rain auto: a still trace waits without an empty mask',
+    waiting.gap === false && waiting.still === true && waiting.auto === false);
+  source = video;
+  await waitMs(500);
+  check('rain auto: the first gap opens once the frame is ready',
+    calmApi.snapshot().auto === true && calmApi.snapshot().revealed === true &&
+    calmApi.snapshot().narrow === true);
+  const onceGap = calmApi.snapshot();
+  calmApi.reveal();
+  await waitMs(120);
+  check('rain auto: one automatic reveal per visit',
+    onceGap.auto === true && calmApi.snapshot().auto === true &&
+    calmApi.snapshot().revealed === true);
+  await waitMs(1050);
+  calmApi.reveal();
+  await waitMs(760);
+  check('rain auto: the automatic reveal never repeats after it fades',
+    calmApi.snapshot().auto === false && calmApi.snapshot().revealed === true);
+  calmApi.stop();
+
+  const cancelled = canvasHarness({ reduceMotion: true });
+  cancelled.run('rain.js');
+  const cancelledApi = cancelled.sandbox.SanctuaryRain;
+  cancelledApi.init({});
+  cancelledApi.start({ source: () => video });
+  cancelledApi.reveal();
+  cancelledApi.tap(120, 400, video);
+  await waitMs(800);
+  check('rain auto: a manual touch cancels the automatic reveal',
+    cancelledApi.snapshot().manual === true && cancelledApi.snapshot().auto === false &&
+    cancelledApi.snapshot().revealed === true);
+  cancelledApi.stop();
+
+  const sliding = canvasHarness();
+  sliding.run('rain.js');
+  const slidingApi = sliding.sandbox.SanctuaryRain;
+  slidingApi.init({});
+  let lateSource = null;
+  slidingApi.start({ source: () => lateSource });
+  slidingApi.reveal();
+  await waitMs(760);
+  const dropped = slidingApi.snapshot();
+  check('rain auto: one noticeable drop starts on the left',
+    dropped.flowing === 1 && dropped.auto === false && Boolean(dropped.autoAt) &&
+    dropped.autoAt.x < 390 * 0.35,
+    JSON.stringify(dropped.autoAt));
+  for (let frame = 0; frame < 60; frame += 1) sliding.step(16);
+  check('rain auto: the drop keeps sliding over scene 2 while the frame is absent',
+    slidingApi.snapshot().auto === false && slidingApi.snapshot().revealed === false);
+  lateSource = video;
+  await waitMs(420);
+  check('rain auto: the first gap appears when the following frame arrives',
+    slidingApi.snapshot().auto === true && slidingApi.snapshot().revealed === true);
+  slidingApi.stop();
+
+  const leaving = canvasHarness();
+  leaving.run('rain.js');
+  const leavingApi = leaving.sandbox.SanctuaryRain;
+  leavingApi.init({});
+  leavingApi.start({ source: () => video });
+  leavingApi.reveal();
+  await waitMs(120);
+  leavingApi.stop();
+  await waitMs(760);
+  check('rain auto: leaving before the delay leaves no drop and no gap',
+    leavingApi.isActive() === false && leavingApi.snapshot().drops === 0 &&
+    leavingApi.snapshot().gap === false);
+  leavingApi.stop();
+
+  const revisit = canvasHarness({ reduceMotion: true });
+  revisit.run('rain.js');
+  const revisitApi = revisit.sandbox.SanctuaryRain;
+  revisitApi.init({});
+  revisitApi.start({ source: () => video });
+  revisitApi.reveal();
+  revisitApi.stop();
+  revisitApi.start({ source: () => null });
+  await waitMs(800);
+  check('rain auto: a new visit inherits no timer from the old one',
+    revisitApi.snapshot().auto === false && revisitApi.snapshot().revealed === false &&
+    revisitApi.snapshot().flowing === 0);
+  revisitApi.stop();
 }
 
 /* --------------------------------------- canvas 2D availability (runtime) */
@@ -2554,6 +2889,9 @@ async function auditSceneLifecycle() {
   await auditNextFrameReadiness();
   await auditThresholdFog();
   await auditRainScene();
+  await auditEntrance();
+  await auditFirstFrameContinuity();
+  await auditRainGap();
   await auditPauseError();
   await auditSceneLifecycle();
   await auditAudioScore();

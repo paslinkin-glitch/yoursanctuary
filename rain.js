@@ -5,8 +5,10 @@
   var TAU = Math.PI * 2;
   var DPR_LIMIT = 2;
   var DROP_COUNT = 8;
-  var GAP_MS = 1050;
+  var GAP_MS = 950;
   var TRAIL_MS = 720;
+  var AUTO_DELAY_MS = 700;
+  var AUTO_FALL = 34;
   var FLOW_GRAVITY = 210;
   var FLOW_MAX = 390;
   var SEED = 20261202;
@@ -21,6 +23,8 @@
   var drops = [];
   var trails = [];
   var gap = null;
+  var manualGap = null;
+  var auto = { timer: 0, retry: 0, drop: null, pending: null, revealed: false, still: false };
   var gapTimer = 0;
   var active = false;
   var raf = 0;
@@ -40,6 +44,7 @@
     start: start,
     stop: stop,
     tap: tap,
+    reveal: reveal,
     isActive: isActive,
     snapshot: snapshot
   };
@@ -189,6 +194,8 @@
     if (nextWidth === width && nextHeight === height && nextDpr === dpr) return;
     var previousWidth = width;
     var previousHeight = height;
+    var sx = 1;
+    var sy = 1;
     width = nextWidth;
     height = nextHeight;
     dpr = nextDpr;
@@ -196,8 +203,8 @@
     canvas.height = Math.round(height * dpr);
     if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (previousWidth > 0 && previousHeight > 0) {
-      var sx = width / previousWidth;
-      var sy = height / previousHeight;
+      sx = width / previousWidth;
+      sy = height / previousHeight;
       for (var i = 0; i < drops.length; i += 1) {
         drops[i].x *= sx;
         drops[i].y *= sy;
@@ -210,7 +217,8 @@
       }
     }
     if (!drops.length) seedDrops();
-    gap = null;
+    manualGap = rescaleGap(manualGap, sx, sy);
+    gap = rescaleGap(gap, sx, sy);
   }
 
   function spawnIdle() {
@@ -234,6 +242,8 @@
     pausedAt = 0;
     trails = [];
     gap = null;
+    manualGap = null;
+    resetAuto();
     window.clearTimeout(gapTimer);
     gapTimer = 0;
     canvas.hidden = false;
@@ -332,6 +342,8 @@
         spawnIdle();
       }
     }
+
+    advanceAuto();
   }
 
   function paint(now) {
@@ -339,10 +351,12 @@
     ctx.clearRect(0, 0, width, height);
     drawGap(now);
     drawTrails(now);
+    if (auto.still && auto.pending) drawStillTrail(auto.pending);
     for (var i = 0; i < drops.length; i += 1) drawDrop(drops[i], now);
   }
 
   function drawGap(now) {
+    if (manualGap) drawSurface(manualGap, 0.96);
     if (!gap) return;
     var progress = (now - gap.started) / gap.duration;
     if (progress < 0 || progress >= 1) {
@@ -350,8 +364,26 @@
       return;
     }
     var fade = reduceMotion ? 1 : Math.min(1, progress * 5, (1 - progress) * 3.2);
-    ctx.globalAlpha = Math.max(0, fade) * 0.94;
-    ctx.drawImage(gap.surface, gap.x - gap.r, gap.y - gap.r);
+    drawSurface(gap, Math.max(0, fade) * 0.94);
+  }
+
+  function drawSurface(target, alpha) {
+    if (!target || !target.surface) return;
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(target.surface, target.x - target.radius, target.y - target.radius,
+      target.radius * 2, target.radius * 2);
+    ctx.globalAlpha = 1;
+  }
+
+  function drawStillTrail(point) {
+    ctx.globalAlpha = 0.18;
+    ctx.strokeStyle = 'rgba(226,238,242,0.9)';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(point.x, point.y - 58);
+    ctx.lineTo(point.x, point.y + 58);
+    ctx.stroke();
     ctx.globalAlpha = 1;
   }
 
@@ -460,43 +492,201 @@
     return merged;
   }
 
-  function openGap(point, video) {
+  function coverFor(video) {
+    var videoWidth = Number(video.videoWidth) || 0;
+    var videoHeight = Number(video.videoHeight) || 0;
+    if (!videoWidth || !videoHeight || !width || !height) return null;
+    var scale = Math.max(width / videoWidth, height / videoHeight);
+    return {
+      scale: scale,
+      offsetX: (width - videoWidth * scale) / 2,
+      offsetY: (height - videoHeight * scale) / 2
+    };
+  }
+
+  function maskSurface(paintCtx, size, spreadX, spreadY) {
+    var half = size / 2;
+    paintCtx.globalCompositeOperation = 'destination-in';
+    paintCtx.save();
+    paintCtx.translate(half, half);
+    paintCtx.scale(spreadX, spreadY);
+    var mask = paintCtx.createRadialGradient(0, 0, half * 0.56, 0, 0, half);
+    mask.addColorStop(0, 'rgba(0,0,0,1)');
+    mask.addColorStop(0.74, 'rgba(0,0,0,0.96)');
+    mask.addColorStop(1, 'rgba(0,0,0,0)');
+    paintCtx.fillStyle = mask;
+    paintCtx.fillRect(-size, -size, size * 2, size * 2);
+    paintCtx.restore();
+    paintCtx.globalCompositeOperation = 'source-over';
+  }
+
+  function cropGap(target) {
+    if (!target) return false;
+    var video = target.video;
     if (!video || Number(video.readyState) < 2) return false;
-    var radius = Math.max(64, Math.min(width, height) * 0.3);
-    var size = Math.ceil(radius * 2);
+    var cover = coverFor(video);
+    if (!cover) return false;
+    var region = target.radius * 2;
+    var size = Math.max(2, Math.ceil(region * dpr));
     var surface = document.createElement('canvas');
     surface.width = size;
     surface.height = size;
     var paintCtx = contextFor(surface);
     if (!paintCtx) return false;
     try {
-      var videoWidth = Number(video.videoWidth) || 0;
-      var videoHeight = Number(video.videoHeight) || 0;
-      if (!videoWidth || !videoHeight) return false;
-      var scale = Math.max(size / videoWidth, size / videoHeight);
-      var drawWidth = videoWidth * scale;
-      var drawHeight = videoHeight * scale;
-      paintCtx.drawImage(video, (size - drawWidth) / 2, (size - drawHeight) / 2, drawWidth, drawHeight);
-      paintCtx.globalCompositeOperation = 'destination-in';
-      var mask = paintCtx.createRadialGradient(radius, radius, radius * 0.56, radius, radius, radius);
-      mask.addColorStop(0, 'rgba(0,0,0,1)');
-      mask.addColorStop(0.74, 'rgba(0,0,0,0.96)');
-      mask.addColorStop(1, 'rgba(0,0,0,0)');
-      paintCtx.fillStyle = mask;
-      paintCtx.fillRect(0, 0, size, size);
-      paintCtx.globalCompositeOperation = 'source-over';
+      paintCtx.drawImage(
+        video,
+        (target.x - target.radius - cover.offsetX) / cover.scale,
+        (target.y - target.radius - cover.offsetY) / cover.scale,
+        region / cover.scale,
+        region / cover.scale,
+        0, 0, size, size
+      );
+      if (target.narrow) maskSurface(paintCtx, size, 0.58, 1.22);
+      else maskSurface(paintCtx, size, 1, 1);
     } catch (_) {
       return false;
     }
-    gap = {
-      surface: surface,
+    target.surface = surface;
+    return true;
+  }
+
+  function openGap(point, video, options) {
+    var opts = options || {};
+    if (!video || Number(video.readyState) < 2) return false;
+    var radius = opts.radius ? Math.max(12, opts.radius) : Math.max(52, width / 6);
+    var target = {
+      video: video,
       x: point.x,
       y: point.y,
-      r: radius,
+      radius: radius,
+      narrow: Boolean(opts.narrow),
+      persistent: Boolean(opts.persistent),
       started: nowMs(),
-      duration: GAP_MS
+      duration: opts.persistent ? 0 : GAP_MS,
+      surface: null
     };
+    if (!cropGap(target)) return false;
+    if (target.persistent) {
+      manualGap = target;
+      gap = null;
+    } else {
+      gap = target;
+    }
     return true;
+  }
+
+  function rescaleGap(target, rx, ry) {
+    if (!target) return null;
+    target.x *= rx;
+    target.y *= ry;
+    target.radius = target.narrow ? Math.max(34, width / 11) : Math.max(52, width / 6);
+    if (!cropGap(target)) return null;
+    return target;
+  }
+
+  function sourceVideo() {
+    if (typeof opt.source !== 'function') return null;
+    try {
+      var video = opt.source();
+      return video && Number(video.readyState) >= 2 ? video : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function resetAuto() {
+    window.clearTimeout(auto.timer);
+    window.clearTimeout(auto.retry);
+    auto.timer = 0;
+    auto.retry = 0;
+    auto.drop = null;
+    auto.pending = null;
+    auto.revealed = false;
+    auto.still = false;
+  }
+
+  function cancelAuto() {
+    window.clearTimeout(auto.timer);
+    window.clearTimeout(auto.retry);
+    auto.timer = 0;
+    auto.retry = 0;
+    auto.drop = null;
+    auto.pending = null;
+    auto.revealed = true;
+  }
+
+  function reveal() {
+    if (!active || auto.revealed || auto.timer || auto.drop) return false;
+    auto.timer = window.setTimeout(function () {
+      auto.timer = 0;
+      if (!active || auto.revealed) return;
+      beginAuto();
+    }, AUTO_DELAY_MS);
+    return true;
+  }
+
+  function beginAuto() {
+    if (!active || auto.revealed || width <= 0 || height <= 0) return false;
+    if (reduceMotion) {
+      auto.still = true;
+      auto.pending = { x: width * 0.24, y: height * 0.46 };
+      if (!openAuto(auto.pending)) ensureAutoRetry();
+      paint(nowMs());
+      return true;
+    }
+    var startY = height * 0.18;
+    auto.drop = {
+      x: width * 0.24,
+      y: startY,
+      r: Math.max(baseRadius(), Math.min(baseRadius() * 1.55, 30)),
+      alpha: 0.82,
+      phase: random() * TAU,
+      flow: true,
+      vy: 46,
+      tailY: startY
+    };
+    drops.push(auto.drop);
+    lastTime = 0;
+    if (!canAnimate()) paint(nowMs());
+    return true;
+  }
+
+  function openAuto(point) {
+    if (!point || auto.revealed) return false;
+    var video = sourceVideo();
+    if (!video) return false;
+    var opened = openGap(point, video, { narrow: true, radius: Math.max(34, width / 11) });
+    if (!opened) return false;
+    auto.revealed = true;
+    auto.pending = null;
+    auto.drop = null;
+    window.clearTimeout(auto.retry);
+    auto.retry = 0;
+    if (!canAnimate()) scheduleGapClear();
+    return true;
+  }
+
+  function ensureAutoRetry() {
+    if (!active || auto.retry || auto.revealed || !auto.pending) return;
+    auto.retry = window.setTimeout(function () {
+      auto.retry = 0;
+      if (!active || auto.revealed || !auto.pending) return;
+      if (openAuto(auto.pending)) {
+        paint(nowMs());
+        return;
+      }
+      ensureAutoRetry();
+    }, 320);
+  }
+
+  function advanceAuto() {
+    if (auto.revealed) return;
+    if (auto.drop && drops.indexOf(auto.drop) === -1) auto.drop = null;
+    if (auto.drop && auto.drop.y >= auto.drop.tailY + AUTO_FALL) {
+      auto.pending = { x: auto.drop.x, y: auto.drop.y };
+    }
+    if (auto.pending) ensureAutoRetry();
   }
 
   function tap(x, y, video) {
@@ -507,14 +697,14 @@
       x: clamp(isFinite(px) ? px : width / 2, 0, width),
       y: clamp(isFinite(py) ? py : height / 2, 0, height)
     };
+    cancelAuto();
     mergeAt(point);
-    openGap(point, video);
+    openGap(point, video, { persistent: true });
     if (typeof opt.onGesturePrime === 'function') {
       try { opt.onGesturePrime(); } catch (_) {}
     }
     if (!canAnimate()) {
       paint(nowMs());
-      if (gap) scheduleGapClear();
       return true;
     }
     lastTime = 0;
@@ -554,9 +744,11 @@
     window.clearTimeout(resizeTimer);
     resizeTimer = 0;
     unbind();
+    resetAuto();
     drops = [];
     trails = [];
     gap = null;
+    manualGap = null;
     if (ctx) ctx.clearRect(0, 0, width, height);
     if (canvas) {
       canvas.classList.remove('is-visible');
@@ -570,7 +762,13 @@
       active: active,
       drops: drops.length,
       flowing: drops.filter(function (drop) { return drop.flow; }).length,
-      gap: Boolean(gap),
+      gap: Boolean(gap || manualGap),
+      manual: Boolean(manualGap),
+      auto: Boolean(gap),
+      revealed: auto.revealed,
+      still: auto.still,
+      autoAt: auto.drop ? { x: Math.round(auto.drop.x), y: Math.round(auto.drop.y) } : null,
+      narrow: Boolean(gap && gap.narrow),
       reduced: reduceMotion
     };
   }
