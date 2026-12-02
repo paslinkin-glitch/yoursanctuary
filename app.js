@@ -872,6 +872,7 @@
   function handleFrameReady(clip) {
     if (!clip || clip !== currentClip()) return;
     if (!state.inside) {
+      if (!state.previewing) return;
       state.firstFrameReady = true;
       if (document.body && document.body.classList) document.body.classList.add('is-first-frame');
       return;
@@ -2169,6 +2170,8 @@
     if (!clips || !clips.length) return false;
     var player = window.SanctuaryPlayer;
     if (!player || typeof player.show !== 'function') return false;
+    state.firstFrameReady = false;
+    if (document.body && document.body.classList) document.body.classList.remove('is-first-frame');
     state.previewing = true;
     player.init();
     player.warm(clips[0]);
