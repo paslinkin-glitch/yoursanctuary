@@ -138,6 +138,12 @@ UNIFIED.forEach((clip, index) => {
 
 check('unified: the threshold is the 30th scene', UNIFIED[29].order === 30 && UNIFIED[29].stage === 'threshold');
 check('unified: the threshold is fog or rain', ['fog', 'rain'].indexOf(UNIFIED[29].soundCategory) !== -1, UNIFIED[29].soundCategory);
+check('unified: scene 3 is the V1 snow trail', UNIFIED[2].sourceId === 'sc-10' && Number(UNIFIED[2].sourceOrder) === 10,
+  UNIFIED[2].sourceId + ' / ' + UNIFIED[2].sourceOrder);
+check('unified: scene 10 is the PEXELS rain on branches',
+  /^px-03-/.test(String(UNIFIED[9].sourceId)) && Number(UNIFIED[9].sourceOrder) === 3 && UNIFIED[9].soundCategory === 'rain',
+  UNIFIED[9].sourceId + ' / ' + UNIFIED[9].soundCategory);
+check('unified: the swapped scenes keep distinct media', UNIFIED[2].url720 !== UNIFIED[9].url720);
 check('unified: first six scenes are the entry', UNIFIED.slice(0, 6).every((clip) => clip.stage === 'entry'));
 check('unified: last six scenes are the horizon', UNIFIED.slice(54).every((clip) => clip.stage === 'horizon'));
 check('unified: every V1 scene is used once', usedBySource.v1.size === 30 && [...v1Numbers].every((n) => usedBySource.v1.has(n)));
@@ -145,7 +151,7 @@ check('unified: every PEXELS scene is used once', usedBySource.pexels.size === 3
 
 /* --------------------------------------------------------------------- files */
 
-['app.js', 'audio.js', 'mist.js', 'player.js', 'sw.js'].forEach((file) => {
+['app.js', 'audio.js', 'mist.js', 'player.js', 'rain.js', 'sw.js'].forEach((file) => {
   check('syntax ' + file, syntax(file));
 });
 
@@ -155,6 +161,8 @@ const appSource = read('app.js');
 const styleSource = read('style.css');
 const audioSource = read('audio.js');
 const playerSource = read('player.js');
+const mistSource = read('mist.js');
+const rainSource = read('rain.js');
 
 check('service worker: version marker is numeric', /^\d+$/.test(VERSION), VERSION);
 check('service worker: cache name follows the version', /const CACHE = 'sanctuary-shell-v' \+ VERSION/.test(swSource));
@@ -213,6 +221,52 @@ check('app: the threshold fog waits for player readiness',
   /SanctuaryPlayer\.onReady = handleFrameReady/.test(appSource) &&
   /function maybeStartMist/.test(appSource) &&
   /state\.mistPending = mistNow;/.test(appSource));
+check('app: the rain scene is the second frame', /var RAIN_INDEX = 1;/.test(appSource));
+check('app: every transition clears the rain effect',
+  /stopRain\(\);\s*\n\s*if \(window\.SanctuaryMist && index !== state\.mistIndex/.test(appSource));
+check('app: rain is started only on its own scene',
+  /if \(index === RAIN_INDEX\) startRain\(\);/.test(appSource) &&
+  /state\.index !== RAIN_INDEX/.test(appSource));
+check('app: a tap asks the player for the preloaded neighbour only',
+  /SanctuaryPlayer\.nextReady\(following\)/.test(appSource) &&
+  /SanctuaryRain\.tap\(x, y, spare \|\| null\)/.test(appSource));
+check('player: the spare frame is offered only when ready for the expected scene',
+  /function nextReady\(clip\)/.test(playerSource) &&
+  /nextClip !== clip/.test(playerSource) &&
+  /nextSrc !== src/.test(playerSource) &&
+  /next\.readyState < 2/.test(playerSource));
+check('mist: CLEAR_TARGET stays 65', /var CLEAR_TARGET = 65;/.test(mistSource));
+const mistLayers = Array.from(mistSource.matchAll(
+  /\{ count: (\d+), period: (\d+), drift: ([\d.]+), rise: ([\d.]+), alpha: ([\d.]+) \}/g
+));
+check('mist: three layers keep the 66-puff budget',
+  mistLayers.length === 3 &&
+  mistLayers.reduce((sum, layer) => sum + Number(layer[1]), 0) === 66,
+  String(mistLayers.length));
+check('mist: the near layer flows faster than the far layer',
+  mistLayers.length === 3 &&
+  Number(mistLayers[0][3]) < Number(mistLayers[1][3]) &&
+  Number(mistLayers[1][3]) < Number(mistLayers[2][3]) &&
+  Number(mistLayers[0][2]) > Number(mistLayers[1][2]) &&
+  Number(mistLayers[1][2]) > Number(mistLayers[2][2]));
+check('mist: paint uses the lateral current instead of the old sway',
+  /lateral \* layer\.drift/.test(mistSource) &&
+  !/wave \* \(layer\.drift \/ width\)/.test(mistSource));
+check('mist: the brush disperses soft edges',
+  /function buildEdgeBrush/.test(mistSource) &&
+  /function addRipple/.test(mistSource) &&
+  /function paintRipples/.test(mistSource));
+check('mist: no Canvas 2D means no activation',
+  /if \(!canvas \|\| !ctx \|\| !fogCtx \|\| !maskCtx\) return false;/.test(mistSource));
+check('rain: no Canvas 2D means no activation', /if \(!canvas \|\| !ctx\) return false;/.test(rainSource));
+check('index: rain canvas exists', indexHtml.indexOf('id="rainCanvas"') !== -1 &&
+  indexHtml.indexOf('class="rain-canvas"') !== -1);
+check('index: rain.js is loaded before the app', indexHtml.indexOf('rain.js') !== -1 &&
+  indexHtml.indexOf('rain.js') < indexHtml.indexOf('app.js'));
+const rainStyle = (styleSource.match(/\.rain-canvas \{([\s\S]*?)\}/) || [])[1] || '';
+check('css: rain canvas is an inert overlay',
+  /position: absolute;/.test(rainStyle) && /pointer-events: none;/.test(rainStyle) && /z-index: 3;/.test(rainStyle),
+  rainStyle.slice(0, 60));
 check('index: exactly two video slots', (indexHtml.match(/<video\b/g) || []).length === 2);
 check('index: both slots are named', indexHtml.indexOf('id="playerCurrent"') !== -1 && indexHtml.indexOf('id="playerNext"') !== -1);
 
@@ -232,7 +286,7 @@ SHELL.forEach((entry) => {
   check('shell file exists: ' + file, exists(file));
 });
 const shellFiles = new Set(SHELL.map((entry) => entry.replace(/^\.\//, '').replace(/\?.*$/, '')));
-['index.html', 'style.css', 'app.js', 'player.js', 'mist.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json', 'assets/entry-bay.jpg', 'assets/entry-bay-4k.webp'].forEach((file) => {
+['index.html', 'style.css', 'app.js', 'player.js', 'mist.js', 'rain.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json', 'assets/entry-bay.jpg', 'assets/entry-bay-4k.webp'].forEach((file) => {
   check('shell covers ' + file, shellFiles.has(file));
 });
 
@@ -972,6 +1026,11 @@ function createAppHarness(options) {
   const audioCalls = [];
   const resumeCalls = [];
   const mistState = { startCalls: 0, active: false, lastOptions: null };
+  const rainState = {
+    startCalls: 0, stopCalls: 0, tapCalls: 0, active: false,
+    lastOptions: null, lastTap: null, nextReadyCalls: []
+  };
+  const spareVideo = { id: 'playerNext', readyState: 2 };
 
   function later(fn, ms) {
     const id = setTimeout(() => {
@@ -1078,6 +1137,11 @@ function createAppHarness(options) {
     },
     snapshot() {
       return {};
+    },
+    nextReady(clip) {
+      rainState.nextReadyCalls.push(clip);
+      if (!opts.spareReady || !clip) return null;
+      return spareVideo;
     }
   };
 
@@ -1122,6 +1186,33 @@ function createAppHarness(options) {
     }
   };
 
+  const rain = {
+    init() {},
+    start(config) {
+      rainState.startCalls += 1;
+      rainState.lastOptions = config || null;
+      rainState.active = true;
+      if (opts.rainBroken) {
+        rainState.active = false;
+        return false;
+      }
+      if (config && typeof config.onStart === 'function') config.onStart();
+      return true;
+    },
+    stop() {
+      rainState.stopCalls += 1;
+      rainState.active = false;
+    },
+    isActive() {
+      return rainState.active;
+    },
+    tap(x, y, source) {
+      rainState.tapCalls += 1;
+      rainState.lastTap = { x: x, y: y, source: source || null };
+      return true;
+    }
+  };
+
   const sandbox = {
     console, Date, Math, JSON, Promise, Map, Set, Array, Object, String, Number, Boolean,
     RegExp, Error, URL, URLSearchParams, performance: { now: () => Date.now() },
@@ -1134,6 +1225,7 @@ function createAppHarness(options) {
     SanctuaryAudio: audio,
     SanctuaryPlayer: player,
     SanctuaryMist: mist,
+    SanctuaryRain: rain,
     VIDEOS_UNIFIED: UNIFIED
   };
   sandbox.window = sandbox;
@@ -1163,11 +1255,14 @@ function createAppHarness(options) {
     player,
     audio,
     mist,
+    rain,
+    spareVideo,
     showCalls,
     warmCalls,
     audioCalls,
     resumeCalls,
     mistState,
+    rainState,
     state: () => sandbox.__app.state,
     app: () => sandbox.__app,
     lastShow: () => showCalls[showCalls.length - 1],
@@ -1181,6 +1276,105 @@ function createAppHarness(options) {
     cleanup() {
       timers.forEach((id) => clearTimeout(id));
       timers.clear();
+    }
+  };
+}
+
+function canvasHarness(options) {
+  const opts = options || {};
+  let rafCalls = 0;
+
+  function makeContext() {
+    return {
+      globalAlpha: 1,
+      globalCompositeOperation: 'source-over',
+      lineWidth: 1,
+      lineCap: 'butt',
+      strokeStyle: '',
+      fillStyle: '',
+      setTransform() {},
+      clearRect() {},
+      fillRect() {},
+      drawImage() {},
+      beginPath() {},
+      ellipse() {},
+      fill() {},
+      stroke() {},
+      moveTo() {},
+      lineTo() {},
+      save() {},
+      restore() {},
+      createRadialGradient() {
+        return { addColorStop() {} };
+      }
+    };
+  }
+
+  function makeCanvas() {
+    const context = makeContext();
+    return {
+      width: 0,
+      height: 0,
+      hidden: false,
+      style: { setProperty() {}, removeProperty() {} },
+      classList: {
+        add() {},
+        remove() {},
+        contains() { return false; }
+      },
+      getContext(kind) {
+        return opts.noContext || kind !== '2d' ? null : context;
+      },
+      getBoundingClientRect() {
+        return { width: 390, height: 844, left: 0, top: 0, right: 390, bottom: 844 };
+      },
+      addEventListener() {},
+      removeEventListener() {}
+    };
+  }
+
+  const elements = {
+    mistCanvas: makeCanvas(),
+    rainCanvas: makeCanvas(),
+    stage: makeCanvas()
+  };
+
+  const document = {
+    hidden: false,
+    getElementById(id) {
+      return elements[id] || null;
+    },
+    createElement() {
+      return makeCanvas();
+    },
+    addEventListener() {},
+    removeEventListener() {}
+  };
+
+  const sandbox = {
+    console, document,
+    performance: { now: () => Date.now() },
+    matchMedia: () => ({ matches: Boolean(opts.reduceMotion), addEventListener() {} }),
+    addEventListener() {},
+    removeEventListener() {},
+    requestAnimationFrame() {
+      rafCalls += 1;
+      return 1;
+    },
+    cancelAnimationFrame() {},
+    setTimeout,
+    clearTimeout,
+    setInterval() { return 0; },
+    clearInterval() {}
+  };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  return {
+    sandbox,
+    rafCalls: () => rafCalls,
+    run(file) {
+      vm.runInContext(read(file), sandbox, { filename: file });
+      return sandbox;
     }
   };
 }
@@ -1272,6 +1466,188 @@ async function auditThresholdFog() {
   broken.cleanup();
 }
 
+/* ------------------------------------------------- rain scene (runtime) */
+
+function fireTap(h, x, y) {
+  const stage = h.element('stage');
+  stage.fire('touchstart', { touches: [{ clientX: x, clientY: y }] });
+  stage.fire('touchend', { touches: [], changedTouches: [{ clientX: x, clientY: y }] });
+}
+
+function fireSwipe(h, fromY, toY) {
+  const stage = h.element('stage');
+  stage.fire('touchstart', { touches: [{ clientX: 195, clientY: fromY }] });
+  stage.fire('touchmove', { touches: [{ clientX: 195, clientY: (fromY + toY) / 2 }] });
+  stage.fire('touchend', { touches: [], changedTouches: [{ clientX: 195, clientY: toY }] });
+}
+
+async function auditRainScene() {
+  const h = createAppHarness();
+  await h.enter();
+  const state = h.state();
+  h.app().showFrame(1);
+  await h.wait(20);
+  check('rain: the second frame is the overlay scene',
+    state.index === 1 && h.rainState.startCalls === 1 &&
+    h.rainState.active === true && state.rainActive === true,
+    String(state.index) + ' / ' + String(h.rainState.startCalls));
+
+  const showsBefore = h.showCalls.length;
+  const warmsBefore = h.warmCalls.length;
+  fireTap(h, 195, 500);
+  await h.wait(10);
+  check('rain: a short tap merges drops without paging',
+    state.index === 1 && h.rainState.tapCalls === 1 && h.showCalls.length === showsBefore,
+    String(state.index) + ' / ' + String(h.rainState.tapCalls));
+  check('rain: a tap starts no extra video load',
+    h.showCalls.length === showsBefore && h.warmCalls.length === warmsBefore,
+    String(h.showCalls.length - showsBefore) + ' / ' + String(h.warmCalls.length - warmsBefore));
+  check('rain: a tap without a ready trail fires the drops at once',
+    Boolean(h.rainState.lastTap) && h.rainState.lastTap.source === null);
+  check('rain: a tap asks only for the following scene',
+    h.rainState.nextReadyCalls.length === 1 &&
+    h.rainState.nextReadyCalls[0] === state.session.clips[2],
+    h.rainState.nextReadyCalls.length === 1 && h.rainState.nextReadyCalls[0]
+      ? h.rainState.nextReadyCalls[0].id
+      : 'none');
+
+  const originalShow = h.player.show.bind(h.player);
+  let rainActiveAtShow = null;
+  h.player.show = function (clip, following, playerOptions) {
+    rainActiveAtShow = h.rainState.active;
+    return originalShow(clip, following, playerOptions);
+  };
+  fireSwipe(h, 640, 500);
+  await h.wait(20);
+  check('rain: a swipe leads from scene 2 to the trail scene 3', state.index === 2, String(state.index));
+  check('rain: the effect is cleared before the transition',
+    h.rainState.stopCalls === 1 && h.rainState.active === false && rainActiveAtShow === false,
+    String(h.rainState.stopCalls) + ' / ' + String(rainActiveAtShow));
+  check('rain: the trail scene never starts the overlay',
+    h.rainState.startCalls === 1 && state.rainActive === false);
+
+  h.app().showFrame(1);
+  await h.wait(20);
+  check('rain: returning to scene 2 restarts the overlay',
+    state.index === 1 && h.rainState.startCalls === 2 &&
+    h.rainState.active === true && state.rainActive === true);
+  h.app().showFrame(2);
+  await h.wait(20);
+  check('rain: leaving scene 2 clears the effect again',
+    state.index === 2 && h.rainState.stopCalls === 2 && h.rainState.active === false);
+  h.cleanup();
+
+  const back = createAppHarness();
+  await back.enter();
+  back.app().showFrame(2);
+  await back.wait(20);
+  fireSwipe(back, 520, 660);
+  await back.wait(20);
+  check('rain: a downward swipe returns from the trail to scene 2',
+    back.state().index === 1 && back.rainState.startCalls === 1 && back.rainState.active === true,
+    String(back.state().index));
+  back.cleanup();
+
+  const ready = createAppHarness({ spareReady: true });
+  await ready.enter();
+  ready.app().showFrame(1);
+  await ready.wait(20);
+  fireTap(ready, 180, 460);
+  await ready.wait(10);
+  check('rain: a ready trail frame is handed to the clearing',
+    Boolean(ready.rainState.lastTap) && ready.rainState.lastTap.source === ready.spareVideo,
+    ready.rainState.lastTap && ready.rainState.lastTap.source ? ready.rainState.lastTap.source.id : 'none');
+  check('rain: the handed frame belongs to the following scene',
+    ready.rainState.nextReadyCalls.length === 1 &&
+    ready.rainState.nextReadyCalls[0] === ready.state().session.clips[2]);
+  ready.cleanup();
+
+  const broken = createAppHarness({ rainBroken: true });
+  await broken.enter();
+  broken.app().showFrame(1);
+  await broken.wait(20);
+  check('rain: a refused start leaves the session usable',
+    broken.state().rainActive === false && broken.state().index === 1 &&
+    broken.rainState.active === false);
+  broken.cleanup();
+}
+
+/* --------------------------------------- canvas 2D availability (runtime) */
+
+function auditCanvasAvailability() {
+  const missingMist = canvasHarness({ noContext: true });
+  missingMist.run('mist.js');
+  const missingMistApi = missingMist.sandbox.SanctuaryMist;
+  missingMistApi.init({});
+  const mistStarted = missingMistApi.start({});
+  check('mist: no Canvas 2D means start returns false before activation',
+    mistStarted === false && missingMistApi.isActive() === false && missingMist.rafCalls() === 0);
+
+  const missingRain = canvasHarness({ noContext: true });
+  missingRain.run('rain.js');
+  const missingRainApi = missingRain.sandbox.SanctuaryRain;
+  missingRainApi.init({});
+  const rainStarted = missingRainApi.start({});
+  check('rain: no Canvas 2D means start returns false before activation',
+    rainStarted === false && missingRainApi.isActive() === false &&
+    missingRainApi.tap(10, 10, null) === false);
+
+  const liveRain = canvasHarness();
+  liveRain.run('rain.js');
+  const rainApi = liveRain.sandbox.SanctuaryRain;
+  rainApi.init({});
+  check('rain: a live Canvas 2D starts the overlay', rainApi.start({}) === true && rainApi.isActive() === true);
+  const beforeTap = rainApi.snapshot();
+  const tapped = rainApi.tap(195, 500, null);
+  const afterTap = rainApi.snapshot();
+  check('rain: a tap merges edge drops into a flowing drop',
+    tapped === true && beforeTap.flowing === 0 && afterTap.flowing >= 1 && afterTap.drops <= beforeTap.drops + 1,
+    JSON.stringify(afterTap));
+  check('rain: without a ready frame there is no clearing',
+    beforeTap.gap === false && afterTap.gap === false);
+  rainApi.stop();
+  check('rain: stop clears the overlay', rainApi.isActive() === false && rainApi.snapshot().drops === 0);
+
+  const gapedRain = canvasHarness();
+  gapedRain.run('rain.js');
+  const gapedApi = gapedRain.sandbox.SanctuaryRain;
+  gapedApi.init({});
+  gapedApi.start({});
+  gapedApi.tap(195, 420, { readyState: 2, videoWidth: 360, videoHeight: 640 });
+  check('rain: a ready trail frame opens the clearing', gapedApi.snapshot().gap === true,
+    JSON.stringify(gapedApi.snapshot()));
+  gapedApi.stop();
+
+  const calmRain = canvasHarness({ reduceMotion: true });
+  calmRain.run('rain.js');
+  const calmApi = calmRain.sandbox.SanctuaryRain;
+  calmApi.init({});
+  calmApi.start({});
+  calmApi.tap(195, 500, null);
+  check('rain: reduced motion keeps the effect still',
+    calmApi.snapshot().reduced === true && calmRain.rafCalls() === 0,
+    String(calmRain.rafCalls()));
+  calmApi.stop();
+
+  const liveMist = canvasHarness();
+  liveMist.run('mist.js');
+  const mistApi = liveMist.sandbox.SanctuaryMist;
+  mistApi.init({});
+  check('mist: a live Canvas 2D starts the threshold', mistApi.start({}) === true && mistApi.isActive() === true);
+  mistApi.stop();
+  check('mist: stop ends the threshold', mistApi.isActive() === false);
+
+  const calmMist = canvasHarness({ reduceMotion: true });
+  calmMist.run('mist.js');
+  const calmMistApi = calmMist.sandbox.SanctuaryMist;
+  calmMistApi.init({});
+  calmMistApi.start({});
+  check('mist: reduced motion paints once without an animation loop',
+    calmMistApi.isActive() === true && calmMist.rafCalls() <= 1,
+    String(calmMist.rafCalls()));
+  calmMistApi.stop();
+}
+
 /* ------------------------------------- deferred video error (runtime) */
 
 async function auditPauseError() {
@@ -1307,6 +1683,26 @@ async function auditPauseError() {
   check('error pause: an ordinary resume still resumes the player',
     h.resumeCalls.length === resumesBefore + 1 &&
     state.index === 11 && state.pendingFrameError === null);
+  h.cleanup();
+}
+
+async function auditNextFrameReadiness() {
+  const h = createPlaybackHarness();
+  const first = sceneClip('next-a');
+  const second = sceneClip('next-b');
+  const third = sceneClip('next-c');
+  h.ok(first.url1080, 8);
+  h.ok(second.url1080, 260);
+  h.player.show(first, second);
+  await h.wait(500);
+  check('player next ready: a loading neighbour is not offered', h.player.nextReady(second) === null,
+    h.player.nextReady(second) ? 'element' : 'null');
+  await h.wait(400);
+  const spare = h.player.nextReady(second);
+  check('player next ready: the ready neighbour comes from the spare slot',
+    spare !== null && spare === h.inactive(), spare ? spare.id : 'none');
+  check('player next ready: only the expected scene is offered',
+    h.player.nextReady(third) === null && h.player.nextReady(first) === null);
   h.cleanup();
 }
 
@@ -1668,10 +2064,13 @@ async function onlineAudit() {
 (async () => {
   if (ONLINE) await onlineAudit();
   auditQualitySelection();
+  auditCanvasAvailability();
   await auditPlaybackResilience();
   await auditStallRecovery();
   await auditStallPause();
+  await auditNextFrameReadiness();
   await auditThresholdFog();
+  await auditRainScene();
   await auditPauseError();
   await auditAudioActivation();
   const total = passed + failures.length;

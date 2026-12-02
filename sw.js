@@ -12,6 +12,7 @@ const SHELL = [
   './app.js?v=60',
   './player.js?v=60',
   './mist.js?v=60',
+  './rain.js?v=60',
   './audio.js?v=60',
   './videos-data.js?v=60',
   './videos-pexels.js?v=60',

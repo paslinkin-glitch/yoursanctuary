@@ -4,8 +4,8 @@
 
   var TOTAL = 60;
   var TABLE = [
-    ['v1', 5], ['pexels', 1], ['pexels', 3], ['v1', 2], ['pexels', 5], ['v1', 9],
-    ['pexels', 4], ['v1', 7], ['pexels', 16], ['v1', 10], ['pexels', 17], ['v1', 3],
+    ['v1', 5], ['pexels', 1], ['v1', 10], ['v1', 2], ['pexels', 5], ['v1', 9],
+    ['pexels', 4], ['v1', 7], ['pexels', 16], ['pexels', 3], ['pexels', 17], ['v1', 3],
     ['v1', 18], ['v1', 16], ['pexels', 19], ['v1', 8], ['pexels', 2],
     ['pexels', 6], ['pexels', 18], ['pexels', 21], ['v1', 14], ['pexels', 8], ['v1', 12],
     ['pexels', 9], ['v1', 28], ['v1', 15], ['v1', 17], ['pexels', 22], ['pexels', 24],

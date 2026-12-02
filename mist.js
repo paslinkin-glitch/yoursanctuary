@@ -11,10 +11,14 @@
   var VEIL_LIMIT = 0.48;
   var VEIL_FILL = 'rgba(0, 0, 0, 0.028)';
   var SPRITE_SIZE = 128;
+  var RIPPLE_MS = 520;
+  var RIPPLE_REACH = 0.075;
+  var RIPPLE_LIMIT = 5;
+  var RIPPLE_GAP_MS = 70;
   var LAYERS = [
-    { count: 22, period: 19, drift: 12, alpha: 0.18 },
-    { count: 24, period: 25, drift: 28, alpha: 0.15 },
-    { count: 20, period: 33, drift: 12, alpha: 0.10 }
+    { count: 22, period: 46, drift: 0.16, rise: 0.014, alpha: 0.18 },
+    { count: 24, period: 32, drift: 0.26, rise: 0.018, alpha: 0.15 },
+    { count: 20, period: 22, drift: 0.38, rise: 0.022, alpha: 0.10 }
   ];
 
   var canvas = null;
@@ -26,10 +30,15 @@
   var maskCtx = null;
   var sprite = null;
   var brush = null;
+  var edgeBrush = null;
   var width = 0;
   var height = 0;
   var dpr = 1;
   var puffs = [];
+  var ripples = [];
+  var lastRippleAt = 0;
+  var lastRippleX = 0;
+  var lastRippleY = 0;
   var grid = null;
   var gridCols = 0;
   var gridRows = 0;
@@ -72,18 +81,28 @@
     return Math.min(max, Math.max(min, value));
   }
 
+  function contextFor(element) {
+    if (!element || typeof element.getContext !== 'function') return null;
+    try {
+      return element.getContext('2d');
+    } catch (_) {
+      return null;
+    }
+  }
+
   function init(options) {
     opt = options || {};
     canvas = document.getElementById('mistCanvas');
     stage = document.getElementById('stage');
     if (!canvas) return api;
-    ctx = canvas.getContext('2d');
+    ctx = contextFor(canvas);
     fog = document.createElement('canvas');
-    fogCtx = fog.getContext('2d');
+    fogCtx = contextFor(fog);
     mask = document.createElement('canvas');
-    maskCtx = mask.getContext('2d');
+    maskCtx = contextFor(mask);
     buildSprite();
     buildBrush();
+    buildEdgeBrush();
     bindEnvironment();
     return api;
   }
@@ -143,7 +162,7 @@
     sprite = document.createElement('canvas');
     sprite.width = SPRITE_SIZE;
     sprite.height = SPRITE_SIZE;
-    var paint = sprite.getContext('2d');
+    var paint = contextFor(sprite);
     if (!paint) return;
     var half = SPRITE_SIZE / 2;
     var gradient = paint.createRadialGradient(half, half, 0, half, half, half);
@@ -159,12 +178,28 @@
     brush = document.createElement('canvas');
     brush.width = SPRITE_SIZE;
     brush.height = SPRITE_SIZE;
-    var paint = brush.getContext('2d');
+    var paint = contextFor(brush);
     if (!paint) return;
     var half = SPRITE_SIZE / 2;
     var gradient = paint.createRadialGradient(half, half, 0, half, half, half);
     gradient.addColorStop(0, 'rgba(255,255,255,0.92)');
     gradient.addColorStop(0.55, 'rgba(255,255,255,0.58)');
+    gradient.addColorStop(1, 'rgba(255,255,255,0)');
+    paint.fillStyle = gradient;
+    paint.fillRect(0, 0, SPRITE_SIZE, SPRITE_SIZE);
+  }
+
+  function buildEdgeBrush() {
+    edgeBrush = document.createElement('canvas');
+    edgeBrush.width = SPRITE_SIZE;
+    edgeBrush.height = SPRITE_SIZE;
+    var paint = contextFor(edgeBrush);
+    if (!paint) return;
+    var half = SPRITE_SIZE / 2;
+    var gradient = paint.createRadialGradient(half, half, 0, half, half, half);
+    gradient.addColorStop(0, 'rgba(255,255,255,0.11)');
+    gradient.addColorStop(0.46, 'rgba(255,255,255,0.075)');
+    gradient.addColorStop(0.78, 'rgba(255,255,255,0.03)');
     gradient.addColorStop(1, 'rgba(255,255,255,0)');
     paint.fillStyle = gradient;
     paint.fillRect(0, 0, SPRITE_SIZE, SPRITE_SIZE);
@@ -216,6 +251,7 @@
     }
     if (!puffs.length) seedPuffs();
     buildGrid(keep);
+    ripples = [];
     if (active && !canAnimate()) requestPaint();
   }
 
@@ -278,6 +314,7 @@
   function paint(time) {
     if (!active || !ctx || !fogCtx) return;
     var seconds = reduceMotion ? 0 : (time - startedAt) / 1000;
+    paintRipples(time);
     fogCtx.clearRect(0, 0, width, height);
     fogCtx.fillStyle = 'rgba(255,255,255,0.18)';
     fogCtx.fillRect(0, 0, width, height);
@@ -285,10 +322,10 @@
     for (var i = 0; i < puffs.length; i += 1) {
       var puff = puffs[i];
       var layer = LAYERS[puff.layer];
-      var wave = Math.sin(seconds * (Math.PI * 2 / layer.period) + puff.phase);
-      var cx = (puff.x + wave * (layer.drift / width)) * width;
-      var cy = (puff.y + Math.cos(seconds * (Math.PI * 2 / layer.period) * 0.62 + puff.phase) *
-        (layer.drift / height)) * height;
+      var lateral = Math.sin(seconds * (Math.PI * 2 / layer.period) + puff.phase + puff.x * 1.4);
+      var cross = Math.cos(seconds * (Math.PI * 2 / layer.period) * 0.5 + puff.phase * 0.7);
+      var cx = (puff.x + lateral * layer.drift) * width;
+      var cy = (puff.y + cross * layer.rise) * height;
       var radius = puff.radius * Math.max(width, height);
       fogCtx.globalAlpha = puff.alpha;
       fogCtx.drawImage(sprite, cx - radius, cy - radius, radius * 2, radius * 2);
@@ -301,6 +338,26 @@
     ctx.globalCompositeOperation = 'destination-out';
     ctx.drawImage(mask, 0, 0, width, height);
     ctx.globalCompositeOperation = 'source-over';
+  }
+
+  function paintRipples(time) {
+    if (!maskCtx || !edgeBrush || !ripples.length) return;
+    var now = typeof time === 'number' ? time : performance.now();
+    var keep = [];
+    for (var i = 0; i < ripples.length; i += 1) {
+      var ripple = ripples[i];
+      var age = now - ripple.start;
+      if (age < 0 || age > RIPPLE_MS) continue;
+      var progress = age / RIPPLE_MS;
+      var radius = ripple.radius + Math.max(width, height) * RIPPLE_REACH * progress;
+      maskCtx.save();
+      maskCtx.globalCompositeOperation = 'destination-out';
+      maskCtx.globalAlpha = 0.72 * (1 - progress);
+      maskCtx.drawImage(edgeBrush, ripple.x - radius, ripple.y - radius, radius * 2, radius * 2);
+      maskCtx.restore();
+      keep.push(ripple);
+    }
+    ripples = keep;
   }
 
   function render(time) {
@@ -363,8 +420,25 @@
     if (!maskCtx || !brush) return;
     maskCtx.globalCompositeOperation = 'source-over';
     maskCtx.drawImage(brush, x - radius, y - radius, radius * 2, radius * 2);
+    if (edgeBrush) {
+      var edge = radius * 1.34;
+      maskCtx.drawImage(edgeBrush, x - edge, y - edge, edge * 2, edge * 2);
+    }
+    addRipple(x, y, radius);
     mark(x, y, radius * 0.86);
     requestPaint();
+  }
+
+  function addRipple(x, y, radius) {
+    var now = performance.now();
+    if (now - lastRippleAt < RIPPLE_GAP_MS &&
+      Math.abs(x - lastRippleX) < radius * 0.7 &&
+      Math.abs(y - lastRippleY) < radius * 0.7) return;
+    lastRippleAt = now;
+    lastRippleX = x;
+    lastRippleY = y;
+    ripples.push({ x: x, y: y, radius: radius * 0.92, start: now });
+    if (ripples.length > RIPPLE_LIMIT) ripples.shift();
   }
 
   function wipeLine(x0, y0, x1, y1, radius) {
@@ -539,7 +613,7 @@
       }
     }
     if (!canvas) init(opt);
-    if (!canvas) return false;
+    if (!canvas || !ctx || !fogCtx || !maskCtx) return false;
     if (active) return true;
     active = true;
     cleared = false;
@@ -547,6 +621,8 @@
     pointerDown = false;
     hasPoint = false;
     pausedAt = 0;
+    ripples = [];
+    lastRippleAt = 0;
     window.clearTimeout(dissolveTimer);
     canvas.hidden = false;
     canvas.classList.remove('is-dissolving');
@@ -624,6 +700,8 @@
     if (stage) stage.classList.remove('is-story-active');
     if (ctx) ctx.clearRect(0, 0, width, height);
     if (maskCtx) maskCtx.clearRect(0, 0, width, height);
+    ripples = [];
+    lastRippleAt = 0;
     progress = 0;
     clearedCells = 0;
     if (typeof opt.onStop === 'function') {

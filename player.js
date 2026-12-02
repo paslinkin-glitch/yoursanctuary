@@ -81,6 +81,7 @@
     duration: duration,
     level: level,
     pickUrl: pickUrl,
+    nextReady: nextReady,
     snapshot: snapshot
   };
   window.SanctuaryPlayer = api;
@@ -787,6 +788,16 @@
 
   function active() {
     return current;
+  }
+
+  function nextReady(clip) {
+    if (!initiated || !next || !clip) return null;
+    if (!nextClip || nextClip !== clip) return null;
+    var src = sourceFor(clip);
+    if (!src || nextSrc !== src) return null;
+    if (next.getAttribute('src') !== src) return null;
+    if (next.readyState < 2) return null;
+    return next;
   }
 
   function duration() {
