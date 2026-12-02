@@ -4,19 +4,19 @@
 
   var TOTAL = 60;
   var TABLE = [
-    ['pexels', 1], ['v1', 5], ['pexels', 3], ['v1', 2], ['pexels', 5], ['v1', 9],
+    ['v1', 5], ['pexels', 1], ['pexels', 3], ['v1', 2], ['pexels', 5], ['v1', 9],
     ['pexels', 4], ['v1', 7], ['pexels', 16], ['v1', 10], ['pexels', 17], ['v1', 3],
-    ['pexels', 18], ['v1', 16], ['pexels', 19], ['v1', 8], ['pexels', 2],
-    ['pexels', 6], ['v1', 13], ['pexels', 21], ['v1', 14], ['pexels', 8], ['v1', 12],
-    ['pexels', 9], ['v1', 11], ['pexels', 23], ['v1', 17], ['pexels', 22], ['v1', 18],
+    ['v1', 18], ['v1', 16], ['pexels', 19], ['v1', 8], ['pexels', 2],
+    ['pexels', 6], ['pexels', 18], ['pexels', 21], ['v1', 14], ['pexels', 8], ['v1', 12],
+    ['pexels', 9], ['v1', 28], ['v1', 15], ['v1', 17], ['pexels', 22], ['pexels', 24],
     ['pexels', 15],
-    ['pexels', 24], ['v1', 21], ['pexels', 10], ['v1', 19], ['pexels', 25], ['v1', 22],
+    ['v1', 21], ['pexels', 10], ['v1', 13], ['v1', 19], ['pexels', 25], ['v1', 22],
     ['pexels', 11], ['v1', 20],
     ['pexels', 26], ['v1', 24], ['pexels', 12], ['v1', 23], ['pexels', 7], ['v1', 4],
     ['pexels', 27], ['v1', 6],
     ['pexels', 20], ['v1', 25], ['pexels', 13], ['v1', 26], ['pexels', 14], ['v1', 27],
     ['pexels', 28], ['v1', 29],
-    ['pexels', 29], ['v1', 28], ['v1', 1], ['v1', 30], ['v1', 15], ['pexels', 30]
+    ['pexels', 29], ['v1', 11], ['v1', 1], ['v1', 30], ['pexels', 23], ['pexels', 30]
   ];
 
   var STAGES = {
