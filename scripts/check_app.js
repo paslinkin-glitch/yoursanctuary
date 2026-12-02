@@ -225,6 +225,16 @@ cssUrls.forEach((ref) => {
 });
 const fontCount = (styleSource.match(/@font-face/g) || []).length;
 check('css: 28 font subsets', fontCount === 28, String(fontCount));
+const remoteFontLink = (indexHtml.match(/<link[^>]+href="(https:\/\/[^"]*googleapis\.com\/css2\?[^"]*Cormorant[^"]*)"/) || [])[1] || '';
+check('html: loads Cormorant Garamond 400/500 italic', /Cormorant\+Garamond:ital,wght@0,400;1,400;1,500/.test(remoteFontLink), remoteFontLink);
+check('html: preconnects to the font hosts',
+  /rel="preconnect" href="https:\/\/(?:fonts\.)?googleapis\.com"/.test(indexHtml) &&
+  /rel="preconnect" href="https:\/\/(?:fonts\.)?gstatic\.com" crossorigin/.test(indexHtml));
+const captionBlock = (styleSource.match(/\.caption,\s*#caption \{([\s\S]*?)\}/) || [])[1] || '';
+check('css: caption uses Cormorant Garamond 400 italic',
+  /font-family: 'Cormorant Garamond', Georgia, serif;/.test(captionBlock) &&
+  /font-style: italic;/.test(captionBlock) &&
+  /font-weight: 400;/.test(captionBlock), captionBlock.slice(0, 80));
 check('css: dynamic viewport floor on the stage', /\.stage \{[\s\S]*?min-height: 100svh/.test(styleSource));
 check('css: bottom inset is additive', /padding-bottom: calc\(env\(safe-area-inset-bottom, 0px\) \+/.test(styleSource));
 
