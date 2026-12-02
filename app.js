@@ -2087,7 +2087,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=50').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=52').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
