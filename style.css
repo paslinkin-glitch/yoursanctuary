@@ -242,39 +242,6 @@ button {
 
 .stage-meta {
   display: none !important;
-  flex-direction: column;
-  align-items: flex-end;
-  flex-shrink: 0;
-  text-align: right;
-}
-
-.stage-counter {
-  color: rgba(245, 245, 240, 0.92);
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  font-style: normal;
-  font-weight: 300;
-  font-variant-numeric: tabular-nums;
-  font-size: clamp(0.88rem, 3.1vw, 1.12rem);
-  letter-spacing: 0.06em;
-  line-height: 1.1;
-}
-
-.stage-counter-total {
-  color: rgba(245, 245, 240, 0.42);
-}
-
-.stage-stage {
-  display: block;
-  margin-top: 0.35em;
-  color: rgba(245, 245, 240, 0.52);
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  font-style: normal;
-  font-weight: 400;
-  text-transform: uppercase;
-  font-size: clamp(0.48rem, 1.45vw, 0.62rem);
-  letter-spacing: 0.24em;
-  line-height: 1.2;
-  transition: opacity 420ms var(--ease);
 }
 
 .stage-bottom {
@@ -305,10 +272,6 @@ button {
 .stage.is-story-active .stage-bottom {
   opacity: 0;
   pointer-events: none;
-}
-
-.stage.is-story-active .stage-stage {
-  opacity: 0;
 }
 
 .stage-progress {
@@ -568,29 +531,6 @@ button {
   text-shadow: 0 0 0.875rem rgba(245, 245, 240, 0.28);
 }
 
-#stageAudioBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-self: start;
-  gap: 0.55em;
-  max-width: 100%;
-  text-align: left;
-}
-
-#stageReticle {
-  align-self: center;
-  justify-self: center;
-  flex-shrink: 0;
-  width: clamp(1.65rem, 5.6vw, 2.05rem);
-  height: clamp(1.85rem, 6.2vw, 2.3rem);
-}
-
-#stageHoldHint {
-  justify-self: end;
-  max-width: 100%;
-  text-align: right;
-}
-
 @media (max-width: 35rem) {
   .stage-bottom-bar {
     gap: clamp(0.35rem, 2vw, 0.75rem);
@@ -692,7 +632,7 @@ button {
   inset: -2%;
   z-index: 0;
   background-color: #0a0a0d;
-  background-image: url("./assets/entry-bay.jpg?v=52");
+  background-image: url("./assets/entry-bay.jpg?v=53");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -705,12 +645,12 @@ button {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=52") 1x,
-      url("./assets/entry-bay.jpg?v=52") 1x
+      url("./assets/entry-bay-4k.webp?v=53") 1x,
+      url("./assets/entry-bay.jpg?v=53") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=52") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=52") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=53") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=53") type("image/jpeg")
     );
   }
 }
@@ -820,7 +760,7 @@ button {
   display: block;
   width: clamp(9rem, 48vw, 14rem);
   height: 1px;
-  margin: clamp(14px, 2.5dvh, 22px) auto;
+  margin: clamp(0.875rem, 2.5dvh, 1.375rem) auto;
   background: rgba(245, 245, 240, 0.34);
   opacity: 0.28;
 }
@@ -962,7 +902,7 @@ button {
 
 .entry-prompt {
   margin: 0;
-  margin-top: clamp(24px, 4.5dvh, 38px);
+  margin-top: clamp(1.5rem, 4.5dvh, 2.375rem);
   max-width: 88vw;
   color: rgba(245, 245, 240, 0.92);
   font-family: var(--sans);
@@ -983,8 +923,8 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  min-height: 32px;
+  gap: 0.4375rem;
+  min-height: 2rem;
   margin: 0 auto clamp(0.55rem, 1.5dvh, 0.95rem);
   padding: 0.34em 0.05em;
   color: rgba(245, 245, 240, 0.82);
@@ -1056,14 +996,6 @@ button {
 @media (display-mode: standalone), (display-mode: fullscreen) {
   .fs-arrow-hint {
     display: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .fs-arrow-hint {
-    animation: none;
-    opacity: 0.58;
-    transform: none;
   }
 }
 
@@ -1171,7 +1103,7 @@ button {
   margin-top: clamp(0.9rem, 2.6vh, 1.3rem);
   padding: 0.78rem 0.95rem;
   border: 1px solid var(--hairline-soft);
-  border-radius: 12px;
+  border-radius: 0.75rem;
   background: rgba(12, 12, 14, 0.9);
   text-align: center;
 }
@@ -1180,7 +1112,7 @@ button {
   margin: 0;
   color: var(--silk-dim);
   font-family: var(--sans);
-  font-size: 11px;
+  font-size: clamp(0.65rem, 2.8vw, 0.7rem);
   line-height: 1.45;
   text-wrap: balance;
 }
@@ -1208,14 +1140,14 @@ button {
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: min(88vw, 440px);
+  width: min(88vw, 27.5rem);
   min-height: 100svh;
   min-height: 100dvh;
   margin: 0 auto;
   padding:
-    max(28px, calc(env(safe-area-inset-top) + 22px))
+    max(clamp(1.25rem, 3.4dvh, 1.75rem), calc(env(safe-area-inset-top) + clamp(1rem, 2.7dvh, 1.375rem)))
     0
-    max(28px, calc(env(safe-area-inset-bottom) + 22px));
+    max(clamp(1.25rem, 3.4dvh, 1.75rem), calc(env(safe-area-inset-bottom) + clamp(1rem, 2.7dvh, 1.375rem)));
   padding-left: max(0px, env(safe-area-inset-left, 0px));
   padding-right: max(0px, env(safe-area-inset-right, 0px));
   text-align: center;
@@ -1225,7 +1157,7 @@ button {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 7px;
+  gap: 0.4375rem;
 }
 
 .finale-brand {
@@ -1253,7 +1185,7 @@ button {
 }
 
 .finale-title {
-  margin: clamp(18px, 3.6dvh, 30px) 0 0;
+  margin: clamp(1.125rem, 3.6dvh, 1.875rem) 0 0;
   color: #F5F5F0;
   font-family: var(--serif);
   font-weight: 400;
@@ -1270,13 +1202,13 @@ button {
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: min(74vw, 290px);
-  margin-top: clamp(18px, 3.4dvh, 28px);
-  padding: clamp(12px, 3.5vw, 16px);
+  width: min(74vw, 18.125rem);
+  margin-top: clamp(1.125rem, 3.4dvh, 1.75rem);
+  padding: clamp(0.75rem, 3.5vw, 1rem);
   color: #1A1D1B;
   background: #FAF8F4;
   border: 1px solid rgba(26, 29, 27, 0.08);
-  border-radius: 10px;
+  border-radius: 0.625rem;
   box-shadow: 0 18px 44px rgba(26, 29, 27, 0.14);
   text-align: center;
   transition: transform 700ms var(--ease), box-shadow 700ms var(--ease);
@@ -1294,7 +1226,7 @@ button {
 
 .finale-card-archive {
   display: block;
-  margin-bottom: clamp(8px, 1.6dvh, 12px);
+  margin-bottom: clamp(0.5rem, 1.6dvh, 0.75rem);
   color: rgba(26, 29, 27, 0.58);
   font-family: var(--mono);
   font-weight: 300;
@@ -1310,12 +1242,12 @@ button {
   height: auto;
   aspect-ratio: 4 / 4.4;
   background: #E8E4DA;
-  border-radius: 3px;
+  border-radius: 0.1875rem;
 }
 
 .finale-card-cycle {
   display: block;
-  margin-top: clamp(8px, 1.6dvh, 12px);
+  margin-top: clamp(0.5rem, 1.6dvh, 0.75rem);
   color: rgba(26, 29, 27, 0.56);
   font-family: var(--mono);
   font-weight: 300;
@@ -1327,7 +1259,7 @@ button {
 
 .finale-card-title {
   display: block;
-  margin-top: 5px;
+  margin-top: 0.3125rem;
   color: #1A1D1B;
   font-family: var(--serif);
   font-weight: 400;
@@ -1339,7 +1271,7 @@ button {
 
 .finale-card-stamp {
   display: block;
-  margin-top: 4px;
+  margin-top: 0.25rem;
   color: rgba(26, 29, 27, 0.52);
   font-family: var(--mono);
   font-weight: 300;
@@ -1351,7 +1283,7 @@ button {
 }
 
 .finale-echo {
-  margin: clamp(18px, 3.4dvh, 28px) auto 0;
+  margin: clamp(1.125rem, 3.4dvh, 1.75rem) auto 0;
   max-width: 26ch;
   color: #F5F5F0;
   font-family: var(--serif);
@@ -1367,8 +1299,8 @@ button {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  margin-top: clamp(20px, 3.8dvh, 32px);
+  gap: 0.375rem;
+  margin-top: clamp(1.25rem, 3.8dvh, 2rem);
 }
 
 .finale-door-label {
@@ -1400,7 +1332,7 @@ button {
 }
 
 .finale-note {
-  margin: 2px 0 0;
+  margin: 0.125rem 0 0;
   max-width: 32ch;
   color: rgba(245, 245, 240, 0.58);
   font-family: var(--sans);
@@ -1414,13 +1346,13 @@ button {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  margin-top: clamp(14px, 2.6dvh, 22px);
+  gap: 0.5rem;
+  margin-top: clamp(0.875rem, 2.6dvh, 1.375rem);
 }
 
 .finale-gift,
 .finale-restart {
-  padding: 6px 2px;
+  padding: 0.375rem 0.125rem;
   border-bottom: 1px solid rgba(245, 245, 240, 0.34);
   color: rgba(245, 245, 240, 0.82);
   font-family: var(--sans);
@@ -1440,22 +1372,22 @@ button {
 .finale-feedback {
   position: fixed;
   left: 50%;
-  bottom: max(18px, calc(env(safe-area-inset-bottom) + 14px));
+  bottom: max(1.125rem, calc(env(safe-area-inset-bottom) + 0.875rem));
   z-index: 12;
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  width: min(88vw, 340px);
-  padding: 12px 14px;
+  gap: 0.625rem;
+  width: min(88vw, 21.25rem);
+  padding: 0.75rem 0.875rem;
   border: 1px solid rgba(214, 199, 178, 0.24);
-  border-radius: 14px;
+  border-radius: 0.875rem;
   background: rgba(14, 16, 15, 0.72);
   -webkit-backdrop-filter: blur(18px);
   backdrop-filter: blur(18px);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.36);
   opacity: 0;
   pointer-events: none;
-  transform: translate(-50%, 16px);
+  transform: translate(-50%, 1rem);
   transition:
     opacity 460ms cubic-bezier(0.22, 1, 0.36, 1),
     transform 460ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -1470,7 +1402,7 @@ button {
 .finale-feedback-copy {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 0.375rem;
   flex: 1 1 auto;
   min-width: 0;
 }
@@ -1506,9 +1438,9 @@ button {
 
 .finale-feedback-close {
   flex: none;
-  width: 22px;
-  height: 22px;
-  margin: -2px -2px 0 0;
+  width: 1.375rem;
+  height: 1.375rem;
+  margin: -0.125rem -0.125rem 0 0;
   padding: 0;
   border: 0;
   background: transparent;
@@ -1535,54 +1467,54 @@ button {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 20px;
+  gap: 1.25rem;
   min-height: 100dvh;
   overflow-y: auto;
   padding:
-    max(20px, env(safe-area-inset-top))
+    max(1.25rem, env(safe-area-inset-top))
     max(5vw, env(safe-area-inset-right))
-    max(20px, env(safe-area-inset-bottom))
+    max(1.25rem, env(safe-area-inset-bottom))
     max(5vw, env(safe-area-inset-left));
   background: rgba(234, 231, 224, 0.985);
   color: #1A1D1B;
 }
 
 .lightbox-image {
-  max-width: min(86vw, 420px);
+  max-width: min(86vw, 26.25rem);
   max-height: 70dvh;
   width: auto;
   height: auto;
   border: 1px solid rgba(26, 29, 27, 0.12);
-  border-radius: 12px;
+  border-radius: 0.75rem;
   box-shadow: 0 30px 70px rgba(26, 29, 27, 0.22);
 }
 
 .lightbox-close {
   position: absolute;
-  top: max(16px, env(safe-area-inset-top));
-  right: 18px;
-  width: 38px;
-  height: 38px;
+  top: max(1rem, env(safe-area-inset-top));
+  right: 1.125rem;
+  width: 2.375rem;
+  height: 2.375rem;
   border: 1px solid rgba(26, 29, 27, 0.24);
   border-radius: 50%;
   color: #1A1D1B;
   font-family: var(--serif);
-  font-size: 22px;
+  font-size: clamp(1.15rem, 4.4vw, 1.375rem);
   line-height: 1;
 }
 
 .lightbox-actions {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 1.5rem;
 }
 
 .lightbox-save,
 .lightbox-gift {
-  padding-bottom: 4px;
+  padding-bottom: 0.25rem;
   color: #1A1D1B;
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: clamp(0.54rem, 2.1vw, 0.65rem);
   letter-spacing: 0.24em;
   text-decoration: none;
   text-transform: uppercase;
@@ -1628,7 +1560,7 @@ button {
     position: absolute;
     inset: -12%;
     z-index: 0;
-    background: #070709 url("./assets/entry-bay.jpg?v=52") center center / cover no-repeat;
+    background: #070709 url("./assets/entry-bay.jpg?v=53") center center / cover no-repeat;
     filter: blur(38px) brightness(0.26) saturate(0.85);
     pointer-events: none;
   }
@@ -1642,7 +1574,7 @@ button {
     background-color: transparent;
     background-size: cover;
     background-position: center center;
-    border-radius: 2px;
+    border-radius: 0.125rem;
     -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, #000 5%, #000 95%, rgba(0, 0, 0, 0) 100%);
     mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, #000 5%, #000 95%, rgba(0, 0, 0, 0) 100%);
   }
@@ -1654,43 +1586,43 @@ button {
   }
 
   .finale-inner {
-    width: min(60vw, 460px);
+    width: min(60vw, 28.75rem);
   }
 
   .finale-paper-card {
-    width: 290px;
+    width: 18.125rem;
   }
 }
 
 @media (max-height: 700px) {
   .finale-inner {
-    padding-top: max(18px, calc(env(safe-area-inset-top) + 14px));
-    padding-bottom: max(18px, calc(env(safe-area-inset-bottom) + 14px));
+    padding-top: max(1.125rem, calc(env(safe-area-inset-top) + 0.875rem));
+    padding-bottom: max(1.125rem, calc(env(safe-area-inset-bottom) + 0.875rem));
   }
 
   .finale-title {
-    margin-top: 14px;
+    margin-top: 0.875rem;
   }
 
   .finale-paper-card {
-    margin-top: 14px;
-    padding: 12px;
+    margin-top: 0.875rem;
+    padding: 0.75rem;
   }
 
   .finale-card-archive {
-    margin-bottom: 8px;
+    margin-bottom: 0.5rem;
   }
 
   .finale-echo {
-    margin-top: 14px;
+    margin-top: 0.875rem;
   }
 
   .finale-door-block {
-    margin-top: 16px;
+    margin-top: 1rem;
   }
 
   .finale-actions {
-    margin-top: 10px;
+    margin-top: 0.625rem;
   }
 }
 
@@ -1801,7 +1733,7 @@ button {
 
   .entry-hairline {
     width: clamp(7rem, 26vw, 11rem);
-    margin: 7px auto;
+    margin: 0.4375rem auto;
   }
 
   .entry-subtitle {
@@ -1818,12 +1750,12 @@ button {
   }
 
   .entry-prompt {
-    margin-top: 10px;
+    margin-top: 0.625rem;
     font-size: 0.58rem;
   }
 
   .entry-fullscreen {
-    min-height: 24px;
+    min-height: 1.5rem;
     margin-bottom: 0.2rem;
     font-size: 0.48rem;
   }
@@ -1847,6 +1779,7 @@ button {
   }
 
   .entry-bg,
+  .fs-arrow-hint,
   .portal-ring-outer,
   .portal-arrow,
   .portal-btn.is-switched::after,
@@ -1863,6 +1796,11 @@ button {
 
   .stage.is-deep-shadow .stage-vignette {
     opacity: 0.62;
+  }
+
+  .fs-arrow-hint {
+    opacity: 0.58;
+    transform: none;
   }
 
   .mother-threshold.is-visible {
