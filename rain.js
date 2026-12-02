@@ -501,12 +501,12 @@
     var x = drop.x;
     var y = drop.y;
     ctx.beginPath();
-    ctx.moveTo(x, y - r * 2.25);
-    ctx.bezierCurveTo(x + r * 0.06, y - r * 1.7, x + r * 0.36, y - r * 1.2, x + r * 0.86, y - r * 0.34);
-    ctx.bezierCurveTo(x + r * 1.06, y + r * 0.22, x + r * 1.08, y + r * 0.96, x + r * 0.52, y + r * 1.38);
-    ctx.bezierCurveTo(x + r * 0.18, y + r * 1.62, x - r * 0.28, y + r * 1.58, x - r * 0.62, y + r * 1.22);
-    ctx.bezierCurveTo(x - r * 1.12, y + r * 0.72, x - r * 1.02, y - r * 0.18, x - r * 0.8, y - r * 0.6);
-    ctx.bezierCurveTo(x - r * 0.44, y - r * 1.26, x - r * 0.08, y - r * 1.78, x, y - r * 2.25);
+    ctx.moveTo(x + r * 0.1, y - r * 2.25);
+    ctx.bezierCurveTo(x + r * 0.14, y - r * 1.7, x + r * 0.4, y - r * 1.2, x + r * 0.92, y - r * 0.3);
+    ctx.bezierCurveTo(x + r * 1.12, y + r * 0.3, x + r * 1.08, y + r * 1.0, x + r * 0.48, y + r * 1.42);
+    ctx.bezierCurveTo(x + r * 0.1, y + r * 1.66, x - r * 0.36, y + r * 1.58, x - r * 0.7, y + r * 1.2);
+    ctx.bezierCurveTo(x - r * 1.08, y + r * 0.7, x - r * 1.0, y - r * 0.2, x - r * 0.78, y - r * 0.62);
+    ctx.bezierCurveTo(x - r * 0.42, y - r * 1.26, x - r * 0.02, y - r * 1.78, x + r * 0.1, y - r * 2.25);
     ctx.closePath();
   }
 

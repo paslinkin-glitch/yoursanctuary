@@ -88,8 +88,8 @@ The Climb (Full Mix). Автор: Scott Buckley. Лицензия: CC BY 4.0,
 <https://www.scottbuckley.com.au/library/undertow/>,
 <https://www.scottbuckley.com.au/library/in-this-moment/>,
 <https://www.scottbuckley.com.au/library/the-climb/>.
-Изменения: фрагмент сцены с плавным входом и выходом, без изменения темпа,
-тональности и содержания.
+Изменения: фрагмент сцены с плавным входом и выходом; темп, тональность и
+исходная запись не изменялись.
 
 ### Чего ещё нет для поставки
 
