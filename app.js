@@ -215,40 +215,40 @@
 
   var STAGE_AUDIO_COPY = {
     shadow: {
-      en: 'AUDIO • NOCTURNE DREAM',
-      ru: 'ЗВУК • СУМЕРЕЧНЫЙ ДРИМ'
+      en: 'AUDIO • FOREST WIND',
+      ru: 'ЗВУК • ЛЕСНОЙ ВЕТЕР'
     },
     fog: {
-      en: 'AUDIO • NOCTURNE DREAM',
-      ru: 'ЗВУК • СУМЕРЕЧНЫЙ ДРИМ'
+      en: 'AUDIO • FOREST WIND',
+      ru: 'ЗВУК • ЛЕСНОЙ ВЕТЕР'
     },
     rain: {
-      en: 'AUDIO • NOCTURNE DREAM',
-      ru: 'ЗВУК • СУМЕРЕЧНЫЙ ДРИМ'
+      en: 'AUDIO • FOREST WIND',
+      ru: 'ЗВУК • ЛЕСНОЙ ВЕТЕР'
     },
     trickster_abyss: {
-      en: 'AUDIO • PULSING SYNTH',
-      ru: 'ЗВУК • ПУЛЬС СИНТЕЗАТОРА'
+      en: 'AUDIO • DEEP WATER',
+      ru: 'ЗВУК • ГЛУБОКАЯ ВОДА'
     },
     water: {
-      en: 'AUDIO • PULSING SYNTH',
-      ru: 'ЗВУК • ПУЛЬС СИНТЕЗАТОРА'
+      en: 'AUDIO • DEEP WATER',
+      ru: 'ЗВУК • ГЛУБОКАЯ ВОДА'
     },
     calm: {
-      en: 'AUDIO • WEIGHTLESS MIST',
-      ru: 'ЗВУК • НЕВЕСОМЫЙ ПОКОЙ'
+      en: 'AUDIO • CALM STREAM',
+      ru: 'ЗВУК • ТИХАЯ ВОДА'
     },
     path: {
-      en: 'AUDIO • DAWN HARMONICS',
-      ru: 'ЗВУК • РАССВЕТНЫЙ ЭМБИЕНТ'
+      en: 'AUDIO • OPEN SHORE',
+      ru: 'ЗВУК • ОТКРЫТЫЙ БЕРЕГ'
     },
     road: {
-      en: 'AUDIO • DAWN HARMONICS',
-      ru: 'ЗВУК • РАССВЕТНЫЙ ЭМБИЕНТ'
+      en: 'AUDIO • OPEN SHORE',
+      ru: 'ЗВУК • ОТКРЫТЫЙ БЕРЕГ'
     },
     space: {
-      en: 'AUDIO • DAWN HARMONICS',
-      ru: 'ЗВУК • РАССВЕТНЫЙ ЭМБИЕНТ'
+      en: 'AUDIO • OPEN SHORE',
+      ru: 'ЗВУК • ОТКРЫТЫЙ БЕРЕГ'
     }
   };
 
@@ -469,14 +469,10 @@
         id = String(window.SanctuaryAudio.current() || '');
       }
     } catch (_) {}
-    if (!id) return '';
-    var match = /^dp-(\d{2})$/.exec(id);
-    if (!match) return '';
-    var number = Number(match[1]);
-    if (number >= 1 && number <= 4) return 'shadow';
-    if (number >= 5 && number <= 8) return 'trickster_abyss';
-    if (number >= 9 && number <= 11) return 'calm';
-    if (number >= 12 && number <= 15) return 'path';
+    if (id === 'forest') return 'shadow';
+    if (id === 'abyss' || id === 'threshold') return 'trickster_abyss';
+    if (id === 'calm') return 'calm';
+    if (id === 'shore') return 'path';
     return '';
   }
 
@@ -545,7 +541,7 @@
         } else {
           var clip = currentClip();
           if (clip && !window.SanctuaryAudio.current()) {
-            window.SanctuaryAudio.play(clip.soundCategory, clip.trackId, state.index);
+            window.SanctuaryAudio.play(clip.stage, state.index);
           }
         }
       }
@@ -569,16 +565,15 @@
     window.clearTimeout(state.audioTimer);
     state.audioTimer = 0;
     if (state.muted) {
-      if (window.SanctuaryAudio) window.SanctuaryAudio.stop();
+      if (window.SanctuaryAudio) window.SanctuaryAudio.stop(0.35);
     } else if (clip && state.inside && !state.paused && !document.hidden) {
       if (window.SanctuaryAudio) {
         window.SanctuaryAudio.unlock();
-        window.SanctuaryAudio.play(clip.soundCategory, clip.trackId, state.index);
+        window.SanctuaryAudio.play(clip.stage, state.index);
       }
     } else if (!state.muted && clip && state.inside) {
       state.audioPending = {
-        category: clip.soundCategory,
-        trackId: clip.trackId,
+        stage: clip.stage,
         index: state.index
       };
     }
@@ -732,7 +727,7 @@
       } else {
         var clip = currentClip();
         if (clip && window.SanctuaryAudio && !window.SanctuaryAudio.current()) {
-          window.SanctuaryAudio.play(clip.soundCategory, clip.trackId, state.index);
+          window.SanctuaryAudio.play(clip.stage, state.index);
         }
       }
     }
@@ -808,7 +803,7 @@
     if (window.SanctuaryAudio) {
       window.SanctuaryAudio.unlock();
       if (window.SanctuaryAudio.setPaused) window.SanctuaryAudio.setPaused(false);
-      window.SanctuaryAudio.warm(clips[0].soundCategory, clips[0].trackId, 0);
+      window.SanctuaryAudio.warm(clips[0].stage, 0);
     }
     showFrame(0, { fadeMs: 520, silent: true });
     track('session_start', { scenes: clips.length });
@@ -823,7 +818,7 @@
     if (!task) return;
     state.audioPending = null;
     if (state.muted) return;
-    if (window.SanctuaryAudio) window.SanctuaryAudio.play(task.category, task.trackId, task.index);
+    if (window.SanctuaryAudio) window.SanctuaryAudio.play(task.stage, task.index);
   }
 
   function warmFollowingFrame() {
@@ -834,7 +829,7 @@
     var active = player && typeof player.active === 'function' ? player.active() : null;
     if (!active || active.readyState < 2) return;
     if (window.SanctuaryAudio && typeof window.SanctuaryAudio.warm === 'function') {
-      window.SanctuaryAudio.warm(following.soundCategory, following.trackId, state.index + 1);
+      window.SanctuaryAudio.warm(following.stage, state.index + 1);
     }
   }
 
@@ -877,8 +872,7 @@
     state.warmTimer = 0;
     state.prickTimer = 0;
     state.audioPending = state.muted ? null : {
-      category: clip.soundCategory,
-      trackId: clip.trackId,
+      stage: clip.stage,
       index: index
     };
     if (!state.muted && !document.hidden) {
@@ -1663,7 +1657,7 @@
     if (window.SanctuaryAudio) {
       window.SanctuaryAudio.unlock();
       if (window.SanctuaryAudio.setPaused) window.SanctuaryAudio.setPaused(false);
-      window.SanctuaryAudio.warm(clips[0].soundCategory, clips[0].trackId, 0);
+      window.SanctuaryAudio.warm(clips[0].stage, 0);
     }
     showFrame(0, { fadeMs: 520 });
     track('session_restart', {});
@@ -2021,7 +2015,7 @@
     var first = session && session.clips && session.clips[0];
     if (!first) return;
     if (typeof window.SanctuaryAudio.warm === 'function') {
-      window.SanctuaryAudio.warm(first.soundCategory, first.trackId, 0);
+      window.SanctuaryAudio.warm(first.stage, 0);
     }
   }
 

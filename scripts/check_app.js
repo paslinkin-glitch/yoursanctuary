@@ -6,8 +6,8 @@
  *
  * Static: scene catalogues, the unified 60-scene registry, the service worker
  * shell, version markers, local paths, DOM ids and font files.
- * Online (optional): every 720p/1080p clip and all fifteen audio loops answer
- * with HTTP 200 and the size declared by the catalogue.
+ * Online (optional): every 720p/1080p clip and the four session audio layers
+ * answer with HTTP 200 and a non-empty body.
  */
 
 const fs = require('fs');
@@ -162,8 +162,34 @@ check('service worker: removes older shell caches', /CACHE_PREFIX/.test(swSource
 check('service worker: installs a fresh shell', /cache: 'reload'/.test(swSource));
 check('service worker: never caches partial responses', /status === 200/.test(swSource));
 check('app: registers the versioned worker', new RegExp("register\\('./sw\\.js\\?v=" + VERSION + "'\\)").test(appSource));
-check('audio: the cache marker stays stable at v1', /CACHE_QUERY = '\?v=1'/.test(audioSource));
-check('audio: fifteen dream-pop loops', ['dp-01', 'dp-15'].every((id) => audioSource.indexOf("'" + id + "'") !== -1));
+check('audio: four CC0 session layers are declared',
+  ['forest-wind.mp3', 'deep-water.mp3', 'calm-river.mp3', 'shore-seagulls.mp3']
+    .every((file) => audioSource.indexOf(file) !== -1));
+check('audio: layers live under assets/audio', /AUDIO_ROOT = '\.\/assets\/audio\/'/.test(audioSource));
+check('audio: no audio is fetched from S3', audioSource.indexOf('twcstorage') === -1);
+['forest-wind.mp3', 'deep-water.mp3', 'calm-river.mp3', 'shore-seagulls.mp3'].forEach((file) => {
+  const audioFile = 'assets/audio/' + file;
+  check('audio file exists: ' + file, exists(audioFile));
+  check('audio file is published size: ' + file, exists(audioFile) && fs.statSync(path.join(ROOT, audioFile)).size > 1000000);
+});
+check('audio: the layer follows the session stage', /STAGE_TRACK/.test(audioSource) && /threshold: 'threshold'/.test(audioSource));
+check('app: the layer is chosen by stage', /SanctuaryAudio\.play\(clip\.stage/.test(appSource) &&
+  !/SanctuaryAudio\.play\(clip\.soundCategory/.test(appSource));
+
+const LAYER_BY_STAGE = {
+  entry: 'forest', shadow: 'forest', abyss: 'abyss', threshold: 'threshold',
+  awakening: 'calm', integration: 'calm', path: 'shore', horizon: 'shore'
+};
+const expectedLayers = UNIFIED.map((clip, index) => {
+  if (index <= 16) return 'forest';
+  if (index <= 28) return 'abyss';
+  if (index === 29) return 'threshold';
+  if (index <= 45) return 'calm';
+  return 'shore';
+});
+check('audio: the 60 scenes map to the four session layers',
+  UNIFIED.every((clip, index) => LAYER_BY_STAGE[clip.stage] === expectedLayers[index]) &&
+  UNIFIED[29].stage === 'threshold', UNIFIED[29].stage);
 check('player: reads connection and device hints defensively',
   /navigator\.connection/.test(playerSource) && /deviceMemory/.test(playerSource) && /hardwareConcurrency/.test(playerSource));
 check('player: prefers 1080 with a 720 fallback',
@@ -316,13 +342,16 @@ function auditQualitySelection() {
   }) === CLIP.url);
 }
 
-/* ------------------------------------------------- audio activation (runtime) */
+/* ------------------------------------------------- audio layers (runtime) */
 
-/* The first track must start and the bus must come up when a suspended
- * AudioContext turns running, without waiting for a manual pause toggle.
- * The fake context flips to running a beat after resume() resolves, as Safari
- * does, so the deferred track is exercised. */
-async function auditAudioActivation() {
+/* Four long recordings replace the old eight-second loops. The fake Web Audio
+ * graph and fake <audio> elements keep the audit offline: no media is fetched
+ * or decoded. The harness checks the stage-to-layer map, the in-layer swipe,
+ * the abyss duck on the threshold, the 29 → 30 → 31 and 31 → 30 → 31 paths,
+ * mute, pause, tab return and stale-start cancellation. */
+
+function makeAudioHarness(options) {
+  const opts = options || {};
   const audioParam = (value) => ({
     value,
     setValueAtTime(next) { this.value = next; },
@@ -330,70 +359,223 @@ async function auditAudioActivation() {
     exponentialRampToValueAtTime(next) { this.value = next; },
     cancelScheduledValues() {}
   });
-  const started = [];
-  let bus = null;
+  const audios = [];
+  const gains = [];
+  const listeners = {};
   let context = null;
 
   function node() {
     return { connect() { return this; }, disconnect() {} };
   }
-  function gain() {
-    const created = Object.assign(node(), { gain: audioParam(1) });
-    if (!bus) bus = created;
-    return created;
+  function FakeAudio(src) {
+    this.src = src;
+    this.preload = '';
+    this.loop = false;
+    this.currentTime = 0;
+    this.duration = 120;
+    this.paused = true;
+    this.volume = 1;
+    this.playCalls = 0;
+    this.pauseCalls = 0;
+    this.handlers = {};
+    audios.push(this);
   }
+  FakeAudio.prototype.addEventListener = function (type, handler) {
+    if (!this.handlers[type]) this.handlers[type] = [];
+    this.handlers[type].push(handler);
+  };
+  FakeAudio.prototype.play = function () {
+    this.paused = false;
+    this.playCalls += 1;
+    return Promise.resolve();
+  };
+  FakeAudio.prototype.pause = function () {
+    this.paused = true;
+    this.pauseCalls += 1;
+  };
   function Ctx() {
     context = this;
-    this.state = 'suspended';
+    this.state = opts.startRunning ? 'running' : 'suspended';
     this.currentTime = 0;
     this.sampleRate = 44100;
     this.destination = node();
-    this.createGain = gain;
-    this.createBiquadFilter = () => Object.assign(node(), {
-      type: '', frequency: audioParam(0), Q: audioParam(1), gain: audioParam(0)
-    });
-    this.createBufferSource = () => Object.assign(node(), {
-      start() { started.push(this); },
-      stop() {},
-      buffer: null
-    });
-    this.createBuffer = () => ({ duration: 0 });
-    this.decodeAudioData = (bytes, done) => {
-      const buffer = { duration: 8 };
-      if (typeof done === 'function') done(buffer);
-      return Promise.resolve(buffer);
+    this.createGain = () => {
+      const created = Object.assign(node(), { gain: audioParam(1) });
+      gains.push(created);
+      return created;
     };
+    this.createMediaElementSource = () => node();
+    this.createBufferSource = () => Object.assign(node(), { start() {}, stop() {}, buffer: null });
+    this.createBuffer = () => ({ duration: 0 });
     this.resume = () => {
       const self = this;
-      return Promise.resolve().then(() => {
-        setTimeout(() => { self.state = 'running'; }, 12);
+      return new Promise((resolve) => {
+        setTimeout(() => {
+          self.state = 'running';
+          resolve();
+        }, opts.resumeDelay === undefined ? 8 : opts.resumeDelay);
       });
     };
-    this.suspend = () => Promise.resolve();
+    this.suspend = () => {
+      this.state = 'suspended';
+      return Promise.resolve();
+    };
   }
 
+  const doc = {
+    hidden: false,
+    addEventListener(type, handler) {
+      if (!listeners[type]) listeners[type] = [];
+      listeners[type].push(handler);
+    },
+    removeEventListener() {}
+  };
   const sandbox = {
     console, Promise, Map, Math, Number, String, Boolean, isFinite,
-    document: { hidden: false, addEventListener() {}, removeEventListener() {} },
-    fetch: () => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) }),
+    document: doc,
     setTimeout, clearTimeout
   };
   sandbox.window = sandbox;
   sandbox.AudioContext = Ctx;
+  sandbox.Audio = FakeAudio;
   vm.createContext(sandbox);
-  vm.runInContext(read('audio.js'), sandbox);
-  const audio = sandbox.window.SanctuaryAudio;
+  vm.runInContext(read('audio.js'), sandbox, { filename: 'audio.js' });
+
+  return {
+    audio: sandbox.window.SanctuaryAudio,
+    audios,
+    gains,
+    context: () => context,
+    find: (file) => audios.filter((item) => item.src.indexOf(file) !== -1)[0] || null,
+    gainOf: (item) => gains[audios.indexOf(item) + 1] || null,
+    wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    setHidden(value) {
+      doc.hidden = value;
+      (listeners.visibilitychange || []).forEach((handler) => handler());
+    }
+  };
+}
+
+async function auditAudioActivation() {
+  const h = makeAudioHarness();
+  const audio = h.audio;
 
   audio.unlock();
-  audio.play('fog', 'fog-01', 0);
-  await new Promise((resolve) => setTimeout(resolve, 400));
+  audio.play('entry', 0);
+  await h.wait(40);
+  const forest = h.find('forest-wind');
+  check('audio layer: the entry stage starts the forest', audio.current() === 'forest', audio.current());
+  check('audio layer: the forest element is playing', Boolean(forest) && !forest.paused);
+  check('audio layer: the master bus is audible', Boolean(h.gains[0]) && h.gains[0].gain.value > 0.2,
+    String(h.gains[0] && h.gains[0].gain.value));
 
-  check('audio activation: the deferred track starts on its own', Boolean(audio.current()), audio.current());
-  check('audio activation: a voice source is running', started.length >= 2, String(started.length));
-  check('audio activation: the bus is raised to an audible level', Boolean(bus) && bus.gain.value > 0.2,
-    String(bus && bus.gain.value));
-  check('audio activation: the context ends up running', Boolean(context) && context.state === 'running',
-    String(context && context.state));
+  const forestPlays = forest.playCalls;
+  const forestTime = forest.currentTime;
+  audio.play('shadow', 1);
+  check('audio layer: a swipe inside a layer does not restart it',
+    audio.current() === 'forest' && forest.playCalls === forestPlays && forest.currentTime === forestTime);
+
+  audio.play('abyss', 17);
+  await h.wait(20);
+  const water = h.find('deep-water');
+  check('audio layer: the abyss stage starts the water', audio.current() === 'abyss', audio.current());
+  check('audio layer: the abyss element is playing', Boolean(water) && !water.paused);
+  check('audio layer: the forest fades out at the layer edge',
+    Math.abs(h.gainOf(forest).gain.value) < 0.001, String(h.gainOf(forest).gain.value));
+
+  const waterPlays = water.playCalls;
+  const waterTime = water.currentTime;
+  audio.play('threshold', 29);
+  await h.wait(20);
+  check('audio layer: the threshold keeps the abyss water', audio.current() === 'threshold', audio.current());
+  check('audio layer: the threshold does not restart the water',
+    water.playCalls === waterPlays && water.currentTime === waterTime);
+  check('audio layer: the threshold ducks the water nearly silent',
+    Math.abs(h.gainOf(water).gain.value - 0.035) < 0.0005, String(h.gainOf(water).gain.value));
+
+  audio.setDepth(0.45);
+  audio.setDepth(1);
+  audio.play('threshold', 29);
+  check('audio layer: mist clearing keeps the threshold duck',
+    audio.current() === 'threshold' && water.playCalls === waterPlays &&
+    Math.abs(h.gainOf(water).gain.value - 0.035) < 0.0005);
+
+  audio.play('awakening', 30);
+  await h.wait(20);
+  const calm = h.find('calm-river');
+  check('audio layer: the awakening stage starts the calm water', audio.current() === 'calm', audio.current());
+  check('audio layer: calm water plays at the 31st scene', Boolean(calm) && !calm.paused);
+  check('audio layer: the abyss water is gone behind calm water',
+    Math.abs(h.gainOf(water).gain.value) < 0.001, String(h.gainOf(water).gain.value));
+
+  audio.play('threshold', 29);
+  await h.wait(20);
+  check('audio layer: 31 → 30 returns to the ducked abyss',
+    audio.current() === 'threshold' && Math.abs(h.gainOf(water).gain.value - 0.035) < 0.0005);
+  check('audio layer: 31 → 30 fades calm water out',
+    Math.abs(h.gainOf(calm).gain.value) < 0.001, String(h.gainOf(calm).gain.value));
+
+  audio.play('awakening', 30);
+  await h.wait(20);
+  check('audio layer: 30 → 31 brings calm water back',
+    audio.current() === 'calm' && !calm.paused && Math.abs(h.gainOf(water).gain.value) < 0.001);
+
+  audio.play('horizon', 59);
+  await h.wait(20);
+  const shore = h.find('shore-seagulls');
+  check('audio layer: the horizon stage starts the shore', audio.current() === 'shore', audio.current());
+  check('audio layer: the shore element is playing', Boolean(shore) && !shore.paused);
+
+  audio.stop();
+  await h.wait(30);
+  check('audio layer: the end stops the session track', audio.current() === '');
+  check('audio layer: the end fades every layer out',
+    h.audios.every((item) => Math.abs(h.gainOf(item).gain.value) < 0.001));
+
+  audio.play('awakening', 30);
+  await h.wait(20);
+  check('audio layer: playback can restart after the end', audio.current() === 'calm' && !calm.paused);
+
+  const late = makeAudioHarness({ resumeDelay: 10 });
+  late.audio.unlock();
+  late.audio.play('entry', 0);
+  late.audio.stop(0.2);
+  await late.wait(350);
+  check('audio late start: mute before activation starts nothing',
+    late.audio.current() === '' &&
+    late.audios.every((item) => item.paused && Math.abs(late.gainOf(item).gain.value) < 0.001));
+
+  const fast = makeAudioHarness({ resumeDelay: 10 });
+  fast.audio.unlock();
+  fast.audio.play('entry', 0);
+  fast.audio.play('horizon', 59);
+  await fast.wait(70);
+  const skipped = fast.find('forest-wind');
+  check('audio fast swipe: only the latest layer is audible', fast.audio.current() === 'shore', fast.audio.current());
+  check('audio fast swipe: the superseded layer stays silent',
+    !skipped || Math.abs(fast.gainOf(skipped).gain.value) < 0.001);
+
+  const tab = makeAudioHarness();
+  tab.audio.unlock();
+  tab.audio.play('awakening', 30);
+  await tab.wait(40);
+  const tabCalm = tab.find('calm-river');
+  tab.setHidden(true);
+  await tab.wait(420);
+  check('audio tab: a hidden tab pauses the layer', tabCalm.paused);
+  tab.setHidden(false);
+  await tab.wait(30);
+  check('audio tab: returning to the tab resumes the layer', !tabCalm.paused);
+  tab.audio.setPaused(true);
+  await tab.wait(420);
+  check('audio pause: the pause control stops the layer', tabCalm.paused);
+  tab.audio.setPaused(false);
+  await tab.wait(30);
+  check('audio pause: the pause control resumes the layer', !tabCalm.paused && tab.audio.current() === 'calm');
+
+  try { tab.audio.stop(); } catch (_) {}
+  try { fast.audio.stop(); } catch (_) {}
+  try { late.audio.stop(); } catch (_) {}
   try { audio.stop(); } catch (_) {}
 }
 
@@ -414,13 +596,13 @@ async function onlineAudit() {
     jobs.push({ url: clip.url720, size: clip.size720, label: '720 ' + clip.sourceId });
     jobs.push({ url: clip.url1080, size: clip.size, label: '1080 ' + clip.sourceId });
   });
-  for (let n = 1; n <= 15; n += 1) {
+  ['forest-wind.mp3', 'deep-water.mp3', 'calm-river.mp3', 'shore-seagulls.mp3'].forEach((file) => {
     jobs.push({
-      url: 'https://s3.twcstorage.ru/digital-sanctuary/audio-dreampop/dp-' + pad2(n) + '.m4a?v=1',
+      url: 'https://yoursanctuary.ru/assets/audio/' + file,
       size: 0,
-      label: 'audio dp-' + pad2(n)
+      label: 'audio ' + file
     });
-  }
+  });
 
   let cursor = 0;
   const results = [];
