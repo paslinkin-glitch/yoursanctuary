@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  var AUDIO_ROOT = './assets/audio/';
+  var AUDIO_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-session-v1/';
   var MUSIC_GAIN = 0.62;
   var HOLD_LEVEL = 0.45;
   var CROSSFADE = 2.4;

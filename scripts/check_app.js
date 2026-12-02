@@ -165,13 +165,9 @@ check('app: registers the versioned worker', new RegExp("register\\('./sw\\.js\\
 check('audio: four CC0 session layers are declared',
   ['forest-wind.mp3', 'deep-water.mp3', 'calm-river.mp3', 'shore-seagulls.mp3']
     .every((file) => audioSource.indexOf(file) !== -1));
-check('audio: layers live under assets/audio', /AUDIO_ROOT = '\.\/assets\/audio\/'/.test(audioSource));
-check('audio: no audio is fetched from S3', audioSource.indexOf('twcstorage') === -1);
-['forest-wind.mp3', 'deep-water.mp3', 'calm-river.mp3', 'shore-seagulls.mp3'].forEach((file) => {
-  const audioFile = 'assets/audio/' + file;
-  check('audio file exists: ' + file, exists(audioFile));
-  check('audio file is published size: ' + file, exists(audioFile) && fs.statSync(path.join(ROOT, audioFile)).size > 1000000);
-});
+check('audio: layers are published from the S3 session folder',
+  /AUDIO_ROOT = 'https:\/\/s3\.twcstorage\.ru\/digital-sanctuary\/audio-session-v1\/'/.test(audioSource));
+check('audio: no local audio assets are referenced', audioSource.indexOf('assets/audio') === -1);
 check('audio: the layer follows the session stage', /STAGE_TRACK/.test(audioSource) && /threshold: 'threshold'/.test(audioSource));
 check('app: the layer is chosen by stage', /SanctuaryAudio\.play\(clip\.stage/.test(appSource) &&
   !/SanctuaryAudio\.play\(clip\.soundCategory/.test(appSource));
@@ -598,7 +594,7 @@ async function onlineAudit() {
   });
   ['forest-wind.mp3', 'deep-water.mp3', 'calm-river.mp3', 'shore-seagulls.mp3'].forEach((file) => {
     jobs.push({
-      url: 'https://yoursanctuary.ru/assets/audio/' + file,
+      url: 'https://s3.twcstorage.ru/digital-sanctuary/audio-session-v1/' + file,
       size: 0,
       label: 'audio ' + file
     });
