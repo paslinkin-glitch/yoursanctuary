@@ -2,6 +2,8 @@
 (function () {
   'use strict';
 
+  var cleanPreview = window.location && /(?:^|[?&])clean=1(?:&|$)/.test(window.location.search);
+
   var LOCK_MS = 2 * 60 * 60 * 1000;
   var LOCK_KEY = 'sanctuary.door.until';
   var LANG_KEY = 'sanctuary.lang';
@@ -1116,7 +1118,7 @@
 
   function startRain() {
     state.rainActive = false;
-    if (!window.SanctuaryRain || state.index !== RAIN_INDEX) return false;
+    if (cleanPreview || !window.SanctuaryRain || state.index !== RAIN_INDEX) return false;
     var started = window.SanctuaryRain.start({
       source: rainSource,
       onGesturePrime: function () {
@@ -1159,7 +1161,7 @@
   }
 
   function rainTap(x, y) {
-    if (!window.SanctuaryRain || state.index !== RAIN_INDEX) return false;
+    if (cleanPreview || !window.SanctuaryRain || state.index !== RAIN_INDEX) return false;
     if (typeof window.SanctuaryRain.isActive === 'function' && !window.SanctuaryRain.isActive()) return false;
     window.SanctuaryRain.tap(x, y, rainSource());
     return true;

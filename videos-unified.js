@@ -3,7 +3,9 @@
   'use strict';
 
   var TOTAL = 60;
-  var TABLE = [
+
+  /* The published v63 order. It stays the active feed. */
+  var PUBLISHED = [
     // 1–6. Укрытие
     ['v1', 5], ['pexels', 1], ['v1', 10], ['pexels', 17], ['v1', 9], ['pexels', 3],
 
@@ -115,11 +117,11 @@
 
   var usedIds = {};
   var usedUrls = {};
-  var unified = [];
+  var published = [];
 
   function pushClip(base, source) {
     if (!hasSource(base)) return false;
-    var order = unified.length + 1;
+    var order = published.length + 1;
     if (order > TOTAL) return false;
     var idKey = source + ':' + String(base.id || base.order || '');
     var urlKey = String(base.url720 || base.url1080 || base.url || '');
@@ -137,28 +139,238 @@
     clip.stage = stage;
     clip.archetype = STAGES[stage].en;
     clip.stageLabel = { en: STAGES[stage].en, ru: STAGES[stage].ru };
-    unified.push(clip);
+    published.push(clip);
     return true;
   }
 
-  for (var i = 0; i < TABLE.length && unified.length < TOTAL; i += 1) {
-    var row = TABLE[i];
+  for (var i = 0; i < PUBLISHED.length && published.length < TOTAL; i += 1) {
+    var row = PUBLISHED[i];
     var base = row[0] === 'v1' ? v1[row[1]] : pexels[row[1]];
     pushClip(base, row[0]);
   }
 
   function fillFrom(list, source) {
-    if (!list || unified.length >= TOTAL) return;
-    for (var index = 0; index < list.length && unified.length < TOTAL; index += 1) {
+    if (!list || published.length >= TOTAL) return;
+    for (var index = 0; index < list.length && published.length < TOTAL; index += 1) {
       pushClip(list[index], source);
     }
   }
 
-  if (unified.length < TOTAL) {
+  if (published.length < TOTAL) {
     fillFrom(v1List, 'v1');
     fillFrom(pexelsList, 'pexels');
   }
 
-  window.VIDEOS_UNIFIED = unified;
-  window.VIDEOS_UNIFIED_TOTAL = unified.length;
+  window.VIDEOS_UNIFIED = published;
+  window.VIDEOS_UNIFIED_TOTAL = published.length;
+  window.VIDEOS_UNIFIED_PUBLISHED = published;
+
+  /* YS-008: the archive montage from videos-unified.js at 352ea15 (ys-006).
+     S = sc-NN.mp4, P = px-NN-*.mp4, K = px-4k-NN.mp4. The eight K rows use the
+     confirmed mp4-720-px / mp4-1080-px derivatives, never a 4K original. */
+  var MONTAGE = [
+    ['S', 5], ['P', 1], ['S', 10], ['S', 29], ['S', 7], ['K', 1], ['K', 9], ['P', 2], ['P', 20], ['S', 9],
+    ['S', 3], ['P', 3], ['K', 3], ['S', 4], ['P', 5], ['S', 8], ['P', 18], ['S', 14], ['P', 8], ['P', 21],
+    ['P', 4], ['P', 29], ['K', 2], ['P', 16], ['P', 13], ['K', 6], ['S', 15], ['P', 22], ['P', 24], ['P', 15],
+    ['S', 21], ['S', 1], ['P', 7], ['S', 16], ['P', 11], ['S', 20], ['P', 10], ['P', 25], ['S', 19], ['S', 22],
+    ['P', 17], ['P', 12], ['S', 6], ['S', 27], ['K', 8], ['P', 28], ['S', 25], ['S', 26], ['S', 13], ['P', 14],
+    ['P', 19], ['P', 26], ['K', 10], ['P', 6], ['K', 5], ['P', 23], ['S', 23], ['S', 11], ['S', 28], ['P', 27]
+  ];
+
+  var K_BASE_1080 = 'https://s3.twcstorage.ru/digital-sanctuary/mp4-1080-px/';
+  var K_BASE_720 = 'https://s3.twcstorage.ru/digital-sanctuary/mp4-720-px/';
+
+  /* The eight archive sources, taken from the px-4k manifest and confirmed
+     against the bucket listing. Sizes are the exact public HEAD sizes. */
+  var K_SOURCES = {
+    1: {
+      id: 'px-4k-01', file: 'px-4k-01.mp4', title: 'Fog Moving Through a Silent Forest',
+      description: 'Fog Moving Through a Silent Forest', title_ru: 'Сон 01',
+      size: 6242126, size720: 2142353, stage: 'shadow', archetype: 'Shadow',
+      is_finale: false, is_surreal: false, source: 'pixabay',
+      sourcePage: 'https://pixabay.com/videos/id-266837/', credit: 'u_fru87lx9su',
+      license: 'Pixabay Content License', caption_en: 'Fog moves between the trees without hurry',
+      caption_ru: 'Туман идёт между деревьями не спеша', soundCategory: 'fog', trackId: 'fog-02'
+    },
+    2: {
+      id: 'px-4k-02', file: 'px-4k-02.mp4', title: 'Peaks Above a Slow Sea of Clouds',
+      description: 'Peaks Above a Slow Sea of Clouds', title_ru: 'Сон 02',
+      size: 6216608, size720: 2182196, stage: 'shadow', archetype: 'Shadow',
+      is_finale: false, is_surreal: false, source: 'pixabay',
+      sourcePage: 'https://pixabay.com/videos/id-369155/', credit: 'Marsel_beijing',
+      license: 'Pixabay Content License', caption_en: 'Peaks stand above a slow sea of clouds',
+      caption_ru: 'Вершины стоят над медленным морем облаков', soundCategory: 'fog', trackId: 'fog-01'
+    },
+    3: {
+      id: 'px-4k-03', file: 'px-4k-03.mp4', title: 'Rain Falling in a Green Forest',
+      description: 'Rain Falling in a Green Forest', title_ru: 'Сон 03',
+      size: 6186305, size720: 2111093, stage: 'shadow', archetype: 'Shadow',
+      is_finale: false, is_surreal: false, source: 'pixabay',
+      sourcePage: 'https://pixabay.com/videos/id-172759/', credit: 'TravelGardenB',
+      license: 'Pixabay Content License', caption_en: 'Rain touches the leaves and stays there',
+      caption_ru: 'Дождь касается листьев и остаётся там', soundCategory: 'rain', trackId: 'rain-02'
+    },
+    5: {
+      id: 'px-4k-05', file: 'px-4k-05.mp4', title: 'A Black Sea Breathing Slowly',
+      description: 'A Black Sea Breathing Slowly', title_ru: 'Сон 05',
+      size: 6163021, size720: 2112109, stage: 'trickster_abyss', archetype: 'Trickster',
+      is_finale: false, is_surreal: false, source: 'pixabay',
+      sourcePage: 'https://pixabay.com/videos/id-244464/', credit: 'helamangile',
+      license: 'Pixabay Content License', caption_en: 'The dark water breathes and lets go',
+      caption_ru: 'Тёмная вода дышит и отпускает', soundCategory: 'water', trackId: 'water-02'
+    },
+    6: {
+      id: 'px-4k-06', file: 'px-4k-06.mp4', title: 'Light Falling Through the Canopy',
+      description: 'Light Falling Through the Canopy', title_ru: 'Сон 06',
+      size: 6269768, size720: 2085135, stage: 'trickster_abyss', archetype: 'Trickster',
+      is_finale: false, is_surreal: false, source: 'pixabay',
+      sourcePage: 'https://pixabay.com/videos/id-208837/', credit: 'u_qs95x0bc1o',
+      license: 'Pixabay Content License', caption_en: 'Light falls through the canopy in pieces',
+      caption_ru: 'Свет падает сквозь кроны частями', soundCategory: 'space', trackId: 'space-02'
+    },
+    8: {
+      id: 'px-4k-08', file: 'px-4k-08.mp4', title: 'Dawn Coming Over a Wet Valley',
+      description: 'Dawn Coming Over a Wet Valley', title_ru: 'Сон 08',
+      size: 6224206, size720: 2069284, stage: 'calm', archetype: 'Calm',
+      is_finale: false, is_surreal: false, source: 'pixabay',
+      sourcePage: 'https://pixabay.com/videos/id-385733/', credit: 'Razzak_100',
+      license: 'Pixabay Content License', caption_en: 'Dawn arrives slowly over the wet valley',
+      caption_ru: 'Рассвет медленно приходит над влажной долиной', soundCategory: 'fog', trackId: 'fog-04'
+    },
+    9: {
+      id: 'px-4k-09', file: 'px-4k-09.mp4', title: 'A Forest Road Entering the Trees',
+      description: 'A Forest Road Entering the Trees', title_ru: 'Сон 09',
+      size: 6196497, size720: 2099880, stage: 'path', archetype: 'Path',
+      is_finale: false, is_surreal: false, source: 'pixabay',
+      sourcePage: 'https://pixabay.com/videos/id-310453/', credit: 'lavri4ok',
+      license: 'Pixabay Content License', caption_en: 'The road enters the trees and disappears',
+      caption_ru: 'Дорога входит в деревья и исчезает', soundCategory: 'road', trackId: 'road-02'
+    },
+    10: {
+      id: 'px-4k-10', file: 'px-4k-10.mp4', title: 'The Last Light Opening the Horizon',
+      description: 'The Last Light Opening the Horizon', title_ru: 'Сон 10',
+      size: 6230746, size720: 2092976, stage: 'path', archetype: 'Path',
+      is_finale: true, is_surreal: false, source: 'pixabay',
+      sourcePage: 'https://pixabay.com/videos/id-377587/', credit: 'MuhammadAhmad10',
+      license: 'Pixabay Content License', caption_en: 'Light opens all the way to the horizon',
+      caption_ru: 'Свет открывается до самого горизонта', soundCategory: 'road', trackId: 'road-03'
+    }
+  };
+
+  function kSource(number) {
+    if (!Object.prototype.hasOwnProperty.call(K_SOURCES, number)) return null;
+    var source = K_SOURCES[number];
+    if (!source || !source.id || !source.file) return null;
+    return {
+      id: source.id,
+      title: source.title,
+      description: source.description,
+      title_ru: source.title_ru,
+      url: K_BASE_1080 + source.file,
+      url1080: K_BASE_1080 + source.file,
+      url720: K_BASE_720 + source.file,
+      size: source.size,
+      size720: source.size720,
+      stage: source.stage,
+      archetype: source.archetype,
+      is_finale: source.is_finale,
+      is_surreal: source.is_surreal,
+      source: source.source,
+      sourcePage: source.sourcePage,
+      credit: source.credit,
+      license: source.license,
+      vertical: true,
+      width: 1080,
+      height: 1920,
+      duration: 7.0,
+      tier: '1080',
+      caption_en: source.caption_en,
+      caption_ru: source.caption_ru,
+      soundCategory: source.soundCategory,
+      trackId: source.trackId,
+      fileHash: source.id
+    };
+  }
+
+  function catalogueSource(kind, number) {
+    if (kind === 'S') return v1[number];
+    if (kind === 'P') return pexels[number];
+    return null;
+  }
+
+  function missingClip(order, kind, number) {
+    var stage = stageForOrder(order);
+    var file = kind === 'K' ? 'px-4k-' + pad2(number) + '.mp4'
+      : kind === 'S' ? 'sc-' + pad2(number) + '.mp4'
+        : 'px-' + pad2(number) + '.mp4';
+    return {
+      id: 'u-' + pad2(order),
+      order: order,
+      kind: 'ys-006',
+      sourceKind: kind,
+      sourceNumber: number,
+      sourceId: kind === 'K' ? 'px-4k-' + pad2(number) : kind + '-' + pad2(number),
+      sourceOrder: null,
+      sourceFile: file,
+      missing: true,
+      url: '',
+      url720: '',
+      url1080: '',
+      size: 0,
+      size720: 0,
+      stage: stage,
+      archetype: STAGES[stage].en,
+      stageLabel: { en: STAGES[stage].en, ru: STAGES[stage].ru },
+      soundCategory: '',
+      trackId: '',
+      title: file
+    };
+  }
+
+  function montageClip(order, kind, number) {
+    var base = kind === 'K' ? kSource(number) : catalogueSource(kind, number);
+    if (!hasSource(base)) return null;
+    var stage = stageForOrder(order);
+    var sourceId = base.id;
+    var clip = copyClip(base);
+    clip.id = 'u-' + pad2(order);
+    clip.order = order;
+    clip.kind = 'ys-006';
+    clip.sourceKind = kind;
+    clip.sourceId = sourceId;
+    clip.sourceNumber = kind === 'P' ? Number(base.order) : number;
+    clip.sourceOrder = kind === 'K' ? null : (Number(base.order) || null);
+    clip.sourceFile = kind === 'K' ? K_SOURCES[number].file : String(base.fileHash || base.id) + '.mp4';
+    clip.missing = false;
+    clip.stage = stage;
+    clip.archetype = STAGES[stage].en;
+    clip.stageLabel = { en: STAGES[stage].en, ru: STAGES[stage].ru };
+    return clip;
+  }
+
+  var montage = [];
+  var missing = [];
+
+  for (var j = 0; j < MONTAGE.length && montage.length < TOTAL; j += 1) {
+    var kind = MONTAGE[j][0];
+    var number = Number(MONTAGE[j][1]);
+    var order = montage.length + 1;
+    var clip = montageClip(order, kind, number);
+    if (!clip) {
+      missing.push({ position: order, sourceKind: kind, sourceNumber: number, sourceFile: missingClip(order, kind, number).sourceFile });
+      clip = missingClip(order, kind, number);
+    }
+    montage.push(clip);
+  }
+
+  var montageComplete = montage.length === TOTAL && missing.length === 0;
+  window.VIDEOS_UNIFIED_MONTAGE = montage;
+  window.VIDEOS_UNIFIED_MONTAGE_TOTAL = montage.length;
+  window.VIDEOS_UNIFIED_MONTAGE_COMPLETE = montageComplete;
+  window.VIDEOS_UNIFIED_ACTIVE = montageComplete;
+  window.VIDEOS_UNIFIED_MISSING = missing;
+  if (montageComplete) {
+    window.VIDEOS_UNIFIED = montage;
+    window.VIDEOS_UNIFIED_TOTAL = montage.length;
+  }
 })();
