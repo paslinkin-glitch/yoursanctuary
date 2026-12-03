@@ -104,7 +104,7 @@ check('V1: sc-15 is the fifteenth scene', V1[14].id === 'sc-15' && V1[14].order 
 
 const MONTAGE = W.VIDEOS_UNIFIED_MONTAGE;
 const MONTAGE_REFERENCE = [
-  ['S', 5], ['P', 1], ['S', 10], ['S', 29], ['S', 7], ['K', 1], ['K', 9], ['P', 2], ['P', 20], ['S', 9],
+  ['S', 5], ['S', 7], ['K', 9], ['P', 20], ['S', 29], ['P', 1], ['P', 2], ['S', 9], ['K', 1], ['S', 10],
   ['S', 3], ['P', 3], ['K', 3], ['S', 4], ['P', 5], ['S', 8], ['P', 18], ['S', 14], ['P', 8], ['P', 21],
   ['P', 4], ['P', 29], ['K', 2], ['P', 16], ['P', 13], ['K', 6], ['S', 15], ['P', 22], ['P', 24], ['P', 15],
   ['S', 21], ['S', 1], ['P', 7], ['S', 16], ['P', 11], ['S', 20], ['P', 10], ['P', 25], ['S', 19], ['S', 22],
@@ -170,9 +170,9 @@ MONTAGE.forEach((clip, index) => {
   }
 });
 
-check('montage: the first ten are the published opening',
+check('montage: the first ten are the forest route',
   MONTAGE.slice(0, 10).map((clip) => clip.sourceKind + clip.sourceNumber).join(',') ===
-  'S5,P1,S10,S29,S7,K1,K9,P2,P20,S9',
+  'S5,S7,K9,P20,S29,P1,P2,S9,K1,S10',
   MONTAGE.slice(0, 10).map((clip) => clip.sourceKind + clip.sourceNumber).join(','));
 check('montage: positions 11 to 60 keep the published tail',
   MONTAGE.slice(10).map((clip) => clip.sourceKind + clip.sourceNumber).join(',') ===
@@ -248,6 +248,8 @@ const SCENE_PART = scenePartBlock
   ? scenePartBlock[1].split(',').map((value) => Number(value.trim())).filter((value) => !isNaN(value))
   : [];
 function expectedPart(scene) {
+  var route = { 1: 7, 2: 8, 3: 11, 4: 1, 5: 1, 6: 6, 7: 1, 8: 10, 9: 1, 10: 9 };
+  if (route[scene]) return route[scene];
   if (scene <= 17) return 1;
   if (scene <= 29) return 2;
   if (scene === 30) return 3;
@@ -255,6 +257,9 @@ function expectedPart(scene) {
   return 5;
 }
 check('audio: the explicit scene map has 61 entries', SCENE_PART.length === 61, String(SCENE_PART.length));
+check('audio: the first ten cues follow the forest map',
+  SCENE_PART.slice(1, 11).join(',') === '7,8,11,1,1,6,1,10,1,9',
+  SCENE_PART.slice(1, 11).join(','));
 for (let scene = 1; scene <= 60; scene += 1) {
   check('audio: scene ' + scene + ' is bound to part ' + expectedPart(scene),
     SCENE_PART[scene] === expectedPart(scene), String(SCENE_PART[scene]));
@@ -301,6 +306,8 @@ check('player: the spare frame is offered only when ready for the expected scene
   /nextClip !== clip/.test(playerSource) &&
   /nextSrc !== src/.test(playerSource) &&
   /next\.readyState < 2/.test(playerSource));
+check('app: a finished or failed clip never pages the feed by itself',
+  !/addEventListener\('ended'/.test(appSource) && !/\.onLoop\s*=/.test(appSource));
 check('mist: CLEAR_TARGET stays 65', /var CLEAR_TARGET = 65;/.test(mistSource));
 const mistLayers = Array.from(mistSource.matchAll(
   /\{ count: (\d+), period: (\d+), drift: ([\d.]+), rise: ([\d.]+), alpha: ([\d.]+) \}/g
@@ -1514,21 +1521,27 @@ async function auditThresholdFog() {
     other.mistState.startCalls === 0 && other.state().storyActive === false);
   other.cleanup();
 
-  /* If both 1080p and 720p fail, the player reports an error and the session
-   * must move on instead of freezing behind a fog that never opened. */
+  /* If both 1080p and 720p fail, the scene stays put instead of skipping the
+   * threshold or ending the session behind the viewer's back. */
   const failed = createAppHarness();
   await failed.enter();
   const failedState = failed.state();
   failed.app().showFrame(29);
   await failed.wait(20);
+  const failedShows = failed.showCalls.length;
   failed.player.onError(failedState.session.clips[29]);
   await failed.wait(20);
-  check('threshold: an unavailable scene 30 lets the session continue',
-    failedState.index === 30 && failedState.mistPending === false &&
+  check('threshold: an unavailable scene 30 stays on scene 30',
+    failedState.index === 29 && failedState.mistPending === false &&
     failedState.storyActive === false && failed.mistState.startCalls === 0,
     String(failedState.index));
-  check('threshold: the next frame is requested after the scene 30 failure',
-    failed.lastShow().clip === failedState.session.clips[30]);
+  check('threshold: a failed scene 30 does not page the feed',
+    failed.showCalls.length === failedShows && failedState.finaleOpen === false,
+    String(failed.showCalls.length - failedShows));
+  failed.app().nextFrame();
+  await failed.wait(10);
+  check('threshold: a swipe still leaves a failed scene 30',
+    failedState.index === 30 && failed.lastShow().clip === failedState.session.clips[30]);
   failed.cleanup();
 
   /* A fog implementation that refuses to start must release the stage. */
@@ -1768,22 +1781,36 @@ async function auditPauseError() {
     state.pendingFrameError === state.session.clips[10] && state.index === 10 &&
     state.paused === true,
     String(state.pendingFrameError && state.pendingFrameError.id));
+  const pausedShows = h.showCalls.length;
   h.app().setPaused(false);
   await h.wait(20);
-  check('error pause: resuming handles the saved failure before the player',
-    state.pendingFrameError === null && state.index === 11 && state.paused === false &&
-    h.resumeCalls.length === resumesBefore,
-    String(state.index) + ' / ' + String(h.resumeCalls.length - resumesBefore));
-  check('error pause: the next scene is requested after the saved failure',
-    Boolean(h.lastShow()) && h.lastShow().clip === state.session.clips[11],
+  check('error pause: resuming handles the saved failure without paging',
+    state.pendingFrameError === null && state.index === 10 && state.paused === false &&
+    h.resumeCalls.length === resumesBefore && h.showCalls.length === pausedShows,
+    String(state.index) + ' / ' + String(h.resumeCalls.length - resumesBefore) + ' / ' +
+      String(h.showCalls.length - pausedShows));
+  check('error pause: the failed scene stays on screen',
+    Boolean(h.lastShow()) && h.lastShow().clip === state.session.clips[10],
     h.lastShow() ? h.lastShow().clip.id : 'none');
   h.app().setPaused(true);
   h.app().setPaused(false);
   await h.wait(10);
   check('error pause: an ordinary resume still resumes the player',
     h.resumeCalls.length === resumesBefore + 1 &&
-    state.index === 11 && state.pendingFrameError === null);
+    state.index === 10 && state.pendingFrameError === null);
   h.cleanup();
+
+  const last = createAppHarness();
+  await last.enter();
+  last.app().showFrame(59);
+  await last.wait(20);
+  const lastShows = last.showCalls.length;
+  last.player.onError(last.state().session.clips[59]);
+  await last.wait(20);
+  check('error final: a failed last clip keeps the feed on scene 60',
+    last.state().index === 59 && last.state().finaleOpen === false &&
+    last.showCalls.length === lastShows, String(last.state().index));
+  last.cleanup();
 }
 
 async function auditNextFrameReadiness() {
@@ -2101,32 +2128,56 @@ async function auditAudioScore() {
   h.audio.unlock();
   h.audio.play(1);
   await h.wait(40);
-  const first = h.findPart('part1-entry');
-  check('audio score: scene 1 starts part 1', h.audio.current() === 'part1', h.audio.current());
-  check('audio score: the WebM score comes from the new S3 folder',
-    h.fetchLog.some((url) => url.indexOf('audio-score-v1/part1-entry.webm') !== -1), h.fetchLog[0] || 'none');
-  check('audio score: part 1 is one seamless loop',
-    first.length === 1 && first[0].loop === true, String(first.length));
-  check('audio score: opening the session fetches only part 1',
+  const undertow = h.findPart('02-undertow');
+  check('audio score: scene 1 starts Undertow', h.audio.current() === 'part7', h.audio.current());
+  check('audio score: Undertow comes from the preview folder',
+    h.fetchLog.some((url) => url.indexOf('audio-preview-ys009-v1/02-undertow.webm') !== -1),
+    h.fetchLog[0] || 'none');
+  check('audio score: Undertow is one non-looping excerpt',
+    undertow.length === 1 && undertow[0].loop === false, String(undertow.length));
+  check('audio score: opening the session fetches only the first cue',
     h.fetchLog.length === 1 && h.fetchLog[0].indexOf('part2-descent') === -1,
     h.fetchLog.join(' | '));
   check('audio score: the master bus is audible', h.gains[0].gain.value > 0.2,
     String(h.gains[0].gain.value));
 
-  const firstSource = first[0];
   h.audio.play(2);
+  await h.wait(40);
+  check('audio score: scene 2 is In This Moment',
+    h.audio.current() === 'part8' && h.findPart('03-in-this-moment').length === 1,
+    h.audio.current());
   h.audio.play(3);
-  await h.wait(10);
-  check('audio score: a swipe inside part 1 keeps the sounding phrase',
-    h.findPart('part1-entry').length === 1 && h.findPart('part1-entry')[0] === firstSource);
+  await h.wait(40);
+  check('audio score: scene 3 is A Kind of Hope',
+    h.audio.current() === 'part11' && h.findPart('07-a-kind-of-hope').length === 1,
+    h.audio.current());
   check('audio score: scene 3 is the quieter snow state',
-    h.audio.snapshot().snow === true && h.gainForPart(1).gain.value < 0.8,
-    String(h.gainForPart(1).gain.value));
+    h.audio.snapshot().snow === true && h.gainForPart(11).gain.value < 0.8,
+    String(h.gainForPart(11).gain.value));
+
+  const route = [
+    [4, 'part1', 'part1-entry'],
+    [5, 'part1', 'part1-entry'],
+    [6, 'part6', '01-the-distant-sun'],
+    [7, 'part1', 'part1-entry'],
+    [8, 'part10', '05-i-walk-with-ghosts'],
+    [9, 'part1', 'part1-entry'],
+    [10, 'part9', '04-the-long-dark']
+  ];
+  for (const [scene, part, file] of route) {
+    h.audio.play(scene);
+    await h.wait(40);
+    check('audio score: scene ' + scene + ' plays ' + file,
+      h.audio.current() === part && h.findPart(file).length >= 1,
+      h.audio.current() + ' / ' + file);
+  }
+
   h.audio.play(17);
-  await h.wait(10);
-  check('audio score: leaving scene 3 restores the open tone',
-    h.audio.snapshot().snow === false && h.gainForPart(1).gain.value > 0.8,
-    String(h.gainForPart(1).gain.value));
+  await h.wait(20);
+  check('audio score: leaving the snow scene restores the open tone',
+    h.audio.snapshot().snow === false &&
+    h.gains.filter((gain) => gain.__part === 1).pop().gain.value > 0.8,
+    String(h.gains.filter((gain) => gain.__part === 1).pop().gain.value));
 
   h.audio.play(18);
   await h.wait(30);
@@ -2135,8 +2186,7 @@ async function auditAudioScore() {
     h.audio.current() === 'part2' && descent.length === 1 && descent[0].loop === true,
     h.audio.current());
   check('audio score: the old part fades before the new one enters',
-    h.gainForPart(1).gain.value < 0.001, String(h.gainForPart(1).gain.value));
-
+    h.gains.filter((gain) => gain.__part === 1).every((gain) => gain.gain.value < 0.001));
   h.audio.play(26);
   await h.wait(30);
   check('audio score: scene 26 opens no stream',
@@ -2275,26 +2325,26 @@ async function auditAudioScore() {
   check('audio tab: returning to the tab resumes the score',
     tab.audio.current() === 'part1' && tab.audio.snapshot().playing === true);
 
-  const late = makeAudioHarness({ decodeDelay: { 'part1-entry': 60, 'part2-descent': 5 } });
+  const late = makeAudioHarness({ decodeDelay: { '02-undertow': 60, 'part2-descent': 5 } });
   late.audio.unlock();
   late.audio.play(1);
   await late.wait(5);
   late.audio.play(18);
   await late.wait(90);
   check('audio late start: the superseded part never takes the sound',
-    late.audio.current() === 'part2' && late.findPart('part1-entry').length === 0,
-    late.audio.current() + ' / ' + String(late.findPart('part1-entry').length));
+    late.audio.current() === 'part2' && late.findPart('02-undertow').length === 0,
+    late.audio.current() + ' / ' + String(late.findPart('02-undertow').length));
 
   const fallback = makeAudioHarness({ failWebm: true });
   fallback.audio.unlock();
   fallback.audio.play(1);
   await fallback.wait(60);
-  const m4a = fallback.findPart('part1-entry');
+  const m4a = fallback.findPart('02-undertow');
   check('audio fallback: a failed WebM switches to M4A',
     fallback.audio.format() === 'm4a' && m4a.length === 1 &&
-    fallback.fetchLog.some((url) => url.indexOf('part1-entry.m4a') !== -1),
+    fallback.fetchLog.some((url) => url.indexOf('02-undertow.m4a') !== -1),
     fallback.audio.format());
-  check('audio fallback: the M4A part still plays', fallback.audio.current() === 'part1');
+  check('audio fallback: the M4A part still plays', fallback.audio.current() === 'part7');
 
   const noWebm = makeAudioHarness({ webm: false });
   noWebm.audio.unlock();
@@ -2520,7 +2570,10 @@ async function auditSceneLifecycle() {
   start(59);
   check('scene audio: 59 → 60 reaches the final scene', lastScene() === 60, String(lastScene()));
   check('scene audio: the final scene does not stop the score early', h.stopCalls.length === 0);
-  h.app().endSession();
+  h.app().nextFrame();
+  await h.wait(20);
+  check('scene audio: the swipe past scene 60 opens the finale',
+    h.state().finaleOpen === true);
   check('scene audio: closing the session fades for 4.5 seconds',
     h.stopCalls[h.stopCalls.length - 1] === 4.5, String(h.stopCalls[h.stopCalls.length - 1]));
 

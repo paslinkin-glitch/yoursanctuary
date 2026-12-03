@@ -4,20 +4,9 @@
 
   var SCORE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-score-v1/';
   var PREVIEW_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-preview-ys009-v1/';
-  var previewSearch = window.location ? window.location.search : '';
-  var swapPreview = /(?:^|[?&])ys009=swap(?:&|$)/.test(previewSearch);
-  var preview = swapPreview || /(?:^|[?&])ys009=1(?:&|$)/.test(previewSearch);
+  var PREVIEW_CONTINUATION_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-preview-ys009-v2/';
   var AMBIENCE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-session-v2/';
   var WEBM_TYPE = 'audio/webm; codecs="opus"';
-  var softenPreview = preview && /(?:^|[?&])clean=1(?:&|$)/.test(previewSearch);
-  var PREVIEW_FADE_IN = 0.72;
-  var PREVIEW_FADE_OUT = 0.65;
-  var PREVIEW_LEVEL = 0.8;
-  var PREVIEW_CONTINUATION_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-preview-ys009-v2/';
-  var PREVIEW_CONTINUATION = { 3: 9, 4: 8, 5: 10, 7: 11 };
-  var PREVIEW_SILENT_SCENE = 6;
-  var PREVIEW_SILENCE_FADE = 1.6;
-  var previewTail = null;
   var MUSIC_GAIN = 0.68;
   var HOLD_LEVEL = 0.45;
   var IN_FADE = 1.25;
@@ -46,11 +35,13 @@
     11: { file: '07-a-kind-of-hope', level: 1, loop: false }
   };
 
-  /* Explicit scene binding: 1-17 entry, 18-29 descent, 30 threshold,
-     31-46 emergence, 47-60 return. Index 0 is unused. */
+  /* Explicit scene binding. The ten-scene forest route carries its own cues;
+     11-17 keep the entry bed, 18-29 descent, 30 threshold, 31-46 emergence,
+     47-60 return. Index 0 is unused. */
   var SCENE_PART = [
     0,
-    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    7, 8, 11, 1, 1, 6, 1, 10, 1, 9,
+    1, 1, 1, 1, 1, 1, 1,
     2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
     3,
     4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
@@ -165,9 +156,6 @@
   function partFor(scene) {
     var number = Math.round(Number(scene) || 0);
     if (number < 1 || number >= SCENE_PART.length) return 0;
-    if (softenPreview && PREVIEW_CONTINUATION[number]) return PREVIEW_CONTINUATION[number];
-    if (swapPreview && (number === 1 || number === 2)) return 8 - number;
-    if (preview && number >= 1 && number <= 3) return number + 5;
     return SCENE_PART[number] || 0;
   }
 
@@ -194,7 +182,7 @@
 
   function partTarget(part) {
     if (!PARTS[part]) return 0;
-    return PARTS[part].level * (snow ? SNOW_LEVEL : 1) * (softenPreview && part >= 6 ? PREVIEW_LEVEL : 1);
+    return PARTS[part].level * (snow ? SNOW_LEVEL : 1);
   }
 
   function rampMaster(seconds) {
@@ -331,8 +319,7 @@
     } catch (_) {
       return null;
     }
-    var fadeIn = part >= 6 ? (softenPreview ? PREVIEW_FADE_IN : 0.24) : IN_FADE;
-    shortenPreviewTail(PREVIEW_FADE_OUT);
+    var fadeIn = part >= 6 ? 0.24 : IN_FADE;
     try {
       gain.gain.setValueAtTime(0, when);
       gain.gain.linearRampToValueAtTime(partTarget(part), when + fadeIn);
@@ -364,13 +351,6 @@
     fadeOut(record, seconds);
   }
 
-  function shortenPreviewTail(seconds) {
-    if (!previewTail) return;
-    var record = previewTail;
-    previewTail = null;
-    fadeOut(record, seconds);
-  }
-
   function fadeOut(record, seconds) {
     if (record.stopTimer) window.clearTimeout(record.stopTimer);
     var fade = Math.max(0.02, Number(seconds) || OUT_FADE);
@@ -386,7 +366,6 @@
     }
     if (record.source) {
       record.stopTimer = window.setTimeout(function () {
-        if (previewTail === record) previewTail = null;
         try { record.source.stop(); } catch (_) {}
       }, fade * 1000 + 80);
     }
@@ -394,7 +373,6 @@
 
   function position() {
     if (!active || !active.source || !buffers[active.part] || !ctx) return positionAtPause;
-    if (softenPreview && active.scene !== activeScene) return positionAtPause;
     var duration = Number(buffers[active.part].duration) || 0;
     if (!(duration > 0)) return positionAtPause;
     var elapsed = Math.max(0, ctx.currentTime - active.startedAt);
@@ -421,8 +399,7 @@
     activePart = part;
     activeScene = scene;
     positionAtPause = offset || 0;
-    var crossfade = softenPreview && part >= 6;
-    if (!crossfade || buffers[part]) stopActive(crossfade ? PREVIEW_FADE_OUT : (part >= 6 ? 0.25 : OUT_FADE));
+    stopActive(part >= 6 ? 0.25 : OUT_FADE);
     if (buffers[part]) {
       ensureSource(part, offset || 0);
       fireChange();
@@ -430,12 +407,9 @@
     }
     loadPart(part).then(function () {
       if (my !== token || activePart !== part || muted || stopped || uiPaused || hidden()) return;
-      if (crossfade) stopActive(PREVIEW_FADE_OUT);
       if (!ensureSource(part, offset || 0)) return;
       fireChange();
-    }).catch(function () {
-      if (crossfade && my === token && activePart === part) stopActive(PREVIEW_FADE_OUT);
-    });
+    }).catch(function () {});
     fireChange();
     return true;
   }
@@ -472,10 +446,9 @@
       resumeContext();
       return true;
     }
-    var previousScene = activeScene;
     activeScene = number;
     if (number > 30) retainPart = 0;
-    var wantSnow = number === 3 && !preview;
+    var wantSnow = number === 3;
     if (wantSnow !== snow) {
       snow = wantSnow;
       rampTone();
@@ -494,23 +467,10 @@
       thresholdMode = false;
       rampTone();
     }
-    if (softenPreview && number === PREVIEW_SILENT_SCENE) {
-      if (activePart) {
-        token++;
-        lastPart = activePart;
-        activePart = 0;
-        positionAtPause = 0;
-        previewTail = active;
-        stopActive(PREVIEW_SILENCE_FADE);
-        fireChange();
-      }
-      updateAmbience(number);
-      return true;
-    }
     var part = partFor(number);
     if (!part) return false;
     var offset = 0;
-    if (part === activePart && !(softenPreview && part >= 6 && previousScene !== number)) {
+    if (part === activePart) {
       if (!buffers[part]) {
         switchTo(part, number, offset);
         updateAmbience(number);
@@ -686,7 +646,6 @@
     if (activeScene) pendingScene = activeScene;
     positionAtPause = position();
     ++token;
-    shortenPreviewTail(PAUSE_FADE);
     stopActive(PAUSE_FADE);
     stopAmbience(PAUSE_FADE);
   }
@@ -724,7 +683,6 @@
     pendingScene = 0;
     positionAtPause = 0;
     ++token;
-    shortenPreviewTail(0.08);
     stopActive(0.35);
     stopAmbience(0.35);
     activePart = 0;
@@ -752,7 +710,6 @@
     thresholdMode = false;
     snow = false;
     ++token;
-    shortenPreviewTail(0.12);
     stopActive(typeof seconds === 'number' ? seconds : STOP_FADE);
     stopAmbience(typeof seconds === 'number' ? seconds : STOP_FADE);
     activePart = 0;
@@ -812,7 +769,6 @@
       hiddenPause = true;
       positionAtPause = position();
       ++token;
-      shortenPreviewTail(PAUSE_FADE);
       stopActive(PAUSE_FADE);
       stopAmbience(PAUSE_FADE);
       return;
