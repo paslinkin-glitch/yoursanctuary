@@ -4,7 +4,9 @@
 
   var SCORE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-score-v1/';
   var PREVIEW_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-preview-ys009-v1/';
-  var preview = window.location && /(?:^|[?&])ys009=1(?:&|$)/.test(window.location.search);
+  var previewSearch = window.location ? window.location.search : '';
+  var swapPreview = /(?:^|[?&])ys009=swap(?:&|$)/.test(previewSearch);
+  var preview = swapPreview || /(?:^|[?&])ys009=1(?:&|$)/.test(previewSearch);
   var AMBIENCE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-session-v2/';
   var WEBM_TYPE = 'audio/webm; codecs="opus"';
   var MUSIC_GAIN = 0.68;
@@ -152,6 +154,7 @@
   function partFor(scene) {
     var number = Math.round(Number(scene) || 0);
     if (number < 1 || number >= SCENE_PART.length) return 0;
+    if (swapPreview && (number === 1 || number === 2)) return 8 - number;
     if (preview && number >= 1 && number <= 3) return number + 5;
     return SCENE_PART[number] || 0;
   }
