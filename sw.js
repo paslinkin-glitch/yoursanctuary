@@ -1,4 +1,4 @@
-/* Yoursanctuary — service worker (sanctuary-shell-v65). */
+/* Yoursanctuary — service worker (sanctuary-shell-v70). */
 'use strict';
 
 const VERSION = '70';
