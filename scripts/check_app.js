@@ -219,6 +219,11 @@ check('audio: the score lives in its own free versioned S3 folder',
 check('audio: five compatible score parts are declared',
   ['part1-entry', 'part2-descent', 'part3-threshold', 'part4-emergence', 'part5-return']
     .every((name) => audioSource.indexOf("'" + name + "'") !== -1));
+check('audio: the three new Scott Buckley cues are declared',
+  ['04-life-in-motion', '07-never-dying', '09-first-snow']
+    .every((name) => audioSource.indexOf("'" + name + "'") !== -1));
+check('audio: the new cues live in their own versioned S3 folder',
+  /NEW_AUDIO_ROOT = 'https:\/\/s3\.twcstorage\.ru\/digital-sanctuary\/audio-ys012-v1\/'/.test(audioSource));
 check('audio: no local audio assets are referenced', audioSource.indexOf('assets/audio') === -1);
 check('audio: the browser format is detected before a part is loaded',
   /function chooseFormat/.test(audioSource) && /canPlayType\(WEBM_TYPE\)/.test(audioSource));
@@ -248,8 +253,8 @@ const SCENE_PART = scenePartBlock
   ? scenePartBlock[1].split(',').map((value) => Number(value.trim())).filter((value) => !isNaN(value))
   : [];
 function expectedPart(scene) {
-  var route = { 1: 7, 2: 8, 3: 11, 4: 1, 5: 1, 6: 6, 7: 1, 8: 10, 9: 1, 10: 9 };
-  if (route[scene]) return route[scene];
+  var route = { 1: 7, 2: 8, 3: 11, 4: 12, 5: 0, 6: 6, 7: 13, 8: 10, 9: 14, 10: 9 };
+  if (Object.prototype.hasOwnProperty.call(route, scene)) return route[scene];
   if (scene <= 17) return 1;
   if (scene <= 29) return 2;
   if (scene === 30) return 3;
@@ -258,8 +263,12 @@ function expectedPart(scene) {
 }
 check('audio: the explicit scene map has 61 entries', SCENE_PART.length === 61, String(SCENE_PART.length));
 check('audio: the first ten cues follow the forest map',
-  SCENE_PART.slice(1, 11).join(',') === '7,8,11,1,1,6,1,10,1,9',
+  SCENE_PART.slice(1, 11).join(',') === '7,8,11,12,0,6,13,10,14,9',
   SCENE_PART.slice(1, 11).join(','));
+check('audio: scene 5 is the silent hand-off',
+  SCENE_PART[5] === 0, String(SCENE_PART[5]));
+check('audio: the 4 to 5 hand-off fades over 1.6 s',
+  /previousScene === 4 \? 1\.6 : OUT_FADE/.test(audioSource));
 for (let scene = 1; scene <= 60; scene += 1) {
   check('audio: scene ' + scene + ' is bound to part ' + expectedPart(scene),
     SCENE_PART[scene] === expectedPart(scene), String(SCENE_PART[scene]));
@@ -1835,6 +1844,44 @@ async function auditNextFrameReadiness() {
 
 /* ------------------------------------------------- audio score (runtime) */
 
+async function auditSceneFive() {
+  const h = makeAudioHarness();
+  h.audio.unlock();
+  h.audio.play(4);
+  await h.wait(80);
+  const cue = h.findPart('04-life-in-motion')[0];
+  check('scene 5: scene 4 is sounding before the hand-off', Boolean(cue) && cue.playing === true,
+    h.audio.current() + ' / ' + String(cue && cue.playing) + ' / ' + String(h.audio.snapshot().part));
+  h.audio.play(5);
+  await h.wait(20);
+  check('scene 5: entering from 4 clears the active cue', h.audio.current() === '');
+  check('scene 5: the scene 4 cue starts a 1.6 s fade',
+    Boolean(h.gainForPart(12)) && h.gainForPart(12).gain.value < 0.001);
+  await h.wait(1800);
+  check('scene 5: the faded cue stops instead of continuing', Boolean(cue) && cue.stopCalls === 1);
+  h.audio.stop(0.1);
+
+  const fromSix = makeAudioHarness();
+  fromSix.audio.unlock();
+  fromSix.audio.play(6);
+  await fromSix.wait(80);
+  fromSix.audio.play(5);
+  await fromSix.wait(20);
+  check('scene 5 from scene 6 never borrows the scene 4 cue',
+    fromSix.findPart('04-life-in-motion').length === 0 && fromSix.audio.current() === '');
+  fromSix.audio.stop(0.1);
+
+  const stale = makeAudioHarness({ decodeDelay: { '04-life-in-motion': 80 } });
+  stale.audio.unlock();
+  stale.audio.play(4);
+  await stale.wait(10);
+  stale.audio.play(5);
+  await stale.wait(150);
+  check('scene 5: a stale scene 4 load never starts after the swipe',
+    stale.findPart('04-life-in-motion').length === 0 && stale.audio.current() === '');
+  stale.audio.stop(0.1);
+}
+
 /* Five scene-bound score parts replace the old stage layers. The fake Web Audio
  * graph and fake fetch/decode keep the audit offline: no media is fetched,
  * decoded or played. It checks the explicit 60-scene map, in-part continuity,
@@ -2156,14 +2203,24 @@ async function auditAudioScore() {
     String(h.gainForPart(11).gain.value));
 
   const route = [
-    [4, 'part1', 'part1-entry'],
-    [5, 'part1', 'part1-entry'],
     [6, 'part6', '01-the-distant-sun'],
-    [7, 'part1', 'part1-entry'],
+    [7, 'part13', '07-never-dying'],
     [8, 'part10', '05-i-walk-with-ghosts'],
-    [9, 'part1', 'part1-entry'],
+    [9, 'part14', '09-first-snow'],
     [10, 'part9', '04-the-long-dark']
   ];
+  h.audio.play(4);
+  await h.wait(40);
+  check('audio score: scene 4 starts Life in Motion',
+    h.audio.current() === 'part12' && h.findPart('04-life-in-motion').length === 1,
+    h.audio.current());
+  const sceneFourGain = h.gainForPart(12);
+  h.audio.play(5);
+  await h.wait(20);
+  check('audio score: scene 5 hands the scene 4 cue into silence',
+    h.audio.current() === '' && sceneFourGain.gain.value < 0.001 &&
+    h.audio.snapshot().playing === false,
+    h.audio.current() + ' / ' + String(sceneFourGain.gain.value));
   for (const [scene, part, file] of route) {
     h.audio.play(scene);
     await h.wait(40);
@@ -2310,20 +2367,20 @@ async function auditAudioScore() {
   paused.audio.setPaused(false);
   await paused.wait(40);
   const resumed = paused.sources[paused.sources.length - 1];
-  check('audio pause: resuming keeps the same part', paused.audio.current() === 'part1');
+  check('audio pause: resuming keeps the same part', paused.audio.current() === 'part12');
   check('audio pause: resuming continues from the stored position',
     paused.sources.length > pausedSources && resumed.offset > 1, String(resumed.offset));
 
   const tab = makeAudioHarness();
   tab.audio.unlock();
-  tab.audio.play(5);
+  tab.audio.play(6);
   await tab.wait(40);
   tab.setHidden(true);
   check('audio tab: a hidden tab pauses the score', tab.audio.snapshot().playing === false);
   tab.setHidden(false);
   await tab.wait(40);
   check('audio tab: returning to the tab resumes the score',
-    tab.audio.current() === 'part1' && tab.audio.snapshot().playing === true);
+    tab.audio.current() === 'part6' && tab.audio.snapshot().playing === true);
 
   const late = makeAudioHarness({ decodeDelay: { '02-undertow': 60, 'part2-descent': 5 } });
   late.audio.unlock();
@@ -2437,6 +2494,8 @@ const SCORE_FILES = [
   'part1-entry', 'part2-descent', 'part3-threshold', 'part4-emergence', 'part5-return'
 ];
 const SCORE_BASE = 'https://s3.twcstorage.ru/digital-sanctuary/audio-score-v1/';
+const NEW_AUDIO_FILES = ['04-life-in-motion', '07-never-dying', '09-first-snow'];
+const NEW_AUDIO_BASE = 'https://s3.twcstorage.ru/digital-sanctuary/audio-ys012-v1/';
 const AMBIENCE_FILES = ['calm-river', 'deep-water', 'shore-seagulls'];
 const AMBIENCE_BASE = 'https://s3.twcstorage.ru/digital-sanctuary/audio-session-v2/';
 
@@ -2454,6 +2513,17 @@ async function onlineAudit() {
         min: 40000,
         range: true,
         label: 'score ' + name + '.' + ext
+      });
+    });
+  });
+  NEW_AUDIO_FILES.forEach((name) => {
+    ['webm', 'm4a'].forEach((ext) => {
+      jobs.push({
+        url: NEW_AUDIO_BASE + name + '.' + ext,
+        size: 0,
+        min: 40000,
+        range: true,
+        label: 'ys012 ' + name + '.' + ext
       });
     });
   });
@@ -2520,9 +2590,13 @@ async function auditSceneLifecycle() {
   }
 
   start(1);
-  check('scene audio: scene 2 is the rain scene', lastScene() === 2, String(lastScene()));
+  check('scene audio: scene 2 is the second forest cue', lastScene() === 2, String(lastScene()));
   start(2);
   check('scene audio: 2 → 3 passes the snow scene number', lastScene() === 3, String(lastScene()));
+  start(3);
+  check('scene audio: scene 4 is the fourth forest cue', lastScene() === 4, String(lastScene()));
+  start(4);
+  check('scene audio: 4 → 5 passes the silent hand-off scene', lastScene() === 5, String(lastScene()));
 
   const beforeStale = h.audioCalls.length;
   h.app().showFrame(5);
@@ -2619,6 +2693,7 @@ async function auditSceneLifecycle() {
   await auditPauseError();
   await auditSceneLifecycle();
   await auditAudioScore();
+  await auditSceneFive();
   await auditAmbienceRestart();
   const total = passed + failures.length;
   if (failures.length) {

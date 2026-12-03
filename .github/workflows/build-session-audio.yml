@@ -1,84 +1,131 @@
-name: Build the original five-part score
-
-# Manual, cloud-only. The runner synthesises the E-D-A score from
-# scripts/build_session_audio.py, renders WebM/Opus and M4A/AAC, uploads both
-# to audio-score-v1/ and verifies public HEAD, MIME, size, CORS and one-byte
-# Range 206. No source media is downloaded and existing objects stay untouched.
+name: YS-012 audio preview
 
 on:
-  workflow_dispatch:
-    inputs:
-      dry_run:
-        description: "true = render locally only, never touch the bucket"
-        required: false
-        default: false
-        type: boolean
   push:
-    paths:
-      - scripts/build_session_audio.py
-      - .github/workflows/build-session-audio.yml
-
-concurrency:
-  group: build-session-audio
-  cancel-in-progress: false
+    branches: [ys-012]
+    paths: [.github/workflows/build-session-audio.yml]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  build:
-    name: Render and upload the five score parts
+  upload:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-
+    timeout-minutes: 10
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_KEY }}
+      AWS_DEFAULT_REGION: ${{ secrets.S3_REGION || 'ru-1' }}
+      S3_BUCKET: ${{ secrets.S3_BUCKET }}
+      S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
-        with:
-          ref: main
-          fetch-depth: 0
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Install FFmpeg
+      - name: Ensure FFmpeg and the S3 client are available
         run: |
-          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
             sudo apt-get update -qq
             sudo apt-get install -y -qq ffmpeg
           fi
           ffmpeg -version | head -n 1
-          ffprobe -version | head -n 1
+          aws --version
 
-      - name: Install the S3 client and score renderer
-        run: python -m pip install --quiet --disable-pip-version-check boto3 numpy
-
-      - name: Verify the script compiles
-        run: python -m py_compile scripts/build_session_audio.py
-
-      - name: Render and upload the five parts
-        env:
-          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
-          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
-          S3_BUCKET: ${{ secrets.S3_BUCKET }}
-          S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
-          S3_REGION: ${{ secrets.S3_REGION }}
+      - name: Encode and verify six derived objects
         run: |
-          if [ "${{ inputs.dry_run }}" = "true" ]; then
-            python scripts/build_session_audio.py --dry-run --prefix audio-score-v1/
-          else
-            python scripts/build_session_audio.py --execute --prefix audio-score-v1/
-          fi
-
-      - name: Upload the session audio report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: score-report
-          path: |
-            audio-score-report.json
-            audio-score-report.md
-          if-no-files-found: warn
-          retention-days: 30
+          node <<'NODE'
+          const { spawnSync } = require('node:child_process');
+          const endpoint = 'https://s3.twcstorage.ru';
+          const bucket = process.env.S3_BUCKET || 'digital-sanctuary';
+          const prefix = 'audio-ys012-v1/';
+          const sources = [
+            ['04-life-in-motion', 'https://www.scottbuckley.com.au/library/wp-content/uploads/2024/03/LifeInMotion.mp3'],
+            ['07-never-dying', 'https://www.scottbuckley.com.au/wp-content/audio/sb_neverdying.mp3'],
+            ['09-first-snow', 'https://www.scottbuckley.com.au/library/wp-content/uploads/2022/12/FirstSnow.mp3']
+          ];
+          const formats = [
+            ['webm', 'audio/webm', ['-c:a', 'libopus', '-b:a', '96k', '-f', 'webm']],
+            ['m4a', 'audio/mp4', ['-c:a', 'aac', '-b:a', '128k', '-movflags', '+frag_keyframe+empty_moov+default_base_moof', '-f', 'mp4']]
+          ];
+          function run(cmd, args, input) {
+            const result = spawnSync(cmd, args, { input, maxBuffer: 64 * 1024 * 1024 });
+            if (result.error && (result.error.code !== 'EPIPE' || result.status !== 0)) throw result.error;
+            if (cmd === 'ffmpeg' && args[args.length - 1] === 'pipe:1' && !result.stdout.length) throw Error('Empty FFmpeg output');
+            if (result.status !== 0) throw Error(cmd + ' failed: ' + (result.stderr || '').toString().slice(-450));
+            return result.stdout;
+          }
+          function headers(url, extra) {
+            const args = ['-sS', '-I', '--max-time', '30', '-H', 'Origin: https://yoursanctuary.ru'];
+            if (extra) args.push.apply(args, extra);
+            args.push(url);
+            const result = spawnSync('curl', args, { maxBuffer: 1024 * 1024 });
+            const text = result.stdout.toString();
+            if (result.status !== 0) throw Error('curl headers failed: ' + (result.stderr || '').toString().slice(-300));
+            const lines = text.split(/\r?\n/);
+            const status = Number((lines[0].match(/ (\d{3}) /) || [])[1]);
+            const map = new Map(lines.flatMap(line => {
+              const i = line.indexOf(':');
+              return i < 0 ? [] : [[line.slice(0, i).toLowerCase(), line.slice(i + 1).trim()]];
+            }));
+            return { status, map };
+          }
+          function rangeCheck(url) {
+            const result = spawnSync('curl', ['-sS', '-D', '-', '-o', '/dev/null', '--max-time', '30', '-H', 'Range: bytes=0-0', url], { maxBuffer: 1024 * 1024 });
+            const text = result.stdout.toString();
+            if (result.status !== 0) throw Error('curl range failed: ' + (result.stderr || '').toString().slice(-300));
+            const lines = text.split(/\r?\n/);
+            const status = Number((lines[0].match(/ (\d{3}) /) || [])[1]);
+            const map = new Map(lines.flatMap(line => {
+              const i = line.indexOf(':');
+              return i < 0 ? [] : [[line.slice(0, i).toLowerCase(), line.slice(i + 1).trim()]];
+            }));
+            return { status, range: map.get('content-range') || '' };
+          }
+          async function main() {
+            if (!process.env.AWS_ACCESS_KEY_ID || !process.env.AWS_SECRET_ACCESS_KEY) throw Error('Missing repository S3 secrets');
+            if (new URL(endpoint).origin !== 'https://s3.twcstorage.ru' || bucket !== 'digital-sanctuary') throw Error('Unexpected S3 destination');
+            const filter = 'atrim=start=0:duration=12,asetpts=PTS-STARTPTS,' +
+              'afade=t=in:st=0:d=1,loudnorm=I=-21:TP=-3:LRA=7,afade=t=out:st=10.8:d=1.2';
+            const rendered = [];
+            for (const [name, url] of sources) {
+              const input = run('curl', ['-fsSL', '--retry', '3', '--max-time', '120',
+                '-A', 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/126 Safari/537.36',
+                '-H', 'Accept: audio/*,*/*;q=0.8', url]);
+              if (input.length < 100000) throw Error('Short source for ' + name);
+              for (const [ext, mime, codec] of formats) {
+                const body = run('ffmpeg', ['-v', 'error', '-i', 'pipe:0', '-vn', '-af', filter, '-ar', '48000', '-ac', '2', ...codec, 'pipe:1'], input);
+                if (body.length < 20000) throw Error('Short render for ' + name + '.' + ext);
+                run('ffmpeg', ['-v', 'error', '-i', 'pipe:0', '-f', 'null', '-'], body);
+                rendered.push({ key: prefix + name + '.' + ext, mime, body });
+              }
+              console.log('Rendered ' + name + ': ' + rendered.slice(-2).map(item => item.body.length + ' B').join(' / '));
+            }
+            const listing = JSON.parse(run('aws', ['--endpoint-url', endpoint, 's3api', 'list-objects-v2',
+              '--bucket', bucket, '--prefix', prefix, '--max-keys', '20', '--output', 'json']).toString() || '{}');
+            const existing = new Map((listing.Contents || []).map(entry => [entry.Key, Number(entry.Size)]));
+            for (const { key, mime, body } of rendered) {
+              if (existing.has(key) && existing.get(key) !== body.length) {
+                throw Error('Refusing to overwrite ' + key + ': ' + existing.get(key) + ' != ' + body.length);
+              }
+              if (!existing.has(key)) {
+                run('aws', ['--endpoint-url', endpoint, 's3', 'cp', '-', 's3://' + bucket + '/' + key,
+                  '--content-type', mime, '--cache-control', 'public, max-age=31536000, immutable', '--only-show-errors'], body);
+              }
+              const url = endpoint + '/' + bucket + '/' + key;
+              const head = headers(url);
+              if (head.status !== 200) throw Error('HEAD ' + key + ' -> ' + head.status);
+              if (head.map.get('content-type') !== mime) throw Error('MIME ' + key + ': ' + head.map.get('content-type'));
+              if (Number(head.map.get('content-length')) !== body.length) throw Error('Size ' + key + ': ' + head.map.get('content-length'));
+              if (!['*', 'https://yoursanctuary.ru'].includes(head.map.get('access-control-allow-origin'))) {
+                throw Error('CORS ' + key + ': ' + head.map.get('access-control-allow-origin'));
+              }
+              const range = rangeCheck(url);
+              if (range.status !== 206 || range.range.indexOf('bytes 0-0/') !== 0) {
+                throw Error('Range ' + key + ': ' + range.status + ' ' + range.range);
+              }
+              console.log('Verified ' + key + ': ' + body.length + ' bytes, ' + mime + ', CORS, Range 206');
+            }
+          }
+          main().catch(error => { console.error(error.message); process.exitCode = 1; });
+          NODE

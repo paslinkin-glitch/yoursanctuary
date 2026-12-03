@@ -395,14 +395,29 @@ python video_pipeline.py --mode smoke --source wikimedia --dry-run --no-upload
 **Где проверить, что всё работает?** `mode = smoke` в Actions: по одному ролику
 с каждого автоматического источника, полный цикл до сохранения файлов включительно.
 
-### YS-009 audio preview
+### YS-012 music map
 
-Scott Buckley · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Adaptations: excerpts, gain adjustment and fades (plus a short initial pause in the In This Moment excerpt). The list below follows the clean preview with the swapped first two cues.
+All cues are by Scott Buckley and released under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), which permits free
+use, excerpting, adaptation and publication on the site with attribution.
+The three new cues were taken from the beginning of each official recording,
+trimmed to `0:00–0:12`, given a `1.0 s` fade-in, loudness-normalised to
+`-21 LUFS` (`TP -3`, `LRA 7`) and a `1.2 s` fade-out, then encoded as
+WebM/Opus `96 kbps` and M4A/AAC `128 kbps` in
+`s3://digital-sanctuary/audio-ys012-v1/`.
 
-- Scene 1: [Undertow](https://www.scottbuckley.com.au/library/undertow/)
-- Scene 2: [The Distant Sun](https://www.scottbuckley.com.au/library/the-distant-sun/)
-- Scene 3: [The Long Dark](https://www.scottbuckley.com.au/library/the-long-dark/)
-- Scene 4: [In This Moment](https://www.scottbuckley.com.au/library/in-this-moment/)
-- Scene 5: [I Walk With Ghosts](https://www.scottbuckley.com.au/library/i-walk-with-ghosts/)
-- Scene 6: intentional silence
-- Scene 7: [A Kind of Hope](https://www.scottbuckley.com.au/library/a-kind-of-hope/)
+| Scene | Cue | Official page | Licence | Excerpt | Processing |
+| --- | --- | --- | --- | --- | --- |
+| 01 | Undertow | [library](https://www.scottbuckley.com.au/library/undertow/) | CC BY 4.0 | existing excerpt | existing preview master |
+| 02 | In This Moment | [library](https://www.scottbuckley.com.au/library/in-this-moment/) | CC BY 4.0 | existing excerpt | existing preview master |
+| 03 | A Kind of Hope | [library](https://www.scottbuckley.com.au/library/a-kind-of-hope/) | CC BY 4.0 | existing excerpt | existing preview master |
+| 04 | Life in Motion | [library](https://www.scottbuckley.com.au/library/life-in-motion/) | CC BY 4.0 | 0:00–0:12 | 1.0 s in, loudnorm, 1.2 s out; WebM/Opus + M4A/AAC |
+| 05 | silence after scene 4 | — | — | — | the scene 4 cue fades for 1.6 s on 4 → 5 |
+| 06 | The Distant Sun | [library](https://www.scottbuckley.com.au/library/the-distant-sun/) | CC BY 4.0 | existing excerpt | existing preview master |
+| 07 | Never Dying | [library](https://www.scottbuckley.com.au/library/never-dying/) | CC BY 4.0 | 0:00–0:12 | 1.0 s in, loudnorm, 1.2 s out; WebM/Opus + M4A/AAC |
+| 08 | I Walk With Ghosts | [library](https://www.scottbuckley.com.au/library/i-walk-with-ghosts/) | CC BY 4.0 | existing excerpt | existing preview master |
+| 09 | First Snow | [library](https://www.scottbuckley.com.au/library/first-snow/) | CC BY 4.0 | 0:00–0:12 | 1.0 s in, loudnorm, 1.2 s out; WebM/Opus + M4A/AAC |
+| 10 | The Long Dark | [library](https://www.scottbuckley.com.au/library/the-long-dark/) | CC BY 4.0 | existing excerpt | existing preview master |
+
+Preview: `?ys009=swap&clean=1` — the clean route over the first ten forest
+scenes with the final cue map.

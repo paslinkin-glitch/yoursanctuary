@@ -5,6 +5,7 @@
   var SCORE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-score-v1/';
   var PREVIEW_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-preview-ys009-v1/';
   var PREVIEW_CONTINUATION_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-preview-ys009-v2/';
+  var NEW_AUDIO_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-ys012-v1/';
   var AMBIENCE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-session-v2/';
   var WEBM_TYPE = 'audio/webm; codecs="opus"';
   var MUSIC_GAIN = 0.68;
@@ -32,7 +33,10 @@
     8: { file: '03-in-this-moment', level: 1, loop: false },
     9: { file: '04-the-long-dark', level: 1, loop: false },
     10: { file: '05-i-walk-with-ghosts', level: 1, loop: false },
-    11: { file: '07-a-kind-of-hope', level: 1, loop: false }
+    11: { file: '07-a-kind-of-hope', level: 1, loop: false },
+    12: { file: '04-life-in-motion', level: 1, loop: false },
+    13: { file: '07-never-dying', level: 1, loop: false },
+    14: { file: '09-first-snow', level: 1, loop: false }
   };
 
   /* Explicit scene binding. The ten-scene forest route carries its own cues;
@@ -40,7 +44,7 @@
      47-60 return. Index 0 is unused. */
   var SCENE_PART = [
     0,
-    7, 8, 11, 1, 1, 6, 1, 10, 1, 9,
+    7, 8, 11, 12, 0, 6, 13, 10, 14, 9,
     1, 1, 1, 1, 1, 1, 1,
     2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
     3,
@@ -281,7 +285,8 @@
     if (!ctx || !PARTS[part]) return Promise.reject(new Error('no context'));
     if (buffers[part]) return Promise.resolve(buffers[part]);
     if (loads[part]) return loads[part];
-    var root = part >= 9 ? PREVIEW_CONTINUATION_ROOT : (part >= 6 ? PREVIEW_ROOT : SCORE_ROOT);
+    var root = part >= 12 ? NEW_AUDIO_ROOT : (part >= 9 ? PREVIEW_CONTINUATION_ROOT :
+      (part >= 6 ? PREVIEW_ROOT : SCORE_ROOT));
     var format = preferredFormat;
     loads[part] = fetchPart(root, part, format).catch(function () {
       var alternate = format === 'webm' ? 'm4a' : 'webm';
@@ -446,6 +451,7 @@
       resumeContext();
       return true;
     }
+    var previousScene = activeScene;
     activeScene = number;
     if (number > 30) retainPart = 0;
     var wantSnow = number === 3;
@@ -466,6 +472,19 @@
     if (thresholdMode) {
       thresholdMode = false;
       rampTone();
+    }
+    if (number === 5) {
+      pendingScene = 0;
+      if (activePart) {
+        ++token;
+        lastPart = activePart;
+        activePart = 0;
+        positionAtPause = 0;
+        stopActive(previousScene === 4 ? 1.6 : OUT_FADE);
+        fireChange();
+      }
+      updateAmbience(number);
+      return true;
     }
     var part = partFor(number);
     if (!part) return false;
