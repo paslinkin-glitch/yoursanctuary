@@ -16,6 +16,8 @@
   var PREVIEW_CONTINUATION_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-preview-ys009-v2/';
   var PREVIEW_CONTINUATION = { 3: 9, 4: 8, 5: 10, 7: 11 };
   var PREVIEW_SILENT_SCENE = 6;
+  var PREVIEW_SILENCE_FADE = 1.6;
+  var previewTail = null;
   var MUSIC_GAIN = 0.68;
   var HOLD_LEVEL = 0.45;
   var IN_FADE = 1.25;
@@ -315,6 +317,7 @@
       return null;
     }
     var fadeIn = part >= 6 ? (softenPreview ? PREVIEW_FADE_IN : 0.24) : IN_FADE;
+    shortenPreviewTail(PREVIEW_FADE_OUT);
     try {
       gain.gain.setValueAtTime(0, when);
       gain.gain.linearRampToValueAtTime(partTarget(part), when + fadeIn);
@@ -343,8 +346,22 @@
     var record = active;
     if (!record) return;
     active = null;
+    fadeOut(record, seconds);
+  }
+
+  function shortenPreviewTail(seconds) {
+    if (!previewTail) return;
+    var record = previewTail;
+    previewTail = null;
+    fadeOut(record, seconds);
+  }
+
+  function fadeOut(record, seconds) {
+    if (record.stopTimer) window.clearTimeout(record.stopTimer);
     var fade = Math.max(0.02, Number(seconds) || OUT_FADE);
     var now = ctx ? ctx.currentTime : 0;
+    if (record.fadeEndsAt !== undefined) fade = Math.min(fade, Math.max(0.02, record.fadeEndsAt - now));
+    record.fadeEndsAt = now + fade;
     if (record.gain) {
       try {
         record.gain.gain.cancelScheduledValues(now);
@@ -353,7 +370,8 @@
       } catch (_) {}
     }
     if (record.source) {
-      window.setTimeout(function () {
+      record.stopTimer = window.setTimeout(function () {
+        if (previewTail === record) previewTail = null;
         try { record.source.stop(); } catch (_) {}
       }, fade * 1000 + 80);
     }
@@ -467,7 +485,8 @@
         lastPart = activePart;
         activePart = 0;
         positionAtPause = 0;
-        stopActive(PREVIEW_FADE_OUT);
+        previewTail = active;
+        stopActive(PREVIEW_SILENCE_FADE);
         fireChange();
       }
       updateAmbience(number);
@@ -652,6 +671,7 @@
     if (activeScene) pendingScene = activeScene;
     positionAtPause = position();
     ++token;
+    shortenPreviewTail(PAUSE_FADE);
     stopActive(PAUSE_FADE);
     stopAmbience(PAUSE_FADE);
   }
@@ -689,6 +709,7 @@
     pendingScene = 0;
     positionAtPause = 0;
     ++token;
+    shortenPreviewTail(0.08);
     stopActive(0.35);
     stopAmbience(0.35);
     activePart = 0;
@@ -716,6 +737,7 @@
     thresholdMode = false;
     snow = false;
     ++token;
+    shortenPreviewTail(0.12);
     stopActive(typeof seconds === 'number' ? seconds : STOP_FADE);
     stopAmbience(typeof seconds === 'number' ? seconds : STOP_FADE);
     activePart = 0;
@@ -775,6 +797,7 @@
       hiddenPause = true;
       positionAtPause = position();
       ++token;
+      shortenPreviewTail(PAUSE_FADE);
       stopActive(PAUSE_FADE);
       stopAmbience(PAUSE_FADE);
       return;
