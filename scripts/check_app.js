@@ -286,7 +286,7 @@ check('app: mute is hard-gated in the audio engine',
   /SanctuaryAudio\.setMuted\(state\.muted\)/.test(appSource) &&
   /if \(state\.muted\) return;/.test(appSource));
 check('app: audio waits for the player instead of delaying the first frame',
-  /window\.SanctuaryPlayer\.show\(clip, following, \{ fadeMs: fadeMs \}\);/.test(appSource) &&
+  /window\.SanctuaryPlayer\.show\(clip, following, playerOptions\);/.test(appSource) &&
   !/state\.mistPending = mistNow;[\s\S]{0,220}startPendingAudio\(\);/.test(appSource));
 check('player: reads connection and device hints defensively',
   /navigator\.connection/.test(playerSource) && /deviceMemory/.test(playerSource) && /hardwareConcurrency/.test(playerSource));
@@ -532,7 +532,19 @@ class PlaybackVideo {
     this.id = id;
     this.harness = harness;
     this.classList = new FakeClassList();
-    this.style = { setProperty() {}, removeProperty() {} };
+    this.style = {
+      values: {},
+      setProperty(name, value) {
+        this.values[name] = String(value);
+      },
+      removeProperty(name) {
+        delete this.values[name];
+        return '';
+      },
+      getPropertyValue(name) {
+        return this.values[name] || '';
+      }
+    };
     this.dataset = {};
     this.attrs = {};
     this.listeners = {};
@@ -877,6 +889,44 @@ async function auditPlaybackResilience() {
   check('player swipe: the superseded scene never takes the screen',
     seen.indexOf(second.url1080) === -1, seen.join(' > '));
   swipe.cleanup();
+}
+
+
+/* ------------------------------------- storyboard grade (runtime) */
+
+async function auditStoryboardGrade() {
+  const h = createPlaybackHarness();
+  const first = sceneClip('story-grade-01');
+  const second = sceneClip('story-grade-02');
+  const third = sceneClip('story-grade-03');
+  const fourth = sceneClip('story-grade-04');
+  h.ok(first.url1080, 5);
+  h.ok(second.url1080, 20);
+  h.ok(third.url1080, 20);
+  h.ok(fourth.url1080, 100);
+  h.player.show(first);
+  await h.wait(20);
+  h.player.show(second, third, { fadeMs: 200, filter: 'saturate(0.88)' });
+  await h.wait(40);
+  check('player storyboard: the filter arrives with the ready scene',
+    Boolean(h.current()) && h.current().getAttribute('src') === second.url1080 &&
+    h.current().style.getPropertyValue('filter') === 'saturate(0.88)');
+  h.player.show(third, null, { fadeMs: 320, objectPosition: '50% 50%' });
+  await h.wait(450);
+  check('player storyboard: the outgoing grade is cleared after the overlap',
+    Boolean(h.current()) && h.current().getAttribute('src') === third.url1080 &&
+    Object.keys(h.videos).every((id) => !h.videos[id].style.getPropertyValue('filter')));
+  check('player storyboard: the neutral crop lands on the incoming slot',
+    h.current().style.getPropertyValue('object-position') === '50% 50%');
+  h.player.show(fourth, null, { fadeMs: 200, filter: 'saturate(0.88)' });
+  await h.wait(20);
+  check('player storyboard: the grade waits for the first frame',
+    Object.keys(h.videos).every((id) => !h.videos[id].style.getPropertyValue('filter')));
+  await h.wait(120);
+  check('player storyboard: the waiting grade arrives with the ready frame',
+    Boolean(h.current()) && h.current().getAttribute('src') === fourth.url1080 &&
+    h.current().style.getPropertyValue('filter') === 'saturate(0.88)');
+  h.cleanup();
 }
 
 
@@ -1294,7 +1344,7 @@ function createAppHarness(options) {
     setTimeout: later, clearTimeout: cancel, setInterval: later, clearInterval: cancel,
     requestAnimationFrame: (fn) => later(fn, 16), cancelAnimationFrame: cancel,
     scrollTo() {},
-    matchMedia: () => ({ matches: false, addEventListener() {} }),
+    matchMedia: () => ({ matches: Boolean(opts.reduceMotion), addEventListener() {} }),
     open() {},
     SanctuaryAudio: audio,
     SanctuaryPlayer: player,
@@ -1630,38 +1680,107 @@ const waitMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function auditStoryboard() {
   const clips = W.VIDEOS_STORYBOARD;
-  const expected = ['px-4k-09', 'sc-04', 'px-13-31862745', 'px-20-34461995',
-    'px-15-36687354', 'px-07-36805605', 'sc-16', 'sc-22',
-    'px-02-38839630', 'px-29-27977624', 'sc-27', 'px-26-40346192',
-    'px-24-32282066', 'px-09-28992162'];
-  check('storyboard: 14 clips follow the storyboard order',
-    Array.isArray(clips) && clips.map((clip) => clip.sourceId).join() === expected.join());
+  const expected = ['ys14-01-17360918', 'ys14-02-5473790', 'ys14-03-31808047',
+    'ys14-04-11514997', 'px-15-36687354', 'px-02-38839630', 'px-4k-06',
+    'px-14-17701266', 'sc-16', 'sc-22', 'px-01-28716851', 'px-04-28462206',
+    'px-05-5873218', 'sc-06', 'ys14-15-8303295', 'ys14-16-40531225',
+    'ys14-17-16072994', 'ys14-18-20363746', 'px-21-20545943'];
+  check('storyboard: 19 clips follow the approved order',
+    Array.isArray(clips) && clips.map((clip) => clip.sourceId).join() === expected.join(),
+    Array.isArray(clips) ? clips.map((clip) => clip.sourceId).join() : 'none');
   if (!clips || clips.length !== expected.length) return;
   check('storyboard: both renditions exist', clips.every((clip) => clip.url720 && clip.url1080));
-  check('storyboard: fog is shot 5 and the storm ends the session',
-    clips[4].stage === 'threshold' && clips.filter((clip) => clip.is_finale).length === 1 && clips[13].is_finale);
+  check('storyboard: fog is scene 5 and Niagara ends the session',
+    clips[4].stage === 'threshold' && clips.filter((clip) => clip.is_finale).length === 1 &&
+    clips[18].is_finale && clips[18].sourceId === 'px-21-20545943');
+  check('storyboard: the eight new shots use their own test-version keys',
+    clips.filter((clip) => clip.sourceKind === 'N').every((clip) =>
+      clip.url720.indexOf('/mp4-720-story14/') !== -1 &&
+      clip.url1080.indexOf('/mp4-1080-story14/') !== -1));
+  check('storyboard: px-4k-06 keeps the existing 720p and 1080p objects',
+    clips[6].sourceId === 'px-4k-06' &&
+    clips[6].url720 === 'https://s3.twcstorage.ru/digital-sanctuary/mp4-720-px/px-4k-06.mp4' &&
+    clips[6].url1080 === 'https://s3.twcstorage.ru/digital-sanctuary/mp4-1080-px/px-4k-06.mp4');
+  check('storyboard: the ordinary 60-scene feed is untouched',
+    Array.isArray(W.VIDEOS_UNIFIED) && W.VIDEOS_UNIFIED.length === 60 &&
+    W.VIDEOS_UNIFIED.every((clip) => clip.sourceKind !== 'N'));
+
   const lock = 'sanctuary.door.until';
   const h = createAppHarness({ search: '?story=14&clean=1', storage: { [lock]: String(Date.now() + 3600000) } });
   try {
     await h.enter();
     const state = h.state();
-    check('storyboard: entry uses 14 clips, 14 ticks and a separate lock',
-      state.inside && state.session.clips.length === 14 &&
-      state.mistIndex === 4 && h.element('stageProgress').children.length === 14);
+    check('storyboard: entry uses 19 clips, 19 ticks and a separate lock',
+      state.inside && state.session.clips.length === 19 &&
+      state.mistIndex === 4 && h.element('stageProgress').children.length === 19);
     check('storyboard: the sound preference is preserved',
       state.muted && h.audioCalls.length === 0 && !h.storage.has('sanctuary.muted'));
     if (!state.session) return;
+
+    h.app().showFrame(8, { skipMist: true });
+    h.app().showFrame(9, { skipMist: true });
+    check('storyboard: 9 to 10 uses a 200 ms overlap and saturate(0.88)',
+      h.lastShow().options.fadeMs === 200 && h.lastShow().options.filter === 'saturate(0.88)',
+      JSON.stringify(h.lastShow().options));
+
+    h.app().showFrame(14, { skipMist: true });
+    h.app().showFrame(15, { skipMist: true });
+    check('storyboard: 15 to 16 keeps neutral crop and brightness',
+      h.lastShow().options.fadeMs === 320 &&
+      !h.lastShow().options.filter &&
+      h.lastShow().options.objectPosition === '50% 50%',
+      JSON.stringify(h.lastShow().options));
+    h.app().showFrame(16, { skipMist: true });
+    check('storyboard: 16 to 17 keeps neutral crop and brightness',
+      h.lastShow().options.fadeMs === 320 &&
+      !h.lastShow().options.filter &&
+      h.lastShow().options.objectPosition === '50% 50%',
+      JSON.stringify(h.lastShow().options));
+
+    h.app().showFrame(17, { skipMist: true });
+    check('storyboard: 17 to 18 keeps the normal join',
+      h.lastShow().options.fadeMs === 320 && !h.lastShow().options.filter);
+    h.app().showFrame(18, { skipMist: true });
+    check('storyboard: 18 to 19 is a direct cut',
+      h.lastShow().options.fadeMs === 1 && !h.lastShow().options.filter &&
+      !h.lastShow().options.objectPosition,
+      JSON.stringify(h.lastShow().options));
+
+    h.app().showFrame(8, { skipMist: true });
+    h.app().showFrame(9, { skipMist: true });
+    h.app().showFrame(10, { skipMist: true });
+    check('storyboard: a fast swipe leaves no filter on the next clip',
+      h.lastShow().clip === state.session.clips[10] &&
+      !h.lastShow().options.filter && !h.lastShow().options.objectPosition &&
+      h.lastShow().options.fadeMs === 320,
+      JSON.stringify(h.lastShow().options));
+
     h.app().showFrame(4);
     h.player.onReady(state.session.clips[4]);
     await h.wait(20);
-    check('storyboard: fog begins when shot 5 is ready', h.mistState.startCalls === 1);
-    h.app().showFrame(13, { skipMist: true });
+    check('storyboard: fog begins when scene 5 is ready', h.mistState.startCalls === 1);
+
+    h.app().showFrame(18, { skipMist: true });
     h.app().nextFrame();
     check('storyboard: its finale writes only the preview lock',
       state.finaleOpen && h.storage.has('sanctuary.story.door.until') &&
       Number(h.storage.get(lock)) > Date.now());
   } finally {
     h.cleanup();
+  }
+
+  const reduced = createAppHarness({ search: '?story=14&clean=1', reduceMotion: true });
+  try {
+    await reduced.enter();
+    const reducedState = reduced.state();
+    reduced.app().showFrame(8, { skipMist: true });
+    reduced.app().showFrame(9, { skipMist: true });
+    check('storyboard: reduced motion uses a direct cut without a filter',
+      reduced.lastShow().options.fadeMs === 1 && !reduced.lastShow().options.filter &&
+      reducedState.session.clips.length === 19,
+      JSON.stringify(reduced.lastShow().options));
+  } finally {
+    reduced.cleanup();
   }
 }
 
@@ -2721,6 +2840,7 @@ async function auditSceneLifecycle() {
   auditQualitySelection();
   auditCanvasAvailability();
   await auditPlaybackResilience();
+  await auditStoryboardGrade();
   await auditStallRecovery();
   await auditStallPause();
   await auditNextFrameReadiness();

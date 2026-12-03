@@ -55,6 +55,8 @@ S3_ENDPOINT = os.environ.get("S3_ENDPOINT", "https://s3.twcstorage.ru").rstrip("
 S3_PREFIX = S3_ENDPOINT + "/" + S3_BUCKET
 PREFIX_720 = "mp4-720-pexels"
 PREFIX_1080 = "mp4-1080-pexels"
+STORY_PREFIX_720 = "mp4-720-story14"
+STORY_PREFIX_1080 = "mp4-1080-story14"
 
 PAGE_URL = "https://www.pexels.com/video/{vid}/"
 DOWNLOAD_URL = "https://www.pexels.com/download/video/{vid}/"
@@ -332,6 +334,69 @@ VIDEOS = [
     },
 ]
 
+# YS-STORY-19: the eight new Pexels shots of the nineteen-scene storyboard.
+# Routes 01-04 open the forest, routes 15-18 close on the coast. The other
+# eleven shots reuse the existing catalogue objects and are not touched here.
+STORY_VIDEOS = [
+    {
+        "route": 1, "order": 1, "vid": "17360918",
+        "title": "Forest seen from a dark cave",
+        "stage": "shadow", "sound": "fog",
+        "caption_en": "The forest waits beyond the dark cave",
+        "caption_ru": "Лес ждёт за тёмной пещерой",
+    },
+    {
+        "route": 2, "order": 2, "vid": "5473790",
+        "title": "A trail between a boulder and a leaning trunk",
+        "stage": "shadow", "sound": "road",
+        "caption_en": "A trail slips between stone and trunk",
+        "caption_ru": "Тропа скользит между камнем и стволом",
+    },
+    {
+        "route": 3, "order": 3, "vid": "31808047",
+        "title": "Forest trail",
+        "stage": "shadow", "sound": "road",
+        "caption_en": "The forest path narrows into silence",
+        "caption_ru": "Лесная тропа сужается в тишину",
+    },
+    {
+        "route": 4, "order": 4, "vid": "11514997",
+        "title": "Dark trail with fog ahead",
+        "stage": "shadow", "sound": "fog",
+        "caption_en": "Fog waits at the end of the path",
+        "caption_ru": "Туман ждёт в конце тропы",
+    },
+    {
+        "route": 15, "order": 5, "vid": "8303295",
+        "title": "Caucasus valley",
+        "stage": "path", "sound": "space",
+        "caption_en": "The Caucasus valley breathes under clouds",
+        "caption_ru": "Долина Кавказа дышит под облаками",
+    },
+    {
+        "route": 16, "order": 6, "vid": "40531225",
+        "title": "Coastal cliffs under a cloudy sky",
+        "stage": "path", "sound": "water",
+        "caption_en": "Coastal cliffs hold the cloudy sky",
+        "caption_ru": "Береговые скалы держат облачное небо",
+    },
+    {
+        "route": 17, "order": 7, "vid": "16072994",
+        "title": "Storm beach from the air",
+        "stage": "path", "sound": "water",
+        "caption_en": "The storm beach opens from above",
+        "caption_ru": "Штормовой пляж открывается с высоты",
+    },
+    {
+        "route": 18, "order": 8, "vid": "20363746",
+        "title": "A powerful wave",
+        "stage": "path", "sound": "water",
+        "caption_en": "A powerful wave gathers and breaks",
+        "caption_ru": "Мощная волна собирается и разбивается",
+    },
+]
+
+
 MP4_RE = re.compile(r"https?://videos\.pexels\.com/video-files/[^\s\"'<>\\]+?\.mp4", re.I)
 OG_VIDEO_RE = re.compile(
     r"<meta[^>]+(?:property|name)=[\"'](?:og:video(?::secure_url)?|twitter:player:stream)[\"']"
@@ -394,6 +459,30 @@ def validate_definitions():
         raise RuntimeError("the 15th scene must stay the foggy forest 36687354")
     print("definitions ok: 30 ordered scenes, captions 5-8 words, "
           "mist frame 15 = " + VIDEOS[14]["vid"], flush=True)
+
+
+def validate_story_definitions():
+    if len(STORY_VIDEOS) != 8:
+        raise RuntimeError("the storyboard list must contain exactly 8 new videos")
+    routes = [item["route"] for item in STORY_VIDEOS]
+    if routes != [1, 2, 3, 4, 15, 16, 17, 18]:
+        raise RuntimeError("the storyboard routes must stay 01-04 and 15-18, got "
+                           + str(routes))
+    vids = [item["vid"] for item in STORY_VIDEOS]
+    if len(set(vids)) != 8:
+        raise RuntimeError("duplicate Pexels id in the storyboard list")
+    for item in STORY_VIDEOS:
+        if item["sound"] not in VALID_SOUNDS:
+            raise RuntimeError(item["vid"] + ": unknown sound " + str(item["sound"]))
+        for key in ("caption_en", "caption_ru"):
+            count = word_count(item[key])
+            if count < 5 or count > 8:
+                raise RuntimeError(
+                    item["vid"] + ": " + key + " must be 5-8 words, got "
+                    + str(count) + " (" + str(item[key]) + ")"
+                )
+    print("storyboard definitions ok: 8 new Pexels scenes for routes 01-04 and 15-18",
+          flush=True)
 
 
 # ---------------------------------------------------------------------------
@@ -854,10 +943,10 @@ def prepare_workdir():
         folder.mkdir(parents=True, exist_ok=True)
 
 
-def fetch_source(item):
+def fetch_source(item, ident=None):
     info = resolve_sources(item["vid"])
     errors = []
-    target = SOURCES / (clip_id(item) + ".source.mp4")
+    target = SOURCES / ((ident or clip_id(item)) + ".source.mp4")
     for index, candidate in enumerate(info["candidates"], start=1):
         target.unlink(missing_ok=True)
         try:
@@ -956,6 +1045,109 @@ def build_scene(item, s3):
     return entry
 
 
+def story_key(item):
+    return "ys14-%02d-%s" % (item["route"], item["vid"])
+
+
+def object_exists(s3, key):
+    from botocore.exceptions import ClientError
+    try:
+        s3.head_object(Bucket=S3_BUCKET, Key=key)
+        return True
+    except ClientError as error:
+        code = str(((error.response or {}).get("Error") or {}).get("Code") or "")
+        if code in ("404", "NoSuchKey", "NotFound"):
+            return False
+        raise
+
+
+def build_story_scene(item, s3):
+    ident = story_key(item)
+    key720 = STORY_PREFIX_720 + "/" + ident + ".mp4"
+    key1080 = STORY_PREFIX_1080 + "/" + ident + ".mp4"
+    print("\n[route " + format(item["route"], "02d") + "] " + item["vid"]
+          + " — " + item["title"], flush=True)
+
+    if object_exists(s3, key720) and object_exists(s3, key1080):
+        print("  both test-version objects already exist; keeping them", flush=True)
+        return {"route": item["route"], "key720": key720, "key1080": key1080,
+                "skipped": True}
+
+    source, probe, used_url, info = fetch_source(item, ident)
+    start, loop = loop_plan(probe["duration"])
+    print("  loop: " + format(start, ".2f") + " -> "
+          + format(start + DURATION, ".2f") + " s"
+          + (" (repeated master)" if loop else ""), flush=True)
+    path720 = OUT_720 / (ident + ".mp4")
+    path1080 = OUT_1080 / (ident + ".mp4")
+    try:
+        encode_720(source, path720, start, probe["width"], probe["height"], loop)
+        probe720 = verify_output(path720, W720, H720)
+        print("  720p ok: " + format(path720.stat().st_size / 1_000_000.0, ".2f")
+              + " MB", flush=True)
+        encode_1080(source, path1080, start, probe["width"], probe["height"], loop)
+        probe1080 = verify_output(path1080, W1080, H1080)
+        print("  1080p ok: " + format(path1080.stat().st_size / 1_000_000.0, ".2f")
+              + " MB", flush=True)
+    finally:
+        source.unlink(missing_ok=True)
+
+    if object_exists(s3, key720):
+        print("  keep existing " + key720, flush=True)
+    else:
+        upload(s3, path720, key720)
+    if object_exists(s3, key1080):
+        print("  keep existing " + key1080, flush=True)
+    else:
+        upload(s3, path1080, key1080)
+
+    return {
+        "route": item["route"],
+        "key720": key720,
+        "key1080": key1080,
+        "size720": path720.stat().st_size,
+        "size1080": path1080.stat().st_size,
+        "width720": probe720["width"],
+        "height720": probe720["height"],
+        "width1080": probe1080["width"],
+        "height1080": probe1080["height"],
+        "duration720": probe720["duration"],
+        "duration1080": probe1080["duration"],
+        "codec720": probe720["codec"],
+        "codec1080": probe1080["codec"],
+        "audio720": probe720["audio"],
+        "audio1080": probe1080["audio"],
+        "skipped": False,
+    }
+
+
+def story14_main():
+    for name in ("S3_ACCESS_KEY", "S3_SECRET_KEY"):
+        if not os.environ.get(name):
+            sys.exit("missing environment secret: " + name)
+    prepare_workdir()
+    client = s3_client()
+    results = [build_story_scene(item, client) for item in STORY_VIDEOS]
+    print("\n" + "-" * 96, flush=True)
+    print(format("route", "<7") + format("Pexels id", "<12") + format("720p", ">15")
+          + format("1080p", ">15") + "  key", flush=True)
+    print("-" * 96, flush=True)
+    for item, result in zip(STORY_VIDEOS, results):
+        if result.get("skipped"):
+            print(format(format(item["route"], "02d"), "<7")
+                  + format(item["vid"], "<12") + format("kept", ">15")
+                  + format("kept", ">15") + "  " + result["key1080"], flush=True)
+            continue
+        print(format(format(item["route"], "02d"), "<7")
+              + format(item["vid"], "<12")
+              + format(format(result["size720"] / 1_000_000.0, ".2f") + " MB", ">15")
+              + format(format(result["size1080"] / 1_000_000.0, ".2f") + " MB", ">15")
+              + "  " + result["key1080"], flush=True)
+    print("-" * 96, flush=True)
+    print("storyboard upload complete: 8 new scenes in "
+          + STORY_PREFIX_720 + "/ and " + STORY_PREFIX_1080 + "/", flush=True)
+
+
 def write_catalog(entries):
     if [entry["order"] for entry in entries] != list(range(1, 31)):
         raise RuntimeError("catalog is out of the owner's order; refusing to write")
@@ -1017,7 +1209,41 @@ def main():
                         help="check the owner's list offline and exit")
     parser.add_argument("--dry-run", action="store_true",
                         help="resolve source URLs only, never download or upload")
+    parser.add_argument("--story14", action="store_true",
+                        help="process only the eight new storyboard shots")
     args = parser.parse_args()
+
+    if args.story14:
+        validate_story_definitions()
+        if args.validate_only:
+            for item in STORY_VIDEOS:
+                print(format(item["route"], "02d") + "  " + item["vid"] + "  "
+                      + format(word_count(item["caption_en"]), "d") + "w  "
+                      + item["caption_en"] + "  |  "
+                      + format(word_count(item["caption_ru"]), "d") + "w  "
+                      + item["caption_ru"], flush=True)
+            print("\n" + STORY_PREFIX_720 + "/" + story_key(STORY_VIDEOS[0]) + ".mp4")
+            print(STORY_PREFIX_1080 + "/" + story_key(STORY_VIDEOS[0]) + ".mp4")
+            return
+        if os.name != "posix" or sys.platform != "linux":
+            sys.exit("This importer runs only on the GitHub Actions Linux runner. "
+                     "Nothing may be downloaded or encoded locally.")
+        if args.dry_run:
+            for item in STORY_VIDEOS:
+                print("\n[route " + format(item["route"], "02d") + "] " + item["vid"]
+                      + " — " + item["title"], flush=True)
+                info = resolve_sources(item["vid"])
+                if not info["candidates"]:
+                    print("  NO SOURCE FOUND", flush=True)
+                    continue
+                for index, candidate in enumerate(info["candidates"][:5], start=1):
+                    print("  " + str(index) + ". " + str(candidate["width"]) + "x"
+                          + str(candidate["height"]) + " "
+                          + (str(candidate["fps"]) + "fps " if candidate["fps"] else "")
+                          + candidate["url"][:200], flush=True)
+            return
+        story14_main()
+        return
 
     validate_definitions()
     if args.validate_only:

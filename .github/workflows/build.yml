@@ -1,7 +1,8 @@
 name: Build the catalogs
 
 # Manual only. `pexels` is the v11 cloud import of the owner's thirty ordered
-# Pexels scenes. `full` and `dry-run` keep the legacy Pixabay catalog builder.
+# Pexels scenes. `story14` encodes only the eight new storyboard shots.
+# `full` and `dry-run` keep the legacy Pixabay catalog builder.
 # It never runs on a push, so a plain content commit can never trigger a long
 # cloud encode.
 
@@ -9,12 +10,13 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "pexels = 30 ordered Pexels scenes; full = legacy Pixabay catalog; dry-run = scores only"
+        description: "pexels = 30 ordered Pexels scenes; story14 = 8 storyboard shots; full = legacy Pixabay catalog; dry-run = scores only"
         required: true
         default: "pexels"
         type: choice
         options:
           - pexels
+          - story14
           - full
           - dry-run
 
@@ -72,9 +74,43 @@ jobs:
             git push origin HEAD:main
           fi
 
+  story14:
+    name: Encode the eight storyboard shots
+    if: ${{ inputs.mode == 'story14' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          ffmpeg -version | head -n 1
+
+      - name: Install the S3 client
+        run: python -m pip install --quiet --disable-pip-version-check boto3
+
+      - name: Encode and upload the eight test-version shots
+        env:
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+          S3_BUCKET: ${{ secrets.S3_BUCKET }}
+          S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
+        run: python scripts/import_pexels.py --story14
+
   build:
     name: Encode 30 vertical scenes
-    if: ${{ inputs.mode != 'pexels' }}
+    if: ${{ inputs.mode == 'full' || inputs.mode == 'dry-run' }}
     runs-on: ubuntu-latest
     timeout-minutes: 240
 

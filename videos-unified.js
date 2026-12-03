@@ -348,23 +348,126 @@
     return clip;
   }
 
-  var storyboard = [
-    ['K', 9, 'entry'],
-    ['S', 4, 'entry'],
-    ['P', 13, 'shadow'],
-    ['P', 20, 'shadow'],
+  /* YS-STORY-19: the eight new Pexels shots. Only this test route reads them;
+     the published 60-scene feed above is never rebuilt from this list. */
+  var STORY_S3_1080 = 'https://s3.twcstorage.ru/digital-sanctuary/mp4-1080-story14/';
+  var STORY_S3_720 = 'https://s3.twcstorage.ru/digital-sanctuary/mp4-720-story14/';
+  var STORY_NEW = {
+    1: {
+      vid: '17360918', title: 'Forest seen from a dark cave',
+      title_ru: 'Сон 01', stage: 'entry', sound: 'fog', track: 'fog-01',
+      caption_en: 'The forest waits beyond the dark cave',
+      caption_ru: 'Лес ждёт за тёмной пещерой'
+    },
+    2: {
+      vid: '5473790', title: 'A trail between a boulder and a leaning trunk',
+      title_ru: 'Сон 02', stage: 'entry', sound: 'road', track: 'road-01',
+      caption_en: 'A trail slips between stone and trunk',
+      caption_ru: 'Тропа скользит между камнем и стволом'
+    },
+    3: {
+      vid: '31808047', title: 'Forest trail',
+      title_ru: 'Сон 03', stage: 'shadow', sound: 'road', track: 'road-02',
+      caption_en: 'The forest path narrows into silence',
+      caption_ru: 'Лесная тропа сужается в тишину'
+    },
+    4: {
+      vid: '11514997', title: 'Dark trail with fog ahead',
+      title_ru: 'Сон 04', stage: 'shadow', sound: 'fog', track: 'fog-03',
+      caption_en: 'Fog waits at the end of the path',
+      caption_ru: 'Туман ждёт в конце тропы'
+    },
+    15: {
+      vid: '8303295', title: 'Caucasus valley',
+      title_ru: 'Сон 15', stage: 'path', sound: 'space', track: 'space-01',
+      caption_en: 'The Caucasus valley breathes under clouds',
+      caption_ru: 'Долина Кавказа дышит под облаками'
+    },
+    16: {
+      vid: '40531225', title: 'Coastal cliffs under a cloudy sky',
+      title_ru: 'Сон 16', stage: 'horizon', sound: 'water', track: 'water-01',
+      caption_en: 'Coastal cliffs hold the cloudy sky',
+      caption_ru: 'Береговые скалы держат облачное небо'
+    },
+    17: {
+      vid: '16072994', title: 'Storm beach from the air',
+      title_ru: 'Сон 17', stage: 'horizon', sound: 'water', track: 'water-02',
+      caption_en: 'The storm beach opens from above',
+      caption_ru: 'Штормовой пляж открывается с высоты'
+    },
+    18: {
+      vid: '20363746', title: 'A powerful wave',
+      title_ru: 'Сон 18', stage: 'horizon', sound: 'water', track: 'water-03',
+      caption_en: 'A powerful wave gathers and breaks',
+      caption_ru: 'Мощная волна собирается и разбивается'
+    }
+  };
+
+  function storyNewClip(route, source) {
+    var ident = 'ys14-' + pad2(route) + '-' + source.vid;
+    return {
+      id: ident,
+      order: route,
+      kind: 'ys-story-19',
+      sourceKind: 'N',
+      sourceNumber: Number(source.vid),
+      sourceId: ident,
+      sourceOrder: null,
+      sourceFile: ident + '.mp4',
+      missing: false,
+      url: STORY_S3_1080 + ident + '.mp4',
+      url1080: STORY_S3_1080 + ident + '.mp4',
+      url720: STORY_S3_720 + ident + '.mp4',
+      size: 0,
+      size720: 0,
+      stage: source.stage,
+      archetype: STAGES[source.stage].en,
+      stageLabel: STAGES[source.stage],
+      is_finale: false,
+      is_surreal: false,
+      source: 'pexels',
+      sourcePage: 'https://www.pexels.com/video/' + source.vid + '/',
+      credit: 'Pexels',
+      license: 'Pexels License',
+      vertical: true,
+      width: 1080,
+      height: 1920,
+      duration: 7.0,
+      tier: '1080',
+      caption_en: source.caption_en,
+      caption_ru: source.caption_ru,
+      soundCategory: source.sound,
+      trackId: source.track,
+      fileHash: ident
+    };
+  }
+
+  var storyboardOrder = [
+    ['N', 1, 'entry'],
+    ['N', 2, 'entry'],
+    ['N', 3, 'shadow'],
+    ['N', 4, 'shadow'],
     ['P', 15, 'threshold'],
-    ['P', 7, 'awakening'],
+    ['P', 2, 'shadow'],
+    ['K', 6, 'awakening'],
+    ['P', 14, 'awakening'],
     ['S', 16, 'awakening'],
     ['S', 22, 'awakening'],
-    ['P', 2, 'shadow'],
-    ['P', 29, 'abyss'],
-    ['S', 27, 'abyss'],
-    ['P', 26, 'abyss'],
-    ['P', 24, 'abyss'],
-    ['P', 9, 'abyss']
-  ].map(function (entry, index, entries) {
-    var clip = montageClip(index + 1, entry[0], entry[1]);
+    ['P', 1, 'awakening'],
+    ['P', 4, 'awakening'],
+    ['P', 5, 'awakening'],
+    ['S', 6, 'awakening'],
+    ['N', 15, 'path'],
+    ['N', 16, 'horizon'],
+    ['N', 17, 'horizon'],
+    ['N', 18, 'horizon'],
+    ['P', 21, 'horizon']
+  ];
+
+  var storyboard = storyboardOrder.map(function (entry, index, entries) {
+    var clip = entry[0] === 'N'
+      ? storyNewClip(entry[1], STORY_NEW[entry[1]])
+      : montageClip(index + 1, entry[0], entry[1]);
     if (!clip) return null;
     var stage = entry[2];
     clip.id = 'story-' + pad2(index + 1);

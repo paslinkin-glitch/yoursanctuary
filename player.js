@@ -25,6 +25,8 @@
   var pending = null;
   var pendingSrc = '';
   var activeFade = FADE_MS;
+  var pendingTransition = null;
+  var currentTransition = null;
   var showSeq = 0;
   var startedSeq = 0;
   var readySeq = 0;
@@ -223,7 +225,7 @@
       next = video;
       try { spare.currentTime = Math.max(0.04, Number(video.currentTime) || at); } catch (_) {}
       play(spare);
-      handOver(spare, video, activeFade);
+      handOver(spare, video, activeFade, currentTransition);
       notifyStart();
       notifyReady();
       if (nextClip) schedulePrewarm(nextClip);
@@ -246,7 +248,7 @@
       spare.currentTime = Math.max(0.04, Number(pendingStall.video.currentTime) || pendingStall.at);
     } catch (_) {}
     play(spare);
-    handOver(spare, pendingStall.video, activeFade);
+    handOver(spare, pendingStall.video, activeFade, currentTransition);
     notifyStart();
     notifyReady();
     if (nextClip) schedulePrewarm(nextClip);
@@ -339,7 +341,33 @@
     return other;
   }
 
-  function handOver(target, outgoing, fade) {
+  function transitionOptions(opts) {
+    if (!opts) return null;
+    var filter = opts.filter ? String(opts.filter) : '';
+    var objectPosition = opts.objectPosition ? String(opts.objectPosition) : '';
+    if (!filter && !objectPosition) return null;
+    return { filter: filter, objectPosition: objectPosition };
+  }
+
+  function applyTransitionStyle(video, transition) {
+    if (!video || !video.style) return;
+    if (transition && transition.filter) {
+      video.style.setProperty('filter', transition.filter);
+    } else {
+      video.style.removeProperty('filter');
+    }
+    if (transition && transition.objectPosition) {
+      video.style.setProperty('object-position', transition.objectPosition);
+    } else {
+      video.style.removeProperty('object-position');
+    }
+  }
+
+  function clearTransitionStyle(video) {
+    applyTransitionStyle(video, null);
+  }
+
+  function handOver(target, outgoing, fade, transition) {
     if (!target || target.readyState < 2) return;
     var duration = Number(fade);
     if (!isFinite(duration) || duration <= 0) duration = FADE_MS;
@@ -348,6 +376,7 @@
     if (outgoing && outgoing !== target && outgoing.style) {
       outgoing.style.setProperty('--fade-ms', duration + 'ms');
     }
+    applyTransitionStyle(target, transition);
     if (outgoing && outgoing !== target) {
       outgoing.classList.remove('is-current');
       if (outgoing.readyState >= 2) outgoing.classList.add('is-outgoing');
@@ -364,6 +393,7 @@
       if (index !== -1) handedOff.splice(index, 1);
       if (video.classList.contains('is-current')) return;
       video.classList.remove('is-outgoing');
+      clearTransitionStyle(video);
       try { video.pause(); } catch (_) {}
     }, Math.max(0, delay));
     handedOff.push(timer);
@@ -456,7 +486,7 @@
       next = outgoing;
       currentSrc = src;
       nextSrc = '';
-      handOver(current, outgoing, LOOP_FADE_MS);
+      handOver(current, outgoing, LOOP_FADE_MS, currentTransition);
       loopInFlight = false;
       if (nextClip) schedulePrewarm(nextClip);
       notifyLoop();
@@ -493,6 +523,7 @@
     var clip = currentClip;
     pending = null;
     pendingSrc = '';
+    pendingTransition = null;
     nextSrc = '';
     if (typeof api.onError === 'function') {
       try { api.onError(clip); } catch (_) {}
@@ -556,7 +587,9 @@
     next = outgoing;
     currentSrc = src;
     nextSrc = '';
-    handOver(current, visible, fade);
+    handOver(current, visible, fade, pendingTransition);
+    currentTransition = pendingTransition;
+    pendingTransition = null;
     play(current);
     notifyStart();
     notifyReady();
@@ -573,7 +606,7 @@
     if (pending) return;
     if (video !== current || !currentSrc || src !== currentSrc) return;
     if (video.classList.contains('is-current')) return;
-    handOver(video, visibleOther(video), activeFade);
+    handOver(video, visibleOther(video), activeFade, currentTransition);
     play(video);
     notifyStart();
     notifyReady();
@@ -590,7 +623,7 @@
     video.addEventListener('playing', function () {
       if (video === current) {
         clearStallWatch();
-        if (!video.classList.contains('is-current')) handOver(video, visibleOther(video), activeFade);
+        if (!video.classList.contains('is-current')) handOver(video, visibleOther(video), activeFade, currentTransition);
         notifyStart();
         notifyReady();
         if (nextClip) schedulePrewarm(nextClip);
@@ -668,11 +701,13 @@
     stallPending = null;
     frozen = false;
     manualPaused = false;
+    if (next && next !== current) clearTransitionStyle(next);
     var fade = opts && Number(opts.fadeMs);
     if (!isFinite(fade) || fade <= 0) fade = FADE_MS;
     activeFade = fade;
     var src = sourceFor(clip);
     if (!src) return false;
+    pendingTransition = transitionOptions(opts);
 
     var seq = ++showSeq;
     currentClip = clip;
@@ -682,7 +717,14 @@
       if (current.readyState >= 2) {
         pending = null;
         pendingSrc = '';
-        if (!current.classList.contains('is-current')) handOver(current, visibleOther(current), fade);
+        var sameTransition = pendingTransition || currentTransition;
+        if (!current.classList.contains('is-current')) {
+          handOver(current, visibleOther(current), fade, sameTransition);
+        } else if (pendingTransition) {
+          applyTransitionStyle(current, pendingTransition);
+        }
+        currentTransition = sameTransition;
+        pendingTransition = null;
         if (cleanPreview && current.ended) current.currentTime = 0;
         play(current);
         notifyStart();
@@ -770,6 +812,7 @@
     clearPauseTimers();
     pending = null;
     pendingSrc = '';
+    pendingTransition = null;
     loopInFlight = false;
     frozen = true;
     if (!current) return false;

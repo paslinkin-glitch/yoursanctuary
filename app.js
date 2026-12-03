@@ -20,8 +20,16 @@
   var DEEP_FADE_MS = 920;
   var THRESHOLD_MS = 2400;
   var TOTAL = 60;
-  var ACT_SCENES = STORY_PREVIEW ? 14 : 30;
+  var STORY_TOTAL = 19;
+  var ACT_SCENES = STORY_PREVIEW ? STORY_TOTAL : 30;
   var MIST_INDEX = STORY_PREVIEW ? 4 : 29;
+
+  var STORY_TRANSITIONS = {
+    '9-10': { fadeMs: 200, saturate: 0.88 },
+    '15-16': { fadeMs: 320, brightness: 1, cropX: 50, cropY: 50 },
+    '16-17': { fadeMs: 320, brightness: 1, cropX: 50, cropY: 50 },
+    '18-19': { cut: true }
+  };
 
   var el = {};
   var state = {
@@ -407,7 +415,7 @@
     var clips = state.session && state.session.clips ? state.session.clips : null;
     if (clips && clips.length) return clips.length;
     var list = STORY_PREVIEW ? window.VIDEOS_STORYBOARD : window.VIDEOS_UNIFIED;
-    return list && list.length ? list.length : (STORY_PREVIEW ? 14 : TOTAL);
+    return list && list.length ? list.length : (STORY_PREVIEW ? STORY_TOTAL : TOTAL);
   }
 
   function pad2(value) {
@@ -918,6 +926,33 @@
     updateCaption(clip, state.index);
   }
 
+  function prefersReducedMotion() {
+    try {
+      return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function storyTransition(from, to) {
+    if (!STORY_PREVIEW) return null;
+    if (prefersReducedMotion()) return { cut: true, fadeMs: 1 };
+    var preset = STORY_TRANSITIONS[(from + 1) + '-' + (to + 1)];
+    if (!preset) return null;
+    var transition = { fadeMs: preset.fadeMs || 320, cut: Boolean(preset.cut) };
+    if (transition.cut) transition.fadeMs = 1;
+    if (preset.saturate !== undefined) {
+      transition.filter = 'saturate(' + preset.saturate + ')';
+    } else if (preset.brightness !== undefined && preset.brightness !== 1) {
+      transition.filter = 'brightness(' + preset.brightness + ')';
+    }
+    if (preset.cropX !== undefined || preset.cropY !== undefined) {
+      transition.objectPosition = (preset.cropX === undefined ? 50 : preset.cropX)
+        + '% ' + (preset.cropY === undefined ? 50 : preset.cropY) + '%';
+    }
+    return transition;
+  }
+
   function showFrame(index, options) {
     var opts = options || {};
     if (!state.session) return;
@@ -943,7 +978,16 @@
       el.stage.classList.toggle('is-deep-shadow', isDeepShadowFrame(clip));
     }
     var following = clips[index + 1] || null;
+    var transition = storyTransition(previousIndex, index);
+    var reduced = STORY_PREVIEW && prefersReducedMotion();
     var fadeMs = opts.fadeMs || 320;
+    if (reduced) fadeMs = 1;
+    if (transition) fadeMs = transition.fadeMs || fadeMs;
+    var playerOptions = { fadeMs: fadeMs };
+    if (transition && !reduced) {
+      if (transition.filter) playerOptions.filter = transition.filter;
+      if (transition.objectPosition) playerOptions.objectPosition = transition.objectPosition;
+    }
     var mistNow = index === state.mistIndex && !state.mistDone && !opts.skipMist;
 
     window.clearTimeout(state.audioTimer);
@@ -958,7 +1002,7 @@
     state.audioPending = state.muted ? null : {
       scene: index + 1
     };
-    window.SanctuaryPlayer.show(clip, following, { fadeMs: fadeMs });
+    window.SanctuaryPlayer.show(clip, following, playerOptions);
     if (window.SanctuaryAudio && window.SanctuaryAudio.unlock) window.SanctuaryAudio.unlock();
     state.warmTimer = window.setTimeout(function () {
       state.warmTimer = 0;
@@ -2229,7 +2273,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=69').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=70').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
