@@ -1740,6 +1740,11 @@ async function auditStoryboard() {
     check('storyboard: 9 to 10 uses a 200 ms overlap and saturate(0.88)',
       h.lastShow().options.fadeMs === 200 && h.lastShow().options.filter === 'saturate(0.88)',
       JSON.stringify(h.lastShow().options));
+    h.app().showFrame(10, { skipMist: true });
+    h.app().showFrame(9, { skipMist: true });
+    check('storyboard: scene 10 keeps its grade when entered from 11',
+      h.lastShow().options.fadeMs === 320 && h.lastShow().options.filter === 'saturate(0.88)',
+      JSON.stringify(h.lastShow().options));
 
     h.app().showFrame(14, { skipMist: true });
     h.app().showFrame(15, { skipMist: true });

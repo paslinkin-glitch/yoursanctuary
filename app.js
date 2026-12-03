@@ -30,6 +30,7 @@
     '16-17': { fadeMs: 320, brightness: 1, cropX: 50, cropY: 50 },
     '18-19': { cut: true }
   };
+  var STORY_SCENE_GRADES = { 10: 'saturate(0.88)' };
 
   var el = {};
   var state = {
@@ -938,15 +939,21 @@
     if (!STORY_PREVIEW) return null;
     if (prefersReducedMotion()) return { cut: true, fadeMs: 1 };
     var preset = STORY_TRANSITIONS[(from + 1) + '-' + (to + 1)];
-    if (!preset) return null;
-    var transition = { fadeMs: preset.fadeMs || 320, cut: Boolean(preset.cut) };
+    var grade = STORY_SCENE_GRADES[to + 1];
+    if (!preset && !grade) return null;
+    var transition = {
+      fadeMs: preset && preset.fadeMs ? preset.fadeMs : 320,
+      cut: Boolean(preset && preset.cut)
+    };
     if (transition.cut) transition.fadeMs = 1;
-    if (preset.saturate !== undefined) {
+    if (preset && preset.saturate !== undefined) {
       transition.filter = 'saturate(' + preset.saturate + ')';
-    } else if (preset.brightness !== undefined && preset.brightness !== 1) {
+    } else if (preset && preset.brightness !== undefined && preset.brightness !== 1) {
       transition.filter = 'brightness(' + preset.brightness + ')';
+    } else if (grade) {
+      transition.filter = grade;
     }
-    if (preset.cropX !== undefined || preset.cropY !== undefined) {
+    if (preset && (preset.cropX !== undefined || preset.cropY !== undefined)) {
       transition.objectPosition = (preset.cropX === undefined ? 50 : preset.cropX)
         + '% ' + (preset.cropY === undefined ? 50 : preset.cropY) + '%';
     }
