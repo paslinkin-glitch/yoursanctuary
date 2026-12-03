@@ -363,12 +363,14 @@
     montage.push(clip);
   }
 
-  /* The montage is complete, but the published score binds calm-river to
-     scene 26; the montage puts px-4k-06 (a canopy scene) there. The active
-     feed therefore stays the published order until the score is revised. */
+  var montageComplete = montage.length === TOTAL && missing.length === 0;
   window.VIDEOS_UNIFIED_MONTAGE = montage;
   window.VIDEOS_UNIFIED_MONTAGE_TOTAL = montage.length;
-  window.VIDEOS_UNIFIED_MONTAGE_COMPLETE = montage.length === TOTAL && missing.length === 0;
-  window.VIDEOS_UNIFIED_ACTIVE = false;
+  window.VIDEOS_UNIFIED_MONTAGE_COMPLETE = montageComplete;
+  window.VIDEOS_UNIFIED_ACTIVE = montageComplete;
   window.VIDEOS_UNIFIED_MISSING = missing;
+  if (montageComplete) {
+    window.VIDEOS_UNIFIED = montage;
+    window.VIDEOS_UNIFIED_TOTAL = montage.length;
+  }
 })();

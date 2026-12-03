@@ -40,11 +40,9 @@
 
   /* The only non-music additions. Everything else is score only. */
   var SCENE_AMBIENCE = {
-    26: 'calm',
     27: 'calm',
     28: 'deep',
-    29: 'deep',
-    60: 'shore'
+    29: 'deep'
   };
 
   var AMBIENCE_FILE = {

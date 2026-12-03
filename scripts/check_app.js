@@ -62,7 +62,8 @@ vm.createContext(sandbox);
 const W = sandbox.window;
 const V1 = W.VIDEOS_DATA;
 const PX = W.VIDEOS_PEXELS || W.VIDEOS_PEXELS_DATA;
-const UNIFIED = W.VIDEOS_UNIFIED;
+const UNIFIED = W.VIDEOS_UNIFIED_PUBLISHED;
+const ACTIVE_FEED = W.VIDEOS_UNIFIED;
 const V1_JSON = JSON.parse(read('videos.json'));
 const PX_JSON = JSON.parse(read('videos-pexels.json'));
 const CATEGORIES = ['rain', 'fog', 'water', 'road', 'space'];
@@ -329,14 +330,8 @@ check('montage: the threshold scene 30 is unchanged',
 check('montage: the snow scene 3 is unchanged',
   MONTAGE[2].sourceId === 'sc-10' && MONTAGE[2].sourceId === UNIFIED[2].sourceId, MONTAGE[2].sourceId);
 
-/* The published music binds calm-river to scene 26. The montage puts a canopy
- * scene (soundCategory space) there, so wiring it would attach the published
- * stream to a frame it was not made for. The published order therefore stays
- * active until the score is revised. */
-check('montage audio: scene 26 is px-4k-06, a canopy frame', MONTAGE[25].sourceId === 'px-4k-06' &&
-  MONTAGE[25].soundCategory === 'space', MONTAGE[25].sourceId + ' / ' + MONTAGE[25].soundCategory);
-check('montage audio: the published calm-river stays with the active feed',
-  W.VIDEOS_UNIFIED_ACTIVE === false && UNIFIED === W.VIDEOS_UNIFIED_PUBLISHED);
+check('montage: the complete archive order is the active feed',
+  W.VIDEOS_UNIFIED_ACTIVE === true && ACTIVE_FEED === MONTAGE && ACTIVE_FEED.length === 60);
 
 /* --------------------------------------------------------------------- files */
 
@@ -369,22 +364,13 @@ check('audio: the browser format is detected before a part is loaded',
   /function chooseFormat/.test(audioSource) && /canPlayType\(WEBM_TYPE\)/.test(audioSource));
 check('audio: a WebM load failure switches to M4A',
   /preferredFormat = 'm4a'/.test(audioSource) && /return loadPart\(part\)/.test(audioSource));
-check('audio: ambience is fetched only for the allowed scenes',
-  /var SCENE_AMBIENCE = \{[\s\S]*?26: 'calm'[\s\S]*?27: 'calm'[\s\S]*?28: 'deep'[\s\S]*?29: 'deep'[\s\S]*?60: 'shore'[\s\S]*?\};/.test(audioSource));
 const ambienceBlock = audioSource.match(/var SCENE_AMBIENCE = \{([\s\S]*?)\};/);
 const ambienceEntries = ambienceBlock
   ? Array.from(ambienceBlock[1].matchAll(/(\d+):\s*'([^']+)'/g), (match) => match[1] + ':' + match[2])
   : [];
-check('audio: the only ambience entries are 26-29 and 60',
-  ambienceEntries.join(',') === '26:calm,27:calm,28:deep,29:deep,60:shore',
+check('audio: montage ambience is limited to the stream and ocean at 27–29',
+  ambienceEntries.join(',') === '27:calm,28:deep,29:deep',
   ambienceEntries.join(','));
-check('montage audio: the published scene 26 is a water frame',
-  UNIFIED[25].soundCategory === 'water' && ambienceEntries.indexOf('26:calm') !== -1,
-  UNIFIED[25].sourceId + ' / ' + UNIFIED[25].soundCategory);
-check('montage audio: the archive scene 26 is not, so the montage stays inactive',
-  MONTAGE[25].sourceId === 'px-4k-06' && MONTAGE[25].soundCategory === 'space' &&
-  W.VIDEOS_UNIFIED_ACTIVE === false,
-  MONTAGE[25].sourceId + ' / ' + MONTAGE[25].soundCategory);
 check('audio: forest-wind is gone from the new mix', audioSource.indexOf('forest-wind') === -1);
 check('audio: the score uses decoded AudioBuffers',
   /createBufferSource/.test(audioSource) && /decodeAudioData/.test(audioSource) &&
@@ -1492,7 +1478,7 @@ function createAppHarness(options) {
     SanctuaryPlayer: player,
     SanctuaryMist: mist,
     SanctuaryRain: rain,
-    VIDEOS_UNIFIED: UNIFIED
+    VIDEOS_UNIFIED: ACTIVE_FEED
   };
   sandbox.window = sandbox;
   sandbox.self = sandbox;
@@ -2622,17 +2608,15 @@ async function auditAudioScore() {
 
   h.audio.play(26);
   await h.wait(30);
+  check('audio score: scene 26 has no stream layer', !h.findAmbience('calm-river'));
+  h.audio.play(27);
+  await h.wait(30);
   const calm = h.findAmbience('calm-river');
-  check('audio score: scene 26 adds the quiet stream only',
+  check('audio score: scene 27 adds the quiet stream',
     Boolean(calm) && !calm.paused && calm.src.indexOf('audio-session-v2') !== -1, calm ? calm.src : 'none');
   check('audio score: the stream starts at a low level',
     h.gainForAmbience('calm').gain.value > 0.01 && h.gainForAmbience('calm').gain.value < 0.2,
     String(h.gainForAmbience('calm').gain.value));
-  const calmPlays = calm.playCalls;
-  h.audio.play(27);
-  await h.wait(10);
-  check('audio score: scene 27 keeps the same stream without restarting it',
-    calm.playCalls === calmPlays && h.findPart('part2-descent').length === 1);
   h.audio.play(28);
   await h.wait(30);
   const deep = h.findAmbience('deep-water');
@@ -2700,9 +2684,7 @@ async function auditAudioScore() {
   await h.wait(40);
   check('audio score: 59 → 60 never restarts the return theme',
     h.findPart('part5-return').length === 1);
-  const shore = h.findAmbience('shore-seagulls');
-  check('audio score: scene 60 adds the one short shore accent',
-    Boolean(shore) && !shore.paused, shore ? shore.src : 'none');
+  check('audio score: scene 60 has no gull accent', !h.findAmbience('shore-seagulls'));
   h.audio.stop(4.5);
   await h.wait(20);
   check('audio score: closing the session stops every part', h.audio.current() === '');
