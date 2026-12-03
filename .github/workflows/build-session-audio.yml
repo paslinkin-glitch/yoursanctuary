@@ -40,7 +40,8 @@ jobs:
           ];
           function run(cmd, args, input) {
             const result = spawnSync(cmd, args, { input, maxBuffer: 32 * 1024 * 1024 });
-            if (result.error) throw result.error;
+            if (result.error && (result.error.code !== 'EPIPE' || result.status !== 0)) throw result.error;
+            if (cmd === 'ffmpeg' && args[args.length - 1] === 'pipe:1' && !result.stdout.length) throw Error('Empty FFmpeg output');
             if (result.status !== 0) throw Error(cmd + ' failed: ' + (result.stderr || '').toString().slice(-450));
             return result.stdout;
           }
