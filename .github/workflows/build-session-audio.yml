@@ -16,6 +16,12 @@ jobs:
       S3_BUCKET: ${{ secrets.S3_BUCKET }}
       S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
     steps:
+      - name: Ensure FFmpeg is available
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
       - name: Encode and verify six preview objects
         run: |
           node <<'NODE'
@@ -34,6 +40,7 @@ jobs:
           ];
           function run(cmd, args, input) {
             const result = spawnSync(cmd, args, { input, maxBuffer: 32 * 1024 * 1024 });
+            if (result.error) throw result.error;
             if (result.status !== 0) throw Error(cmd + ' failed: ' + (result.stderr || '').toString().slice(-450));
             return result.stdout;
           }
@@ -59,7 +66,7 @@ jobs:
             for (const { key, mime, body } of rendered) {
               run('aws', ['--endpoint-url', endpoint, 's3', 'cp', '-', 's3://' + bucket + '/' + key, '--content-type', mime, '--only-show-errors'], body);
               const res = await fetch(endpoint + '/' + bucket + '/' + key, { method: 'HEAD', headers: { Origin: 'https://raw.githack.com' }, signal: AbortSignal.timeout(20000) });
-              if (!res.ok || Number(res.headers.get('content-length')) !== body.length || res.headers.get('content-type') !== mime || res.headers.get('access-control-allow-origin') !== '*') throw Error('Public HEAD verification failed: ' + key);
+              if (!res.ok || Number(res.headers.get('content-length')) !== body.length || res.headers.get('content-type') !== mime || !['*', 'https://raw.githack.com'].includes(res.headers.get('access-control-allow-origin'))) throw Error('Public HEAD verification failed: ' + key);
               console.log('Verified ' + key + ': ' + body.length + ' bytes, ' + mime);
             }
           }
