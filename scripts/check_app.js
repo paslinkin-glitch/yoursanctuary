@@ -1760,6 +1760,7 @@ async function auditStoryboard() {
       h.lastShow().options.objectPosition === '50% 50%',
       JSON.stringify(h.lastShow().options));
 
+    h.app().showFrame(16, { skipMist: true });
     h.app().showFrame(17, { skipMist: true });
     check('storyboard: 17 to 18 keeps the normal join',
       h.lastShow().options.fadeMs === 320 && !h.lastShow().options.filter);
