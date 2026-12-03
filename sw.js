@@ -145,8 +145,8 @@ function networkFirst(event, request) {
 
 function offlineFallback() {
   const html = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-    '<title>Yoursanctuary</title><style>html,body{height:100%;margin:0;background:#070709;color:#F5F5F0;' +
-    'font-family:Georgia,serif;display:grid;place-items:center;text-align:center;padding:24px}' +
+    '<title>Yoursanctuary</title><style>html,body{height:100%;margin:0;background:#161715;color:#F1EDE3;' +
+    'font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;display:grid;place-items:center;text-align:center;padding:24px}' +
     'p{max-width:30ch;line-height:1.6;opacity:.72}</style>' +
     '<p>The sanctuary is resting offline.<br>Open it again when the connection returns.</p>';
   return new Response(html, {
