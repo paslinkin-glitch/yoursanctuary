@@ -402,3 +402,7 @@ Scott Buckley · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Adap
 - Scene 1: [The Distant Sun](https://www.scottbuckley.com.au/library/the-distant-sun/)
 - Scene 2: [Undertow](https://www.scottbuckley.com.au/library/undertow/)
 - Scene 3: [In This Moment](https://www.scottbuckley.com.au/library/in-this-moment/)
+- Scene 4: [The Long Dark](https://www.scottbuckley.com.au/library/the-long-dark/)
+- Scene 5: [I Walk With Ghosts](https://www.scottbuckley.com.au/library/i-walk-with-ghosts/)
+- Scene 6: intentional silence
+- Scene 7: [A Kind of Hope](https://www.scottbuckley.com.au/library/a-kind-of-hope/)

@@ -13,12 +13,9 @@
   var PREVIEW_FADE_IN = 0.72;
   var PREVIEW_FADE_OUT = 0.65;
   var PREVIEW_LEVEL = 0.8;
-  var PREVIEW_CONTINUATION = {
-    4: { part: 8, offset: 4 },
-    5: { part: 6, offset: 2 },
-    6: { part: 8, offset: 6 },
-    7: { part: 7, offset: 3 }
-  };
+  var PREVIEW_CONTINUATION_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-preview-ys009-v2/';
+  var PREVIEW_CONTINUATION = { 4: 9, 5: 10, 7: 11 };
+  var PREVIEW_SILENT_SCENE = 6;
   var MUSIC_GAIN = 0.68;
   var HOLD_LEVEL = 0.45;
   var IN_FADE = 1.25;
@@ -41,7 +38,10 @@
     5: { file: 'part5-return', level: 0.95, loop: true },
     6: { file: '01-the-distant-sun', level: 1, loop: false },
     7: { file: '02-undertow', level: 1, loop: false },
-    8: { file: '03-in-this-moment', level: 1, loop: false }
+    8: { file: '03-in-this-moment', level: 1, loop: false },
+    9: { file: '04-the-long-dark', level: 1, loop: false },
+    10: { file: '05-i-walk-with-ghosts', level: 1, loop: false },
+    11: { file: '07-a-kind-of-hope', level: 1, loop: false }
   };
 
   /* Explicit scene binding: 1-17 entry, 18-29 descent, 30 threshold,
@@ -164,7 +164,7 @@
   function partFor(scene) {
     var number = Math.round(Number(scene) || 0);
     if (number < 1 || number >= SCENE_PART.length) return 0;
-    if (softenPreview && PREVIEW_CONTINUATION[number]) return PREVIEW_CONTINUATION[number].part;
+    if (softenPreview && PREVIEW_CONTINUATION[number]) return PREVIEW_CONTINUATION[number];
     if (swapPreview && (number === 1 || number === 2)) return 8 - number;
     if (preview && number >= 1 && number <= 3) return number + 5;
     return SCENE_PART[number] || 0;
@@ -267,7 +267,8 @@
     if (!ctx || !PARTS[part]) return Promise.reject(new Error('no context'));
     if (buffers[part]) return Promise.resolve(buffers[part]);
     if (loads[part]) return loads[part];
-    var url = (part >= 6 ? PREVIEW_ROOT : SCORE_ROOT) + fileFor(part) + '.' + preferredFormat;
+    var root = part >= 9 ? PREVIEW_CONTINUATION_ROOT : (part >= 6 ? PREVIEW_ROOT : SCORE_ROOT);
+    var url = root + fileFor(part) + '.' + preferredFormat;
     var request;
     try {
       request = window.fetch(url, { mode: 'cors', credentials: 'omit' });
@@ -460,10 +461,21 @@
       thresholdMode = false;
       rampTone();
     }
+    if (softenPreview && number === PREVIEW_SILENT_SCENE) {
+      if (activePart) {
+        token++;
+        lastPart = activePart;
+        activePart = 0;
+        positionAtPause = 0;
+        stopActive(PREVIEW_FADE_OUT);
+        fireChange();
+      }
+      updateAmbience(number);
+      return true;
+    }
     var part = partFor(number);
     if (!part) return false;
-    var cue = softenPreview && PREVIEW_CONTINUATION[number];
-    var offset = cue ? cue.offset : 0;
+    var offset = 0;
     if (part === activePart && !(softenPreview && part >= 6 && previousScene !== number)) {
       if (!buffers[part]) {
         switchTo(part, number, offset);
