@@ -14,7 +14,7 @@
   var PREVIEW_FADE_OUT = 0.65;
   var PREVIEW_LEVEL = 0.8;
   var PREVIEW_CONTINUATION_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-preview-ys009-v2/';
-  var PREVIEW_CONTINUATION = { 4: 9, 5: 10, 7: 11 };
+  var PREVIEW_CONTINUATION = { 3: 9, 4: 8, 5: 10, 7: 11 };
   var PREVIEW_SILENT_SCENE = 6;
   var MUSIC_GAIN = 0.68;
   var HOLD_LEVEL = 0.45;

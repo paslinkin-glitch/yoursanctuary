@@ -397,12 +397,12 @@ python video_pipeline.py --mode smoke --source wikimedia --dry-run --no-upload
 
 ### YS-009 audio preview
 
-Scott Buckley · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Adaptations: excerpt, gain adjustment and fades (plus a short initial pause on scene 3).
+Scott Buckley · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Adaptations: excerpts, gain adjustment and fades (plus a short initial pause in the In This Moment excerpt). The list below follows the clean preview with the swapped first two cues.
 
-- Scene 1: [The Distant Sun](https://www.scottbuckley.com.au/library/the-distant-sun/)
-- Scene 2: [Undertow](https://www.scottbuckley.com.au/library/undertow/)
-- Scene 3: [In This Moment](https://www.scottbuckley.com.au/library/in-this-moment/)
-- Scene 4: [The Long Dark](https://www.scottbuckley.com.au/library/the-long-dark/)
+- Scene 1: [Undertow](https://www.scottbuckley.com.au/library/undertow/)
+- Scene 2: [The Distant Sun](https://www.scottbuckley.com.au/library/the-distant-sun/)
+- Scene 3: [The Long Dark](https://www.scottbuckley.com.au/library/the-long-dark/)
+- Scene 4: [In This Moment](https://www.scottbuckley.com.au/library/in-this-moment/)
 - Scene 5: [I Walk With Ghosts](https://www.scottbuckley.com.au/library/i-walk-with-ghosts/)
 - Scene 6: intentional silence
 - Scene 7: [A Kind of Hope](https://www.scottbuckley.com.au/library/a-kind-of-hope/)
