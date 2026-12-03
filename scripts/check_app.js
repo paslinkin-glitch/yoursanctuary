@@ -926,6 +926,24 @@ async function auditStoryboardGrade() {
   check('player storyboard: the waiting grade arrives with the ready frame',
     Boolean(h.current()) && h.current().getAttribute('src') === fourth.url1080 &&
     h.current().style.getPropertyValue('filter') === 'saturate(0.88)');
+
+  const black = createPlaybackHarness();
+  const shown = sceneClip('story-black-01');
+  const loading = sceneClip('story-black-02');
+  black.ok(shown.url1080, 5);
+  black.ok(loading.url1080, 120);
+  black.player.show(shown);
+  await black.wait(20);
+  black.player.show(loading);
+  await black.wait(20);
+  check('player storyboard: the previous frame stays visible while the next loads',
+    Boolean(black.current()) && black.current().getAttribute('src') === shown.url1080 &&
+    black.inactive().getAttribute('src') === loading.url1080 &&
+    !black.inactive().classList.contains('is-current'));
+  await black.wait(140);
+  check('player storyboard: the next frame takes the screen only when ready',
+    Boolean(black.current()) && black.current().getAttribute('src') === loading.url1080);
+  black.cleanup();
   h.cleanup();
 }
 
@@ -1781,6 +1799,50 @@ async function auditStoryboard() {
       JSON.stringify(reduced.lastShow().options));
   } finally {
     reduced.cleanup();
+  }
+}
+
+async function auditStoryboardNavigation() {
+  const lock = 'sanctuary.door.until';
+  const h = createAppHarness({ search: '?story=14&clean=1', storage: { [lock]: String(Date.now() + 3600000) } });
+  try {
+    await h.enter();
+    const state = h.state();
+    const clips = state.session.clips;
+    const shown = h.showCalls.length;
+    await h.wait(900);
+    check('storyboard: the route never pages itself',
+      state.index === 0 && h.showCalls.length === shown && !state.finaleOpen,
+      String(state.index) + ' / ' + String(h.showCalls.length));
+    fireSwipe(h, 640, 500);
+    await h.wait(20);
+    check('storyboard: swiping forward moves 1 to 2',
+      state.index === 1 && h.lastShow().clip === clips[1], String(state.index));
+    h.app().showFrame(17, { skipMist: true });
+    fireSwipe(h, 640, 500);
+    await h.wait(20);
+    check('storyboard: swiping forward moves 18 to 19',
+      state.index === 18 && h.lastShow().clip === clips[18] && clips[18].is_finale,
+      String(state.index));
+    fireSwipe(h, 640, 500);
+    await h.wait(20);
+    check('storyboard: the session closes after scene 19',
+      state.finaleOpen === true && h.storage.has('sanctuary.story.door.until'));
+  } finally {
+    h.cleanup();
+  }
+
+  const back = createAppHarness({ search: '?story=14&clean=1' });
+  try {
+    await back.enter();
+    const backState = back.state();
+    back.app().showFrame(18, { skipMist: true });
+    back.app().previousFrame();
+    check('storyboard: swiping back moves 19 to 18',
+      backState.index === 17 && back.lastShow().clip === backState.session.clips[17],
+      String(backState.index));
+  } finally {
+    back.cleanup();
   }
 }
 
@@ -2847,6 +2909,7 @@ async function auditSceneLifecycle() {
   await auditThresholdFog();
   await auditNavigation();
   await auditStoryboard();
+  await auditStoryboardNavigation();
   await auditEntrance();
   await auditFirstFrameContinuity();
   await auditPauseError();
