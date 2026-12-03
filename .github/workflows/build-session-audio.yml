@@ -59,10 +59,8 @@ jobs:
                 rendered.push({ key: prefix + name + '.' + ext, mime, body });
               }
             }
-            for (const { key } of rendered) {
-              const head = await fetch(endpoint + '/' + bucket + '/' + key, { method: 'HEAD', signal: AbortSignal.timeout(20000) });
-              if (head.status !== 404) throw Error('Expected unused S3 key, HTTP ' + head.status + ': ' + key);
-            }
+            const listing = JSON.parse(run('aws', ['--endpoint-url', endpoint, 's3api', 'list-objects-v2', '--bucket', bucket, '--prefix', prefix, '--max-keys', '6', '--output', 'json']).toString());
+            if (listing.Contents && listing.Contents.length) throw Error('Preview prefix already contains objects');
             for (const { key, mime, body } of rendered) {
               run('aws', ['--endpoint-url', endpoint, 's3', 'cp', '-', 's3://' + bucket + '/' + key, '--content-type', mime, '--only-show-errors'], body);
               const res = await fetch(endpoint + '/' + bucket + '/' + key, { method: 'HEAD', headers: { Origin: 'https://raw.githack.com' }, signal: AbortSignal.timeout(20000) });
