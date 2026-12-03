@@ -944,7 +944,10 @@
     state.frameReady = false;
     state.pendingFrameError = null;
     var clip = clips[index];
-    if (el.stage) el.stage.classList.toggle('is-deep-shadow', isDeepShadowFrame(clip));
+    if (el.stage) {
+      el.stage.dataset.phase = stagePhase(clip && clip.stage);
+      el.stage.classList.toggle('is-deep-shadow', isDeepShadowFrame(clip));
+    }
     var following = clips[index + 1] || null;
     var fadeMs = opts.fadeMs || 320;
     var mistNow = index === state.mistIndex && !state.mistDone && !opts.skipMist;
@@ -2304,7 +2307,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=63').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=64').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
