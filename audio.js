@@ -9,6 +9,10 @@
   var preview = swapPreview || /(?:^|[?&])ys009=1(?:&|$)/.test(previewSearch);
   var AMBIENCE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-session-v2/';
   var WEBM_TYPE = 'audio/webm; codecs="opus"';
+  var softenPreview = preview && /(?:^|[?&])clean=1(?:&|$)/.test(previewSearch);
+  var PREVIEW_FADE_IN = 0.72;
+  var PREVIEW_FADE_OUT = 0.65;
+  var PREVIEW_LEVEL = 0.8;
   var MUSIC_GAIN = 0.68;
   var HOLD_LEVEL = 0.45;
   var IN_FADE = 1.25;
@@ -182,7 +186,7 @@
 
   function partTarget(part) {
     if (!PARTS[part]) return 0;
-    return PARTS[part].level * (snow ? SNOW_LEVEL : 1);
+    return PARTS[part].level * (snow ? SNOW_LEVEL : 1) * (softenPreview && part >= 6 ? PREVIEW_LEVEL : 1);
   }
 
   function rampMaster(seconds) {
@@ -301,9 +305,10 @@
     } catch (_) {
       return null;
     }
+    var fadeIn = part >= 6 ? (softenPreview ? PREVIEW_FADE_IN : 0.24) : IN_FADE;
     try {
       gain.gain.setValueAtTime(0, when);
-      gain.gain.linearRampToValueAtTime(partTarget(part), when + (part >= 6 ? 0.24 : IN_FADE));
+      gain.gain.linearRampToValueAtTime(partTarget(part), when + fadeIn);
     } catch (_) {
       gain.gain.value = partTarget(part);
     }
@@ -371,7 +376,8 @@
     pendingScene = 0;
     activePart = part;
     activeScene = scene;
-    stopActive(part >= 6 ? 0.25 : OUT_FADE);
+    var crossfade = softenPreview && part >= 6;
+    if (!crossfade || buffers[part]) stopActive(crossfade ? PREVIEW_FADE_OUT : (part >= 6 ? 0.25 : OUT_FADE));
     if (buffers[part]) {
       ensureSource(part, offset || 0);
       fireChange();
@@ -379,9 +385,12 @@
     }
     loadPart(part).then(function () {
       if (my !== token || activePart !== part || muted || stopped || uiPaused || hidden()) return;
+      if (crossfade) stopActive(PREVIEW_FADE_OUT);
       if (!ensureSource(part, offset || 0)) return;
       fireChange();
-    }).catch(noop);
+    }).catch(function () {
+      if (crossfade && my === token && activePart === part) stopActive(PREVIEW_FADE_OUT);
+    });
     fireChange();
     return true;
   }
