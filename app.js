@@ -3,7 +3,8 @@
   'use strict';
 
   var LOCK_MS = 2 * 60 * 60 * 1000;
-  var LOCK_KEY = 'sanctuary.door.until';
+  var STORY_PREVIEW = Boolean(window.location && /(?:^|[?&])story=14(?:&|$)/.test(window.location.search));
+  var LOCK_KEY = STORY_PREVIEW ? 'sanctuary.story.door.until' : 'sanctuary.door.until';
   var LANG_KEY = 'sanctuary.lang';
   var MUTE_KEY = 'sanctuary.muted';
   var HOLD_DELAY_MS = 250;
@@ -19,8 +20,8 @@
   var DEEP_FADE_MS = 920;
   var THRESHOLD_MS = 2400;
   var TOTAL = 60;
-  var ACT_SCENES = 30;
-  var MIST_INDEX = 29;
+  var ACT_SCENES = STORY_PREVIEW ? 14 : 30;
+  var MIST_INDEX = STORY_PREVIEW ? 4 : 29;
 
   var el = {};
   var state = {
@@ -405,8 +406,8 @@
   function sceneTotal() {
     var clips = state.session && state.session.clips ? state.session.clips : null;
     if (clips && clips.length) return clips.length;
-    var list = window.VIDEOS_UNIFIED;
-    return list && list.length ? list.length : TOTAL;
+    var list = STORY_PREVIEW ? window.VIDEOS_STORYBOARD : window.VIDEOS_UNIFIED;
+    return list && list.length ? list.length : (STORY_PREVIEW ? 14 : TOTAL);
   }
 
   function pad2(value) {
@@ -577,6 +578,7 @@
   }
 
   function toggleMute() {
+    if (STORY_PREVIEW) return;
     state.muted = !state.muted;
     storageSet(MUTE_KEY, state.muted ? '1' : '0');
     applyMutedState();
@@ -774,7 +776,7 @@
   /* --------------------------------------------------------------- session */
 
   function buildSession() {
-    var list = window.VIDEOS_UNIFIED;
+    var list = STORY_PREVIEW ? window.VIDEOS_STORYBOARD : window.VIDEOS_UNIFIED;
     if (!list || !list.length) return [];
     var clips = [];
     for (var i = 0; i < list.length && clips.length < TOTAL; i += 1) {
@@ -974,7 +976,7 @@
     }
     updateStageHud(index, clip);
     updateStageAudio(clip);
-    if (previousIndex === MIST_INDEX && index === MIST_INDEX + 1) showMotherThreshold();
+    if (!STORY_PREVIEW && previousIndex === MIST_INDEX && index === MIST_INDEX + 1) showMotherThreshold();
 
     track('frame', { index: index + 1, scene: clip.id, stage: clip.stage });
   }
@@ -1053,7 +1055,7 @@
   }
 
   function updateCaption(clip, frameIndex) {
-    if (!el.captionText) return;
+    if (STORY_PREVIEW || !el.captionText) return;
     var index = typeof frameIndex === 'number' ? frameIndex : state.index;
     var text = captionForClip(clip || currentClip(), index, state.lang);
     if (!text) {
@@ -2227,7 +2229,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=68').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=69').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -2311,7 +2313,8 @@
   function boot() {
     cacheElements();
     state.gift = readGift();
-    state.muted = storageGet(MUTE_KEY) === '1';
+    state.muted = STORY_PREVIEW || storageGet(MUTE_KEY) === '1';
+    if (STORY_PREVIEW) document.body.classList.add('is-story-preview');
     if (state.gift) {
       storageRemove(LOCK_KEY);
       state.locked = false;

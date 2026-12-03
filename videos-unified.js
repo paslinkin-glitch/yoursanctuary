@@ -348,6 +348,34 @@
     return clip;
   }
 
+  var storyboard = [
+    ['K', 9, 'entry'],
+    ['S', 4, 'entry'],
+    ['P', 13, 'shadow'],
+    ['P', 20, 'shadow'],
+    ['P', 15, 'threshold'],
+    ['P', 7, 'awakening'],
+    ['S', 16, 'awakening'],
+    ['S', 22, 'awakening'],
+    ['P', 2, 'shadow'],
+    ['P', 29, 'abyss'],
+    ['S', 27, 'abyss'],
+    ['P', 26, 'abyss'],
+    ['P', 24, 'abyss'],
+    ['P', 9, 'abyss']
+  ].map(function (entry, index, entries) {
+    var clip = montageClip(index + 1, entry[0], entry[1]);
+    if (!clip) return null;
+    var stage = entry[2];
+    clip.id = 'story-' + pad2(index + 1);
+    clip.stage = stage;
+    clip.stageLabel = STAGES[stage];
+    clip.archetype = STAGES[stage].en;
+    clip.is_finale = index === entries.length - 1;
+    return clip;
+  });
+  window.VIDEOS_STORYBOARD = storyboard.every(Boolean) ? storyboard : [];
+
   var montage = [];
   var missing = [];
 

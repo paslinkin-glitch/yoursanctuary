@@ -1299,7 +1299,8 @@ function createAppHarness(options) {
     SanctuaryAudio: audio,
     SanctuaryPlayer: player,
     SanctuaryMist: mist,
-    VIDEOS_UNIFIED: UNIFIED
+    VIDEOS_UNIFIED: UNIFIED,
+    VIDEOS_STORYBOARD: W.VIDEOS_STORYBOARD
   };
   sandbox.window = sandbox;
   sandbox.self = sandbox;
@@ -1626,6 +1627,43 @@ async function auditNavigation() {
 /* ------------------------------------------------------- entrance (runtime) */
 
 const waitMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function auditStoryboard() {
+  const clips = W.VIDEOS_STORYBOARD;
+  const expected = ['px-4k-09', 'sc-04', 'px-13-31862745', 'px-20-34461995',
+    'px-15-36687354', 'px-07-36805605', 'sc-16', 'sc-22',
+    'px-02-38839630', 'px-29-27977624', 'sc-27', 'px-26-40346192',
+    'px-24-32282066', 'px-09-28992162'];
+  check('storyboard: 14 clips follow the storyboard order',
+    Array.isArray(clips) && clips.map((clip) => clip.sourceId).join() === expected.join());
+  if (!clips || clips.length !== expected.length) return;
+  check('storyboard: both renditions exist', clips.every((clip) => clip.url720 && clip.url1080));
+  check('storyboard: fog is shot 5 and the storm ends the session',
+    clips[4].stage === 'threshold' && clips.filter((clip) => clip.is_finale).length === 1 && clips[13].is_finale);
+  const lock = 'sanctuary.door.until';
+  const h = createAppHarness({ search: '?story=14&clean=1', storage: { [lock]: String(Date.now() + 3600000) } });
+  try {
+    await h.enter();
+    const state = h.state();
+    check('storyboard: entry uses 14 clips, 14 ticks and a separate lock',
+      state.inside && state.session.clips.length === 14 &&
+      state.mistIndex === 4 && h.element('stageProgress').children.length === 14);
+    check('storyboard: the sound preference is preserved',
+      state.muted && h.audioCalls.length === 0 && !h.storage.has('sanctuary.muted'));
+    if (!state.session) return;
+    h.app().showFrame(4);
+    h.player.onReady(state.session.clips[4]);
+    await h.wait(20);
+    check('storyboard: fog begins when shot 5 is ready', h.mistState.startCalls === 1);
+    h.app().showFrame(13, { skipMist: true });
+    h.app().nextFrame();
+    check('storyboard: its finale writes only the preview lock',
+      state.finaleOpen && h.storage.has('sanctuary.story.door.until') &&
+      Number(h.storage.get(lock)) > Date.now());
+  } finally {
+    h.cleanup();
+  }
+}
 
 async function auditEntrance() {
   const h = createAppHarness();
@@ -2688,6 +2726,7 @@ async function auditSceneLifecycle() {
   await auditNextFrameReadiness();
   await auditThresholdFog();
   await auditNavigation();
+  await auditStoryboard();
   await auditEntrance();
   await auditFirstFrameContinuity();
   await auditPauseError();

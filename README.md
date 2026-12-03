@@ -421,3 +421,17 @@ WebM/Opus `96 kbps` and M4A/AAC `128 kbps` in
 
 Preview: `?ys009=swap&clean=1` — the clean route over the first ten forest
 scenes with the final cue map.
+
+
+### 14-shot storyboard preview
+
+Open `index.html?story=14&clean=1`. The default 60-scene route still
+uses its existing order and audio. The storyboard has a separate
+session timer, no score or captions, and the existing fog gesture on
+shot 5. It ends after the storm on shot 14.
+
+These are catalogue stand-ins for the supplied collage. The opening
+uses a forest road instead of footage of a cave. Shot 10 uses a misty
+landscape while the narrow rock passage is unavailable. The last three
+shots use existing coastline and wave footage. No new media is needed
+to try the sequence.
