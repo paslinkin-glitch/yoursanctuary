@@ -3,6 +3,8 @@
   'use strict';
 
   var SCORE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-score-v1/';
+  var PREVIEW_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-preview-ys009-v1/';
+  var preview = window.location && /(?:^|[?&])ys009=1(?:&|$)/.test(window.location.search);
   var AMBIENCE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-session-v2/';
   var WEBM_TYPE = 'audio/webm; codecs="opus"';
   var MUSIC_GAIN = 0.68;
@@ -24,7 +26,10 @@
     2: { file: 'part2-descent', level: 1, loop: true },
     3: { file: 'part3-threshold', level: 0.5, loop: false },
     4: { file: 'part4-emergence', level: 1, loop: true },
-    5: { file: 'part5-return', level: 0.95, loop: true }
+    5: { file: 'part5-return', level: 0.95, loop: true },
+    6: { file: '01-the-distant-sun', level: 1, loop: false },
+    7: { file: '02-undertow', level: 1, loop: false },
+    8: { file: '03-in-this-moment', level: 1, loop: false }
   };
 
   /* Explicit scene binding: 1-17 entry, 18-29 descent, 30 threshold,
@@ -147,6 +152,7 @@
   function partFor(scene) {
     var number = Math.round(Number(scene) || 0);
     if (number < 1 || number >= SCENE_PART.length) return 0;
+    if (preview && number >= 1 && number <= 3) return number + 5;
     return SCENE_PART[number] || 0;
   }
 
@@ -246,7 +252,7 @@
     if (!ctx || !PARTS[part]) return Promise.reject(new Error('no context'));
     if (buffers[part]) return Promise.resolve(buffers[part]);
     if (loads[part]) return loads[part];
-    var url = SCORE_ROOT + fileFor(part) + '.' + preferredFormat;
+    var url = (part >= 6 ? PREVIEW_ROOT : SCORE_ROOT) + fileFor(part) + '.' + preferredFormat;
     var request;
     try {
       request = window.fetch(url, { mode: 'cors', credentials: 'omit' });
@@ -294,7 +300,7 @@
     }
     try {
       gain.gain.setValueAtTime(0, when);
-      gain.gain.linearRampToValueAtTime(partTarget(part), when + IN_FADE);
+      gain.gain.linearRampToValueAtTime(partTarget(part), when + (part >= 6 ? 0.24 : IN_FADE));
     } catch (_) {
       gain.gain.value = partTarget(part);
     }
@@ -362,7 +368,7 @@
     pendingScene = 0;
     activePart = part;
     activeScene = scene;
-    stopActive(OUT_FADE);
+    stopActive(part >= 6 ? 0.25 : OUT_FADE);
     if (buffers[part]) {
       ensureSource(part, offset || 0);
       fireChange();
@@ -411,7 +417,7 @@
     }
     activeScene = number;
     if (number > 30) retainPart = 0;
-    var wantSnow = number === 3;
+    var wantSnow = number === 3 && !preview;
     if (wantSnow !== snow) {
       snow = wantSnow;
       rampTone();
@@ -438,7 +444,7 @@
         updateAmbience(number);
         return true;
       }
-      if (!active || !active.source) ensureSource(part, positionAtPause || 0);
+      if (!active || (!active.source && part < 6)) ensureSource(part, positionAtPause || 0);
       else rampActiveLevel();
       updateAmbience(number);
       fireChange();

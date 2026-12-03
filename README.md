@@ -394,3 +394,11 @@ python video_pipeline.py --mode smoke --source wikimedia --dry-run --no-upload
 
 **Где проверить, что всё работает?** `mode = smoke` в Actions: по одному ролику
 с каждого автоматического источника, полный цикл до сохранения файлов включительно.
+
+### YS-009 audio preview
+
+Scott Buckley · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Adaptations: excerpt, gain adjustment and fades (plus a short initial pause on scene 3).
+
+- Scene 1: [The Distant Sun](https://www.scottbuckley.com.au/library/the-distant-sun/)
+- Scene 2: [Undertow](https://www.scottbuckley.com.au/library/undertow/)
+- Scene 3: [In This Moment](https://www.scottbuckley.com.au/library/in-this-moment/)
