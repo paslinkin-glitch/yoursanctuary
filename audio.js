@@ -87,7 +87,6 @@
   var positionAtPause = 0;
   var buffers = {};
   var loads = {};
-  var triedM4A = {};
   var warmPart = 0;
   var lastPart = 0;
   var retainPart = 0;
@@ -265,33 +264,49 @@
     }
   }
 
+  function fetchPart(root, part, format) {
+    var controller = typeof window.AbortController === 'function' ? new window.AbortController() : null;
+    var options = { mode: 'cors', credentials: 'omit' };
+    if (controller) options.signal = controller.signal;
+    var timer;
+    var deadline = new Promise(function (_, reject) {
+      timer = window.setTimeout(function () {
+        if (controller) controller.abort();
+        reject(new Error('score timeout'));
+      }, 5500);
+    });
+    var request = Promise.resolve().then(function () {
+      return window.fetch(root + fileFor(part) + '.' + format, options);
+    }).then(function (response) {
+      if (!response || !response.ok) throw new Error('score http');
+      return response.arrayBuffer();
+    }).then(decode).then(function (buffer) {
+      if (!buffer || !buffer.duration) throw new Error('score decode');
+      return buffer;
+    });
+    return Promise.race([request, deadline]).finally(function () {
+      window.clearTimeout(timer);
+    });
+  }
+
   function loadPart(part) {
     if (!ctx || !PARTS[part]) return Promise.reject(new Error('no context'));
     if (buffers[part]) return Promise.resolve(buffers[part]);
     if (loads[part]) return loads[part];
     var root = part >= 9 ? PREVIEW_CONTINUATION_ROOT : (part >= 6 ? PREVIEW_ROOT : SCORE_ROOT);
-    var url = root + fileFor(part) + '.' + preferredFormat;
-    var request;
-    try {
-      request = window.fetch(url, { mode: 'cors', credentials: 'omit' });
-    } catch (error) {
-      return Promise.reject(error);
-    }
-    loads[part] = request.then(function (response) {
-      if (!response || !response.ok) throw new Error('score http');
-      return response.arrayBuffer();
-    }).then(decode).then(function (buffer) {
-      if (!buffer || !buffer.duration) throw new Error('score decode');
+    var format = preferredFormat;
+    loads[part] = fetchPart(root, part, format).catch(function () {
+      var alternate = format === 'webm' ? 'm4a' : 'webm';
+      return fetchPart(root, part, alternate).then(function (buffer) {
+        preferredFormat = alternate;
+        return buffer;
+      });
+    }).then(function (buffer) {
       buffers[part] = buffer;
       evict(part);
       return buffer;
     }).catch(function (error) {
       delete loads[part];
-      if (preferredFormat === 'webm' && !triedM4A[part]) {
-        triedM4A[part] = true;
-        preferredFormat = 'm4a';
-        return loadPart(part);
-      }
       throw error;
     });
     return loads[part];

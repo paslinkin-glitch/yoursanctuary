@@ -850,10 +850,10 @@
   }
 
   function startPendingAudio(clip) {
+    if (clip && clip !== currentClip()) return;
     window.clearTimeout(state.audioTimer);
     state.audioTimer = 0;
     if (state.paused || document.hidden) return;
-    if (clip && clip !== currentClip()) return;
     var task = state.audioPending;
     if (!task) return;
     state.audioPending = null;
@@ -881,6 +881,7 @@
       return;
     }
     state.frameReady = true;
+    if (cleanPreview) startPendingAudio(clip);
     if (state.index === RAIN_INDEX) revealRain();
     if (!state.mistPending || state.mistDone) return;
     window.clearTimeout(state.mistStartTimer);
@@ -918,7 +919,12 @@
     clearFrameTimers();
     state.audioPending = null;
     state.mistPending = false;
-    track('frame_error', { index: state.index + 1, scene: clip && clip.id });
+    track('frame_error', { index: state.index + 1, scene: clip.id });
+    if (cleanPreview) {
+      state.frameReady = false;
+      if (window.SanctuaryAudio) window.SanctuaryAudio.stop(0.65);
+      return;
+    }
     if (!state.session || state.index >= state.session.clips.length - 1) {
       endSession();
       return;

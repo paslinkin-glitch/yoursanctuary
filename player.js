@@ -6,7 +6,7 @@
 
 
   var FADE_MS = 320;
-  var READY_TIMEOUT_MS = 550;
+  var READY_TIMEOUT_MS = cleanPreview ? 1800 : 550;
   var WARM_DELAY_MS = 360;
   var LOOP_EDGE = 0.65;
   var LOOP_START = 0.04;
