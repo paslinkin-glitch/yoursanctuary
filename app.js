@@ -520,6 +520,7 @@
     if (el.stageAudioBtn) el.stageAudioBtn.classList.toggle('is-paused', state.paused);
     if (el.stageHoldHint) {
       el.stageHoldHint.textContent = state.paused ? t('stagePaused') : t('stageHold');
+      el.stageHoldHint.setAttribute('aria-label', state.paused ? t('stagePaused') : t('stageHold'));
       el.stageHoldHint.classList.toggle('is-paused', state.paused);
       el.stageHoldHint.setAttribute('aria-pressed', state.paused ? 'true' : 'false');
     }
@@ -824,6 +825,7 @@
     if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding', 'is-story-active');
     stopPresence();
 
+    document.body.classList.remove('is-first-frame');
     document.body.classList.add('is-inside');
     updateFullscreenVisibility();
     if (el.entry) {
@@ -874,7 +876,6 @@
     if (!state.inside) {
       if (!state.previewing) return;
       state.firstFrameReady = true;
-      if (document.body && document.body.classList) document.body.classList.add('is-first-frame');
       return;
     }
     state.frameReady = true;
@@ -944,7 +945,10 @@
     state.frameReady = false;
     state.pendingFrameError = null;
     var clip = clips[index];
-    if (el.stage) el.stage.classList.toggle('is-deep-shadow', isDeepShadowFrame(clip));
+    if (el.stage) {
+      el.stage.dataset.phase = stagePhase(clip && clip.stage);
+      el.stage.classList.toggle('is-deep-shadow', isDeepShadowFrame(clip));
+    }
     var following = clips[index + 1] || null;
     var fadeMs = opts.fadeMs || 320;
     var mistNow = index === state.mistIndex && !state.mistDone && !opts.skipMist;
@@ -2304,7 +2308,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=63').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=65').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

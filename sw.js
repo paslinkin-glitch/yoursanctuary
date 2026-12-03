@@ -1,25 +1,25 @@
-/* Yoursanctuary — service worker (sanctuary-shell-v63). */
+/* Yoursanctuary — service worker (sanctuary-shell-v65). */
 'use strict';
 
-const VERSION = '63';
+const VERSION = '65';
 const CACHE = 'sanctuary-shell-v' + VERSION;
 const CACHE_PREFIX = 'sanctuary-shell-';
 
 /* Every shell file carries the same version marker as index.html. */
 const SHELL = [
-  './index.html?v=63',
-  './style.css?v=63',
-  './app.js?v=63',
-  './player.js?v=63',
-  './mist.js?v=63',
-  './rain.js?v=63',
-  './audio.js?v=63',
-  './videos-data.js?v=63',
-  './videos-pexels.js?v=63',
-  './videos-unified.js?v=63',
-  './manifest.json?v=63',
-  './assets/entry-bay.jpg?v=63',
-  './assets/entry-bay-4k.webp?v=63',
+  './index.html?v=65',
+  './style.css?v=65',
+  './app.js?v=65',
+  './player.js?v=65',
+  './mist.js?v=65',
+  './rain.js?v=65',
+  './audio.js?v=65',
+  './videos-data.js?v=65',
+  './videos-pexels.js?v=65',
+  './videos-unified.js?v=65',
+  './manifest.json?v=65',
+  './assets/entry-bay.jpg?v=65',
+  './assets/entry-bay-4k.webp?v=65',
   './icon-192.png',
   './icon-512.png',
   './icon-512-maskable.png',
@@ -145,8 +145,8 @@ function networkFirst(event, request) {
 
 function offlineFallback() {
   const html = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-    '<title>Yoursanctuary</title><style>html,body{height:100%;margin:0;background:#070709;color:#F5F5F0;' +
-    'font-family:Georgia,serif;display:grid;place-items:center;text-align:center;padding:24px}' +
+    '<title>Yoursanctuary</title><style>html,body{height:100%;margin:0;background:#161715;color:#F1EDE3;' +
+    'font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;display:grid;place-items:center;text-align:center;padding:24px}' +
     'p{max-width:30ch;line-height:1.6;opacity:.72}</style>' +
     '<p>The sanctuary is resting offline.<br>Open it again when the connection returns.</p>';
   return new Response(html, {
