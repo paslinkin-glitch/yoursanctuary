@@ -23,8 +23,6 @@
   var TOTAL = 60;
   var ACT_SCENES = 30;
   var MIST_INDEX = 29;
-  var RAIN_INDEX = 1;
-  var RAIN_CUT_MS = 1;
 
   var el = {};
   var state = {
@@ -43,7 +41,6 @@
     frameReady: false,
     previewing: false,
     firstFrameReady: false,
-    rainActive: false,
     mistStartTimer: 0,
     holdStart: 0,
     holdTimer: 0,
@@ -764,7 +761,6 @@
     }
     resumeMistAdvance();
     maybeStartMist();
-    if (state.inside) syncRain();
     if (!state.inside && !state.finaleOpen) startPresence();
     maybeReloadForUpdate();
   }
@@ -797,7 +793,6 @@
     if (!clips.length) return false;
     clearFrameTimers();
     cancelMistAdvance();
-    stopRain();
     window.clearTimeout(state.entryTimer);
     state.entryTimer = 0;
     state.previewing = false;
@@ -882,7 +877,6 @@
     }
     state.frameReady = true;
     if (cleanPreview) startPendingAudio(clip);
-    if (state.index === RAIN_INDEX) revealRain();
     if (!state.mistPending || state.mistDone) return;
     window.clearTimeout(state.mistStartTimer);
     state.mistStartTimer = window.setTimeout(function () {
@@ -938,7 +932,6 @@
     if (state.held) endHold(false);
     var clips = state.session.clips;
     if (index < 0 || index >= clips.length) return;
-    stopRain();
     if (window.SanctuaryMist && index !== state.mistIndex &&
       typeof window.SanctuaryMist.isActive === 'function' && window.SanctuaryMist.isActive()) {
       window.SanctuaryMist.stop();
@@ -974,7 +967,6 @@
       scene: index + 1
     };
     window.SanctuaryPlayer.show(clip, following, { fadeMs: fadeMs });
-    if (index === RAIN_INDEX) startRain();
     if (window.SanctuaryAudio && window.SanctuaryAudio.unlock) window.SanctuaryAudio.unlock();
     state.warmTimer = window.setTimeout(function () {
       state.warmTimer = 0;
@@ -1030,8 +1022,7 @@
     if (!nextOptions.fadeMs) {
       var nextClip = state.session.clips[nextIndex] || null;
       var quick = state.frameStartedAt > 0 && nowMs() - state.frameStartedAt < FAST_FRAME_MS;
-      if (state.index === RAIN_INDEX && nextIndex === RAIN_INDEX + 1) nextOptions.fadeMs = RAIN_CUT_MS;
-      else if (quick && isViscousFrame(nextClip)) nextOptions.fadeMs = DEEP_FADE_MS;
+      if (quick && isViscousFrame(nextClip)) nextOptions.fadeMs = DEEP_FADE_MS;
     }
     showFrame(nextIndex, nextOptions);
   }
@@ -1110,67 +1101,6 @@
     window.clearTimeout(state.thresholdTimer);
     state.thresholdTimer = 0;
     if (el.motherThreshold) el.motherThreshold.classList.remove('is-visible');
-  }
-
-  /* ------------------------------------------------------------------ rain */
-
-  function stopRain() {
-    state.rainActive = false;
-    if (!window.SanctuaryRain) return;
-    if (typeof window.SanctuaryRain.isActive === 'function' && window.SanctuaryRain.isActive()) {
-      window.SanctuaryRain.stop();
-    }
-  }
-
-  function startRain() {
-    state.rainActive = false;
-    if (cleanPreview || !window.SanctuaryRain || state.index !== RAIN_INDEX) return false;
-    var started = window.SanctuaryRain.start({
-      source: rainSource,
-      onGesturePrime: function () {
-        if (window.SanctuaryAudio) window.SanctuaryAudio.unlock();
-      },
-      onStart: function () {
-        state.rainActive = true;
-        track('rain_start', { frame: state.index + 1 });
-      }
-    });
-    if (started === false) return false;
-    state.rainActive = true;
-    return true;
-  }
-
-  function rainFollowing() {
-    return state.session && state.session.clips ? state.session.clips[state.index + 1] || null : null;
-  }
-
-  function rainSource() {
-    var following = rainFollowing();
-    if (!following || !window.SanctuaryPlayer || typeof window.SanctuaryPlayer.nextReady !== 'function') return null;
-    return window.SanctuaryPlayer.nextReady(following) || null;
-  }
-
-  function revealRain() {
-    if (!state.inside || state.finaleOpen || state.index !== RAIN_INDEX) return false;
-    if (!state.rainActive || !window.SanctuaryRain || typeof window.SanctuaryRain.reveal !== 'function') return false;
-    return window.SanctuaryRain.reveal() !== false;
-  }
-
-  function syncRain() {
-    if (!state.inside || state.finaleOpen || state.index !== RAIN_INDEX) {
-      if (state.rainActive) stopRain();
-      return false;
-    }
-    if (!state.rainActive) startRain();
-    if (state.frameReady) revealRain();
-    return state.rainActive;
-  }
-
-  function rainTap(x, y) {
-    if (cleanPreview || !window.SanctuaryRain || state.index !== RAIN_INDEX) return false;
-    if (typeof window.SanctuaryRain.isActive === 'function' && !window.SanctuaryRain.isActive()) return false;
-    window.SanctuaryRain.tap(x, y, rainSource());
-    return true;
   }
 
   /* ------------------------------------------------------------------ mist */
@@ -1334,9 +1264,6 @@
         }
         return;
       }
-      if (!start.moved && Math.abs(dx) <= SWIPE_MIN && Math.abs(dy) <= SWIPE_MIN) {
-        rainTap(end.clientX, end.clientY);
-      }
     }, { passive: true });
 
     on(el.stage, 'mousedown', function (event) {
@@ -1369,9 +1296,6 @@
           previousFrame();
         }
         return;
-      }
-      if (!start.moved && Math.abs(dx) <= SWIPE_MIN && Math.abs(dy) <= SWIPE_MIN) {
-        rainTap(event.clientX, event.clientY);
       }
     });
 
@@ -1601,7 +1525,6 @@
     if (window.SanctuaryAudio) window.SanctuaryAudio.stop(4.5);
     clearFrameTimers();
     cancelMistAdvance();
-    stopRain();
     window.clearTimeout(state.entryTimer);
     state.entryTimer = 0;
     state.audioPending = null;
@@ -1740,7 +1663,6 @@
     hideMotherThreshold();
     if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding', 'is-story-active');
     if (window.SanctuaryMist && window.SanctuaryMist.isActive()) window.SanctuaryMist.stop();
-    stopRain();
     storageRemove(LOCK_KEY);
     state.locked = false;
     state.lockUntil = 0;
@@ -1795,7 +1717,6 @@
     window.clearTimeout(state.entryTimer);
     state.entryTimer = 0;
     if (window.SanctuaryMist && window.SanctuaryMist.isActive()) window.SanctuaryMist.stop();
-    stopRain();
     hideFinaleFeedback();
     if (el.finale) el.finale.hidden = true;
     if (el.lightbox) el.lightbox.hidden = true;
@@ -2316,7 +2237,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=65').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=66').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -2428,7 +2349,6 @@
       };
     }
     window.SanctuaryMist.init({});
-    if (window.SanctuaryRain && typeof window.SanctuaryRain.init === 'function') window.SanctuaryRain.init({});
     bindEntry();
     bindGestures();
     bindFinale();
