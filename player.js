@@ -2,6 +2,9 @@
 (function () {
   'use strict';
 
+  var cleanPreview = window.location && /(?:^|[?&])clean=1(?:&|$)/.test(window.location.search);
+
+
   var FADE_MS = 320;
   var READY_TIMEOUT_MS = 550;
   var WARM_DELAY_MS = 360;
@@ -274,7 +277,7 @@
   }
 
   function play(video) {
-    if (!video) return;
+    if (!video || (cleanPreview && video.ended)) return;
     if (document.hidden || isSuspended()) return;
     prepare(video);
     video.playbackRate = playbackRate;
@@ -324,6 +327,7 @@
         video.load();
       } catch (_) {}
     }
+    if (cleanPreview && video.ended) video.currentTime = 0;
     if (autoplay) play(video);
     return whenReady(video, READY_TIMEOUT_MS);
   }
@@ -603,7 +607,7 @@
 
     video.addEventListener('timeupdate', function () {
       if (video === current && stallTimer && video.currentTime > stallAt + 0.2) clearStallWatch();
-      if (video !== current || !currentClip || frozen || loopInFlight) return;
+      if (cleanPreview || video !== current || !currentClip || frozen || loopInFlight) return;
       var total = video.duration;
       if (!isFinite(total) || total <= 0) return;
       if (video.currentTime < total - LOOP_EDGE) return;
@@ -679,6 +683,7 @@
         pending = null;
         pendingSrc = '';
         if (!current.classList.contains('is-current')) handOver(current, visibleOther(current), fade);
+        if (cleanPreview && current.ended) current.currentTime = 0;
         play(current);
         notifyStart();
         notifyReady();
