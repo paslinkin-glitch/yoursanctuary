@@ -13,6 +13,12 @@
   var PREVIEW_FADE_IN = 0.72;
   var PREVIEW_FADE_OUT = 0.65;
   var PREVIEW_LEVEL = 0.8;
+  var PREVIEW_CONTINUATION = {
+    4: { part: 8, offset: 4 },
+    5: { part: 6, offset: 2 },
+    6: { part: 8, offset: 6 },
+    7: { part: 7, offset: 3 }
+  };
   var MUSIC_GAIN = 0.68;
   var HOLD_LEVEL = 0.45;
   var IN_FADE = 1.25;
@@ -158,6 +164,7 @@
   function partFor(scene) {
     var number = Math.round(Number(scene) || 0);
     if (number < 1 || number >= SCENE_PART.length) return 0;
+    if (softenPreview && PREVIEW_CONTINUATION[number]) return PREVIEW_CONTINUATION[number].part;
     if (swapPreview && (number === 1 || number === 2)) return 8 - number;
     if (preview && number >= 1 && number <= 3) return number + 5;
     return SCENE_PART[number] || 0;
@@ -252,6 +259,7 @@
       if (number === keep || number === activePart || number === warmPart) continue;
       if (number === lastPart || number === retainPart || number === 3) continue;
       delete buffers[number];
+      delete loads[number];
     }
   }
 
@@ -314,6 +322,7 @@
     }
     var record = {
       part: part,
+      scene: activeScene,
       source: source,
       gain: gain,
       startedAt: when,
@@ -351,6 +360,7 @@
 
   function position() {
     if (!active || !active.source || !buffers[active.part] || !ctx) return positionAtPause;
+    if (softenPreview && active.scene !== activeScene) return positionAtPause;
     var duration = Number(buffers[active.part].duration) || 0;
     if (!(duration > 0)) return positionAtPause;
     var elapsed = Math.max(0, ctx.currentTime - active.startedAt);
@@ -376,6 +386,7 @@
     pendingScene = 0;
     activePart = part;
     activeScene = scene;
+    positionAtPause = offset || 0;
     var crossfade = softenPreview && part >= 6;
     if (!crossfade || buffers[part]) stopActive(crossfade ? PREVIEW_FADE_OUT : (part >= 6 ? 0.25 : OUT_FADE));
     if (buffers[part]) {
@@ -427,6 +438,7 @@
       resumeContext();
       return true;
     }
+    var previousScene = activeScene;
     activeScene = number;
     if (number > 30) retainPart = 0;
     var wantSnow = number === 3 && !preview;
@@ -450,9 +462,11 @@
     }
     var part = partFor(number);
     if (!part) return false;
-    if (part === activePart) {
+    var cue = softenPreview && PREVIEW_CONTINUATION[number];
+    var offset = cue ? cue.offset : 0;
+    if (part === activePart && !(softenPreview && part >= 6 && previousScene !== number)) {
       if (!buffers[part]) {
-        switchTo(part, number, 0);
+        switchTo(part, number, offset);
         updateAmbience(number);
         return true;
       }
@@ -462,7 +476,7 @@
       fireChange();
       return true;
     }
-    switchTo(part, number, 0);
+    switchTo(part, number, offset);
     updateAmbience(number);
     return true;
   }
