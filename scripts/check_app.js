@@ -194,6 +194,150 @@ check('unified order: both urls trace back to the source clip', UNIFIED.every((c
     clip.url === source.url;
 }));
 
+/* YS-008: the archive montage from videos-unified.js at 352ea15 (ys-006).
+ * The 60 positions below are written out independently of the registry, so a
+ * silent fill or a shifted row cannot pass. The eight K rows are the confirmed
+ * mp4-720-px / mp4-1080-px derivatives, checked by exact key and HEAD size. */
+const MONTAGE_REFERENCE = [
+  ['S', 5], ['P', 1], ['S', 10], ['S', 29], ['S', 7], ['K', 1], ['K', 9], ['P', 2], ['P', 20], ['S', 9],
+  ['S', 3], ['P', 3], ['K', 3], ['S', 4], ['P', 5], ['S', 8], ['P', 18], ['S', 14], ['P', 8], ['P', 21],
+  ['P', 4], ['P', 29], ['K', 2], ['P', 16], ['P', 13], ['K', 6], ['S', 15], ['P', 22], ['P', 24], ['P', 15],
+  ['S', 21], ['S', 1], ['P', 7], ['S', 16], ['P', 11], ['S', 20], ['P', 10], ['P', 25], ['S', 19], ['S', 22],
+  ['P', 17], ['P', 12], ['S', 6], ['S', 27], ['K', 8], ['P', 28], ['S', 25], ['S', 26], ['S', 13], ['P', 14],
+  ['P', 19], ['P', 26], ['K', 10], ['P', 6], ['K', 5], ['P', 23], ['S', 23], ['S', 11], ['S', 28], ['P', 27]
+];
+
+const MONTAGE_K = {
+  1: {
+    id: 'px-4k-01', file: 'px-4k-01.mp4', size: 6242126, size720: 2142353, soundCategory: 'fog',
+    url1080: 'https://s3.twcstorage.ru/digital-sanctuary/mp4-1080-px/px-4k-01.mp4',
+    url720: 'https://s3.twcstorage.ru/digital-sanctuary/mp4-720-px/px-4k-01.mp4'
+  },
+  2: {
+    id: 'px-4k-02', file: 'px-4k-02.mp4', size: 6216608, size720: 2182196, soundCategory: 'fog',
+    url1080: 'https://s3.twcstorage.ru/digital-sanctuary/mp4-1080-px/px-4k-02.mp4',
+    url720: 'https://s3.twcstorage.ru/digital-sanctuary/mp4-720-px/px-4k-02.mp4'
+  },
+  3: {
+    id: 'px-4k-03', file: 'px-4k-03.mp4', size: 6186305, size720: 2111093, soundCategory: 'rain',
+    url1080: 'https://s3.twcstorage.ru/digital-sanctuary/mp4-1080-px/px-4k-03.mp4',
+    url720: 'https://s3.twcstorage.ru/digital-sanctuary/mp4-720-px/px-4k-03.mp4'
+  },
+  5: {
+    id: 'px-4k-05', file: 'px-4k-05.mp4', size: 6163021, size720: 2112109, soundCategory: 'water',
+    url1080: 'https://s3.twcstorage.ru/digital-sanctuary/mp4-1080-px/px-4k-05.mp4',
+    url720: 'https://s3.twcstorage.ru/digital-sanctuary/mp4-720-px/px-4k-05.mp4'
+  },
+  6: {
+    id: 'px-4k-06', file: 'px-4k-06.mp4', size: 6269768, size720: 2085135, soundCategory: 'space',
+    url1080: 'https://s3.twcstorage.ru/digital-sanctuary/mp4-1080-px/px-4k-06.mp4',
+    url720: 'https://s3.twcstorage.ru/digital-sanctuary/mp4-720-px/px-4k-06.mp4'
+  },
+  8: {
+    id: 'px-4k-08', file: 'px-4k-08.mp4', size: 6224206, size720: 2069284, soundCategory: 'fog',
+    url1080: 'https://s3.twcstorage.ru/digital-sanctuary/mp4-1080-px/px-4k-08.mp4',
+    url720: 'https://s3.twcstorage.ru/digital-sanctuary/mp4-720-px/px-4k-08.mp4'
+  },
+  9: {
+    id: 'px-4k-09', file: 'px-4k-09.mp4', size: 6196497, size720: 2099880, soundCategory: 'road',
+    url1080: 'https://s3.twcstorage.ru/digital-sanctuary/mp4-1080-px/px-4k-09.mp4',
+    url720: 'https://s3.twcstorage.ru/digital-sanctuary/mp4-720-px/px-4k-09.mp4'
+  },
+  10: {
+    id: 'px-4k-10', file: 'px-4k-10.mp4', size: 6230746, size720: 2092976, soundCategory: 'road',
+    url1080: 'https://s3.twcstorage.ru/digital-sanctuary/mp4-1080-px/px-4k-10.mp4',
+    url720: 'https://s3.twcstorage.ru/digital-sanctuary/mp4-720-px/px-4k-10.mp4'
+  }
+};
+
+const MONTAGE = W.VIDEOS_UNIFIED_MONTAGE;
+const montageSource = (kind, number) => {
+  if (kind === 'S') return V1.find((scene) => Number(/(\d+)$/.exec(scene.id)[1]) === Number(number));
+  if (kind === 'P') return PX.find((scene) => Number(scene.order) === Number(number));
+  return null;
+};
+
+check('montage: the registry exists', Array.isArray(MONTAGE), String(MONTAGE && MONTAGE.length));
+check('montage: 60 scenes', Array.isArray(MONTAGE) && MONTAGE.length === 60, String(MONTAGE && MONTAGE.length));
+check('montage: total mirrors the array', W.VIDEOS_UNIFIED_MONTAGE_TOTAL === (MONTAGE && MONTAGE.length));
+check('montage: complete flag is true', W.VIDEOS_UNIFIED_MONTAGE_COMPLETE === true);
+check('montage: no missing sources', Array.isArray(W.VIDEOS_UNIFIED_MISSING) && W.VIDEOS_UNIFIED_MISSING.length === 0,
+  JSON.stringify(W.VIDEOS_UNIFIED_MISSING));
+check('montage: ids are unique', new Set(MONTAGE.map((clip) => clip.id)).size === MONTAGE.length);
+check('montage: physical urls are unique', new Set(MONTAGE.map((clip) => clip.url720 || clip.url || '')).size === MONTAGE.length);
+
+const montagePairs = MONTAGE.map((clip) => clip.sourceKind + ':' + Number(clip.sourceNumber));
+const montageReferencePairs = MONTAGE_REFERENCE.map((row) => row[0] + ':' + Number(row[1]));
+check('montage reference: 60 distinct rows',
+  montageReferencePairs.length === 60 && new Set(montageReferencePairs).size === 60, String(montageReferencePairs.length));
+check('montage: 60 of 60 positions match the independent reference',
+  montagePairs.length === 60 && montageReferencePairs.every((pair, index) => montagePairs[index] === pair),
+  montagePairs.map((pair, index) => (pair === montageReferencePairs[index] ? '' : (index + 1) + ':' + pair))
+    .filter((entry) => entry).slice(0, 6).join(' '));
+check('montage: 60 unique source rows', new Set(montagePairs).size === 60, String(new Set(montagePairs).size));
+
+MONTAGE.forEach((clip, index) => {
+  const order = index + 1;
+  const label = 'montage #' + order;
+  const ref = MONTAGE_REFERENCE[index];
+  check(label + ': order follows the array', Number(clip.order) === order, String(clip.order));
+  check(label + ': id follows the order', clip.id === 'u-' + pad2(order), clip.id);
+  check(label + ': stage follows the order', clip.stage === stageFor(order), clip.stage + ' / ' + stageFor(order));
+  check(label + ': kind and number match the reference',
+    clip.sourceKind === ref[0] && Number(clip.sourceNumber) === Number(ref[1]),
+    clip.sourceKind + ':' + clip.sourceNumber);
+  check(label + ': has all three sources', Boolean(clip.url && clip.url720 && clip.url1080) && clip.missing !== true, clip.id);
+  if (ref[0] === 'K') {
+    const k = MONTAGE_K[ref[1]];
+    check(label + ': exact archive file', clip.sourceFile === k.file && clip.sourceId === k.id, clip.sourceFile);
+    check(label + ': confirmed 1080 key', clip.url1080 === k.url1080 && clip.url === k.url1080, clip.url1080);
+    check(label + ': confirmed 720 key', clip.url720 === k.url720, clip.url720);
+    check(label + ': exact public HEAD sizes',
+      Number(clip.size) === k.size && Number(clip.size720) === k.size720,
+      clip.size + ' / ' + clip.size720);
+    check(label + ': sound category follows the manifest', clip.soundCategory === k.soundCategory, clip.soundCategory);
+    check(label + ': no raw 4K key is used',
+      clip.url.indexOf('/mp4-1080-px/') !== -1 && clip.url720.indexOf('/mp4-720-px/') !== -1, clip.url);
+  } else {
+    const source = montageSource(ref[0], ref[1]);
+    check(label + ': source resolves in its own catalogue', Boolean(source), clip.sourceId);
+    if (source) {
+      check(label + ': urls trace to the source',
+        clip.url720 === source.url720 && clip.url1080 === source.url1080 && clip.url === source.url,
+        clip.id);
+      check(label + ': source file is the manifest hash',
+        clip.sourceFile === String(source.fileHash || source.id) + '.mp4', clip.sourceFile);
+    }
+  }
+});
+
+const montageK = MONTAGE.filter((clip) => clip.sourceKind === 'K');
+check('montage: exactly eight confirmed archive sources', montageK.length === 8, String(montageK.length));
+check('montage: every K position is one of the eight expected files',
+  montageK.map((clip) => clip.sourceId).join(',') ===
+    'px-4k-01,px-4k-09,px-4k-03,px-4k-02,px-4k-06,px-4k-08,px-4k-10,px-4k-05',
+  montageK.map((clip) => clip.sourceId).join(','));
+
+check('montage: the interactive rain scene 2 is unchanged',
+  MONTAGE[1].sourceKind === 'P' && Number(MONTAGE[1].sourceNumber) === 1 &&
+  MONTAGE[1].sourceId === UNIFIED[1].sourceId,
+  MONTAGE[1].sourceId + ' / ' + MONTAGE[1].soundCategory);
+check('montage: the threshold scene 30 is unchanged',
+  MONTAGE[29].sourceKind === 'P' && Number(MONTAGE[29].sourceNumber) === 15 &&
+  MONTAGE[29].soundCategory === 'fog' && MONTAGE[29].sourceId === UNIFIED[29].sourceId,
+  MONTAGE[29].sourceId + ' / ' + MONTAGE[29].soundCategory);
+check('montage: the snow scene 3 is unchanged',
+  MONTAGE[2].sourceId === 'sc-10' && MONTAGE[2].sourceId === UNIFIED[2].sourceId, MONTAGE[2].sourceId);
+
+/* The published music binds calm-river to scene 26. The montage puts a canopy
+ * scene (soundCategory space) there, so wiring it would attach the published
+ * stream to a frame it was not made for. The published order therefore stays
+ * active until the score is revised. */
+check('montage audio: scene 26 is px-4k-06, a canopy frame', MONTAGE[25].sourceId === 'px-4k-06' &&
+  MONTAGE[25].soundCategory === 'space', MONTAGE[25].sourceId + ' / ' + MONTAGE[25].soundCategory);
+check('montage audio: the published calm-river stays with the active feed',
+  W.VIDEOS_UNIFIED_ACTIVE === false && UNIFIED === W.VIDEOS_UNIFIED_PUBLISHED);
+
 /* --------------------------------------------------------------------- files */
 
 ['app.js', 'audio.js', 'mist.js', 'player.js', 'rain.js', 'sw.js'].forEach((file) => {
@@ -234,6 +378,13 @@ const ambienceEntries = ambienceBlock
 check('audio: the only ambience entries are 26-29 and 60',
   ambienceEntries.join(',') === '26:calm,27:calm,28:deep,29:deep,60:shore',
   ambienceEntries.join(','));
+check('montage audio: the published scene 26 is a water frame',
+  UNIFIED[25].soundCategory === 'water' && ambienceEntries.indexOf('26:calm') !== -1,
+  UNIFIED[25].sourceId + ' / ' + UNIFIED[25].soundCategory);
+check('montage audio: the archive scene 26 is not, so the montage stays inactive',
+  MONTAGE[25].sourceId === 'px-4k-06' && MONTAGE[25].soundCategory === 'space' &&
+  W.VIDEOS_UNIFIED_ACTIVE === false,
+  MONTAGE[25].sourceId + ' / ' + MONTAGE[25].soundCategory);
 check('audio: forest-wind is gone from the new mix', audioSource.indexOf('forest-wind') === -1);
 check('audio: the score uses decoded AudioBuffers',
   /createBufferSource/.test(audioSource) && /decodeAudioData/.test(audioSource) &&
@@ -2724,6 +2875,12 @@ async function onlineAudit() {
     jobs.push({ url: clip.url720, size: clip.size720, label: '720 ' + clip.sourceId });
     jobs.push({ url: clip.url1080, size: clip.size, label: '1080 ' + clip.sourceId });
   });
+  if (Array.isArray(MONTAGE)) {
+    MONTAGE.filter((clip) => clip.sourceKind === 'K').forEach((clip) => {
+      jobs.push({ url: clip.url720, size: clip.size720, label: '720 ' + clip.sourceId });
+      jobs.push({ url: clip.url1080, size: clip.size, label: '1080 ' + clip.sourceId });
+    });
+  }
   SCORE_FILES.forEach((name) => {
     ['webm', 'm4a'].forEach((ext) => {
       jobs.push({
