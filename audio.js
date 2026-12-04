@@ -45,8 +45,8 @@
     9, 9,
     11, 11, 11,
     10, 10, 10, 10,
-    13, 13, 13,
     7, 7, 7,
+    13, 13, 13,
     6
   ];
   var STORY_LEVEL = { 7: 0.91, 9: 0.88, 13: 0.83 };
@@ -307,7 +307,7 @@
     return loads[part];
   }
 
-  function ensureSource(part, offset) {
+  function ensureSource(part, offset, fadeIn) {
     if (!ctx || !buffers[part] || muted || stopped) return null;
     var buffer = buffers[part];
     var source = ctx.createBufferSource();
@@ -332,7 +332,7 @@
     }
     try {
       gain.gain.setValueAtTime(0, when);
-      gain.gain.linearRampToValueAtTime(partTarget(part), when + (PROD_ROUTE ? 0.7 : IN_FADE));
+      gain.gain.linearRampToValueAtTime(partTarget(part), when + (fadeIn || (PROD_ROUTE ? 0.7 : IN_FADE)));
     } catch (_) {
       gain.gain.value = partTarget(part);
     }
@@ -362,8 +362,13 @@
     var now = ctx ? ctx.currentTime : 0;
     if (record.gain) {
       try {
-        record.gain.gain.cancelScheduledValues(now);
-        record.gain.gain.setValueAtTime(Number(record.gain.gain.value) || 0, now);
+        if (typeof record.gain.gain.cancelAndHoldAtTime === 'function') {
+          record.gain.gain.cancelAndHoldAtTime(now);
+        } else {
+          var level = Number(record.gain.gain.value) || 0;
+          record.gain.gain.cancelScheduledValues(now);
+          record.gain.gain.setValueAtTime(level, now);
+        }
         record.gain.gain.linearRampToValueAtTime(0, now + fade);
       } catch (_) {}
     }
@@ -430,14 +435,15 @@
     }
 
     var my = ++token;
+    var enteringMist = PROD_ROUTE && part === 9 && active && active.part === 12;
     if (activePart && activePart !== part) lastPart = activePart;
     pendingScene = 0;
     activePart = part;
     activeScene = scene;
-    var fade = PROD_ROUTE ? 0.7 : OUT_FADE;
+    var fade = enteringMist ? 1.2 : (PROD_ROUTE ? 0.7 : OUT_FADE);
     if (buffers[part]) {
       stopActive(fade);
-      ensureSource(part, offset || 0);
+      ensureSource(part, offset || 0, fade);
       fireChange();
       return true;
     }
@@ -448,7 +454,7 @@
     loadPart(part).then(function () {
       if (my !== token || activePart !== part || muted || stopped || uiPaused || hidden()) return;
       stopActive(fade);
-      ensureSource(part, offset || 0);
+      ensureSource(part, offset || 0, fade);
       fireChange();
     }).catch(function () {
       if (my !== token || activePart !== part) return;
