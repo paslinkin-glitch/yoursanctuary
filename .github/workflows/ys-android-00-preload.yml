@@ -1,0 +1,351 @@
+name: YS Android 00 - RAM preload benchmark
+on:
+  push:
+    branches: [android/ys-android-00]
+    paths: [.github/workflows/ys-android-00-preload.yml]
+permissions: {}
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - name: Check KVM and SDK
+        shell: bash
+        run: |
+          if ! test -c /dev/kvm; then echo 'BLOCKER: /dev/kvm absent'; exit 1; fi
+          sudo setfacl -m "u:$(whoami):rw" /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          test -d "$JAVA_HOME_17_X64"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+      - name: Create isolated test harness
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/ys-media3/app/src/main/java/ys/probe"
+          cd "$RUNNER_TEMP/ys-media3"
+          printf "rootProject.name = 'ys-media3-probe'\n" > settings.gradle
+          gradle --no-daemon wrapper --gradle-version 8.10.2
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+          rootProject.name = 'ys-media3-probe'
+          include ':app'
+          EOF
+          cat > gradle.properties <<'EOF'
+          android.useAndroidX=true
+          org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8
+          EOF
+          cat > app/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application' version '8.8.2'
+              id 'org.jetbrains.kotlin.android' version '2.1.0'
+          }
+          android {
+              namespace 'ys.probe'
+              compileSdk 35
+              defaultConfig {
+                  applicationId 'ys.probe'
+                  minSdk 26
+                  targetSdk 35
+                  versionCode 1
+                  versionName '0.1-audit'
+              }
+              compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+              kotlinOptions { jvmTarget = '17' }
+          }
+          dependencies { implementation 'androidx.media3:media3-exoplayer:1.8.0' }
+          EOF
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET"/>
+              <application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false" android:label="YS internal probe">
+                  <activity android:name=".ProbeActivity" android:exported="true" android:screenOrientation="portrait">
+                      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+          cat > app/src/main/java/ys/probe/ProbeActivity.kt <<'EOF'
+          package ys.probe
+
+          import android.app.Activity
+          import android.graphics.SurfaceTexture
+          import android.os.Bundle
+          import android.os.Debug
+          import android.os.Handler
+          import android.os.Looper
+          import android.os.SystemClock
+          import android.util.Log
+          import android.view.Surface
+          import android.view.TextureView
+          import android.widget.FrameLayout
+          import androidx.media3.common.MediaItem
+          import androidx.media3.common.Player
+          import androidx.media3.common.PlaybackException
+          import androidx.media3.common.util.UnstableApi
+          import androidx.media3.exoplayer.DefaultLoadControl
+          import androidx.media3.exoplayer.ExoPlayer
+
+          @UnstableApi
+          class ProbeActivity : Activity() {
+              private val handler = Handler(Looper.getMainLooper())
+              private val ids = listOf("13835378", "30320376")
+              private lateinit var root: FrameLayout
+              private lateinit var slots: List<Slot>
+              private var active = 0
+              private var switches = 0
+              private var initialized = false
+              private var done = false
+              private var switching = false
+              private var switchStarted = 0L
+              private var textureLatency = -1L
+              private var commitLatency = -1L
+              private var lastTextureTime = 0L
+              private var motionBaseline = 0L
+              private val samples = mutableListOf<Long>()
+              private val timeout = Runnable { fail("phase timeout") }
+
+              private inner class Slot(val view: TextureView) {
+                  var surface: Surface? = null
+                  var player: ExoPlayer? = null
+                  var listener: Player.Listener? = null
+                  var id = ""
+                  var generation = 0
+                  var rendered = false
+                  var preparedAt = 0L
+              }
+              private fun now() = SystemClock.elapsedRealtime()
+              override fun onCreate(state: Bundle?) {
+                  super.onCreate(state)
+                  root = FrameLayout(this).apply { setBackgroundColor(android.graphics.Color.BLACK) }
+                  slots = List(2) { Slot(TextureView(this)) }
+                  slots.forEachIndexed { index, slot ->
+                      slot.view.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                          override fun onSurfaceTextureAvailable(t: SurfaceTexture,w:Int,h:Int) {
+                              slot.surface = Surface(t)
+                              if (!initialized && slots.all { it.surface != null }) {
+                                  initialized = true
+                                  begin()
+                              }
+                          }
+                          override fun onSurfaceTextureSizeChanged(t:SurfaceTexture,w:Int,h:Int) {}
+                          override fun onSurfaceTextureDestroyed(t:SurfaceTexture):Boolean {
+                              slot.player?.clearVideoSurface()
+                              slot.surface?.release()
+                              slot.surface=null
+                              if (!done) fail("surface lost")
+                              return true
+                          }
+                          override fun onSurfaceTextureUpdated(t:SurfaceTexture) {
+                              if (switching && index==active && textureLatency<0 && t.timestamp!=lastTextureTime) {
+                                  textureLatency=now()-switchStarted
+                              }
+                          }
+                      }
+                      root.addView(slot.view,FrameLayout.LayoutParams(-1,-1))
+                  }
+                  setContentView(root)
+                  arm(20000)
+              }
+              private fun arm(ms:Long) {
+                  handler.removeCallbacks(timeout)
+                  handler.postDelayed(timeout,ms)
+              }
+              private fun begin() {
+                  if (!root.isHardwareAccelerated) { fail("hardware rendering required"); return }
+                  slots.forEach { s ->
+                      val load = DefaultLoadControl.Builder()
+                          .setBufferDurationsMs(1500,3500,300,750)
+                          .setTargetBufferBytes(8*1024*1024)
+                          .setPrioritizeTimeOverSizeThresholds(false)
+                          .build()
+                      s.player=ExoPlayer.Builder(this).setLoadControl(load).build().apply {
+                          setVideoSurface(s.surface)
+                          volume=0f
+                      }
+                  }
+                  slots[0].view.bringToFront()
+                  prepare(0,ids[0],true)
+                  waitForCold()
+              }
+              private fun prepare(index:Int,id:String,play:Boolean) {
+                  val s=slots[index]
+                  val p=s.player!!
+                  s.listener?.let { p.removeListener(it) }
+                  p.pause()
+                  p.stop()
+                  p.clearMediaItems()
+                  s.generation++
+                  val gen=s.generation
+                  s.id=id
+                  s.rendered=false
+                  s.preparedAt=now()
+                  val listener=object:Player.Listener {
+                      override fun onPlayerError(error:PlaybackException) {
+                          if (!done && gen==s.generation) fail("player_error id="+id+" code="+error.errorCodeName)
+                      }
+                      override fun onRenderedFirstFrame() {
+                          if (done || gen!=s.generation || s.rendered) return
+                          s.rendered=true
+                          Log.i("YS_PROBE","DECODED id="+id+" slot="+index+" prepare_ms="+(now()-s.preparedAt))
+                      }
+                  }
+                  s.listener=listener
+                  p.addListener(listener)
+                  p.setMediaItem(MediaItem.Builder().setUri("https://www.pexels.com/download/video/"+id+"/").setMimeType("video/mp4").build())
+                  p.playWhenReady=play
+                  p.prepare()
+              }
+              private fun ready(s:Slot):Boolean {
+                  val p=s.player!!
+                  return s.rendered && p.playbackState==Player.STATE_READY && p.videoSize.width==1080 &&
+                      p.videoSize.height==1920 && p.totalBufferedDuration>=500
+              }
+              private fun waitForCold() {
+                  if (done)return
+                  val s=slots[active]
+                  if (!ready(s)) { handler.postDelayed({waitForCold()},25);return }
+                  Log.i("YS_PROBE","COLD_READY ms="+(now()-s.preparedAt))
+                  prepare(1-active,ids[1],false)
+                  arm(18000)
+                  waitForWarm()
+              }
+              private fun waitForWarm() {
+                  if (done)return
+                  val incoming=1-active
+                  val s=slots[incoming]
+                  if (!ready(s)) {handler.postDelayed({waitForWarm()},25);return}
+                  val old=slots[active].player!!
+                  // Simulated swipe is issued only once the next clip has a decoded first frame.
+                  Log.i("YS_PROBE","WARM_READY id="+s.id+" prepare_ms="+(now()-s.preparedAt)+" buffered_ms="+s.player!!.totalBufferedDuration)
+                  old.pause()
+                  val p=s.player!!
+                  motionBaseline=p.currentPosition
+                  lastTextureTime=s.view.surfaceTexture?.timestamp ?: 0L
+                  active=incoming
+                  switchStarted=now()
+                  textureLatency=-1
+                  commitLatency=-1
+                  switching=true
+                  root.viewTreeObserver.registerFrameCommitCallback {
+                      val ms=now()-switchStarted
+                      handler.post { if (switching && active==incoming && commitLatency<0) commitLatency=ms }
+                  }
+                  s.view.bringToFront()
+                  root.invalidate()
+                  p.play()
+                  arm(5000)
+                  waitForMotion()
+              }
+              private fun waitForMotion() {
+                  if(done)return
+                  val s=slots[active]
+                  val p=s.player!!
+                  val old=slots[1-active].player!!
+                  if (old.isPlaying) { fail("two active players");return }
+                  if (commitLatency<0 || textureLatency<0 || p.currentPosition-motionBaseline<500) {
+                      handler.postDelayed({waitForMotion()},25);return
+                  }
+                  switching=false
+                  val proxy=maxOf(commitLatency,textureLatency)
+                  samples.add(proxy)
+                  switches++
+                  Log.i("YS_PROBE","SWITCH id="+s.id+" n="+switches+" commit_ms="+commitLatency+" texture_ms="+textureLatency+" proxy_ms="+proxy+" motion_delta_ms="+(p.currentPosition-motionBaseline)+" pss_kib="+Debug.getPss())
+                  if (switches==4) {
+                      val max=samples.maxOrNull()!!
+                      val sorted=samples.sorted()
+                      Log.i("YS_PROBE","FUNCTIONAL_PASS count="+samples.size+" median_ms="+((sorted[1]+sorted[2])/2)+" max_ms="+max)
+                      if(max<=200) Log.i("YS_PROBE","TARGET_PASS") else Log.e("YS_PROBE","TARGET_FAIL")
+                      finishProbe()
+                      return
+                  }
+                  val nextId=if(s.id==ids[0]) ids[1] else ids[0]
+                  prepare(1-active,nextId,false)
+                  arm(18000)
+                  waitForWarm()
+              }
+              private fun finishProbe() {
+                  done=true
+                  handler.removeCallbacksAndMessages(null)
+                  slots.forEach { it.player?.release();it.player=null }
+              }
+              private fun fail(reason:String) {
+                  if(done)return
+                  Log.e("YS_PROBE","FAIL "+reason)
+                  finishProbe()
+              }
+              override fun onDestroy() {
+                  if(!done)finishProbe()
+                  slots.forEach { it.surface?.release();it.surface=null }
+                  super.onDestroy()
+              }
+          }
+          EOF
+      - name: Build debug harness
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/ys-media3"
+          ./gradlew --no-daemon :app:assembleDebug
+      - name: Boot Android emulator and benchmark prepared player switches
+        shell: bash
+        run: |
+          SDK="$ANDROID_HOME"
+          SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          AVDMANAGER="$SDK/cmdline-tools/latest/bin/avdmanager"
+          IMAGE="system-images;android-35;google_apis;x86_64"
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libpulse0 libnss3 libx11-6 libxcomposite1 libxcursor1 libxi6 libxrandr2 libxtst6 libgl1 libegl1 libdbus-1-3 libfontconfig1 libx11-xcb1 libxcb1 libxext6 libxdamage1 libxfixes3 libasound2t64 libxcb-cursor0 libxkbcommon0 libxkbcommon-x11-0
+          "$SDKMANAGER" "emulator" "$IMAGE"
+          qemu="$SDK/emulator/qemu/linux-x86_64/qemu-system-x86_64"
+          # The official emulator launcher sets its own library paths.
+          # Raw qemu ldd without them produces false missing-library reports.
+          LD_LIBRARY_PATH="$SDK/emulator/lib64:$SDK/emulator/lib64/qt/lib:$SDK/emulator/lib64/qt:$SDK/emulator/lib64/libstdc++:$SDK/emulator/lib64/gles_swiftshader" ldd "$qemu" | tee "$RUNNER_TEMP/ys-ldd.log"
+          ldconfig -p | grep 'libpulse.so.0' > /dev/null
+          # Actual launcher exit and boot completion are the acceptance gates.
+          "$SDK/emulator/emulator" -accel-check
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/ys-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | "$AVDMANAGER" create avd -n ys-audit -k "$IMAGE" --device pixel_2 --force
+          "$SDK/emulator/emulator" -version
+          "$SDK/emulator/emulator" -list-avds
+          adb="$SDK/platform-tools/adb"
+          "$adb" start-server
+          log="$RUNNER_TEMP/ys-emulator.log"
+          "$SDK/emulator/emulator" -avd ys-audit -port 5554 -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader -feature -Vulkan -camera-back none -camera-front none -cores 2 -memory 2048 -accel on -verbose > "$log" 2>&1 &
+          emupid=$!
+          cleanup() {
+            rc=$?
+            trap - EXIT
+            if test "$rc" != 0; then
+              echo "EMULATOR_DIAGNOSTICS exit=$rc"
+              "$adb" devices -l || true
+              tail -n 160 "$log" || true
+              "$adb" -s emulator-5554 logcat -d -t 120 -s AndroidRuntime:E MediaCodec:E ExoPlayerImplInternal:E YS_PROBE:V '*:S' || true
+            fi
+            "$adb" -s emulator-5554 emu kill >/dev/null 2>&1 || true
+            kill "$emupid" 2>/dev/null || true
+            exit "$rc"
+          }
+          trap cleanup EXIT
+          ready=0
+          for i in $(seq 1 120); do
+            if ! kill -0 "$emupid" 2>/dev/null; then echo "EMULATOR_EXITED_BEFORE_BOOT"; exit 1; fi
+            if test "$(timeout 5 "$adb" -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1; then ready=1; break; fi
+            sleep 2
+          done
+          test "$ready" = 1 || { echo "EMULATOR_BOOT_TIMEOUT"; exit 1; }
+          echo "EMULATOR_BOOT=PASS"
+          "$adb" shell input keyevent 82
+          "$adb" install "$RUNNER_TEMP/ys-media3/app/build/outputs/apk/debug/app-debug.apk"
+          "$adb" logcat -c
+          "$adb" shell am start -W -n ys.probe/.ProbeActivity
+          for i in $(seq 1 110); do
+            output="$("$adb" logcat -d -s YS_PROBE:I '*:S')"
+            if printf '%s\n' "$output" | grep -qE 'TARGET_PASS|TARGET_FAIL|FAIL '; then break; fi
+            sleep 1
+          done
+          printf '%s\n' "$output"
+          test "$(printf '%s\n' "$output" | grep -c 'SWITCH id=')" = 4
+          printf '%s\n' "$output" | grep -q 'FUNCTIONAL_PASS count=4'
+          printf '%s\n' "$output" | grep -q 'TARGET_PASS'
+          if printf '%s\n' "$output" | grep -qE 'TARGET_FAIL|FAIL '; then exit 1; fi
