@@ -46,8 +46,10 @@ class ResilientMedia3(
     private val handler = Handler(Looper.getMainLooper())
     private val policy = ResiliencePolicy(clips)
     private var player: ExoPlayer? = null
-    private val resolverExecutor = if(resolvePage!=null) java.util.concurrent.Executors.newSingleThreadExecutor() else null
-    private var resolverTask: java.util.concurrent.Future<*>? = null
+    private val pageRequests = if(resolvePage!=null) LatestPageRequests() else null
+    private val resolvedPages = object:LinkedHashMap<String,Pair<Long,String>>(8,0.75f,true){
+        override fun removeEldestEntry(eldest:MutableMap.MutableEntry<String,Pair<Long,String>>?)=size>8
+    }
     private var closed = false
     private var firstAt = 0L
     private var baseline = 0L
@@ -111,7 +113,7 @@ class ResilientMedia3(
         if (closed || command == Command.Ignore) return
         // Cancel every pending load, deadline and poll belonging to the old attempt.
         handler.removeCallbacksAndMessages(null)
-        resolverTask?.cancel(true);resolverTask=null
+        pageRequests?.cancel()
         val nextIndex = when (command) {
             is Command.Load -> command.index
             is Command.WaitNetwork -> command.index
@@ -153,17 +155,27 @@ class ResilientMedia3(
     private fun start(c: Command.Load) {
         val resolver=resolvePage
         if(resolver==null){startResolved(c,c.url);return}
+        val cached=resolvedPages[c.url]
+        if(cached!=null && SystemClock.elapsedRealtime()-cached.first<60000){
+            log("PAGE_CACHE_HIT token="+c.token+" index="+c.index)
+            startResolved(c,cached.second);return
+        }
+        resolvedPages.remove(c.url)
         log("PAGE_RESOLVE token="+c.token+" index="+c.index)
-        resolverTask=resolverExecutor!!.submit {
+        val queuedAt=SystemClock.elapsedRealtime()
+        pageRequests!!.submit {
+            val startedAt=SystemClock.elapsedRealtime()
+            handler.post{if(!closed && policy.isCurrent(c.token))log("PAGE_REQUEST_START token="+c.token+" queue_ms="+(startedAt-queuedAt))}
             val result=runCatching{resolver(c.url)}
             handler.post {
                 if(closed || !policy.isCurrent(c.token) || phase!=Phase.LOADING)return@post
                 if(result.isSuccess){
-                    log("PAGE_RESOLVE_PASS token="+c.token+" index="+c.index)
+                    resolvedPages[c.url]=SystemClock.elapsedRealtime() to result.getOrThrow()
+                    log("PAGE_RESOLVE_PASS token="+c.token+" index="+c.index+" elapsed_ms="+(SystemClock.elapsedRealtime()-queuedAt))
                     try{startResolved(c,result.getOrThrow())}catch(e:Exception){log("PLAYER_INIT_ERROR "+e.javaClass.simpleName);apply(policy.error(c.token,Failure.UNSUPPORTED,online()))}
                 } else {
                     val error=result.exceptionOrNull()
-                    log("PAGE_RESOLVE_FAIL token="+c.token+" kind="+error?.javaClass?.simpleName)
+                    log("PAGE_RESOLVE_FAIL token="+c.token+" kind="+error?.javaClass?.simpleName+" elapsed_ms="+(SystemClock.elapsedRealtime()-queuedAt))
                     val failure=when(error){
                         is SecurityException -> Failure.ACCESS_DENIED
                         is NoSuchElementException, is IllegalArgumentException -> Failure.UNAVAILABLE
@@ -174,8 +186,10 @@ class ResilientMedia3(
             }
         }
         handler.postDelayed({
-            if(!closed && policy.isCurrent(c.token) && phase==Phase.LOADING && player==null)
+            if(!closed && policy.isCurrent(c.token) && phase==Phase.LOADING && player==null){
+                log("PAGE_RESOLVE_TIMEOUT token="+c.token+" elapsed_ms="+(SystemClock.elapsedRealtime()-queuedAt))
                 apply(policy.timeout(c.token,online()))
+            }
         },c.deadlineMs)
     }
     private fun startResolved(c: Command.Load,playbackUrl:String) {
@@ -238,6 +252,7 @@ class ResilientMedia3(
                     error.errorCode in 3000..4999 -> Failure.UNSUPPORTED
                     else -> Failure.TRANSIENT
                 }
+                resolvedPages.remove(c.url)
                 log("PLAYER_ERROR token="+c.token+" code="+error.errorCodeName+" http="+http+" cause="+cause)
                 apply(policy.error(c.token,failure,online()))
             }
@@ -300,8 +315,9 @@ class ResilientMedia3(
         if (closed) return
         closed=true
         policy.close()
-        resolverTask?.cancel(true);resolverTask=null
-        resolverExecutor?.shutdownNow()
+        pageRequests?.cancel()
+        pageRequests?.close()
+        resolvedPages.clear()
         handler.removeCallbacksAndMessages(null)
         releasePlayer()
     }

@@ -242,7 +242,7 @@ class MainActivity : ComponentActivity() {
                     Log.i("YS_APP",line)
                     if(BuildConfig.DEBUG)diagnostics=(diagnostics+line).takeLast(30)
                     if(line.startsWith("STOP "))stopReason=line
-                    if(line.startsWith("PREPARE") || line.startsWith("PLAYER_STATE") || line.startsWith("VIDEO_TRACKS") || line.startsWith("VIDEO_SIZE") || line.startsWith("FIRST_FRAME_TIMEOUT") || line.startsWith("NETWORK_PROFILE") || line.startsWith("PREVIEW_ONLY") || line.startsWith("PLAYER_INIT_ERROR") || line.startsWith("PAGE_RESOLVE") || line.startsWith("PLAYER_ERROR") || line.startsWith("DIMENSIONS_") || line.startsWith("WAIT_NETWORK") || line.startsWith("LOAD ") || line.startsWith("FRAME ") || line.startsWith("STABLE ") || line.startsWith("STOP "))lastEvent=line
+                    if(line.startsWith("PAGE_REQUEST_START") || line.startsWith("PAGE_CACHE_HIT") || line.startsWith("PREPARE") || line.startsWith("PLAYER_STATE") || line.startsWith("VIDEO_TRACKS") || line.startsWith("VIDEO_SIZE") || line.startsWith("FIRST_FRAME_TIMEOUT") || line.startsWith("NETWORK_PROFILE") || line.startsWith("PREVIEW_ONLY") || line.startsWith("PLAYER_INIT_ERROR") || line.startsWith("PAGE_RESOLVE") || line.startsWith("PLAYER_ERROR") || line.startsWith("DIMENSIONS_") || line.startsWith("WAIT_NETWORK") || line.startsWith("LOAD ") || line.startsWith("FRAME ") || line.startsWith("STABLE ") || line.startsWith("STOP "))lastEvent=line
                 }
                 engine=e
                 startupTimedOut=false

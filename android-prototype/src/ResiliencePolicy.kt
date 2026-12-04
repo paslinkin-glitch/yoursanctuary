@@ -92,3 +92,27 @@ object PortraitFrameFit {
             kotlin.math.floor(h*factor).toInt().coerceIn(1,viewHeight))
     }
 }
+
+
+/** One current page request; at most one abandoned blocking worker plus
+ * one active worker and one pending latest request. Cancelled queued tasks are
+ * removed immediately. A network read need not respond to Thread.interrupt(). */
+class LatestPageRequests {
+    private val pool=java.util.concurrent.ThreadPoolExecutor(
+        2,2,0L,java.util.concurrent.TimeUnit.MILLISECONDS,
+        java.util.concurrent.ArrayBlockingQueue<Runnable>(1))
+    private var current:java.util.concurrent.Future<*>?=null
+    @Synchronized fun cancel(){
+        current?.cancel(true)
+        current=null
+        pool.purge()
+    }
+    @Synchronized fun submit(task:()->Unit){
+        cancel()
+        current=pool.submit(Runnable{task()})
+    }
+    @Synchronized fun close(){
+        cancel()
+        pool.shutdownNow()
+    }
+}

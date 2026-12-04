@@ -60,15 +60,22 @@ object PageVideoResolver {
     fun resolve(page:String):String {
         check(BuildConfig.DEBUG)
         source(page)
+        val started=android.os.SystemClock.elapsedRealtime()
+        fun checkDeadline(){
+            if(Thread.currentThread().isInterrupted)throw java.io.InterruptedIOException("page_cancelled")
+            if(android.os.SystemClock.elapsedRealtime()-started>=9000)throw java.net.SocketTimeoutException("page_deadline")
+        }
+        checkDeadline()
         val connection=URL(page).openConnection() as HttpsURLConnection
         try {
             connection.instanceFollowRedirects=false
             connection.useCaches=false
-            connection.connectTimeout=5000
-            connection.readTimeout=5000
+            connection.connectTimeout=4500
+            connection.readTimeout=3500
             connection.setRequestProperty("User-Agent","YOURSANCTUARY-internal/0.1 (https://yoursanctuary.ru/)")
             connection.setRequestProperty("Accept","text/html")
             val code=connection.responseCode
+            checkDeadline()
             if(code==401 || code==403 || code==429)throw SecurityException("source_access_restricted")
             if(code==404 || code==410)throw NoSuchElementException("source_unavailable")
             if(code!=200)throw java.io.IOException("source_http_"+code)
@@ -77,7 +84,7 @@ object PageVideoResolver {
                 val out=java.io.ByteArrayOutputStream()
                 val buffer=ByteArray(8192)
                 while(true){
-                    if(Thread.currentThread().isInterrupted)throw java.io.InterruptedIOException()
+                    checkDeadline()
                     val n=input.read(buffer)
                     if(n<0)break
                     if(out.size()+n>2*1024*1024)throw NoSuchElementException("metadata_size_limit")
@@ -85,6 +92,7 @@ object PageVideoResolver {
                 }
                 out.toString("UTF-8")
             }
+            checkDeadline()
             return contentUrl(page,html) ?: throw NoSuchElementException("public_video_metadata_missing")
         } finally { connection.disconnect() }
     }
