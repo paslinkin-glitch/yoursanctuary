@@ -46,6 +46,7 @@
     holdTimer: 0,
     held: false,
     pointer: null,
+    lastStageTouch: -Infinity,
     swipeTimes: [],
     lastWheel: 0,
     audioTimer: 0,
@@ -361,7 +362,6 @@
     applyMutedState();
     applyPausedState();
     if (el.restartBtn) el.restartBtn.textContent = state.lang === 'ru' ? 'Вернуться' : 'Return';
-    if (el.finaleCaption && state.finaleOpen) el.finaleCaption.textContent = captionForClip(currentClip(), state.index, state.lang);
     renderEntryLabel();
     if (el.lockKicker) el.lockKicker.textContent = pack.lockKicker;
     if (el.lockHint) el.lockHint.textContent = pack.lockHint;
@@ -794,6 +794,7 @@
         if (el.entry && state.inside) el.entry.hidden = true;
       }, 260);
     }
+    if (PROD_ROUTE && el.stage) el.stage.classList.add('is-zero-ui');
     window.SanctuaryPlayer.init();
     window.SanctuaryPlayer.warm(clips[0]);
     if (window.SanctuaryAudio) {
@@ -909,7 +910,8 @@
       el.stage.classList.toggle('is-deep-shadow', isDeepShadowFrame(clip));
     }
     var following = clips[index + 1] || null;
-    var fadeMs = opts.fadeMs || 320;
+    var fadeMs = opts.fadeMs || (PROD_ROUTE && index === clips.length - 1 ? 900 : 320);
+    if (el.stage) el.stage.classList.remove('is-controls-visible');
     var mistNow = index === state.mistIndex && !state.mistDone && !opts.skipMist;
 
     window.clearTimeout(state.audioTimer);
@@ -980,7 +982,8 @@
     if (!nextOptions.fadeMs) {
       var nextClip = state.session.clips[nextIndex] || null;
       var quick = state.frameStartedAt > 0 && nowMs() - state.frameStartedAt < FAST_FRAME_MS;
-      if (state.index === RAIN_INDEX && nextIndex === RAIN_INDEX + 1) nextOptions.fadeMs = RAIN_CUT_MS;
+      if (PROD_ROUTE && nextIndex === state.session.clips.length - 1) nextOptions.fadeMs = 900;
+      else if (state.index === RAIN_INDEX && nextIndex === RAIN_INDEX + 1) nextOptions.fadeMs = RAIN_CUT_MS;
       else if (quick && isViscousFrame(nextClip)) nextOptions.fadeMs = DEEP_FADE_MS;
     }
     showFrame(nextIndex, nextOptions);
@@ -1185,6 +1188,7 @@
 
   function bindGestures() {
     on(el.entry, 'touchstart', function (event) {
+      if (PROD_ROUTE && (!state.locked || !el.entryLock || el.entryLock.hidden)) return;
       if (!event.touches || !event.touches.length) return;
       state.pointer = { x: event.touches[0].clientX, y: event.touches[0].clientY, at: nowMs() };
     }, { passive: true });
@@ -1207,6 +1211,7 @@
     }, { passive: true });
 
     on(el.entry, 'mousedown', function (event) {
+      if (PROD_ROUTE) return;
       state.pointer = null;
       if (state.locked || state.inside) return;
       if (event.target && event.target.closest && event.target.closest('button')) return;
@@ -1221,24 +1226,41 @@
     });
 
     on(el.stage, 'touchstart', function (event) {
-      if (!state.inside || state.finaleOpen || state.paused || state.storyActive || mistActive()) return;
-      if (!event.touches || !event.touches.length) return;
+      state.lastStageTouch = nowMs();
+      if (!state.inside || state.finaleOpen || state.storyActive || mistActive()) return;
+      if (!event.touches || event.touches.length !== 1) {
+        state.pointer = null;
+        endHold(false);
+        return;
+      }
       var touch = event.touches[0];
-      state.pointer = { x: touch.clientX, y: touch.clientY, at: nowMs(), moved: false };
+      state.pointer = { x: touch.clientX, y: touch.clientY, at: nowMs(), moved: false, id: touch.identifier };
       beginHold();
     }, { passive: true });
 
     on(el.stage, 'touchmove', function (event) {
       if (!state.pointer || !event.touches || !event.touches.length) return;
       var touch = event.touches[0];
+      if (event.touches.length !== 1 || touch.identifier !== state.pointer.id) {
+        state.pointer = null;
+        endHold(false);
+        return;
+      }
       if (Math.abs(touch.clientY - state.pointer.y) > 8 || Math.abs(touch.clientX - state.pointer.x) > 8) {
         state.pointer.moved = true;
         endHold(false);
       }
     }, { passive: true });
 
+    on(el.stage, 'touchcancel', function () {
+      state.pointer = null;
+      state.lastStageTouch = nowMs();
+      endHold(false);
+    }, { passive: true });
+
     on(el.stage, 'touchend', function (event) {
-      if (!state.inside || state.finaleOpen || state.paused) return;
+      state.lastStageTouch = nowMs();
+      if (!state.inside || state.finaleOpen) return;
       if (state.storyActive || mistActive()) {
         state.pointer = null;
         return;
@@ -1248,14 +1270,14 @@
       var start = state.pointer;
       state.pointer = null;
       var held = endHold(true);
-      if (!end) return;
+      if (!end || end.identifier !== start.id) return;
       var dy = end.clientY - start.y;
       var dx = end.clientX - start.x;
       var dt = nowMs() - start.at;
       if (held) {
         return;
       }
-      if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > SWIPE_MIN && dt < 1200) {
+      if (!state.paused && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > SWIPE_MIN && dt < 1200) {
         if (dy < 0) {
           noteSwipe();
           nextFrame();
@@ -1265,12 +1287,14 @@
         return;
       }
       if (!start.moved && Math.abs(dx) <= SWIPE_MIN && Math.abs(dy) <= SWIPE_MIN) {
-        rainTap(end.clientX, end.clientY);
+        if (PROD_ROUTE) el.stage.classList.toggle('is-controls-visible');
+        else rainTap(end.clientX, end.clientY);
       }
     }, { passive: true });
 
     on(el.stage, 'mousedown', function (event) {
-      if (!state.inside || state.finaleOpen || state.paused || state.storyActive) return;
+      if (nowMs() - state.lastStageTouch < 750) return;
+      if (!state.inside || state.finaleOpen || state.storyActive) return;
       state.pointer = { x: event.clientX, y: event.clientY, at: nowMs(), moved: false };
       beginHold();
     });
@@ -1284,14 +1308,14 @@
     });
 
     on(el.stage, 'mouseup', function (event) {
-      if (!state.inside || state.finaleOpen || state.paused || !state.pointer) return;
+      if (!state.inside || state.finaleOpen || !state.pointer) return;
       var start = state.pointer;
       state.pointer = null;
       var held = endHold(true);
       var dy = event.clientY - start.y;
       var dx = event.clientX - start.x;
       if (held) return;
-      if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > SWIPE_MIN) {
+      if (!state.paused && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > SWIPE_MIN) {
         if (dy < 0) {
           noteSwipe();
           nextFrame();
@@ -1301,7 +1325,8 @@
         return;
       }
       if (!start.moved && Math.abs(dx) <= SWIPE_MIN && Math.abs(dy) <= SWIPE_MIN) {
-        rainTap(event.clientX, event.clientY);
+        if (PROD_ROUTE) el.stage.classList.toggle('is-controls-visible');
+        else rainTap(event.clientX, event.clientY);
       }
     });
 
@@ -1480,7 +1505,8 @@
     document.body.classList.remove('is-inside');
     el.entry.hidden = false;
     el.entry.classList.remove('is-leaving');
-    if (state.locked) lockEntry();
+    if (el.entryHead) el.entryHead.hidden = false;
+    if (el.entryLock) el.entryLock.hidden = true;
     updateEntryControlVisibility();
     startPresence();
     renderLanguage();
@@ -1640,7 +1666,11 @@
       if (event.stopPropagation) event.stopPropagation();
       if (event.preventDefault) event.preventDefault();
     }
-    if (state.locked || state.inside) return;
+    if (state.inside) return;
+    if (state.locked) {
+      lockEntry();
+      return;
+    }
     if (el.iosSheet) el.iosSheet.hidden = true;
     window.SanctuaryAudio.unlock();
     requestFullscreen();
@@ -1774,7 +1804,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=73').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=74').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -1813,7 +1843,6 @@
     el.caption = byId('caption');
     el.captionText = byId('captionText');
     el.finale = byId('finale');
-    el.finaleCaption = byId('finaleCaption');
     el.restartBtn = byId('restartBtn');
     el.entryLock = byId('entryLock');
     el.lockTime = byId('entryLockTime');
