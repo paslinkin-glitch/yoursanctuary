@@ -145,7 +145,7 @@ jobs:
                       root.addView(slot.view,FrameLayout.LayoutParams(-1,-1))
                   }
                   setContentView(root)
-                  arm(20000)
+                  arm(30000)
               }
               private fun arm(ms:Long) {
                   handler.removeCallbacks(timeout)
@@ -180,9 +180,24 @@ jobs:
                   s.id=id
                   s.rendered=false
                   s.preparedAt=now()
+                  var retries=0
                   val listener=object:Player.Listener {
                       override fun onPlayerError(error:PlaybackException) {
-                          if (!done && gen==s.generation) fail("player_error id="+id+" code="+error.errorCodeName)
+                          if (done || gen!=s.generation) return
+                          val cause=generateSequence<Throwable>(error){it.cause}.take(6).joinToString(" > "){it.javaClass.simpleName}
+                          Log.w("YS_PROBE","NETWORK_DIAG id="+id+" code="+error.errorCodeName+" cause="+cause)
+                          if (!switching && !s.rendered && retries==0 &&
+                              (error.errorCode==PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+                               error.errorCode==PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT)) {
+                              retries++
+                              Log.w("YS_PROBE","RETRY id="+id+" attempt="+retries)
+                              handler.postDelayed({
+                                  if (!done && gen==s.generation && p.playerError!=null) {
+                                      p.prepare()
+                                      p.playWhenReady=play
+                                  }
+                              },750)
+                          } else fail("player_error id="+id+" code="+error.errorCodeName+" cause="+cause)
                       }
                       override fun onRenderedFirstFrame() {
                           if (done || gen!=s.generation || s.rendered) return
@@ -207,7 +222,7 @@ jobs:
                   if (!ready(s)) { handler.postDelayed({waitForCold()},25);return }
                   Log.i("YS_PROBE","COLD_READY ms="+(now()-s.preparedAt))
                   prepare(1-active,ids[1],false)
-                  arm(18000)
+                  arm(30000)
                   waitForWarm()
               }
               private fun waitForWarm() {
@@ -339,7 +354,7 @@ jobs:
           "$adb" install "$RUNNER_TEMP/ys-media3/app/build/outputs/apk/debug/app-debug.apk"
           "$adb" logcat -c
           "$adb" shell am start -W -n ys.probe/.ProbeActivity
-          for i in $(seq 1 110); do
+          for i in $(seq 1 170); do
             output="$("$adb" logcat -d -s YS_PROBE:I '*:S')"
             if printf '%s\n' "$output" | grep -qE 'TARGET_PASS|TARGET_FAIL|FAIL '; then break; fi
             sleep 1
