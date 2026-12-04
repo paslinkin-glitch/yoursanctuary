@@ -411,7 +411,6 @@ check('css: bottom inset is additive', /padding-bottom: calc\(env\(safe-area-ins
 
 /* ------------------------------------------------------------ entrance */
 const entryBlock = (styleSource.match(/\n\.entry \{([\s\S]*?)\n\}/) || [])[1] || '';
-const enterBlock = (styleSource.match(/\n\.entry-enter \{([\s\S]*?)\n\}/) || [])[1] || '';
 const footBlock = (styleSource.match(/\n\.entry-foot \{([\s\S]*?)\n\}/) || [])[1] || '';
 const headBlock = (styleSource.match(/\n\.entry-head \{([\s\S]*?)\n\}/) || [])[1] || '';
 const titleBlock = (styleSource.match(/\n\.entry-title \{([\s\S]*?)\n\}/) || [])[1] || '';
@@ -424,6 +423,8 @@ const outerBlock = (styleSource.match(/\n\.compass-ring-outer \{([\s\S]*?)\n\}/)
 const innerBlock = (styleSource.match(/\n\.compass-ring-inner \{([\s\S]*?)\n\}/) || [])[1] || '';
 const tickBlock = (styleSource.match(/\n\.compass-tick \{([\s\S]*?)\n\}/) || [])[1] || '';
 const needleBlock = (styleSource.match(/\n\.compass-needle \{([\s\S]*?)\n\}/) || [])[1] || '';
+const needleEdgeBlock = (styleSource.match(/\n\.compass-needle::before,\r?\n\.compass-needle::after \{([\s\S]*?)\n\}/) || [])[1] || '';
+const compassHtml = (indexHtml.match(/<button class="entry-compass"[\s\S]*?<\/button>/) || [''])[0];
 const footerBlock = (styleSource.match(/\n\.entry-footer \{([\s\S]*?)\n\}/) || [])[1] || '';
 const bgBlock = (styleSource.match(/\n\.entry-bg \{([\s\S]*?)\n\}/) || [])[1] || '';
 check('entry: the entrance fades over 250 ms', /transition: opacity 250ms/.test(entryBlock));
@@ -447,73 +448,76 @@ check('entry: a 52 px hairline at 1 px and .35 opacity',
 check('entry: the subtitle is Manrope 400 at 11-14 px',
   /font-family: var\(--sans\);/.test(subtitleBlock) && /font-weight: 400;/.test(subtitleBlock) &&
   /font-size: clamp\(11px, 3vw, 14px\);/.test(subtitleBlock));
-check('entry: the portal is centred and anchored above the bottom air',
-  /left: 50%;/.test(portalBlock) && /transform: translateX\(-50%\);/.test(portalBlock) &&
-  /bottom: calc\(var\(--gutter\) \+ clamp\(16px, 8dvh, 64px\)\);/.test(portalBlock));
-check('entry: the enter control is a separate button below the compass',
-  /position: static;/.test(enterBlock) && /<button class="entry-enter" id="enterBtn"/.test(indexHtml));
-check('entry: the enter control has no border, background or shadow',
-  /border: 0;/.test(enterBlock) && /background: none;/.test(enterBlock) &&
-  /box-shadow: none;/.test(enterBlock) && !/border-radius: 999px/.test(enterBlock));
-check('entry: the enter control is at least 48 px tall', /min-height: var\(--tap\);/.test(enterBlock));
+check('entry: the portal centres the compass at 80%',
+  /top: min\(80%, calc\(100% - 100px\)\);/.test(portalBlock) && /left: 50%;/.test(portalBlock) &&
+  /transform: translate\(-50%, -50%\);/.test(portalBlock));
+check('entry: the compass is the only entry button and shows no label',
+  /id="installBtn"/.test(compassHtml) && !/aria-pressed/.test(compassHtml) &&
+  !/id="enterBtn"/.test(indexHtml) && !/entry-enter/.test(indexHtml) &&
+  !/entry-enter/.test(styleSource) && !/>ENTER</.test(compassHtml) && !/>ВОЙТИ</.test(compassHtml));
 check('entry: the duplicate lower wordmark is gone',
   !/<span class="entry-mark"/.test(indexHtml) && !/\n\.entry-mark \{/.test(styleSource));
-check('entry: the compass is the fullscreen control on #installBtn',
-  /<button class="entry-compass" id="installBtn"/.test(indexHtml) &&
-  /aria-label="Enter or leave full screen"/.test(indexHtml) &&
-  /aria-pressed="false"/.test(indexHtml) &&
-  !/FULL SCREEN/.test(indexHtml) && !/entry-fullscreen/.test(indexHtml));
-check('entry: the compass is clamp(76px, 22vw, 100px) and keeps a 48 px target',
-  /width: clamp\(76px, 22vw, 100px\);/.test(compassBlock) &&
-  /height: clamp\(76px, 22vw, 100px\);/.test(compassBlock) &&
+check('entry: the compass is clamp(48px, 14vw, 64px) with a 48 px target',
+  /width: clamp\(48px, 14vw, 64px\);/.test(compassBlock) &&
+  /height: clamp\(48px, 14vw, 64px\);/.test(compassBlock) &&
   /min-width: var\(--tap\);/.test(compassBlock) && /min-height: var\(--tap\);/.test(compassBlock));
-check('entry: two 1 px concentric rings in #F1EDE3, no fill or glow',
+check('entry: two 0.6 px concentric rings 3 px apart in #F1EDE3',
   (indexHtml.match(/compass-ring compass-ring-/g) || []).length === 2 &&
-  /border: 1px solid currentColor;/.test(ringBlock) && /inset: 0;/.test(outerBlock) &&
-  /inset: 16%;/.test(innerBlock) && /color: #F1EDE3;/.test(compassBlock) &&
-  /background: none;/.test(compassBlock) && /box-shadow: none;/.test(compassBlock));
-check('entry: four 1 px cardinal ticks',
+  /border: 0\.6px solid currentColor;/.test(ringBlock) &&
+  /inset: 0;/.test(outerBlock) && /inset: calc\(3px \+ 0\.6px\);/.test(innerBlock) &&
+  /color: #F1EDE3;/.test(compassBlock));
+check('entry: the compass has no backing, shadow or glow',
+  /background: none;/.test(compassBlock) && /box-shadow: none;/.test(compassBlock) &&
+  !/filter:/.test(compassBlock));
+check('entry: the compass uses 0.7 opacity',
+  /opacity: 0\.7;/.test(ringBlock) && /opacity: 0\.7;/.test(needleBlock));
+check('entry: four thin protruding cardinal marks',
   (indexHtml.match(/compass-tick compass-tick-/g) || []).length === 4 &&
-  /width: 1px;/.test(tickBlock) && /height: 5px;/.test(tickBlock));
-check('entry: one 1 px needle points up',
-  /height: 30%;/.test(needleBlock) && /transform: translate\(-50%, -100%\);/.test(needleBlock) &&
-  /rotate\(30deg\)/.test(styleSource) && /rotate\(-30deg\)/.test(styleSource));
+  /width: 0\.6px;/.test(tickBlock) && /height: 5px;/.test(tickBlock) &&
+  /top: -2\.5px;/.test(styleSource) && /right: -2\.5px;/.test(styleSource));
+check('entry: the needle is a curved arrowhead, not a straight bar',
+  /width: 6\.25%;/.test(needleBlock) && /height: 32%;/.test(needleBlock) &&
+  !/background: currentColor/.test(needleBlock) &&
+  /border-top: 0\.6px solid currentColor;/.test(needleEdgeBlock) &&
+  /border-right: 0\.6px solid currentColor;/.test(needleEdgeBlock) &&
+  /border-top-right-radius: 100% 100%;/.test(needleEdgeBlock) &&
+  /rotate\(11\.05deg\)/.test(needleEdgeBlock) && /scaleX\(-1\)/.test(styleSource));
 check('entry: the outer ring turns clockwise in 40 s',
   /animation: compassTurn 40s linear infinite/.test(outerBlock));
 check('entry: the inner ring turns counter-clockwise in 60 s',
   /animation: compassTurnBack 60s linear infinite/.test(innerBlock));
-check('entry: the needle sways from -5 to +5 degrees every 6 s',
+check('entry: the needle sways from -3 to +3 degrees every 6 s',
   /animation: compassSway 6s ease-in-out infinite/.test(needleBlock) &&
-  /rotate\(-5deg\)/.test(styleSource) && /rotate\(5deg\)/.test(styleSource));
-check('entry: the rings breathe from 0.55 to 0.85 every 8 s',
+  /rotate\(-3deg\)/.test(styleSource) && /rotate\(3deg\)/.test(styleSource));
+check('entry: the rings breathe from 0.5 to 0.8 every 8 s',
   /compassBreathe 8s ease-in-out infinite/.test(outerBlock) &&
-  /opacity: 0.55;/.test(styleSource) && /opacity: 0.85;/.test(styleSource));
+  /opacity: 0\.5;/.test(styleSource) && /opacity: 0\.8;/.test(styleSource));
 check('entry: a press scales the compass to 0.95 over 200 ms',
   /\.entry-compass:active \{[\s\S]*?transform: scale\(0\.95\);/.test(styleSource) &&
   /transition: transform 200ms/.test(compassBlock));
 check('entry: reduced motion stops the continuous compass animation',
   /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.compass-ring,[\s\S]*?\.compass-needle,[\s\S]*?animation: none !important/.test(styleSource));
-check('entry: the compass exposes fullscreen state without replacing its markup',
-  /setAttribute\('aria-pressed'/.test(appSource) && /setAttribute\('aria-label'/.test(appSource) &&
-  !/fullscreenBtn\.textContent/.test(appSource));
-check('entry: the compass does not start the session',
-  /on\(el\.fullscreenBtn, 'click', toggleFullscreen\)/.test(appSource) &&
-  !/startSession/.test((appSource.match(/function toggleFullscreen\(event\) \{([\s\S]*?)\n  \}/) || [])[1] || ''));
-check('entry: the enter label is Manrope 400 at 12 px',
-  /font-family: var\(--sans\);/.test((styleSource.match(/\n\.entry-enter-label \{([\s\S]*?)\n\}/) || [])[1] || '') &&
-  /font-size: 12px;/.test((styleSource.match(/\n\.entry-enter-label \{([\s\S]*?)\n\}/) || [])[1] || ''));
+check('entry: the compass has an accessible entry name',
+  /aria-label="Enter the sanctuary"/.test(compassHtml) &&
+  /setAttribute\('aria-label', t\('enterLabel'\)\)/.test(appSource));
+check('entry: the compass requests fullscreen and then enters',
+  /on\(el\.entryCompass, 'click', enterFromCompass\)/.test(appSource) &&
+  /requestFullscreen\(\);/.test((appSource.match(/function enterFromCompass\(event\) \{([\s\S]*?)\n  \}/) || [])[1] || '') &&
+  /enter\(\);/.test((appSource.match(/function enterFromCompass\(event\) \{([\s\S]*?)\n  \}/) || [])[1] || ''));
+check('entry: a locked session blocks the compass before fullscreen',
+  /state\.locked \|\| state\.inside/.test((appSource.match(/function enterFromCompass\(event\) \{([\s\S]*?)\n  \}/) || [])[1] || '') &&
+  (appSource.match(/function enterFromCompass\(event\) \{([\s\S]*?)\n  \}/) || [''])[1].indexOf('state.locked') <
+    (appSource.match(/function enterFromCompass\(event\) \{([\s\S]*?)\n  \}/) || [''])[1].indexOf('requestFullscreen'));
+check('entry: no Fullscreen API still reaches enter()',
+  !/supportsFullscreen/.test((appSource.match(/function enterFromCompass\(event\) \{([\s\S]*?)\n  \}/) || [])[1] || ''));
 check('entry: the presence footer is visually hidden but stays in the DOM',
   /clip: rect\(0 0 0 0\);/.test(footerBlock) && /width: 1px;/.test(footerBlock) &&
   /<p class="entry-footer" id="entryFooter">/.test(indexHtml));
-check('entry: the enter control is a real button in the entrance',
-  /<button class="entry-enter" id="enterBtn"/.test(indexHtml));
 check('entry: the bilingual subtitle is wired through I18N',
   /id="entrySubtitle"/.test(indexHtml) && /el\.entrySubtitle = byId\('entrySubtitle'\)/.test(appSource) &&
   /el\.entrySubtitle\.textContent = pack\.subtitle/.test(appSource) &&
   /subtitle: 'A journey back to yourself'/.test(appSource) &&
   /subtitle: 'Путешествие к себе'/.test(appSource));
-check('entry: the keyboard enters with Enter and Space',
-  /on\(el\.enterBtn, 'keydown'/.test(appSource) && /'Enter'/.test(appSource) && /'Spacebar'/.test(appSource));
 check('entry: the entrance previews the first clip without a third video',
   /function previewFirstFrame/.test(appSource) && /player\.show\(clips\[0\], null/.test(appSource) &&
   (indexHtml.match(/<video\b/g) || []).length === 2);
@@ -1516,7 +1520,7 @@ function createAppHarness(options) {
       return new Promise((resolve) => later(resolve, ms));
     },
     async enter() {
-      element('enterBtn').fire('click');
+      element('installBtn').fire('click');
       await new Promise((resolve) => later(resolve, 30));
     },
     cleanup() {
@@ -1846,8 +1850,8 @@ async function auditEntrance() {
     String(h.showCalls.length));
   check('entrance: nothing is heard before the visitor enters',
     h.audioCalls.length === 0 && h.state().inside === false);
-  check('entrance: the entrance is open and the button is available',
-    h.element('entryHead').hidden === false && h.element('enterBtn') !== null);
+  check('entrance: the entrance is open and the compass is available',
+    h.element('entryHead').hidden === false && h.element('installBtn').hidden === false);
 
   h.player.onReady(state.session.clips[0]);
   check('entrance: a ready first frame marks the entrance',
@@ -1866,18 +1870,6 @@ async function auditEntrance() {
   check('entrance: the score starts with the first visible frame',
     h.audioCalls.length === 1 && h.audioCalls[0] === 1, String(h.audioCalls[0]));
   h.cleanup();
-
-  const keys = createAppHarness();
-  keys.element('enterBtn').fire('keydown', { key: 'Enter' });
-  await keys.wait(20);
-  check('entrance: the keyboard enters with Enter', keys.state().inside === true);
-  keys.cleanup();
-
-  const space = createAppHarness();
-  space.element('enterBtn').fire('keydown', { key: ' ' });
-  await space.wait(20);
-  check('entrance: the keyboard enters with Space', space.state().inside === true);
-  space.cleanup();
 
   const touch = createAppHarness();
   const touchEntry = touch.element('entry');
@@ -1904,14 +1896,15 @@ async function auditEntrance() {
   muted.cleanup();
 
   const until = Date.now() + 3600000;
-  const locked = createAppHarness({ storage: { 'sanctuary.door.until': String(until) } });
+  const locked = createAppHarness({ storage: { 'sanctuary.door.until': String(until) }, fullscreen: true });
   check('door: a closed door keeps the entrance locked',
     locked.state().locked === true && locked.element('entryLock').hidden === false &&
     locked.showCalls.length === 0);
-  locked.element('enterBtn').fire('click');
+  locked.element('installBtn').fire('click');
   await locked.wait(20);
-  check('door: the enter button does nothing while the door is closed',
-    locked.state().inside === false && locked.state().locked === true);
+  check('door: the compass does nothing while the door is closed',
+    locked.state().inside === false && locked.state().locked === true &&
+    locked.fullscreen().requests === 0);
   const door = locked.element('entry');
   door.fire('touchstart', { touches: [{ clientX: 100, clientY: 400 }] });
   door.fire('touchend', { changedTouches: [{ clientX: 220, clientY: 400 }] });
@@ -1925,51 +1918,41 @@ async function auditEntrance() {
   lang.app().applyLanguage('ru', false);
   check('language: Russian entry copy replaces the English pack',
     lang.element('entryTitle').textContent === 'YOURSANCTUARY' &&
-    lang.element('entrySubtitle').textContent === 'Путешествие к себе' &&
-    lang.element('enterBtnLabel').textContent === 'ВОЙТИ');
+    lang.element('entrySubtitle').textContent === 'Путешествие к себе');
   check('language: the compass aria-label follows the Russian pack',
-    lang.element('installBtn').getAttribute('aria-label') === 'Открыть или закрыть полноэкранный режим');
+    lang.element('installBtn').getAttribute('aria-label') === 'Войти в пространство');
   lang.app().applyLanguage('en', false);
   check('language: English returns for every entry control',
     lang.element('entrySubtitle').textContent === 'A journey back to yourself' &&
-    lang.element('enterBtnLabel').textContent === 'ENTER' &&
-    lang.element('installBtn').getAttribute('aria-label') === 'Enter or leave full screen');
+    lang.element('installBtn').getAttribute('aria-label') === 'Enter the sanctuary');
   lang.cleanup();
 
   const full = createAppHarness({ fullscreen: true });
   const compass = full.element('installBtn');
-  check('compass: the fullscreen control starts unpressed',
-    compass.getAttribute('aria-pressed') === 'false');
   compass.fire('click');
   await full.wait(10);
-  check('compass: the first press requests fullscreen',
-    full.fullscreen().requests === 1 && full.document.fullscreenElement === full.document.documentElement);
-  check('compass: the first press never starts the session',
-    full.state().inside === false && full.showCalls.length === 1);
-  check('compass: aria-pressed follows fullscreen',
-    compass.getAttribute('aria-pressed') === 'true');
-  compass.fire('click');
-  await full.wait(10);
-  check('compass: the second press leaves fullscreen',
-    full.fullscreen().exits === 1 && full.document.fullscreenElement === null &&
-    compass.getAttribute('aria-pressed') === 'false');
+  check('compass: one press requests fullscreen and enters the session',
+    full.fullscreen().requests === 1 && full.state().inside === true &&
+    full.document.fullscreenElement === full.document.documentElement);
+  check('compass: the visible label is gone but the aria name remains',
+    compass.getAttribute('aria-label') === 'Enter the sanctuary' &&
+    compass.getAttribute('aria-pressed') === null);
   full.cleanup();
 
   const noApi = createAppHarness();
   noApi.element('installBtn').fire('click');
   await noApi.wait(10);
-  check('compass: without the Fullscreen API the Safari hint appears',
-    noApi.element('iosSheet').hidden === false && noApi.state().inside === false);
+  check('compass: without the Fullscreen API the ordinary entry still runs',
+    noApi.state().inside === true && noApi.showCalls.length >= 2);
   noApi.cleanup();
 
   const standalone = createAppHarness({ standalone: true, fullscreen: true });
-  check('compass: standalone keeps the compass visible and pressed',
-    standalone.element('installBtn').hidden === false &&
-    standalone.element('installBtn').getAttribute('aria-pressed') === 'true');
+  check('compass: standalone keeps the compass visible',
+    standalone.element('installBtn').hidden === false);
   standalone.element('installBtn').fire('click');
   await standalone.wait(10);
-  check('compass: standalone never asks the Fullscreen API',
-    standalone.fullscreen().requests === 0 && standalone.state().inside === false);
+  check('compass: standalone enters without asking the Fullscreen API',
+    standalone.fullscreen().requests === 0 && standalone.state().inside === true);
   standalone.cleanup();
 }
 

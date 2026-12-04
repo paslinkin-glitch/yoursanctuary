@@ -364,8 +364,7 @@
     }
     if (el.entryTitle) el.entryTitle.textContent = pack.brand;
     if (el.entrySubtitle) el.entrySubtitle.textContent = pack.subtitle;
-    if (el.enterBtnLabel) el.enterBtnLabel.textContent = pack.enter || 'ENTER';
-    if (el.enterBtn) el.enterBtn.setAttribute('aria-label', pack.enterLabel || pack.portalLabel);
+    if (el.entryCompass) el.entryCompass.setAttribute('aria-label', pack.enterLabel || pack.portalLabel);
     if (el.iosSheetStep) el.iosSheetStep.textContent = pack.iosFullscreenHint;
     if (el.entryNote) {
       el.entryNote.textContent = state.gift ? pack.giftLine : '';
@@ -390,7 +389,7 @@
     if (el.lightboxGift) el.lightboxGift.textContent = pack.gift;
     if (el.cardButton) el.cardButton.setAttribute('aria-label', pack.cardOpen);
     if (el.lightboxSave) el.lightboxSave.textContent = pack.save;
-    renderFullscreenLabel();
+    renderEntryLabel();
     if (el.finaleNote) {
       if (state.finaleNoteKey) el.finaleNote.textContent = t(state.finaleNoteKey);
     }
@@ -828,7 +827,7 @@
 
     document.body.classList.remove('is-first-frame');
     document.body.classList.add('is-inside');
-    updateFullscreenVisibility();
+    updateEntryControlVisibility();
     if (el.entry) {
       el.entry.classList.add('is-leaving');
       state.entryTimer = window.setTimeout(function () {
@@ -1757,7 +1756,7 @@
     }
     state.paused = false;
     applyPausedState();
-    updateFullscreenVisibility();
+    updateEntryControlVisibility();
     startPresence();
     setFinaleNote('openNow');
     renderLanguage();
@@ -2069,14 +2068,6 @@
     return null;
   }
 
-  function supportsFullscreen() {
-    try {
-      return Boolean(fullscreenApi(document.documentElement) || fullscreenApi(document.body));
-    } catch (_) {
-      return false;
-    }
-  }
-
   function askFullscreen(target, onReject) {
     var ask = fullscreenApi(target);
     if (!ask) return false;
@@ -2101,69 +2092,37 @@
     if (!askFullscreen(root, fallback)) fallback();
   }
 
-  function exitFullscreen() {
-    try {
-      var leave = document.exitFullscreen || document.webkitExitFullscreen;
-      if (typeof leave !== 'function') return;
-      var result = leave.call(document);
-      if (result && typeof result.catch === 'function') result.catch(noop);
-    } catch (_) {}
+  function renderEntryLabel() {
+    if (!el.entryCompass) return;
+    el.entryCompass.setAttribute('aria-label', t('enterLabel'));
   }
 
-  function showIosFullscreenHint() {
-    try {
-      window.scrollTo(0, 1);
-    } catch (_) {}
-    if (el.iosSheet) el.iosSheet.hidden = false;
-    track('fullscreen_ios_hint', {});
-  }
-
-  function renderFullscreenLabel() {
-    if (!el.fullscreenBtn) return;
-    var active = Boolean(fullscreenElement()) || isStandalone();
-    el.fullscreenBtn.classList.toggle('is-active', active);
-    el.fullscreenBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
-    el.fullscreenBtn.setAttribute('aria-label', t('fullscreenAria'));
-  }
-
-  function updateFullscreenVisibility() {
-    if (!el.fullscreenBtn) return;
+  function updateEntryControlVisibility() {
+    if (!el.entryCompass) return;
     var show = !state.inside && !state.finaleOpen;
-    el.fullscreenBtn.hidden = !show;
-    renderFullscreenLabel();
+    el.entryCompass.hidden = !show;
+    renderEntryLabel();
   }
 
   function handleFullscreenChange() {
     if (fullscreenElement() && el.iosSheet) el.iosSheet.hidden = true;
-    renderFullscreenLabel();
   }
 
-  function toggleFullscreen(event) {
+  function enterFromCompass(event) {
     if (event) {
       if (event.stopPropagation) event.stopPropagation();
       if (event.preventDefault) event.preventDefault();
     }
+    if (state.locked || state.inside) return;
     if (el.iosSheet) el.iosSheet.hidden = true;
-    if (fullscreenElement()) {
-      exitFullscreen();
-      track('fullscreen_exit', {});
-      return;
-    }
-    if (isStandalone()) {
-      track('fullscreen_standalone', {});
-      return;
-    }
-    if (!supportsFullscreen()) {
-      showIosFullscreenHint();
-      return;
-    }
+    window.SanctuaryAudio.unlock();
     requestFullscreen();
-    track('fullscreen_request', {});
+    enter();
   }
 
-  function bindFullscreen() {
-    updateFullscreenVisibility();
-    on(el.fullscreenBtn, 'click', toggleFullscreen);
+  function bindCompass() {
+    updateEntryControlVisibility();
+    on(el.entryCompass, 'click', enterFromCompass);
     on(document, 'fullscreenchange', handleFullscreenChange);
     on(document, 'webkitfullscreenchange', handleFullscreenChange);
   }
@@ -2224,26 +2183,6 @@
   function bindEntry() {
     on(el.entry, 'touchstart', primeEntryAudio, { passive: true });
     on(el.entry, 'pointerdown', primeEntryAudio, { passive: true });
-    on(el.enterBtn, 'touchstart', primeEntryAudio, { passive: true });
-    on(el.enterBtn, 'pointerdown', primeEntryAudio, { passive: true });
-
-    on(el.enterBtn, 'touchend', function () {
-      window.SanctuaryAudio.unlock();
-    }, { passive: true });
-    on(el.enterBtn, 'click', function () {
-      window.SanctuaryAudio.unlock();
-      if (state.locked || state.inside) return;
-      enter();
-    });
-
-    on(el.enterBtn, 'keydown', function (event) {
-      var key = event.key;
-      if (key !== 'Enter' && key !== ' ' && key !== 'Spacebar') return;
-      if (event.preventDefault) event.preventDefault();
-      window.SanctuaryAudio.unlock();
-      if (state.locked || state.inside) return;
-      enter();
-    });
 
     on(el.lang, 'click', function (event) {
       var button = event.target.closest ? event.target.closest('[data-lang]') : null;
@@ -2308,7 +2247,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=67').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=68').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -2331,11 +2270,9 @@
     el.entrySubtitle = byId('entrySubtitle');
     el.entryFooter = byId('entryFooter');
     el.entryNote = byId('entryNote');
-    el.enterBtn = byId('enterBtn');
-    el.enterBtnLabel = byId('enterBtnLabel');
     el.iosSheet = byId('iosSheet');
     el.iosSheetStep = byId('iosSheetStep');
-    el.fullscreenBtn = byId('installBtn');
+    el.entryCompass = byId('installBtn');
     el.lang = byId('lang');
     el.stageCounterCurrent = byId('stageCounterCurrent');
     el.stageCounterTotal = byId('stageCounterTotal');
@@ -2424,7 +2361,7 @@
     bindEntry();
     bindGestures();
     bindFinale();
-    bindFullscreen();
+    bindCompass();
     attachAnalytics();
     attachServiceWorker();
 

@@ -723,7 +723,7 @@ body:not(.is-inside) .hud {
   inset: 0;
   z-index: 0;
   background-color: var(--void);
-  background-image: url("./assets/entry-bay.jpg?v=67");
+  background-image: url("./assets/entry-bay.jpg?v=68");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -733,12 +733,12 @@ body:not(.is-inside) .hud {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=67") 1x,
-      url("./assets/entry-bay.jpg?v=67") 1x
+      url("./assets/entry-bay-4k.webp?v=68") 1x,
+      url("./assets/entry-bay.jpg?v=68") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=67") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=67") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=68") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=68") type("image/jpeg")
     );
   }
 }
@@ -891,22 +891,21 @@ body:not(.is-inside) .hud {
 
 .entry-portal {
   position: absolute;
+  top: min(80%, calc(100% - 100px));
   left: 50%;
-  bottom: calc(var(--gutter) + clamp(16px, 8dvh, 64px));
   z-index: 2;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: clamp(6px, 1.2dvh, 10px);
-  transform: translateX(-50%);
+  justify-content: center;
+  transform: translate(-50%, -50%);
   pointer-events: none;
 }
 
 .entry-compass {
   position: relative;
   display: block;
-  width: clamp(76px, 22vw, 100px);
-  height: clamp(76px, 22vw, 100px);
+  width: clamp(48px, 14vw, 64px);
+  height: clamp(48px, 14vw, 64px);
   min-width: var(--tap);
   min-height: var(--tap);
   margin: 0;
@@ -924,7 +923,7 @@ body:not(.is-inside) .hud {
   -webkit-tap-highlight-color: transparent;
   -webkit-user-select: none;
   user-select: none;
-  transition: transform 200ms var(--ease), opacity 200ms ease-out;
+  transition: transform 200ms var(--ease);
 }
 
 .entry-compass:active {
@@ -939,9 +938,9 @@ body:not(.is-inside) .hud {
 .compass-ring {
   position: absolute;
   display: block;
-  border: 1px solid currentColor;
+  border: 0.6px solid currentColor;
   border-radius: 50%;
-  opacity: 0.55;
+  opacity: 0.7;
   pointer-events: none;
   will-change: transform, opacity;
 }
@@ -952,43 +951,43 @@ body:not(.is-inside) .hud {
 }
 
 .compass-ring-inner {
-  inset: 16%;
+  inset: calc(3px + 0.6px);
   animation: compassTurnBack 60s linear infinite, compassBreathe 8s ease-in-out infinite;
 }
 
 .compass-tick {
   position: absolute;
   display: block;
-  width: 1px;
+  width: 0.6px;
   height: 5px;
   background: currentColor;
 }
 
 .compass-tick-n {
-  top: 1px;
+  top: -2.5px;
   left: 50%;
   transform: translateX(-50%);
 }
 
 .compass-tick-s {
-  bottom: 1px;
+  bottom: -2.5px;
   left: 50%;
   transform: translateX(-50%);
 }
 
 .compass-tick-e {
-  right: 1px;
+  right: -2.5px;
   top: 50%;
   width: 5px;
-  height: 1px;
+  height: 0.6px;
   transform: translateY(-50%);
 }
 
 .compass-tick-w {
-  left: 1px;
+  left: -2.5px;
   top: 50%;
   width: 5px;
-  height: 1px;
+  height: 0.6px;
   transform: translateY(-50%);
 }
 
@@ -996,11 +995,11 @@ body:not(.is-inside) .hud {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 1px;
-  height: 30%;
-  background: currentColor;
+  width: 6.25%;
+  height: 32%;
   transform: translate(-50%, -100%);
   transform-origin: 50% 100%;
+  opacity: 0.7;
   pointer-events: none;
   animation: compassSway 6s ease-in-out infinite;
 }
@@ -1009,20 +1008,19 @@ body:not(.is-inside) .hud {
 .compass-needle::after {
   content: "";
   position: absolute;
-  top: 0;
+  top: 50%;
   left: 50%;
-  width: 1px;
-  height: 6px;
-  background: currentColor;
-  transform-origin: 50% 0;
-}
-
-.compass-needle::before {
-  transform: translateX(-50%) rotate(30deg);
+  width: 100%;
+  height: 100%;
+  border-top: 0.6px solid currentColor;
+  border-right: 0.6px solid currentColor;
+  border-top-right-radius: 100% 100%;
+  transform-origin: 50% 50%;
+  transform: translate(-50%, -50%) rotate(11.05deg);
 }
 
 .compass-needle::after {
-  transform: translateX(-50%) rotate(-30deg);
+  transform: translate(-50%, -50%) scaleX(-1) rotate(11.05deg);
 }
 
 @keyframes compassTurn {
@@ -1036,80 +1034,13 @@ body:not(.is-inside) .hud {
 }
 
 @keyframes compassSway {
-  0%, 100% { transform: translate(-50%, -100%) rotate(-5deg); }
-  50% { transform: translate(-50%, -100%) rotate(5deg); }
+  0%, 100% { transform: translate(-50%, -100%) rotate(-3deg); }
+  50% { transform: translate(-50%, -100%) rotate(3deg); }
 }
 
 @keyframes compassBreathe {
-  0%, 100% { opacity: 0.55; }
-  50% { opacity: 0.85; }
-}
-
-.entry-enter {
-  position: static;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--tap);
-  min-height: var(--tap);
-  margin: 0;
-  padding: 0 2px;
-  color: #F1EDE3;
-  font-family: var(--sans);
-  font-weight: 400;
-  font-size: 12px;
-  letter-spacing: 0.04em;
-  line-height: 1;
-  text-align: center;
-  text-indent: 0;
-  text-transform: uppercase;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  cursor: pointer;
-  pointer-events: auto;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-  -webkit-user-select: none;
-  user-select: none;
-  transition: opacity 200ms ease-out, color 200ms ease-out;
-}
-
-.entry-enter:hover,
-.entry-enter:focus-visible {
-  color: #F1EDE3;
-  opacity: 0.82;
-}
-
-.entry-enter:active {
-  transform: scale(0.98);
-}
-
-.entry-enter:focus-visible {
-  outline: 1px solid rgba(241, 237, 227, 0.55);
-  outline-offset: 6px;
-}
-
-.entry-enter-label {
-  display: block;
-  color: inherit;
-  font-family: var(--sans);
-  font-weight: 400;
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  line-height: 1;
-  text-indent: 0.08em;
-  text-transform: uppercase;
-  pointer-events: none;
-}
-
-@media (max-height: 480px) {
-  .entry-portal {
-    bottom: 4px;
-    gap: 4px;
-  }
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 0.8; }
 }
 
 .entry-footer {
