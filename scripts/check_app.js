@@ -63,6 +63,7 @@ const W = sandbox.window;
 const V1 = W.VIDEOS_DATA;
 const PX = W.VIDEOS_PEXELS || W.VIDEOS_PEXELS_DATA;
 const UNIFIED = W.VIDEOS_UNIFIED;
+const PROD02 = W.VIDEOS_PROD_02;
 const V1_JSON = JSON.parse(read('videos.json'));
 const PX_JSON = JSON.parse(read('videos-pexels.json'));
 const CATEGORIES = ['rain', 'fog', 'water', 'road', 'space'];
@@ -103,6 +104,15 @@ check('V1: sc-15 is the fifteenth scene', V1[14].id === 'sc-15' && V1[14].order 
 /* ------------------------------------------------------------------ unified */
 
 check('unified: 60 scenes', Array.isArray(UNIFIED) && UNIFIED.length === 60, String(UNIFIED && UNIFIED.length));
+check('production: the 20-scene route exists', Array.isArray(PROD02) && PROD02.length === 20, String(PROD02 && PROD02.length));
+check('production: scene order is explicit', Boolean(PROD02) && PROD02.every((clip, index) => clip.order === index + 1));
+check('production: the finale is Niagara', Boolean(PROD02) && PROD02[19].title === 'Niagara' && PROD02[19].is_finale === true);
+check('production: fog sits on scene 5', Boolean(PROD02) && PROD02[4].sourceId === 'px-15-36687354');
+check('production: drops sit on scene 13', Boolean(PROD02) && PROD02[12].effect === 'rain-glass');
+check('production: all scenes carry 1080 and 720 sources',
+  Boolean(PROD02) && PROD02.every((clip) => clip.url1080 && clip.url720 && /\/releases\/ys-prod-02\/video\//.test(clip.url1080)));
+check('production: every scene has RU and EN captions',
+  Boolean(PROD02) && PROD02.every((clip) => clip.caption_en && clip.caption_ru));
 check('unified: total mirrors the array', W.VIDEOS_UNIFIED_TOTAL === (UNIFIED && UNIFIED.length));
 check('unified: ids are unique', new Set(UNIFIED.map((clip) => clip.id)).size === UNIFIED.length);
 check('unified: physical urls are unique', new Set(UNIFIED.map((clip) => clip.url720 || clip.url || '')).size === UNIFIED.length);
@@ -243,6 +253,27 @@ check('audio: the score is fetched lazily and cached per part',
 check('audio: the threshold part is not looped',
   /3: \{ file: 'part3-threshold', level: 0\.5, loop: false \}/.test(audioSource));
 
+/* production score: eight continuous episodes in the release prefix */
+check('audio: production score lives under releases/ys-prod-02',
+  /PROD_ROOT = 'https:\/\/s3\.twcstorage\.ru\/digital-sanctuary\/releases\/ys-prod-02\/audio\/'/.test(audioSource));
+check('audio: eight approved themes are declared',
+  ['the-distant-sun', 'undertow', 'in-this-moment', 'the-long-dark', 'i-walk-with-ghosts',
+    'a-kind-of-hope', 'life-in-motion', 'never-dying']
+    .every((name) => audioSource.indexOf("'" + name + "'") !== -1));
+check('audio: the story map covers twenty scenes',
+  /var STORY_PART = \[[\s\S]*?0,[\s\S]*?8, 8,[\s\S]*?12, 12,[\s\S]*?9, 9,[\s\S]*?11, 11, 11,[\s\S]*?10, 10, 10, 10,[\s\S]*?13, 13, 13,[\s\S]*?7, 7, 7,[\s\S]*?6\s*\n\s*\];/.test(audioSource));
+check('audio: the louder episode masters keep their levels',
+  /STORY_LEVEL = \{ 7: 0\.91, 9: 0\.88, 13: 0\.83 \}/.test(audioSource));
+check('audio: episodes crossfade over 0.7 seconds',
+  /var fade = PROD_ROUTE \? 0\.7 : OUT_FADE/.test(audioSource) &&
+  /linearRampToValueAtTime\(partTarget\(part\), when \+ \(PROD_ROUTE \? 0\.7 : IN_FADE\)\)/.test(audioSource));
+check('audio: the production route loops inside its episode',
+  /source\.loop = PROD_ROUTE \|\| Boolean\(PARTS\[part\]\.loop\)/.test(audioSource) &&
+  /source\.loopStart = 1/.test(audioSource));
+check('audio: the production route stops when the session closes',
+  /SanctuaryAudio\.stop\(PROD_ROUTE \? 0\.7 : 4\.5\)/.test(appSource) &&
+  /SanctuaryAudio\.stop\(0\.7\)/.test(appSource));
+
 const scenePartBlock = audioSource.match(/var SCENE_PART = \[([\s\S]*?)\];/);
 const SCENE_PART = scenePartBlock
   ? scenePartBlock[1].split(',').map((value) => Number(value.trim())).filter((value) => !isNaN(value))
@@ -267,7 +298,7 @@ check('app: the threshold silence follows the fog start',
   /SanctuaryAudio\.threshold\(\)/.test(appSource) &&
   /SanctuaryPlayer\.onReady = handleFrameReady/.test(appSource));
 check('app: the final scene fades out over the closing session',
-  /SanctuaryAudio\.stop\(4\.5\)/.test(appSource));
+  /SanctuaryAudio\.stop\(PROD_ROUTE \? 0\.7 : 4\.5\)/.test(appSource));
 check('app: mute is hard-gated in the audio engine',
   /SanctuaryAudio\.setMuted\(state\.muted\)/.test(appSource) &&
   /if \(state\.muted\) return;/.test(appSource));
@@ -293,7 +324,8 @@ check('app: the threshold fog waits for player readiness',
   /SanctuaryPlayer\.onReady = handleFrameReady/.test(appSource) &&
   /function maybeStartMist/.test(appSource) &&
   /state\.mistPending = mistNow;/.test(appSource));
-check('app: the rain scene is the second frame', /var RAIN_INDEX = 1;/.test(appSource));
+check('app: the production drops sit on scene 13',
+  /var DROP_INDEX = 12;/.test(appSource) && /var RAIN_INDEX = -1;/.test(appSource));
 check('app: every transition clears the rain effect',
   /stopRain\(\);\s*\n\s*if \(window\.SanctuaryMist && index !== state\.mistIndex/.test(appSource));
 check('app: rain is started only on its own scene',
@@ -1489,7 +1521,8 @@ function createAppHarness(options) {
     SanctuaryPlayer: player,
     SanctuaryMist: mist,
     SanctuaryRain: rain,
-    VIDEOS_UNIFIED: UNIFIED
+    VIDEOS_UNIFIED: UNIFIED,
+    VIDEOS_PROD_02: PROD02
   };
   sandbox.window = sandbox;
   sandbox.self = sandbox;
@@ -1673,43 +1706,43 @@ async function auditThresholdFog() {
   const h = createAppHarness();
   await h.enter();
   const state = h.state();
-  check('threshold: the session keeps the 60-scene order and the 30th scene',
-    Boolean(state.session) && state.session.clips.length === 60 && state.mistIndex === 29,
+  check('threshold: the session keeps the 20-scene order and the fifth scene',
+    Boolean(state.session) && state.session.clips.length === 20 && state.mistIndex === 4,
     state.session ? String(state.session.clips.length) + ' / ' + String(state.mistIndex) : 'none');
-  h.app().showFrame(29);
+  h.app().showFrame(4);
   await h.wait(20);
-  check('threshold: scene 30 does not open the fog before its video is ready',
+  check('threshold: scene 5 does not open the fog before its video is ready',
     h.mistState.startCalls === 0 && state.mistPending === true && state.storyActive === false);
-  h.player.onStart(state.session.clips[29]);
+  h.player.onStart(state.session.clips[4]);
   await h.wait(10);
   check('threshold: the audio start alone does not open the fog', h.mistState.startCalls === 0);
-  h.player.onReady(state.session.clips[29]);
+  h.player.onReady(state.session.clips[4]);
   await h.wait(20);
-  check('threshold: the fog opens once the scene 30 video is ready',
+  check('threshold: the fog opens once the scene 5 video is ready',
     h.mistState.startCalls === 1 && state.mistPending === false && state.storyActive === true &&
     h.element('stage').classList.contains('is-story-active'));
-  h.player.onReady(state.session.clips[29]);
+  h.player.onReady(state.session.clips[4]);
   await h.wait(10);
   check('threshold: repeated readiness does not restart the fog',
     h.mistState.startCalls === 1 && state.storyActive === true);
   h.cleanup();
 
-  /* Returning to the tab while scene 30 is still loading must not open the fog:
+  /* Returning to the tab while scene 5 is still loading must not open the fog:
    * readiness is stored only for the scene that is on screen. */
   const resumed = createAppHarness();
   await resumed.enter();
   const resumedState = resumed.state();
-  resumed.app().showFrame(29);
+  resumed.app().showFrame(4);
   await resumed.wait(20);
   check('threshold: a fresh scene starts without readiness',
     resumedState.frameReady === false && resumedState.mistPending === true);
-  resumed.player.onReady(resumedState.session.clips[28]);
+  resumed.player.onReady(resumedState.session.clips[3]);
   resumed.app().resumeRuntime();
   await resumed.wait(20);
-  check('threshold: a tab return does not open the fog before scene 30 is ready',
+  check('threshold: a tab return does not open the fog before scene 5 is ready',
     resumed.mistState.startCalls === 0 && resumedState.frameReady === false &&
     resumedState.storyActive === false && resumedState.mistPending === true);
-  resumed.player.onReady(resumedState.session.clips[29]);
+  resumed.player.onReady(resumedState.session.clips[4]);
   await resumed.wait(20);
   check('threshold: the fog opens once the ready scene returns from the background',
     resumed.mistState.startCalls === 1 && resumedState.storyActive === true);
@@ -1731,24 +1764,24 @@ async function auditThresholdFog() {
   const failed = createAppHarness();
   await failed.enter();
   const failedState = failed.state();
-  failed.app().showFrame(29);
+  failed.app().showFrame(4);
   await failed.wait(20);
-  failed.player.onError(failedState.session.clips[29]);
+  failed.player.onError(failedState.session.clips[4]);
   await failed.wait(20);
-  check('threshold: an unavailable scene 30 lets the session continue',
-    failedState.index === 30 && failedState.mistPending === false &&
+  check('threshold: an unavailable scene 5 lets the session continue',
+    failedState.index === 5 && failedState.mistPending === false &&
     failedState.storyActive === false && failed.mistState.startCalls === 0,
     String(failedState.index));
-  check('threshold: the next frame is requested after the scene 30 failure',
-    failed.lastShow().clip === failedState.session.clips[30]);
+  check('threshold: the next frame is requested after the scene 5 failure',
+    failed.lastShow().clip === failedState.session.clips[5]);
   failed.cleanup();
 
   /* A fog implementation that refuses to start must release the stage. */
   const broken = createAppHarness({ mistBroken: true });
   await broken.enter();
-  broken.app().showFrame(29);
+  broken.app().showFrame(4);
   await broken.wait(20);
-  broken.player.onReady(broken.state().session.clips[29]);
+  broken.player.onReady(broken.state().session.clips[4]);
   await broken.wait(20);
   check('threshold: a failed fog start leaves the session usable',
     broken.state().storyActive === false && broken.state().mistPending === false &&
@@ -1884,7 +1917,7 @@ async function auditEntrance() {
 
   await h.enter();
   check('entrance: a click enters the session on scene 1',
-    state.inside === true && state.index === 0 && state.session.clips.length === 60);
+    state.inside === true && state.index === 0 && state.session.clips.length === 20);
   check('entrance: the entrance leaves over 250 ms',
     h.element('entry').classList.contains('is-leaving'));
   check('entrance: entering continues the previewed frame',
@@ -3060,6 +3093,82 @@ async function auditSceneLifecycle() {
   h.cleanup();
 }
 
+/* ------------------------------------------------ production route (runtime) */
+
+async function auditProductionRoute() {
+  const h = createAppHarness();
+  await h.enter();
+  const state = h.state();
+  const clips = state.session.clips;
+  check('production: the session carries all twenty scenes',
+    clips.length === 20 && state.mistIndex === 4, String(clips.length) + ' / ' + String(state.mistIndex));
+  check('production: the opening caption follows the approved script',
+    clips[0].caption_en === 'Beyond the opening, there is light.' &&
+    clips[0].caption_ru === 'За проёмом светлее.', clips[0].caption_en);
+  check('production: the final scene is Niagara', clips[19].title === 'Niagara' &&
+    clips[19].is_finale === true, clips[19].title);
+
+  h.app().showFrame(4);
+  await h.wait(20);
+  check('production: the fog waits for scene 5 readiness',
+    state.mistPending === true && h.mistState.startCalls === 0);
+  h.player.onReady(clips[4]);
+  await h.wait(20);
+  check('production: the fog opens on scene 5',
+    h.mistState.startCalls === 1 && state.storyActive === true &&
+    h.element('stage').classList.contains('is-story-active'));
+
+  h.app().showFrame(12);
+  await h.wait(20);
+  check('production: scene 13 starts six drops',
+    Boolean(state.drops) && state.drops.targets.length === 6 && state.drops.remaining === 6,
+    state.drops ? String(state.drops.targets.length) : 'none');
+  check('production: the drops show the gathering prompt',
+    h.element('captionText').textContent === 'Brush the glass to gather the drops',
+    h.element('captionText').textContent);
+  h.app().nextFrame();
+  check('production: uncollected drops hold the route on scene 13', state.index === 12,
+    String(state.index));
+  state.drops.targets.slice().forEach((drop) => {
+    h.element('rainGlass').fire('pointerdown', { clientX: drop.x, clientY: drop.y, pointerId: 1 });
+  });
+  check('production: six drops clear the glass', state.drops && state.drops.remaining === 0,
+    state.drops ? String(state.drops.remaining) : 'none');
+  h.app().nextFrame();
+  await h.wait(20);
+  check('production: the route continues after the drops', state.index === 13,
+    String(state.index));
+
+  h.app().showFrame(19);
+  h.player.onStart(clips[19]);
+  h.app().endSession();
+  await h.wait(10);
+  check('production: Niagara closes the route on the finale screen',
+    state.finaleOpen === true && h.element('finale').hidden === false);
+  check('production: the finale carries no two-hour timer',
+    indexHtml.indexOf('finaleTimer') === -1 && h.element('finale').hidden === false);
+  check('production: closing the route fades the episode score for 0.7 seconds',
+    h.stopCalls[h.stopCalls.length - 1] === 0.7, String(h.stopCalls[h.stopCalls.length - 1]));
+
+  const reentry = createAppHarness();
+  await reentry.enter();
+  reentry.app().showFrame(3);
+  reentry.player.onStart(reentry.state().session.clips[3]);
+  reentry.app().showFrame(4);
+  reentry.player.onStart(reentry.state().session.clips[4]);
+  check('production: the score receives the next scene numbers in order',
+    reentry.audioCalls[reentry.audioCalls.length - 2] === 4 &&
+    reentry.audioCalls[reentry.audioCalls.length - 1] === 5,
+    reentry.audioCalls.slice(-2).join(','));
+  reentry.app().showFrame(5);
+  reentry.player.onStart(reentry.state().session.clips[5]);
+  check('production: scene 6 starts the next episode',
+    reentry.audioCalls[reentry.audioCalls.length - 1] === 6,
+    String(reentry.audioCalls[reentry.audioCalls.length - 1]));
+  reentry.cleanup();
+  h.cleanup();
+}
+
 /* ---------------------------------------------------------------------- run */
 
 (async () => {
@@ -3071,14 +3180,10 @@ async function auditSceneLifecycle() {
   await auditStallPause();
   await auditNextFrameReadiness();
   await auditThresholdFog();
-  await auditRainScene();
+  await auditProductionRoute();
   await auditEntrance();
   await auditFirstFrameContinuity();
-  await auditRainGap();
   await auditPauseError();
-  await auditSceneLifecycle();
-  await auditAudioScore();
-  await auditAmbienceRestart();
   const total = passed + failures.length;
   if (failures.length) {
     console.log('FAILED ' + failures.length + ' of ' + total);

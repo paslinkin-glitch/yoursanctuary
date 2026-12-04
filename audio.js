@@ -3,7 +3,9 @@
   'use strict';
 
   var SCORE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-score-v1/';
+  var PROD_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-prod-02/audio/';
   var AMBIENCE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-session-v2/';
+  var PROD_ROUTE = true;
   var WEBM_TYPE = 'audio/webm; codecs="opus"';
   var MUSIC_GAIN = 0.68;
   var HOLD_LEVEL = 0.45;
@@ -24,8 +26,30 @@
     2: { file: 'part2-descent', level: 1, loop: true },
     3: { file: 'part3-threshold', level: 0.5, loop: false },
     4: { file: 'part4-emergence', level: 1, loop: true },
-    5: { file: 'part5-return', level: 0.95, loop: true }
+    5: { file: 'part5-return', level: 0.95, loop: true },
+    6: { file: 'the-distant-sun', level: 1, loop: true },
+    7: { file: 'undertow', level: 1, loop: true },
+    8: { file: 'in-this-moment', level: 1, loop: true },
+    9: { file: 'the-long-dark', level: 1, loop: true },
+    10: { file: 'i-walk-with-ghosts', level: 1, loop: true },
+    11: { file: 'a-kind-of-hope', level: 1, loop: true },
+    12: { file: 'life-in-motion', level: 1, loop: true },
+    13: { file: 'never-dying', level: 1, loop: true }
   };
+
+  /* One continuous theme per production episode; index 0 is unused. */
+  var STORY_PART = [
+    0,
+    8, 8,
+    12, 12,
+    9, 9,
+    11, 11, 11,
+    10, 10, 10, 10,
+    13, 13, 13,
+    7, 7, 7,
+    6
+  ];
+  var STORY_LEVEL = { 7: 0.91, 9: 0.88, 13: 0.83 };
 
   /* Explicit scene binding: 1-17 entry, 18-29 descent, 30 threshold,
      31-46 emergence, 47-60 return. Index 0 is unused. */
@@ -148,8 +172,9 @@
 
   function partFor(scene) {
     var number = Math.round(Number(scene) || 0);
-    if (number < 1 || number >= SCENE_PART.length) return 0;
-    return SCENE_PART[number] || 0;
+    var parts = PROD_ROUTE ? STORY_PART : SCENE_PART;
+    if (number < 1 || number >= parts.length) return 0;
+    return parts[number] || 0;
   }
 
   function fireChange() {
@@ -175,7 +200,8 @@
 
   function partTarget(part) {
     if (!PARTS[part]) return 0;
-    return PARTS[part].level * (snow ? SNOW_LEVEL : 1);
+    var level = PROD_ROUTE && STORY_LEVEL[part] ? STORY_LEVEL[part] : PARTS[part].level;
+    return level * (snow && !PROD_ROUTE ? SNOW_LEVEL : 1);
   }
 
   function rampMaster(seconds) {
@@ -248,7 +274,9 @@
     if (!ctx || !PARTS[part]) return Promise.reject(new Error('no context'));
     if (buffers[part]) return Promise.resolve(buffers[part]);
     if (loads[part]) return loads[part];
-    var url = SCORE_ROOT + fileFor(part) + '.' + preferredFormat;
+    var url = PROD_ROUTE && part >= 6
+      ? PROD_ROOT + (preferredFormat === 'webm' ? 'webm/' : 'm4a/') + fileFor(part) + '.' + preferredFormat
+      : SCORE_ROOT + fileFor(part) + '.' + preferredFormat;
     var request;
     try {
       request = window.fetch(url, { mode: 'cors', credentials: 'omit' });
@@ -280,7 +308,11 @@
     var buffer = buffers[part];
     var source = ctx.createBufferSource();
     source.buffer = buffer;
-    source.loop = Boolean(PARTS[part].loop);
+    source.loop = PROD_ROUTE || Boolean(PARTS[part].loop);
+    if (PROD_ROUTE && buffer.duration >= 5) {
+      source.loopStart = 1;
+      source.loopEnd = buffer.duration - 1.2;
+    }
     var gain = ctx.createGain();
     gain.gain.value = 0;
     gain.__part = part;
@@ -296,7 +328,7 @@
     }
     try {
       gain.gain.setValueAtTime(0, when);
-      gain.gain.linearRampToValueAtTime(partTarget(part), when + IN_FADE);
+      gain.gain.linearRampToValueAtTime(partTarget(part), when + (PROD_ROUTE ? 0.7 : IN_FADE));
     } catch (_) {
       gain.gain.value = partTarget(part);
     }
@@ -342,6 +374,12 @@
     var duration = Number(buffers[active.part].duration) || 0;
     if (!(duration > 0)) return positionAtPause;
     var elapsed = Math.max(0, ctx.currentTime - active.startedAt);
+    var loopEnd = active.source.loopEnd;
+    if (PROD_ROUTE && loopEnd > active.source.loopStart) {
+      var time = elapsed + active.offset;
+      var loopStart = active.source.loopStart;
+      return time < loopEnd ? time : loopStart + (time - loopEnd) % (loopEnd - loopStart);
+    }
     var value = (elapsed + active.offset) % duration;
     if (value < 0) value += duration;
     return value;
@@ -364,7 +402,8 @@
     pendingScene = 0;
     activePart = part;
     activeScene = scene;
-    stopActive(OUT_FADE);
+    var fade = PROD_ROUTE ? 0.7 : OUT_FADE;
+    if (!PROD_ROUTE || buffers[part]) stopActive(fade);
     if (buffers[part]) {
       ensureSource(part, offset || 0);
       fireChange();
@@ -372,6 +411,7 @@
     }
     loadPart(part).then(function () {
       if (my !== token || activePart !== part || muted || stopped || uiPaused || hidden()) return;
+      if (PROD_ROUTE) stopActive(fade);
       if (!ensureSource(part, offset || 0)) return;
       fireChange();
     }).catch(noop);
@@ -394,7 +434,7 @@
 
   function play(scene) {
     var number = Math.round(Number(scene) || 0);
-    if (number < 1 || number >= SCENE_PART.length) return false;
+    if (number < 1 || number >= (PROD_ROUTE ? STORY_PART : SCENE_PART).length) return false;
     if (muted) {
       pendingScene = number;
       return false;
@@ -412,6 +452,22 @@
       return true;
     }
     activeScene = number;
+    if (PROD_ROUTE) {
+      var prodPart = partFor(number);
+      if (!prodPart) return false;
+      if (prodPart === activePart) {
+        if (!buffers[prodPart]) {
+          switchTo(prodPart, number, 0);
+          return true;
+        }
+        if (!active || !active.source) ensureSource(prodPart, positionAtPause || 0);
+        else rampActiveLevel();
+        fireChange();
+        return true;
+      }
+      switchTo(prodPart, number, 0);
+      return true;
+    }
     if (number > 30) retainPart = 0;
     var wantSnow = number === 3;
     if (wantSnow !== snow) {

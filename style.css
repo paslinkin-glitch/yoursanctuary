@@ -202,6 +202,29 @@ button {
   opacity: 1;
 }
 
+.rain-glass {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0;
+  pointer-events: none;
+  touch-action: none;
+  transition: opacity 320ms ease-out;
+}
+
+.rain-glass.is-active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.rain-glass.is-complete {
+  opacity: 0;
+  transition: opacity 900ms ease-out;
+}
+
 .hud {
   position: absolute;
   inset: 0;
@@ -723,7 +746,7 @@ body:not(.is-inside) .hud {
   inset: 0;
   z-index: 0;
   background-color: var(--void);
-  background-image: url("./assets/entry-bay.jpg?v=69");
+  background-image: url("./assets/entry-bay.jpg?v=70");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -733,12 +756,12 @@ body:not(.is-inside) .hud {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=69") 1x,
-      url("./assets/entry-bay.jpg?v=69") 1x
+      url("./assets/entry-bay-4k.webp?v=70") 1x,
+      url("./assets/entry-bay.jpg?v=70") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=69") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=69") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=70") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=70") type("image/jpeg")
     );
   }
 }
