@@ -397,4 +397,4 @@ python video_pipeline.py --mode smoke --source wikimedia --dry-run --no-upload
 
 ## Music for the Android preview
 
-Scenes 1–2 use “Cirrus” by Scott Buckley. The preview uses a shortened and faded excerpt, encoded for web playback. [Original and attribution](https://www.scottbuckley.com.au/library/cirrus/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Scenes 1–2 use “Aurora” by Scott Buckley. The preview uses a shortened and faded excerpt, encoded for web playback. [Original and attribution](https://www.scottbuckley.com.au/library/aurora/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
