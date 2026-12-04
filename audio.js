@@ -56,6 +56,8 @@
     6                 // 20: Niagara
   ];
   var STORY_SCORE_FADE = 0.7;
+  // Match the louder storyboard masters to the other episode cues.
+  var STORY_SCORE_LEVEL = { 7: 0.91, 9: 0.88, 13: 0.83 };
   var SCENE_PART = [
     0,
     7, 8, 11, 12, 0, 6, 13, 10, 14, 9,
@@ -200,7 +202,8 @@
 
   function partTarget(part) {
     if (!PARTS[part]) return 0;
-    return PARTS[part].level * (snow ? SNOW_LEVEL : 1);
+    var level = STORY_PREVIEW ? (STORY_SCORE_LEVEL[part] || 1) : 1;
+    return PARTS[part].level * level * (snow ? SNOW_LEVEL : 1);
   }
 
   function rampMaster(seconds) {

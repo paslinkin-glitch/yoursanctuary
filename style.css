@@ -263,9 +263,9 @@ body:not(.is-inside) .hud {
   gap: var(--gap);
   flex: 0 0 auto;
   width: 100%;
-  padding-left: max(var(--gutter), env(safe-area-inset-left, 0px));
-  padding-right: max(var(--gutter), env(safe-area-inset-right, 0px));
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--gutter));
+  padding-left: max(clamp(24px, 7vw, 64px), calc(env(safe-area-inset-left, 0px) + 16px));
+  padding-right: max(clamp(24px, 7vw, 64px), calc(env(safe-area-inset-right, 0px) + 16px));
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + clamp(50px, 12dvh, 136px));
   font-family: var(--sans);
   transition: opacity 700ms var(--ease);
 }
@@ -276,7 +276,7 @@ body:not(.is-inside) .hud {
   left: 0;
   right: 0;
   bottom: 0;
-  height: clamp(15rem, 46dvh, 26rem);
+  height: clamp(14rem, 49dvh, 31rem);
   background: linear-gradient(to top,
     rgba(22, 23, 21, 0.86) 0%,
     rgba(22, 23, 21, 0.72) 30%,
@@ -431,7 +431,7 @@ body:not(.is-inside) .hud {
   inset: -2%;
   z-index: 0;
   background-color: var(--void);
-  background-image: url("./assets/entry-bay.jpg?v=81");
+  background-image: url("./assets/entry-bay.jpg?v=82");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -445,12 +445,12 @@ body:not(.is-inside) .hud {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=81") 1x,
-      url("./assets/entry-bay.jpg?v=81") 1x
+      url("./assets/entry-bay-4k.webp?v=82") 1x,
+      url("./assets/entry-bay.jpg?v=82") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=81") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=81") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=82") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=82") type("image/jpeg")
     );
   }
 }
@@ -804,43 +804,6 @@ body:not(.is-inside) .hud {
   text-shadow: 0 1px 24px rgba(22, 23, 21, 0.6);
 }
 
-.finale-door-block {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: clamp(4px, 0.8dvh, 8px);
-  margin-top: var(--gap);
-}
-
-.finale-door-label {
-  margin: 0;
-  color: rgba(241, 237, 227, 0.66);
-  font-family: var(--sans);
-  font-weight: 400;
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  line-height: 1.4;
-  text-transform: uppercase;
-  text-align: center;
-  text-shadow: 0 1px 18px rgba(22, 23, 21, 0.55);
-}
-
-.finale-timer {
-  margin: 0;
-  color: var(--silk);
-  font-family: var(--sans);
-  font-weight: 400;
-  font-size: clamp(24px, 6vw, 30px);
-  letter-spacing: 0.04em;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-  touch-action: manipulation;
-  -webkit-user-select: none;
-  user-select: none;
-  text-shadow: 0 2px 26px rgba(22, 23, 21, 0.62);
-}
-
 .finale-note {
   margin: 0;
   max-width: 32ch;
@@ -1090,17 +1053,9 @@ body:not(.is-inside) .hud {
   }
 }
 
-/* Low screens: the dock keeps its air without shrinking the type below the canon. */
-@media (max-height: 600px) {
-  .stage-bottom {
-    gap: 8px;
-    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
-  }
-}
-
 @media (max-height: 460px) {
   .stage-bottom {
-    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 42px);
   }
 }
 

@@ -22,18 +22,26 @@
   var TOTAL = 60;
   var STORY_TOTAL = 20;
   var STORY_CAPTIONS = {
-    1: { ru: 'За проёмом светлее.', en: 'Beyond the opening, there is light.' },
-    3: { ru: 'Тропа уходит дальше.', en: 'The path goes on.' },
-    4: { ru: 'Дальше почти ничего не видно.', en: 'You can barely see what lies ahead.' },
-    7: { ru: 'Между камнями проступает вода.', en: 'Water comes into view between the stones.' },
-    8: { ru: 'На этом берегу теплее.', en: 'It feels warmer on this bank.' },
-    10: { ru: 'Свет ушёл за облака.', en: 'The light slipped behind the clouds.' },
-    12: { ru: 'Знакомые очертания исчезают.', en: 'Familiar shapes are fading.' },
-    13: { ru: 'По ту сторону стекла.', en: 'On the other side of the glass.' },
-    14: { ru: 'Вода всё ещё знает дорогу.', en: 'The water still knows the way.' },
-    17: { ru: 'За скалами начинается море.', en: 'Beyond the cliffs, the sea begins.' },
-    19: { ru: 'Волна уже близко.', en: 'The wave is close now.' },
-    20: { ru: 'Вода идёт дальше.', en: 'The water keeps going.' }
+    1: { ru: "За проёмом светлее.", en: "Beyond the opening, there is light." },
+    2: { ru: "Я выхожу из-под камня.", en: "I step out from beneath the stone." },
+    3: { ru: "Между деревьями есть тропа.", en: "A path runs between the trees." },
+    4: { ru: "С каждым шагом её видно хуже.", en: "With each step, it grows harder to see." },
+    5: { ru: "На расстоянии руки появляется просвет.", en: "An opening appears within reach." },
+    6: { ru: "За ним туман всё ещё держится.", en: "The mist still hangs beyond it." },
+    7: { ru: "Между ветвями проходит свет.", en: "Light slips between the branches." },
+    8: { ru: "У воды в нём ещё есть тепло.", en: "Some of its warmth lingers by the water." },
+    9: { ru: "Лес ненадолго становится светлее.", en: "For a moment, the forest grows brighter." },
+    10: { ru: "Потом свет уходит за облака.", en: "Then the light slips behind the clouds." },
+    11: { ru: "Лес проступает сквозь дымку.", en: "The forest shows through the haze." },
+    12: { ru: "И снова теряет очертания.", en: "Then its outline fades again." },
+    13: { ru: "На стекле остаются капли.", en: "Drops linger on the glass." },
+    14: { ru: "За ними вода находит дорогу между камнями.", en: "Beyond them, water finds its way between the stones." },
+    15: { ru: "Я иду дальше, даже когда тропу скрывает туман.", en: "I go on, even when the mist hides the path." },
+    16: { ru: "В долине снова есть куда смотреть.", en: "In the valley, the view opens again." },
+    17: { ru: "За скалами начинается море.", en: "Beyond the cliffs, the sea begins." },
+    18: { ru: "С высоты видно, как оно доходит до берега.", en: "From above, I see it reach the shore." },
+    19: { ru: "Вблизи волна закрывает весь горизонт.", en: "Up close, the wave covers the whole horizon." },
+    20: { ru: "Вода идёт дальше.", en: "The water keeps going." }
   };
   var MIST_INDEX = STORY_PREVIEW ? 4 : 29;
 
@@ -117,7 +125,6 @@
       journeyComplete: 'The journey is complete.', journeyEcho: 'The quiet stays with you.',
       saveMoment: 'Save this moment',
       motherThreshold: 'No path, no bounds. Only the depths.',
-      doorLabel: 'THE SANCTUARY WILL OPEN AGAIN IN',
       gift: 'Give silence',
       giftLine: 'Someone passed you 3 minutes of silence.',
       giftNote: 'The door is open. The gift is already yours.',
@@ -143,7 +150,6 @@
       journeyComplete: 'Путь завершён.', journeyEcho: 'Тишина остаётся с тобой.',
       saveMoment: 'Сохранить мгновение',
       motherThreshold: 'Там нет ни пути, ни границ. Только глубина.',
-      doorLabel: 'САНКТУАРИЙ ОТКРОЕТСЯ СНОВА ЧЕРЕЗ',
       gift: 'Подарить тишину',
       giftLine: 'Тебе передали 3 минуты тишины.',
       giftNote: 'Дверь открыта. Подарок уже твой.',
@@ -295,7 +301,6 @@
     if (el.lightbox) el.lightbox.setAttribute('aria-label', pack.cardOpen);
     if (el.lightboxClose) el.lightboxClose.setAttribute('aria-label', pack.back);
     if (el.finaleEcho) el.finaleEcho.textContent = pack.journeyEcho;
-    if (el.finaleDoorLabel) el.finaleDoorLabel.textContent = pack.doorLabel;
     if (el.finaleFeedbackText) el.finaleFeedbackText.textContent = pack.feedbackPrompt;
     if (el.motherThreshold && el.motherThreshold.classList.contains('is-visible')) {
       el.motherThreshold.textContent = pack.motherThreshold;
@@ -833,7 +838,7 @@
     var dx = x - start.x;
     var dy = y - start.y;
     var lengthSquared = dx * dx + dy * dy;
-    rainGlass.contact = { x: x, y: y };
+    rainGlass.contact = { x: x, y: y, touchId: point.identifier };
     var merge = rainGlass.merge;
     var remaining = rainGlass.remaining;
     rainGlass.targets.forEach(function (drop) {
@@ -1310,7 +1315,7 @@
       : captionForClip(clip || currentClip(), index, state.lang);
     if (rainGlass && rainGlass.clip === clip && rainGlass.remaining) {
       var progress = rainGlass.targets.length - rainGlass.remaining;
-      text = progress === 0 ? (state.lang === 'ru' ? 'Проведи по каплям' : 'Brush over the drops')
+      text = progress === 0 ? (state.lang === 'ru' ? 'Собери капли движением по стеклу' : 'Brush the glass to gather the drops')
         : rainGlass.progressVisible ? progress + '/' + rainGlass.targets.length : '';
     }
     if (!text) {
@@ -1377,6 +1382,10 @@
         applyDepth(1);
         window.SanctuaryMist.dissolve(850);
         scheduleMistAdvance(850 + 1800);
+        if (STORY_PREVIEW) {
+          if (el.stage) el.stage.classList.remove('is-story-active');
+          updateCaption(currentClip(), state.index);
+        }
         track('mist_cleared', { frame: state.index + 1 });
       },
       onStop: function () {
@@ -1579,11 +1588,19 @@
       beginHold();
     }, { passive: true });
 
+    function rainTouch(touches) {
+      if (!touches || !rainGlass || !rainGlass.contact) return null;
+      for (var i = 0; i < touches.length; i += 1) {
+        if (touches[i].identifier === rainGlass.contact.touchId) return touches[i];
+      }
+      return null;
+    }
+
     on(el.stage, 'touchmove', function (event) {
       if (!event.touches || !event.touches.length) return;
       var touch = event.touches[0];
       if (rainGlass && rainGlass.contact) {
-        traceRainGlass(touch);
+        traceRainGlass(rainTouch(event.touches));
         return;
       }
       if (!state.pointer) return;
@@ -1594,7 +1611,11 @@
     }, { passive: true });
 
     on(el.stage, 'touchend', function (event) {
-      if (finishRainGlassGesture(event.changedTouches && event.changedTouches[0])) return;
+      if (rainGlass && rainGlass.contact) {
+        var released = rainTouch(event.changedTouches);
+        if (released) finishRainGlassGesture(released);
+        return;
+      }
       if (!state.inside || state.finaleOpen || state.paused) return;
       if (state.storyActive || mistActive()) {
         state.pointer = null;
@@ -1718,7 +1739,6 @@
       });
     }
 
-    on(el.finaleTimer, 'dblclick', unlockDoor);
     on(el.lockTime, 'dblclick', unlockDoor);
 
     var lastDoorTap = 0;
@@ -1731,7 +1751,6 @@
         lastDoorTap = time;
       }
     }
-    on(el.finaleTimer, 'touchend', doorDoubleTap, { passive: true });
     on(el.lockTime, 'touchend', doorDoubleTap, { passive: true });
 
     on(el.finale, 'touchstart', function (event) {
@@ -1948,7 +1967,6 @@
       window.clearInterval(state.lockTimer);
       state.lockTimer = 0;
     }
-    if (el.finaleDoorBlock) el.finaleDoorBlock.hidden = !state.locked;
     setFinaleNote(state.gift ? 'giftNote' : '');
     if (el.cardButton && el.cardButton.focus) el.cardButton.focus();
   }
@@ -1984,12 +2002,7 @@
         unlockDoor();
         return;
       }
-      if (el.finaleTimer) el.finaleTimer.textContent = formatClock(remaining);
       if (el.lockTime) el.lockTime.textContent = formatClock(remaining);
-        if (el.finaleDoorBlock) el.finaleDoorBlock.hidden = false;
-    } else {
-      if (el.finaleTimer) el.finaleTimer.textContent = '00:00:00';
-        if (el.finaleDoorBlock) el.finaleDoorBlock.hidden = true;
     }
   }
 
@@ -2015,8 +2028,6 @@
     state.lockUntil = 0;
     if (el.entryLock) el.entryLock.hidden = true;
     if (el.entryHead) el.entryHead.hidden = false;
-    if (el.finaleDoorBlock) el.finaleDoorBlock.hidden = true;
-    if (el.finaleTimer) el.finaleTimer.textContent = '00:00:00';
     if (state.finaleOpen) {
       state.finaleOpen = false;
       state.inside = false;
@@ -2444,7 +2455,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=81').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=82').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -2480,9 +2491,6 @@
     el.finale = byId('finale');
     el.finaleTitle = byId('finaleTitle');
     el.finaleEcho = byId('finaleEcho');
-    el.finaleDoorBlock = byId('finaleDoorBlock');
-    el.finaleDoorLabel = byId('finaleDoorLabel');
-    el.finaleTimer = byId('finaleTimer');
     el.finaleNote = byId('finaleNote');
     el.finaleFeedback = byId('finaleFeedback');
     el.finaleFeedbackText = byId('finaleFeedbackText');

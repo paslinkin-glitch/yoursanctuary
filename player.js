@@ -148,12 +148,19 @@
   function pickUrl(clip) {
     if (!clip) return '';
     if (wantsLightStream()) return clip.url720 || clip.url1080 || clip.url || '';
+    if (clip.url4k) {
+      var info = connectionInfo();
+      var display = window.screen;
+      var pixels = display ? Math.min(display.width, display.height) * (window.devicePixelRatio || 1) : 0;
+      if (pixels >= 1200 && info.downlink >= 8 && (!info.rtt || info.rtt <= 160)) return clip.url4k;
+    }
     return clip.url1080 || clip.url720 || clip.url || '';
   }
 
   function fallbackUrl(clip, src) {
-    if (!clip || !clip.url720 || clip.url720 === src) return '';
-    return clip.url720;
+    if (!clip) return '';
+    if (clip.url4k && src === clip.url4k && clip.url1080 && clip.url1080 !== src) return clip.url1080;
+    return clip.url720 && clip.url720 !== src ? clip.url720 : '';
   }
 
   function clearStallWatch() {
@@ -265,6 +272,7 @@
   }
 
   function level() {
+    if (currentSrc && currentClip && currentSrc === currentClip.url4k) return '2160';
     return /\/mp4-720(?:-[a-z0-9]+)?\//.test(currentSrc) ? '720' : '1080';
   }
 
@@ -535,7 +543,7 @@
   function switchToFallback(video, seq, src, fade) {
     var fallback = fallbackUrl(currentClip, src);
     if (!fallback) return false;
-    rememberLightStream();
+    if (fallback === currentClip.url720) rememberLightStream();
     pendingSrc = fallback;
     nextSrc = fallback;
     try {
@@ -549,7 +557,7 @@
         promote(video, seq, fallback, fade);
         return;
       }
-      failPending(seq, fallback);
+      if (!switchToFallback(video, seq, fallback, fade)) failPending(seq, fallback);
     });
     return true;
   }

@@ -645,7 +645,7 @@ class PlaybackVideo {
   }
 }
 
-function createPlaybackHarness(search = '') {
+function createPlaybackHarness(search = '', display = null) {
   const plans = new Map();
   const timers = new Set();
   const documentListeners = {};
@@ -712,7 +712,7 @@ function createPlaybackHarness(search = '') {
 
   const sandbox = {
     console, Date, Math, Promise, Number, String, Boolean, isFinite,
-    document, navigator, location: { search }, setTimeout, clearTimeout,
+    document, navigator, location: { search }, screen: display, setTimeout, clearTimeout,
     addEventListener() {},
     removeEventListener() {}
   };
@@ -856,6 +856,18 @@ async function auditPlaybackResilience() {
   check('player clean preview: reusing the rain source without its effect clears looping',
     rainPlayback.current().loop === false);
   rainPlayback.cleanup();
+
+  const uhd = createPlaybackHarness('', { width: 2160, height: 3840 });
+  const uhdClip = { ...first, url4k: 'https://media.invalid/4k/scene.mp4' };
+  uhd.fail(uhdClip.url4k);
+  uhd.fail(uhdClip.url1080);
+  check('player 4K: a verified source is preferred on a capable display and connection',
+    uhd.player.pickUrl(uhdClip) === uhdClip.url4k && uhd.player.pickUrl(first) === first.url1080);
+  uhd.player.show(uhdClip);
+  await uhd.wait(85);
+  check('player 4K: failures in both high tiers reach the 720p fallback',
+    uhd.current() && uhd.current().getAttribute('src') === uhdClip.url720);
+  uhd.cleanup();
 
   /* 2b. The previous frame stays visible until the incoming frame is ready. */
   const handoff = createPlaybackHarness();
@@ -1825,6 +1837,16 @@ async function auditStoryboard() {
       h.lastShow().options.fadeMs === 320,
       JSON.stringify(h.lastShow().options));
 
+    const captions = [];
+    for (let index = 0; index < clips.length; index += 1) {
+      h.app().showFrame(index, { skipMist: true });
+      h.player.onReady(clips[index]);
+      if (index !== 12) captions.push(h.element('captionText').textContent);
+    }
+    check('storyboard: each ordinary scene has its own narrative caption',
+      captions.every(Boolean) && new Set(captions).size === 19);
+    check('finale: the countdown is absent from the final screen',
+      !/id="finaleTimer"/.test(read('index.html')));
     const rainGlass = h.element('rainGlass');
     h.app().showFrame(12, { skipMist: true });
     check('storyboard: rain glass remains hidden while the video loads', rainGlass.hidden);
@@ -1841,13 +1863,17 @@ async function auditStoryboard() {
     fireSwipe(h, 100, 720, 45);
     stage.fire('wheel', { deltaY: 100 });
     check('storyboard: rain blocks forward and backward swipes and wheel',
-      state.index === 12 && /^(Проведи по каплям|Brush over the drops)$/.test(count()));
+      state.index === 12 && /^(Собери капли движением по стеклу|Brush the glass to gather the drops)$/.test(count()));
     const point = (x, y) => ({ clientX: x * 390, clientY: y * 844 });
     const drops = [
       point(0.50, 0.16), point(0.66, 0.20), point(0.86, 0.256),
       point(0.54, 0.35), point(0.72, 0.402), point(0.90, 0.455)
     ];
     stage.fire('touchstart', { touches: [drops[0]] });
+    const strayFinger = { ...drops[3], identifier: 22 };
+    stage.fire('touchend', { changedTouches: [strayFinger] });
+    check('storyboard: releasing a second finger does not reset the rain gesture',
+      h.app().rainGlass().contact && h.app().rainGlass().remaining === 5);
     stage.fire('touchmove', { touches: [drops[1]] });
     check('storyboard: one continuous gesture collects both touched drops', count().endsWith('2/6'));
     const merged = h.app().rainGlass().merge;
