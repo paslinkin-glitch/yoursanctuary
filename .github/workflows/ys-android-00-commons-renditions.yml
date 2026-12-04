@@ -1,0 +1,52 @@
+name: YS Android 00 - Commons rendition audit
+on:
+  push:
+    branches: [android/ys-android-00]
+    paths: [.github/workflows/ys-android-00-commons-renditions.yml]
+permissions: {}
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Query public video derivatives and bounded transport
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request as u, urllib.parse as p, time, re
+          UA="YOURSANCTUARY-Audit/1.0 (https://github.com/paslinkin-glitch/yoursanctuary/issues)"
+          titles=["File:Cascade de Syratu.webm","File:Mt Nimrod Scenic Reserve - Waterfall on Nimrod Stream (video).webm","File:Piljski vodopad.webm"]
+          params=dict(action="query",titles="|".join(titles),prop="videoinfo",viprop="url|size|mime|derivatives",format="json",formatversion=2,maxlag=5)
+          req=u.Request("https://commons.wikimedia.org/w/api.php?"+p.urlencode(params),headers={"User-Agent":UA})
+          with u.urlopen(req,timeout=15) as res:
+              raw=res.read(2097153)
+              if len(raw)>2097152:raise ValueError("metadata cap")
+          data=json.loads(raw)
+          if "error" in data:raise ValueError(data["error"].get("code"))
+          results=[]
+          for page in data.get("query",{}).get("pages",[]):
+              vi=(page.get("videoinfo") or [{}])[0]
+              row={"title":page.get("title"),"derivatives":[]}
+              for d in vi.get("derivatives",[]):
+                  src=d.get("src","")
+                  w,h=d.get("width"),d.get("height")
+                  item={"key":d.get("transcodekey"),"width":w,"height":h,"type":d.get("type"),"bitrate":d.get("bandwidth"),"status":"METADATA_ONLY"}
+                  row["derivatives"].append(item)
+                  if (w,h) not in [(1080,1920),(720,1280)]:continue
+                  if not src or p.urlsplit(src).scheme!="https" or p.urlsplit(src).hostname!="upload.wikimedia.org":continue
+                  if not str(d.get("type","")).startswith("video/webm"):continue
+                  try:
+                      started=time.monotonic()
+                      with u.urlopen(u.Request(src,headers={"User-Agent":UA,"Range":"bytes=0-1023","Accept-Encoding":"identity"}),timeout=12) as res:
+                          item.update(http=res.status,range=res.headers.get("Content-Range"),header_ms=round((time.monotonic()-started)*1000))
+                          m=re.fullmatch(r"bytes 0-1023/([0-9]+)",item["range"] or "")
+                          if res.status==206 and m and res.headers.get("Content-Type","").startswith("video/webm") and p.urlsplit(res.url).hostname=="upload.wikimedia.org":
+                              b=res.read(1024)
+                              item.update(bytes_read=len(b),size=int(m[1]))
+                              if len(b)==1024 and b[:4]==bytes.fromhex("1a45dfa3"):item["status"]="PASS_RANGE_WEBM"
+                  except (OSError,ValueError) as e:item.update(error=type(e).__name__,http=getattr(e,"code",None))
+                  time.sleep(1)
+              results.append(row)
+          print("YS_RENDITION_RESULTS="+json.dumps(results,ensure_ascii=False))
+          if not results:raise SystemExit("No video metadata")
+          PY
