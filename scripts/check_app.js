@@ -108,7 +108,7 @@ check('production: the 20-scene route exists', Array.isArray(PROD02) && PROD02.l
 check('production: scene order is explicit', Boolean(PROD02) && PROD02.every((clip, index) => clip.order === index + 1));
 check('production: the finale is Niagara', Boolean(PROD02) && PROD02[19].title === 'Niagara' && PROD02[19].is_finale === true);
 check('production: fog sits on scene 5', Boolean(PROD02) && PROD02[4].sourceId === 'px-15-36687354');
-check('production: drops sit on scene 13', Boolean(PROD02) && PROD02[12].effect === 'rain-glass');
+check('production: scene 13 is a normal video scene', Boolean(PROD02) && !PROD02[12].effect);
 check('production: all scenes carry 1080 and 720 sources',
   Boolean(PROD02) && PROD02.every((clip) => clip.url1080 && clip.url720 && /\/releases\/ys-prod-02\/video\//.test(clip.url1080)));
 check('production: every scene has RU and EN captions',
@@ -261,7 +261,7 @@ check('audio: eight approved themes are declared',
     'a-kind-of-hope', 'life-in-motion', 'never-dying']
     .every((name) => audioSource.indexOf("'" + name + "'") !== -1));
 check('audio: the story map covers twenty scenes',
-  /var STORY_PART = \[[\s\S]*?0,[\s\S]*?8, 8,[\s\S]*?12, 12,[\s\S]*?9, 9,[\s\S]*?11, 11, 11,[\s\S]*?10, 10, 10, 10,[\s\S]*?13, 13, 13,[\s\S]*?7, 7, 7,[\s\S]*?6\s*\n\s*\];/.test(audioSource));
+  /var STORY_PART = \[[\s\S]*?0,[\s\S]*?8, 8,[\s\S]*?12, 12,[\s\S]*?9, 9,[\s\S]*?11, 11, 11,[\s\S]*?10, 10, 10, 10,[\s\S]*?7, 7, 7,[\s\S]*?13, 13, 13,[\s\S]*?6\s*\n\s*\];/.test(audioSource));
 const storyBlock = audioSource.match(/var STORY_PART = \[([\s\S]*?)\];/);
 const STORY_PART = storyBlock
   ? storyBlock[1].split(',').map((value) => Number(value.trim())).filter((value) => !isNaN(value))
@@ -282,8 +282,8 @@ const STORY_EPISODES = [
   [5, 6, 9, 'The Long Dark'],
   [7, 9, 11, 'A Kind of Hope'],
   [10, 13, 10, 'I Walk With Ghosts'],
-  [14, 16, 13, 'Never Dying'],
-  [17, 19, 7, 'Undertow'],
+  [14, 16, 7, 'Undertow'],
+  [17, 19, 13, 'Never Dying'],
   [20, 20, 6, 'The Distant Sun']
 ];
 check('audio: STORY_PART has one entry per scene plus the unused zero',
@@ -302,9 +302,9 @@ check('audio: the eight production themes are unique',
   new Set(STORY_EPISODES.map((episode) => episode[2])).size === 8);
 check('audio: the louder episode masters keep their levels',
   /STORY_LEVEL = \{ 7: 0\.91, 9: 0\.88, 13: 0\.83 \}/.test(audioSource));
-check('audio: episodes crossfade over 0.7 seconds',
-  /var fade = PROD_ROUTE \? 0\.7 : OUT_FADE/.test(audioSource) &&
-  /linearRampToValueAtTime\(partTarget\(part\), when \+ \(PROD_ROUTE \? 0\.7 : IN_FADE\)\)/.test(audioSource));
+check('audio: fog entry uses 1.2 s and other episode transitions use 0.7 s',
+  audioSource.includes('enteringMist ? 1.2 : (PROD_ROUTE ? 0.7 : OUT_FADE)') &&
+  audioSource.includes('fadeIn || (PROD_ROUTE ? 0.7 : IN_FADE)'));
 check('audio: the production route loops inside its episode',
   /source\.loop = PROD_ROUTE \|\| Boolean\(PARTS\[part\]\.loop\)/.test(audioSource) &&
   /source\.loopStart = 1/.test(audioSource));
@@ -374,8 +374,8 @@ check('app: the threshold fog waits for player readiness',
   /SanctuaryPlayer\.onReady = handleFrameReady/.test(appSource) &&
   /function maybeStartMist/.test(appSource) &&
   /state\.mistPending = mistNow;/.test(appSource));
-check('app: the production drops sit on scene 13',
-  /var DROP_INDEX = 12;/.test(appSource) && /var RAIN_INDEX = -1;/.test(appSource));
+check('app: scene 13 no longer mounts the drop interaction',
+  !indexHtml.includes('rainGlass') && !appSource.includes('collectDropsAt'));
 check('app: every transition clears the rain effect',
   /stopRain\(\);\s*\n\s*if \(window\.SanctuaryMist && index !== state\.mistIndex/.test(appSource));
 check('app: rain is started only on its own scene',
@@ -470,10 +470,9 @@ const finaleHtml = (indexHtml.match(/<section class="finale"[\s\S]*?<\/section>/
 check('finale: no #finaleTimer in the markup', finaleHtml.indexOf('finaleTimer') === -1);
 check('finale: the removed door block and label are gone',
   finaleHtml.indexOf('finaleDoorBlock') === -1 && finaleHtml.indexOf('finaleDoorLabel') === -1);
-check('finale: the rest of the finale is preserved',
-  ['finaleTitle', 'cardButton', 'finaleEcho', 'giftBtn', 'restartBtn'].every(function (id) {
-    return finaleHtml.indexOf('id="' + id + '"') !== -1;
-  }));
+check('finale: only the closing line and return action are present',
+  ['finaleCaption', 'restartBtn'].every((id) => finaleHtml.includes('id="' + id + '"')) &&
+  !/cardButton|giftBtn|finaleFeedback/.test(finaleHtml));
 check('app: no bindings remain for the removed finale timer',
   !/finaleTimer|finaleDoorBlock|finaleDoorLabel|doorLabel/.test(appSource));
 check('door: #entryLockTime stays the closed-door countdown',
@@ -1026,6 +1025,19 @@ async function auditPlaybackResilience() {
     loop.current() === playing && playing.classList.contains('is-current') &&
     playing.currentTime < 0.2 && loops.length === 1);
   loop.cleanup();
+
+  const opening = createPlaybackHarness();
+  const productionFirst = { ...first, id: 'p02-01' };
+  opening.ok(first.url1080, 8);
+  opening.ok(second.url1080, 8);
+  opening.player.show(productionFirst, second);
+  await opening.wait(40);
+  const openingVideo = opening.current();
+  openingVideo.currentTime = 6.9;
+  openingVideo.fire('timeupdate');
+  check('player: the opening production scene does not restart before a swipe',
+    opening.current() === openingVideo && openingVideo.currentTime === 6.9);
+  opening.cleanup();
 
   /* 2b. The previous frame stays visible until the incoming frame is ready. */
   const handoff = createPlaybackHarness();
@@ -3241,8 +3253,8 @@ async function auditProductionAudio() {
     [5, 'part9', 'the-long-dark'],
     [7, 'part11', 'a-kind-of-hope'],
     [10, 'part10', 'i-walk-with-ghosts'],
-    [14, 'part13', 'never-dying'],
-    [17, 'part7', 'undertow'],
+    [14, 'part7', 'undertow'],
+    [17, 'part13', 'never-dying'],
     [20, 'part6', 'the-distant-sun']
   ];
   for (const [scene, part, file] of episodes) {
@@ -3360,30 +3372,14 @@ async function auditProductionRoute() {
 
   h.app().showFrame(12);
   await h.wait(20);
-  check('production: scene 13 starts six drops',
-    Boolean(state.drops) && state.drops.targets.length === 6 && state.drops.remaining === 6,
-    state.drops ? String(state.drops.targets.length) : 'none');
-  check('production: the drops show the gathering prompt',
-    h.element('captionText').textContent === 'Brush the glass to gather the drops',
-    h.element('captionText').textContent);
-  h.app().nextFrame();
-  check('production: uncollected drops hold the route on scene 13', state.index === 12,
-    String(state.index));
-  state.drops.targets.slice().forEach((drop) => {
-    h.element('rainGlass').fire('pointerdown', { clientX: drop.x, clientY: drop.y, pointerId: 1 });
-  });
-  check('production: six drops clear the glass', state.drops && state.drops.remaining === 0,
-    state.drops ? String(state.drops.remaining) : 'none');
-  check('production: the caption returns to scene 13 once the glass is clear',
-    h.element('captionText').textContent === PROD_CAPTIONS[12][0],
-    h.element('captionText').textContent);
+  check('production: scene 13 has its normal caption',
+    h.element('captionText').textContent === PROD_CAPTIONS[12][0]);
   h.app().nextFrame();
   await h.wait(20);
-  check('production: the route continues after the drops', state.index === 13,
-    String(state.index));
-  check('production: the caption returns after the drops',
-    h.element('captionText').textContent === PROD_CAPTIONS[13][0],
-    h.element('captionText').textContent);
+  check('production: scene 13 can be swiped immediately', state.index === 13);
+  h.app().previousFrame();
+  await h.wait(20);
+  check('production: scene 13 is accessible on a backward swipe', state.index === 12);
 
   h.app().showFrame(19);
   h.player.onStart(clips[19]);
@@ -3393,8 +3389,14 @@ async function auditProductionRoute() {
     state.finaleOpen === true && h.element('finale').hidden === false);
   check('production: the finale carries no two-hour timer',
     indexHtml.indexOf('finaleTimer') === -1 && h.element('finale').hidden === false);
+  check('production: finale shows the last caption and no Telegram link',
+    h.element('finaleCaption').textContent === PROD_CAPTIONS[19][0] && !indexHtml.includes('finaleFeedbackLink'));
   check('production: closing the route fades the episode score for 0.7 seconds',
     h.stopCalls[h.stopCalls.length - 1] === 0.7, String(h.stopCalls[h.stopCalls.length - 1]));
+
+  h.element('restartBtn').fire('click');
+  check('production: return closes the finale and opens the entry screen',
+    state.finaleOpen === false && h.element('finale').hidden && !h.element('entry').hidden);
 
   const reentry = createAppHarness();
   await reentry.enter();
@@ -3417,7 +3419,7 @@ async function auditProductionRoute() {
 
 /* ------------------------------------------- episode continuity (runtime) */
 
-const PROD_STORY_PART = [0, 8, 8, 12, 12, 9, 9, 11, 11, 11, 10, 10, 10, 10, 13, 13, 13, 7, 7, 7, 6];
+const PROD_STORY_PART = [0, 8, 8, 12, 12, 9, 9, 11, 11, 11, 10, 10, 10, 10, 7, 7, 7, 13, 13, 13, 6];
 const PROD_PART_FILE = {
   6: 'the-distant-sun',
   7: 'undertow',
@@ -3551,6 +3553,7 @@ async function auditEveryEpisodeBoundary() {
       const old = h.findPart(fromTheme)[0];
       const oldGain = h.gainForPart(fromPart);
       const oldEvents = oldGain.gain.events.length;
+      const duration = fromScene === 4 && toScene === 5 ? 1.2 : 0.7;
       const startedAt = h.context().currentTime;
       h.audio.play(toScene);
       await h.wait(1);
@@ -3565,11 +3568,11 @@ async function auditEveryEpisodeBoundary() {
       check('boundary ' + label + ': both themes overlap without silence',
         old.playing && next.playing && h.active().length >= 2,
         String(h.active().length));
-      check('boundary ' + label + ': the old theme fades in 0.7 s',
-        Boolean(fade) && Math.abs((fade.at - startedAt) - 0.7) < 0.03,
+      check('boundary ' + label + ': the old theme fades over the configured duration',
+        Boolean(fade) && Math.abs((fade.at - startedAt) - duration) < 0.03,
         fade ? String(fade.at - startedAt) : 'none');
-      check('boundary ' + label + ': the new theme attacks in 0.7 s',
-        Boolean(attack) && Math.abs((attack.at - (startedAt + 0.03)) - 0.7) < 0.03,
+      check('boundary ' + label + ': the new theme fades in over the configured duration',
+        Boolean(attack) && Math.abs((attack.at - (startedAt + 0.03)) - duration) < 0.03,
         attack ? String(attack.at - (startedAt + 0.03)) : 'none');
       check('boundary ' + label + ': the new theme uses its approved level',
         Math.abs(h.gainForPart(toPart).gain.value - PROD_PART_LEVEL[toPart]) < 0.001);
@@ -3596,11 +3599,11 @@ async function auditProductionBoundaries() {
   const lifeFade = lastLinearTo(lifeGain.gain.events, 0);
   const darkAttack = lastLinearTo(darkGain.gain.events, PROD_PART_LEVEL[9]);
   check('boundary 4 → 5: Life in Motion and The Long Dark overlap', life.playing && dark.playing);
-  check('boundary 4 → 5: the old theme fades in 0.7 s',
-    Boolean(lifeFade) && Math.abs((lifeFade.at - t0) - 0.7) < 0.03,
+  check('boundary 4 → 5: the old theme fades in 1.2 s',
+    Boolean(lifeFade) && Math.abs((lifeFade.at - t0) - 1.2) < 0.03,
     lifeFade ? String(lifeFade.at - t0) : 'none');
-  check('boundary 4 → 5: the new theme attacks in 0.7 s',
-    Boolean(darkAttack) && Math.abs((darkAttack.at - (t0 + 0.03)) - 0.7) < 0.03,
+  check('boundary 4 → 5: the new theme attacks in 1.2 s',
+    Boolean(darkAttack) && Math.abs((darkAttack.at - (t0 + 0.03)) - 1.2) < 0.03,
     darkAttack ? String(darkAttack.at - (t0 + 0.03)) : 'none');
   check('boundary 4 → 5: the master gain is untouched',
     h.master().gain.events.length === masterEvents);
@@ -3648,47 +3651,47 @@ async function auditProductionBoundaries() {
   /* 16 → 17 with a slow download: the previous episode must keep sounding
      until the requested theme is decoded, then the crossfade must complete
      without a silent sample. */
-  const slow = makeAudioHarness({ virtualClock: true, decodeDelay: { undertow: 80 } });
+  const slow = makeAudioHarness({ virtualClock: true, decodeDelay: { 'never-dying': 80 } });
   slow.audio.unlock();
   slow.audio.play(16);
   await slow.wait(1);
-  const ghosts = slow.findPart('never-dying')[0];
-  const ghostsGain = slow.gainForPart(13);
+  const ghosts = slow.findPart('undertow')[0];
+  const ghostsGain = slow.gainForPart(7);
   const ghostsEvents = ghostsGain.gain.events.length;
   const t3 = slow.context().currentTime;
   slow.audio.play(17);
   await slow.wait(40);
-  check('boundary 16 → 17: the old theme keeps playing while Undertow loads',
-    ghosts.playing && slow.findPart('undertow').length === 0 &&
-    slow.findPart('never-dying')[0] === ghosts);
+  check('boundary 16 → 17: the old theme keeps playing while Never Dying loads',
+    ghosts.playing && slow.findPart('never-dying').length === 0 &&
+    slow.findPart('undertow')[0] === ghosts);
   check('boundary 16 → 17: there is no silence during the load',
     slow.active().length >= 1, String(slow.active().length));
   await slow.wait(40);
-  const undertow = slow.findPart('undertow')[0];
-  check('boundary 16 → 17: Undertow starts exactly once after the load',
-    slow.findPart('undertow').length === 1 && Boolean(undertow) &&
-    undertow === slow.findPart('undertow')[0]);
+  const seaTheme = slow.findPart('never-dying')[0];
+  check('boundary 16 → 17: Never Dying starts exactly once after the load',
+    slow.findPart('never-dying').length === 1 && Boolean(seaTheme) &&
+    seaTheme === slow.findPart('never-dying')[0]);
   check('boundary 16 → 17: the previous theme is still finishing its fade',
     ghosts.playing && slow.active().length >= 2,
     String(slow.active().length));
   const ghostsFade = lastLinearAfter(ghostsGain.gain.events, ghostsEvents, 0);
-  const undertowAttack = lastLinearTo(slow.gainForPart(7).gain.events, PROD_PART_LEVEL[7]);
+  const seaAttack = lastLinearTo(slow.gainForPart(13).gain.events, PROD_PART_LEVEL[13]);
   check('boundary 16 → 17: the old theme fades in 0.7 s',
     Boolean(ghostsFade) && Math.abs((ghostsFade.at - t3) - 0.7) < 0.03,
     ghostsFade ? String(ghostsFade.at - t3) : 'none');
-  check('boundary 16 → 17: Undertow attacks in 0.7 s',
-    Boolean(undertowAttack) && Math.abs((undertowAttack.at - (t3 + 0.03)) - 0.7) < 0.03,
-    undertowAttack ? String(undertowAttack.at - (t3 + 0.03)) : 'none');
-  check('boundary 16 → 17: Undertow starts at offset zero', undertow.offset === 0);
+  check('boundary 16 → 17: Never Dying attacks in 0.7 s',
+    Boolean(seaAttack) && Math.abs((seaAttack.at - (t3 + 0.03)) - 0.7) < 0.03,
+    seaAttack ? String(seaAttack.at - (t3 + 0.03)) : 'none');
+  check('boundary 16 → 17: Never Dying starts at offset zero', seaTheme.offset === 0);
   await slow.tick(800);
   check('boundary 16 → 17: the old source is released after the crossfade',
-    ghosts.playing === false && undertow.playing === true);
+    ghosts.playing === false && seaTheme.playing === true);
   slow.context().currentTime += 5;
   slow.audio.play(18);
   await slow.wait(1);
-  check('boundary 17 → 18: Undertow keeps the same source and position',
-    slow.findPart('undertow')[0] === undertow &&
-    slow.audio.position() > 4 && slow.audio.current() === 'part7',
+  check('boundary 17 → 18: Never Dying keeps the same source and position',
+    slow.findPart('never-dying')[0] === seaTheme &&
+    slow.audio.position() > 4 && slow.audio.current() === 'part13',
     String(slow.audio.position()));
 
   /* 19 → 20: the finale theme must not start twice, including a repeated
@@ -3697,13 +3700,13 @@ async function auditProductionBoundaries() {
   finale.audio.unlock();
   finale.audio.play(19);
   await finale.wait(1);
-  const undertowSource = finale.findPart('undertow')[0];
+  const seaSource = finale.findPart('never-dying')[0];
   finale.audio.play(20);
   await finale.wait(30);
   finale.audio.play(20);
   await finale.wait(30);
   check('boundary 19 → 20: the sea keeps sounding while the sun loads',
-    undertowSource.playing && finale.findPart('the-distant-sun').length === 0 &&
+    seaSource.playing && finale.findPart('the-distant-sun').length === 0 &&
     finale.active().length >= 1);
   await finale.wait(30);
   const sun = finale.findPart('the-distant-sun')[0];
@@ -3729,28 +3732,28 @@ async function auditProductionBoundaries() {
 async function auditStaleAudioLoads() {
   /* A quick way back to the sounding episode cancels the download without
      fading or restarting the live theme. */
-  const back = makeAudioHarness({ virtualClock: true, decodeDelay: { undertow: 80 } });
+  const back = makeAudioHarness({ virtualClock: true, decodeDelay: { 'never-dying': 80 } });
   back.audio.unlock();
   back.audio.play(16);
   await back.wait(1);
-  const ghosts = back.findPart('never-dying')[0];
-  const ghostsEvents = back.gainForPart(13).gain.events.length;
+  const ghosts = back.findPart('undertow')[0];
+  const ghostsEvents = back.gainForPart(7).gain.events.length;
   back.context().currentTime += 2;
   back.audio.play(17);
   await back.wait(40);
   back.audio.play(16);
   await back.wait(100);
   check('stale load: a quick back-swipe never starts the superseded theme',
-    back.findPart('undertow').length === 0 &&
-    back.findPart('never-dying')[0] === ghosts);
+    back.findPart('never-dying').length === 0 &&
+    back.findPart('undertow')[0] === ghosts);
   check('stale load: a quick back-swipe restores the sounding part',
-    back.audio.current() === 'part13' && back.audio.part() === 13);
+    back.audio.current() === 'part7' && back.audio.part() === 7);
   check('stale load: a quick back-swipe schedules no fade',
-    back.gainForPart(13).gain.events.length === ghostsEvents);
+    back.gainForPart(7).gain.events.length === ghostsEvents);
   check('stale load: a quick back-swipe keeps the position',
     back.audio.position() > 1.5, String(back.audio.position()));
 
-  const paused = makeAudioHarness({ virtualClock: true, decodeDelay: { undertow: 80 } });
+  const paused = makeAudioHarness({ virtualClock: true, decodeDelay: { 'never-dying': 80 } });
   paused.audio.unlock();
   paused.audio.play(16);
   await paused.wait(1);
@@ -3759,17 +3762,17 @@ async function auditStaleAudioLoads() {
   paused.audio.setPaused(true);
   await paused.wait(100);
   check('stale load: a download finishing during pause stays silent',
-    paused.findPart('undertow').length === 0 &&
+    paused.findPart('never-dying').length === 0 &&
     paused.audio.snapshot().paused === true &&
     paused.audio.snapshot().playing === false);
   paused.audio.setPaused(false);
   await paused.wait(1);
   check('stale load: the explicit resume starts the current theme at zero',
-    paused.audio.current() === 'part7' &&
+    paused.audio.current() === 'part13' &&
     paused.audio.snapshot().playing === true &&
-    paused.findPart('undertow')[0].offset === 0);
+    paused.findPart('never-dying')[0].offset === 0);
 
-  const muted = makeAudioHarness({ virtualClock: true, decodeDelay: { undertow: 80 } });
+  const muted = makeAudioHarness({ virtualClock: true, decodeDelay: { 'never-dying': 80 } });
   muted.audio.unlock();
   muted.audio.play(16);
   await muted.wait(1);
@@ -3778,17 +3781,17 @@ async function auditStaleAudioLoads() {
   muted.audio.setMuted(true);
   await muted.wait(100);
   check('stale load: a download finishing while muted stays silent',
-    muted.findPart('undertow').length === 0 && muted.audio.current() === '');
+    muted.findPart('never-dying').length === 0 && muted.audio.current() === '');
   muted.audio.setMuted(false);
   await muted.wait(1);
   check('stale load: unmuting alone starts nothing',
-    muted.findPart('undertow').length === 0 && muted.audio.current() === '');
+    muted.findPart('never-dying').length === 0 && muted.audio.current() === '');
   muted.audio.play(17);
   await muted.wait(1);
-  check('stale load: the next explicit play after unmute starts Undertow',
-    muted.findPart('undertow').length === 1 && muted.audio.current() === 'part7');
+  check('stale load: the next explicit play after unmute starts Never Dying',
+    muted.findPart('never-dying').length === 1 && muted.audio.current() === 'part13');
 
-  const stopped = makeAudioHarness({ virtualClock: true, decodeDelay: { undertow: 80 } });
+  const stopped = makeAudioHarness({ virtualClock: true, decodeDelay: { 'never-dying': 80 } });
   stopped.audio.unlock();
   stopped.audio.play(16);
   await stopped.wait(1);
@@ -3797,16 +3800,16 @@ async function auditStaleAudioLoads() {
   const stopAt = stopped.context().currentTime;
   stopped.audio.stop(0.7);
   await stopped.wait(100);
-  const stopFade = lastLinearTo(stopped.gainForPart(13).gain.events, 0);
+  const stopFade = lastLinearTo(stopped.gainForPart(7).gain.events, 0);
   check('stale load: a download finishing after the exit stays silent',
-    stopped.findPart('undertow').length === 0 &&
+    stopped.findPart('never-dying').length === 0 &&
     stopped.audio.snapshot().stopped === true &&
     stopped.audio.current() === '');
   check('stale load: the exit fade lasts 0.7 s',
     Boolean(stopFade) && Math.abs((stopFade.at - stopAt) - 0.7) < 0.03,
     stopFade ? String(stopFade.at - stopAt) : 'none');
 
-  const hidden = makeAudioHarness({ virtualClock: true, decodeDelay: { undertow: 80 } });
+  const hidden = makeAudioHarness({ virtualClock: true, decodeDelay: { 'never-dying': 80 } });
   hidden.audio.unlock();
   hidden.audio.play(16);
   await hidden.wait(1);
@@ -3815,17 +3818,17 @@ async function auditStaleAudioLoads() {
   hidden.setHidden(true);
   await hidden.wait(100);
   check('stale load: a download finishing in a hidden tab stays silent',
-    hidden.findPart('undertow').length === 0 &&
+    hidden.findPart('never-dying').length === 0 &&
     hidden.audio.snapshot().playing === false);
   hidden.setHidden(false);
   await hidden.wait(1);
   check('stale load: returning to the tab starts the current theme once',
-    hidden.findPart('undertow').length === 1 &&
-    hidden.audio.current() === 'part7');
+    hidden.findPart('never-dying').length === 1 &&
+    hidden.audio.current() === 'part13');
 
   const fast = makeAudioHarness({
     virtualClock: true,
-    decodeDelay: { 'never-dying': 120, undertow: 120 }
+    decodeDelay: { 'undertow': 120, 'never-dying': 120 }
   });
   fast.audio.unlock();
   fast.audio.play(13);
@@ -3840,10 +3843,10 @@ async function auditStaleAudioLoads() {
   fast.audio.play(17);
   await fast.wait(200);
   check('stale load: a fast swipe through 14 → 17 never starts the skipped theme',
-    fast.findPart('never-dying').length === 0 &&
-    fast.findPart('undertow').length === 1 &&
-    fast.audio.current() === 'part7',
-    String(fast.findPart('never-dying').length) + ' / ' + String(fast.findPart('undertow').length));
+    fast.findPart('undertow').length === 0 &&
+    fast.findPart('never-dying').length === 1 &&
+    fast.audio.current() === 'part13',
+    String(fast.findPart('undertow').length) + ' / ' + String(fast.findPart('never-dying').length));
   check('stale load: the old sounding theme covers the fast swipe',
     stillOld >= 1 && fast.active().length >= 1);
 
@@ -3855,7 +3858,7 @@ async function auditStaleAudioLoads() {
 async function auditAudioFallback() {
   const h = makeAudioHarness({ virtualClock: true, failWebm: true });
   h.audio.unlock();
-  h.audio.play(17);
+  h.audio.play(16);
   await h.wait(20);
   const undertow = h.findPart('undertow');
   check('audio fallback: a failed production WebM switches to M4A',
@@ -3877,7 +3880,7 @@ async function auditAudioFallback() {
     failWebm: (name) => name === 'undertow.webm'
   });
   partial.audio.unlock();
-  partial.audio.play(17);
+  partial.audio.play(16);
   await partial.wait(20);
   partial.audio.play(20);
   await partial.wait(20);
@@ -3889,7 +3892,7 @@ async function auditAudioFallback() {
 
   const safari = makeAudioHarness({ virtualClock: true, webm: false });
   safari.audio.unlock();
-  safari.audio.play(17);
+  safari.audio.play(16);
   await safari.wait(20);
   check('audio fallback: a browser without WebM uses production M4A only',
     safari.audio.format() === 'm4a' &&
