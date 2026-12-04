@@ -1085,7 +1085,6 @@
     }
     el.captionText.textContent = text;
     if (el.caption) {
-      el.caption.classList.toggle('is-long-quote', text.length > 54);
       el.caption.classList.remove('is-visible');
       void el.caption.offsetWidth;
       el.caption.classList.add('is-visible');
@@ -2441,7 +2440,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=71').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=72').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

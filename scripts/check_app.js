@@ -1596,6 +1596,7 @@ function createAppHarness(options) {
     'handleFrameError: handleFrameError, handleFrameReady: handleFrameReady, ' +
     'setPaused: setPaused, resumeRuntime: resumeRuntime, endSession: endSession, ' +
     'toggleMute: toggleMute, nextFrame: nextFrame, previousFrame: previousFrame, ' +
+    'captionForClip: captionForClip, updateCaption: updateCaption, ' +
     'enter: enter, startSession: startSession, prepareEntrance: prepareEntrance, ' +
     'applyLanguage: applyLanguage, ' +
     'previewFirstFrame: previewFirstFrame, startRain: startRain, stopRain: stopRain, ' +
@@ -3259,6 +3260,29 @@ async function auditProductionAudio() {
 
 /* ------------------------------------------------ production route (runtime) */
 
+const PROD_CAPTIONS = [
+  ["It's lighter beyond the opening", "За проёмом светлее"],
+  ["you step into the light", "я выхожу на свет"],
+  ["the path leads into the woods", "тропа ведёт в лес"],
+  ["ahead, the path is barely visible", "дальше тропу едва видно"],
+  ["only what's close is clear", "я различаю только то, что рядом"],
+  ["that's enough for one step", "этого хватает на один шаг"],
+  ["light comes through the branches", "между ветвями проступает свет"],
+  ["a little warmth lingers by the water", "у воды ещё держится тепло"],
+  ["you want to stay here a little longer", "здесь хочется задержаться"],
+  ["but the light fades", "но свет уходит"],
+  ["you look back to where the light was", "я оглядываюсь туда, где было светло"],
+  ["now there's only mist behind you", "теперь за спиной только туман"],
+  ["beneath the rain, you hear a river", "за шумом дождя слышна река"],
+  ["you follow the sound", "я иду на звук"],
+  ["the path disappears again", "тропа снова исчезает"],
+  ["beyond the mist, a valley opens up", "за туманом открывается долина"],
+  ["beyond the cliffs, the sea roars", "за скалами гремит море"],
+  ["the waves reach farther up the shore", "волны доходят всё дальше"],
+  ["for a moment, even the horizon disappears", "на миг исчезает даже горизонт"],
+  ["the water falls, and you take a step.", "вода падает, и я делаю шаг."]
+];
+
 async function auditProductionRoute() {
   const h = createAppHarness();
   await h.enter();
@@ -3266,9 +3290,61 @@ async function auditProductionRoute() {
   const clips = state.session.clips;
   check('production: the session carries all twenty scenes',
     clips.length === 20 && state.mistIndex === 4, String(clips.length) + ' / ' + String(state.mistIndex));
-  check('production: the opening caption follows the approved script',
-    clips[0].caption_en === 'Beyond the opening, there is light.' &&
-    clips[0].caption_ru === 'За проёмом светлее.', clips[0].caption_en);
+  const captionMiss = PROD_CAPTIONS.findIndex((pair, index) =>
+    !clips[index] || clips[index].caption_en !== pair[0] || clips[index].caption_ru !== pair[1]);
+  check('production: all twenty captions follow the approved script in EN and RU',
+    PROD_CAPTIONS.length === 20 && clips.length === 20 && captionMiss === -1,
+    captionMiss === -1 ? '20/20 EN + RU' : 'scene ' + (captionMiss + 1));
+
+  const renderMisses = [];
+  for (const lang of ['en', 'ru']) {
+    h.app().applyLanguage(lang, false);
+    for (let index = 0; index < PROD_CAPTIONS.length; index += 1) {
+      const expected = PROD_CAPTIONS[index][lang === 'en' ? 0 : 1];
+      const resolved = h.app().captionForClip(clips[index], index, lang);
+      h.app().updateCaption(clips[index], index);
+      if (resolved !== expected || h.element('captionText').textContent !== expected) {
+        renderMisses.push(lang + ':' + (index + 1));
+      }
+    }
+  }
+  check('production: captionForClip and updateCaption render all twenty lines in both languages',
+    renderMisses.length === 0, renderMisses.length ? renderMisses.join(',') : '40/40 rendered');
+
+  const caseOk = clips.every((clip, index) => {
+    const test = index === 0 ? /^[A-ZА-ЯЁ]/ : /^[a-zа-яё]/;
+    return test.test(clip.caption_en || '') && test.test(clip.caption_ru || '');
+  });
+  check('production: only scene 1 opens with a capital letter', caseOk);
+  const periodOk = clips.every((clip, index) => {
+    const test = index === 19 ? /\.$/ : /[.!?]$/;
+    return test.test(clip.caption_en || '') === (index === 19) &&
+      test.test(clip.caption_ru || '') === (index === 19);
+  });
+  check('production: only scene 20 closes with a full stop', periodOk);
+
+  h.app().applyLanguage('en', false);
+  h.app().applyLanguage('ru', false);
+  const ruSwitch = h.element('captionText').textContent;
+  h.app().applyLanguage('en', false);
+  const enSwitch = h.element('captionText').textContent;
+  check('production: switching RU → EN returns the same approved line',
+    ruSwitch === PROD_CAPTIONS[0][1] && enSwitch === PROD_CAPTIONS[0][0],
+    ruSwitch + ' / ' + enSwitch);
+
+  h.app().showFrame(1);
+  await h.wait(10);
+  fireSwipe(h, 600, 470);
+  await h.wait(10);
+  check('production: an upward swipe advances with the next approved caption',
+    state.index === 2 && h.element('captionText').textContent === PROD_CAPTIONS[2][0],
+    String(state.index) + ' / ' + h.element('captionText').textContent);
+  fireSwipe(h, 470, 600);
+  await h.wait(10);
+  check('production: a downward swipe returns with the previous approved caption',
+    state.index === 1 && h.element('captionText').textContent === PROD_CAPTIONS[1][0],
+    String(state.index) + ' / ' + h.element('captionText').textContent);
+
   check('production: the final scene is Niagara', clips[19].title === 'Niagara' &&
     clips[19].is_finale === true, clips[19].title);
 
@@ -3298,10 +3374,16 @@ async function auditProductionRoute() {
   });
   check('production: six drops clear the glass', state.drops && state.drops.remaining === 0,
     state.drops ? String(state.drops.remaining) : 'none');
+  check('production: the caption returns to scene 13 once the glass is clear',
+    h.element('captionText').textContent === PROD_CAPTIONS[12][0],
+    h.element('captionText').textContent);
   h.app().nextFrame();
   await h.wait(20);
   check('production: the route continues after the drops', state.index === 13,
     String(state.index));
+  check('production: the caption returns after the drops',
+    h.element('captionText').textContent === PROD_CAPTIONS[13][0],
+    h.element('captionText').textContent);
 
   h.app().showFrame(19);
   h.player.onStart(clips[19]);
@@ -3864,6 +3946,9 @@ async function auditMistAudioDecoupling() {
     String(state.index));
   check('mist audio: the automatic advance leaves the story state',
     state.storyActive === false && !h.element('stage').classList.contains('is-story-active'));
+  check('production: the caption returns after the fog',
+    h.element('captionText').textContent === PROD_CAPTIONS[5][0],
+    h.element('captionText').textContent);
   h.player.onStart(clips[5]);
   check('mist audio: scene 6 starts The Long Dark entrance',
     h.audioCalls[h.audioCalls.length - 1] === 6,

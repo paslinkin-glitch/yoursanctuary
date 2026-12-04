@@ -171,7 +171,7 @@
       url: PROD_ROOT + '1080p/01.mp4', url1080: PROD_ROOT + '1080p/01.mp4', url720: PROD_ROOT + '720p/01.mp4',
       size: 6130043, size720: 2088938, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'entry', archetype: 'ENTRY', stageLabel: { en: 'ENTRY', ru: 'ВХОД' }, is_finale: false, is_surreal: false,
-      soundCategory: 'fog', trackId: 'fog-01', caption_en: "Beyond the opening, there is light.", caption_ru: "За проёмом светлее."
+      soundCategory: 'fog', trackId: 'fog-01', caption_en: "It's lighter beyond the opening", caption_ru: "За проёмом светлее"
     },
     {
       id: 'p02-02', order: 2, kind: 'ys-prod-02', sourceId: 'ys14-02-5473790', sourcePage: 'https://www.pexels.com/video/5473790/',
@@ -179,7 +179,7 @@
       url: PROD_ROOT + '1080p/02.mp4', url1080: PROD_ROOT + '1080p/02.mp4', url720: PROD_ROOT + '720p/02.mp4',
       size: 6191745, size720: 2091073, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'entry', archetype: 'ENTRY', stageLabel: { en: 'ENTRY', ru: 'ВХОД' }, is_finale: false, is_surreal: false,
-      soundCategory: 'road', trackId: 'road-01', caption_en: "I step out from beneath the stone.", caption_ru: "Я выхожу из-под камня."
+      soundCategory: 'road', trackId: 'road-01', caption_en: "you step into the light", caption_ru: "я выхожу на свет"
     },
     {
       id: 'p02-03', order: 3, kind: 'ys-prod-02', sourceId: 'ys14-03-31808047', sourcePage: 'https://www.pexels.com/video/31808047/',
@@ -187,7 +187,7 @@
       url: PROD_ROOT + '1080p/03.mp4', url1080: PROD_ROOT + '1080p/03.mp4', url720: PROD_ROOT + '720p/03.mp4',
       size: 6140360, size720: 2100229, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'shadow', archetype: 'SHADOW', stageLabel: { en: 'SHADOW', ru: 'ТЕНЬ' }, is_finale: false, is_surreal: false,
-      soundCategory: 'road', trackId: 'road-02', caption_en: "A path runs between the trees.", caption_ru: "Между деревьями есть тропа."
+      soundCategory: 'road', trackId: 'road-02', caption_en: "the path leads into the woods", caption_ru: "тропа ведёт в лес"
     },
     {
       id: 'p02-04', order: 4, kind: 'ys-prod-02', sourceId: 'ys14-04-11514997', sourcePage: 'https://www.pexels.com/video/11514997/',
@@ -195,7 +195,7 @@
       url: PROD_ROOT + '1080p/04.mp4', url1080: PROD_ROOT + '1080p/04.mp4', url720: PROD_ROOT + '720p/04.mp4',
       size: 6148345, size720: 2105135, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'shadow', archetype: 'SHADOW', stageLabel: { en: 'SHADOW', ru: 'ТЕНЬ' }, is_finale: false, is_surreal: false,
-      soundCategory: 'fog', trackId: 'fog-03', caption_en: "With each step, it grows harder to see.", caption_ru: "С каждым шагом её видно хуже."
+      soundCategory: 'fog', trackId: 'fog-03', caption_en: "ahead, the path is barely visible", caption_ru: "дальше тропу едва видно"
     },
     {
       id: 'p02-05', order: 5, kind: 'ys-prod-02', sourceId: 'px-15-36687354', sourcePage: 'https://www.pexels.com/video/36687354/',
@@ -203,7 +203,7 @@
       url: PROD_ROOT + '1080p/05.mp4', url1080: PROD_ROOT + '1080p/05.mp4', url720: PROD_ROOT + '720p/05.mp4',
       size: 6206146, size720: 2076048, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'threshold', archetype: 'THRESHOLD', stageLabel: { en: 'THRESHOLD', ru: 'ПОРОГ' }, is_finale: false, is_surreal: false,
-      soundCategory: 'fog', trackId: 'fog-02', caption_en: "An opening appears within reach.", caption_ru: "На расстоянии руки появляется просвет."
+      soundCategory: 'fog', trackId: 'fog-02', caption_en: "only what's close is clear", caption_ru: "я различаю только то, что рядом"
     },
     {
       id: 'p02-06', order: 6, kind: 'ys-prod-02', sourceId: 'px-02-38839630', sourcePage: 'https://www.pexels.com/video/38839630/',
@@ -211,7 +211,7 @@
       url: PROD_ROOT + '1080p/06.mp4', url1080: PROD_ROOT + '1080p/06.mp4', url720: PROD_ROOT + '720p/06.mp4',
       size: 6184244, size720: 2103819, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'shadow', archetype: 'SHADOW', stageLabel: { en: 'SHADOW', ru: 'ТЕНЬ' }, is_finale: false, is_surreal: false,
-      soundCategory: 'fog', trackId: 'fog-02', caption_en: "The mist still hangs beyond it.", caption_ru: "За ним туман всё ещё держится."
+      soundCategory: 'fog', trackId: 'fog-02', caption_en: "that's enough for one step", caption_ru: "этого хватает на один шаг"
     },
     {
       id: 'p02-07', order: 7, kind: 'ys-prod-02', sourceId: 'px-4k-06', sourcePage: 'https://pixabay.com/videos/id-208837/',
@@ -219,7 +219,7 @@
       url: PROD_ROOT + '1080p/07.mp4', url1080: PROD_ROOT + '1080p/07.mp4', url720: PROD_ROOT + '720p/07.mp4',
       size: 6269768, size720: 2085135, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'awakening', archetype: 'AWAKENING', stageLabel: { en: 'AWAKENING', ru: 'ПРОБУЖДЕНИЕ' }, is_finale: false, is_surreal: false,
-      soundCategory: 'space', trackId: 'space-02', caption_en: "Light slips between the branches.", caption_ru: "Между ветвями проходит свет."
+      soundCategory: 'space', trackId: 'space-02', caption_en: "light comes through the branches", caption_ru: "между ветвями проступает свет"
     },
     {
       id: 'p02-08', order: 8, kind: 'ys-prod-02', sourceId: 'px-14-17701266', sourcePage: 'https://www.pexels.com/video/17701266/',
@@ -227,7 +227,7 @@
       url: PROD_ROOT + '1080p/08.mp4', url1080: PROD_ROOT + '1080p/08.mp4', url720: PROD_ROOT + '720p/08.mp4',
       size: 6283567, size720: 2090312, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'awakening', archetype: 'AWAKENING', stageLabel: { en: 'AWAKENING', ru: 'ПРОБУЖДЕНИЕ' }, is_finale: false, is_surreal: false,
-      soundCategory: 'space', trackId: 'space-01', caption_en: "Some of its warmth lingers by the water.", caption_ru: "У воды в нём ещё есть тепло."
+      soundCategory: 'space', trackId: 'space-01', caption_en: "a little warmth lingers by the water", caption_ru: "у воды ещё держится тепло"
     },
     {
       id: 'p02-09', order: 9, kind: 'ys-prod-02', sourceId: 'sc-16', sourcePage: 'https://pixabay.com/videos/id-272770/',
@@ -235,7 +235,7 @@
       url: PROD_ROOT + '1080p/09.mp4', url1080: PROD_ROOT + '1080p/09.mp4', url720: PROD_ROOT + '720p/09.mp4',
       size: 6224918, size720: 2103936, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'awakening', archetype: 'AWAKENING', stageLabel: { en: 'AWAKENING', ru: 'ПРОБУЖДЕНИЕ' }, is_finale: false, is_surreal: false,
-      soundCategory: 'fog', trackId: 'fog-05', caption_en: "For a moment, the forest grows brighter.", caption_ru: "Лес ненадолго становится светлее."
+      soundCategory: 'fog', trackId: 'fog-05', caption_en: "you want to stay here a little longer", caption_ru: "здесь хочется задержаться"
     },
     {
       id: 'p02-10', order: 10, kind: 'ys-prod-02', sourceId: 'sc-22', sourcePage: 'https://pixabay.com/videos/id-231589/',
@@ -243,7 +243,7 @@
       url: PROD_ROOT + '1080p/10.mp4', url1080: PROD_ROOT + '1080p/10.mp4', url720: PROD_ROOT + '720p/10.mp4',
       size: 6207999, size720: 2107240, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'awakening', archetype: 'AWAKENING', stageLabel: { en: 'AWAKENING', ru: 'ПРОБУЖДЕНИЕ' }, is_finale: false, is_surreal: false,
-      soundCategory: 'space', trackId: 'space-01', caption_en: "Then the light slips behind the clouds.", caption_ru: "Потом свет уходит за облака."
+      soundCategory: 'space', trackId: 'space-01', caption_en: "but the light fades", caption_ru: "но свет уходит"
     },
     {
       id: 'p02-11', order: 11, kind: 'ys-prod-02', sourceId: 'px-01-28716851', sourcePage: 'https://www.pexels.com/video/28716851/',
@@ -251,7 +251,7 @@
       url: PROD_ROOT + '1080p/11.mp4', url1080: PROD_ROOT + '1080p/11.mp4', url720: PROD_ROOT + '720p/11.mp4',
       size: 6242269, size720: 2140803, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'awakening', archetype: 'AWAKENING', stageLabel: { en: 'AWAKENING', ru: 'ПРОБУЖДЕНИЕ' }, is_finale: false, is_surreal: false,
-      soundCategory: 'fog', trackId: 'fog-01', caption_en: "The forest shows through the haze.", caption_ru: "Лес проступает сквозь дымку."
+      soundCategory: 'fog', trackId: 'fog-01', caption_en: "you look back to where the light was", caption_ru: "я оглядываюсь туда, где было светло"
     },
     {
       id: 'p02-12', order: 12, kind: 'ys-prod-02', sourceId: 'px-04-28462206', sourcePage: 'https://www.pexels.com/video/28462206/',
@@ -259,7 +259,7 @@
       url: PROD_ROOT + '1080p/12.mp4', url1080: PROD_ROOT + '1080p/12.mp4', url720: PROD_ROOT + '720p/12.mp4',
       size: 5745647, size720: 2084644, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'awakening', archetype: 'AWAKENING', stageLabel: { en: 'AWAKENING', ru: 'ПРОБУЖДЕНИЕ' }, is_finale: false, is_surreal: false,
-      soundCategory: 'fog', trackId: 'fog-03', caption_en: "Then its outline fades again.", caption_ru: "И снова теряет очертания."
+      soundCategory: 'fog', trackId: 'fog-03', caption_en: "now there's only mist behind you", caption_ru: "теперь за спиной только туман"
     },
     {
       id: 'p02-13', order: 13, kind: 'ys-prod-02', sourceId: 'sc-03', sourcePage: 'https://pixabay.com/videos/id-171443/',
@@ -267,7 +267,7 @@
       url: PROD_ROOT + '1080p/13.mp4', url1080: PROD_ROOT + '1080p/13.mp4', url720: PROD_ROOT + '720p/13.mp4',
       size: 6220070, size720: 2097502, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'awakening', archetype: 'AWAKENING', stageLabel: { en: 'AWAKENING', ru: 'ПРОБУЖДЕНИЕ' }, is_finale: false, is_surreal: false,
-      soundCategory: 'rain', trackId: 'rain-01', caption_en: "Drops linger on the glass.", caption_ru: "На стекле остаются капли.", effect: 'rain-glass'
+      soundCategory: 'rain', trackId: 'rain-01', caption_en: "beneath the rain, you hear a river", caption_ru: "за шумом дождя слышна река", effect: 'rain-glass'
     },
     {
       id: 'p02-14', order: 14, kind: 'ys-prod-02', sourceId: 'px-05-5873218', sourcePage: 'https://www.pexels.com/video/5873218/',
@@ -275,7 +275,7 @@
       url: PROD_ROOT + '1080p/14.mp4', url1080: PROD_ROOT + '1080p/14.mp4', url720: PROD_ROOT + '720p/14.mp4',
       size: 6244005, size720: 2053921, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'awakening', archetype: 'AWAKENING', stageLabel: { en: 'AWAKENING', ru: 'ПРОБУЖДЕНИЕ' }, is_finale: false, is_surreal: false,
-      soundCategory: 'water', trackId: 'water-01', caption_en: "Beyond them, water finds its way between the stones.", caption_ru: "За ними вода находит дорогу между камнями."
+      soundCategory: 'water', trackId: 'water-01', caption_en: "you follow the sound", caption_ru: "я иду на звук"
     },
     {
       id: 'p02-15', order: 15, kind: 'ys-prod-02', sourceId: 'sc-06', sourcePage: 'https://pixabay.com/videos/id-188746/',
@@ -283,7 +283,7 @@
       url: PROD_ROOT + '1080p/15.mp4', url1080: PROD_ROOT + '1080p/15.mp4', url720: PROD_ROOT + '720p/15.mp4',
       size: 6158246, size720: 2104462, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'awakening', archetype: 'AWAKENING', stageLabel: { en: 'AWAKENING', ru: 'ПРОБУЖДЕНИЕ' }, is_finale: false, is_surreal: false,
-      soundCategory: 'fog', trackId: 'fog-05', caption_en: "I go on, even when the mist hides the path.", caption_ru: "Я иду дальше, даже когда тропу скрывает туман."
+      soundCategory: 'fog', trackId: 'fog-05', caption_en: "the path disappears again", caption_ru: "тропа снова исчезает"
     },
     {
       id: 'p02-16', order: 16, kind: 'ys-prod-02', sourceId: 'ys14-15-8303295', sourcePage: 'https://www.pexels.com/video/8303295/',
@@ -291,7 +291,7 @@
       url: PROD_ROOT + '1080p/16.mp4', url1080: PROD_ROOT + '1080p/16.mp4', url720: PROD_ROOT + '720p/16.mp4',
       size: 6216833, size720: 2079293, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'path', archetype: 'PATH', stageLabel: { en: 'PATH', ru: 'ПУТЬ' }, is_finale: false, is_surreal: false,
-      soundCategory: 'space', trackId: 'space-01', caption_en: "In the valley, the view opens again.", caption_ru: "В долине снова есть куда смотреть."
+      soundCategory: 'space', trackId: 'space-01', caption_en: "beyond the mist, a valley opens up", caption_ru: "за туманом открывается долина"
     },
     {
       id: 'p02-17', order: 17, kind: 'ys-prod-02', sourceId: 'ys14-16-40531225', sourcePage: 'https://www.pexels.com/video/40531225/',
@@ -299,7 +299,7 @@
       url: PROD_ROOT + '1080p/17.mp4', url1080: PROD_ROOT + '1080p/17.mp4', url720: PROD_ROOT + '720p/17.mp4',
       size: 6180027, size720: 2111939, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'horizon', archetype: 'HORIZON', stageLabel: { en: 'HORIZON', ru: 'ГОРИЗОНТ' }, is_finale: false, is_surreal: false,
-      soundCategory: 'water', trackId: 'water-01', caption_en: "Beyond the cliffs, the sea begins.", caption_ru: "За скалами начинается море."
+      soundCategory: 'water', trackId: 'water-01', caption_en: "beyond the cliffs, the sea roars", caption_ru: "за скалами гремит море"
     },
     {
       id: 'p02-18', order: 18, kind: 'ys-prod-02', sourceId: 'ys14-17-16072994', sourcePage: 'https://www.pexels.com/video/16072994/',
@@ -307,7 +307,7 @@
       url: PROD_ROOT + '1080p/18.mp4', url1080: PROD_ROOT + '1080p/18.mp4', url720: PROD_ROOT + '720p/18.mp4',
       size: 6149843, size720: 2127321, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'horizon', archetype: 'HORIZON', stageLabel: { en: 'HORIZON', ru: 'ГОРИЗОНТ' }, is_finale: false, is_surreal: false,
-      soundCategory: 'water', trackId: 'water-02', caption_en: "From above, I see it reach the shore.", caption_ru: "С высоты видно, как оно доходит до берега."
+      soundCategory: 'water', trackId: 'water-02', caption_en: "the waves reach farther up the shore", caption_ru: "волны доходят всё дальше"
     },
     {
       id: 'p02-19', order: 19, kind: 'ys-prod-02', sourceId: 'ys14-18-20363746', sourcePage: 'https://www.pexels.com/video/20363746/',
@@ -315,7 +315,7 @@
       url: PROD_ROOT + '1080p/19.mp4', url1080: PROD_ROOT + '1080p/19.mp4', url720: PROD_ROOT + '720p/19.mp4',
       size: 6242897, size720: 2097105, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'horizon', archetype: 'HORIZON', stageLabel: { en: 'HORIZON', ru: 'ГОРИЗОНТ' }, is_finale: false, is_surreal: false,
-      soundCategory: 'water', trackId: 'water-03', caption_en: "Up close, the wave covers the whole horizon.", caption_ru: "Вблизи волна закрывает весь горизонт."
+      soundCategory: 'water', trackId: 'water-03', caption_en: "for a moment, even the horizon disappears", caption_ru: "на миг исчезает даже горизонт"
     },
     {
       id: 'p02-20', order: 20, kind: 'ys-prod-02', sourceId: 'px-21-20545943', sourcePage: 'https://www.pexels.com/video/20545943/',
@@ -323,7 +323,7 @@
       url: PROD_ROOT + '1080p/20.mp4', url1080: PROD_ROOT + '1080p/20.mp4', url720: PROD_ROOT + '720p/20.mp4',
       size: 6262328, size720: 2063075, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'horizon', archetype: 'HORIZON', stageLabel: { en: 'HORIZON', ru: 'ГОРИЗОНТ' }, is_finale: true, is_surreal: false,
-      soundCategory: 'water', trackId: 'water-04', caption_en: "The water keeps going.", caption_ru: "Вода идёт дальше."
+      soundCategory: 'water', trackId: 'water-04', caption_en: "the water falls, and you take a step.", caption_ru: "вода падает, и я делаю шаг."
     }
   ];
   window.VIDEOS_PROD_02 = PROD_02;

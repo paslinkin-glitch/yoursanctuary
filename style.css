@@ -287,7 +287,7 @@ body:not(.is-inside) .hud {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--gap);
+  gap: 0;
   flex: 0 0 auto;
   width: 100%;
   padding-left: max(var(--gutter), env(safe-area-inset-left, 0px));
@@ -324,7 +324,7 @@ body:not(.is-inside) .hud {
   align-items: center;
   gap: clamp(3px, 1vw, 5px);
   width: 100%;
-  margin: 0;
+  margin: 0 0 var(--gap);
 }
 
 .stage-progress-tick {
@@ -344,6 +344,7 @@ body:not(.is-inside) .hud {
   align-items: flex-start;
   gap: 0;
   width: 100%;
+  margin-bottom: clamp(16px, 2.4dvh, 24px);
 }
 
 .caption,
@@ -371,53 +372,7 @@ body:not(.is-inside) .hud {
   transition: opacity 650ms var(--ease), transform 650ms var(--ease), filter 650ms var(--ease);
 }
 
-/* Inferno — shadow, trickster_abyss. */
-.stage[data-phase="shadow"] .caption,
-.stage[data-phase="shadow"] #caption,
-.stage[data-phase="trickster_abyss"] .caption,
-.stage[data-phase="trickster_abyss"] #caption {
-  font-family: var(--serif);
-  font-weight: 500;
-  font-size: clamp(21px, 5.8vw, 26px);
-  line-height: 1.3;
-  letter-spacing: 0;
-}
-
-/* Purgatorio — calm. */
-.stage[data-phase="calm"] .caption,
-.stage[data-phase="calm"] #caption {
-  font-family: var(--serif);
-  font-weight: 400;
-  font-size: clamp(21px, 5.8vw, 26px);
-  line-height: 1.3;
-  letter-spacing: 0;
-}
-
-/* Paradiso — path. */
-.stage[data-phase="path"] .caption,
-.stage[data-phase="path"] #caption {
-  font-family: var(--sans);
-  font-weight: 300;
-  font-size: clamp(19px, 5.2vw, 24px);
-  line-height: 1.3;
-  letter-spacing: 0;
-}
-
-.stage[data-phase] .caption.is-long-quote,
-.stage[data-phase] #caption.is-long-quote {
-  font-size: calc(clamp(21px, 5.8vw, 26px) * 0.9);
-  line-height: 1.3;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-.stage[data-phase="path"] .caption.is-long-quote,
-.stage[data-phase="path"] #caption.is-long-quote {
-  font-size: calc(clamp(19px, 5.2vw, 24px) * 0.9);
-  line-height: 1.3;
-  letter-spacing: 0;
-}
-
+/* One production type scale: the phase never resizes or reweights the caption. */
 .caption.is-visible {
   opacity: 1;
   transform: translateY(0);
@@ -746,7 +701,7 @@ body:not(.is-inside) .hud {
   inset: 0;
   z-index: 0;
   background-color: var(--void);
-  background-image: url("./assets/entry-bay.jpg?v=71");
+  background-image: url("./assets/entry-bay.jpg?v=72");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -756,12 +711,12 @@ body:not(.is-inside) .hud {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=71") 1x,
-      url("./assets/entry-bay.jpg?v=71") 1x
+      url("./assets/entry-bay-4k.webp?v=72") 1x,
+      url("./assets/entry-bay.jpg?v=72") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=71") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=71") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=72") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=72") type("image/jpeg")
     );
   }
 }
@@ -1654,8 +1609,11 @@ body:not(.is-inside) .hud {
   }
 
   .stage-bottom {
-    gap: 8px;
     padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  }
+
+  .stage-progress {
+    margin-bottom: 8px;
   }
 }
 
