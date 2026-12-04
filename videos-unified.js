@@ -455,6 +455,7 @@
     ['S', 22, 'awakening'],
     ['P', 1, 'awakening'],
     ['P', 4, 'awakening'],
+    ['S', 3, 'awakening', 'rain-glass'],
     ['P', 5, 'awakening'],
     ['S', 6, 'awakening'],
     ['N', 15, 'path'],
@@ -471,6 +472,7 @@
     if (!clip) return null;
     var stage = entry[2];
     clip.id = 'story-' + pad2(index + 1);
+    if (entry[3]) clip.effect = entry[3];
     clip.stage = stage;
     clip.stageLabel = STAGES[stage];
     clip.archetype = STAGES[stage].en;

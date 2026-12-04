@@ -20,7 +20,7 @@
   var DEEP_FADE_MS = 920;
   var THRESHOLD_MS = 2400;
   var TOTAL = 60;
-  var STORY_TOTAL = 19;
+  var STORY_TOTAL = 20;
   var STORY_CAPTIONS = {
     1: { ru: 'За проёмом светлее.', en: 'Beyond the opening, there is light.' },
     3: { ru: 'Тропа уходит дальше.', en: 'The path goes on.' },
@@ -29,19 +29,20 @@
     8: { ru: 'На этом берегу теплее.', en: 'It feels warmer on this bank.' },
     10: { ru: 'Свет ушёл за облака.', en: 'The light slipped behind the clouds.' },
     12: { ru: 'Знакомые очертания исчезают.', en: 'Familiar shapes are fading.' },
-    13: { ru: 'Вода всё ещё знает дорогу.', en: 'The water still knows the way.' },
-    16: { ru: 'За скалами начинается море.', en: 'Beyond the cliffs, the sea begins.' },
-    18: { ru: 'Волна уже близко.', en: 'The wave is close now.' },
-    19: { ru: 'Вода идёт дальше.', en: 'The water keeps going.' }
+    13: { ru: 'По ту сторону стекла.', en: 'On the other side of the glass.' },
+    14: { ru: 'Вода всё ещё знает дорогу.', en: 'The water still knows the way.' },
+    17: { ru: 'За скалами начинается море.', en: 'Beyond the cliffs, the sea begins.' },
+    19: { ru: 'Волна уже близко.', en: 'The wave is close now.' },
+    20: { ru: 'Вода идёт дальше.', en: 'The water keeps going.' }
   };
   var ACT_SCENES = STORY_PREVIEW ? STORY_TOTAL : 30;
   var MIST_INDEX = STORY_PREVIEW ? 4 : 29;
 
   var STORY_TRANSITIONS = {
     '9-10': { fadeMs: 200, saturate: 0.88 },
-    '15-16': { fadeMs: 320, brightness: 1, cropX: 50, cropY: 50 },
     '16-17': { fadeMs: 320, brightness: 1, cropX: 50, cropY: 50 },
-    '18-19': { cut: true }
+    '17-18': { fadeMs: 320, brightness: 1, cropX: 50, cropY: 50 },
+    '19-20': { cut: true }
   };
   var STORY_SCENE_GRADES = { 10: 'saturate(0.88)' };
 
@@ -901,6 +902,7 @@
       return;
     }
     state.frameReady = true;
+    if (STORY_PREVIEW && clip.effect === 'rain-glass') startRainGlass(clip);
     if (STORY_PREVIEW && !state.mistPending) updateCaption(clip, state.index);
     if (!state.mistPending || state.mistDone) return;
     window.clearTimeout(state.mistStartTimer);
@@ -977,6 +979,93 @@
     return transition;
   }
 
+  var rainGlassFrame = 0;
+
+  function stopRainGlass() {
+    if (rainGlassFrame) window.cancelAnimationFrame(rainGlassFrame);
+    rainGlassFrame = 0;
+    if (el.rainGlass) el.rainGlass.hidden = true;
+  }
+
+  function startRainGlass(clip) {
+    stopRainGlass();
+    var canvas = el.rainGlass;
+    if (!canvas || typeof canvas.getContext !== 'function') return;
+    var context;
+    try { context = canvas.getContext('2d'); } catch (_) { return; }
+    if (!context) return;
+    var drops = Array.from({ length: 46 }, function (_, index) {
+      return {
+        x: Math.random(),
+        y: Math.random(),
+        radius: 1.1 + Math.pow(Math.random(), 2) * 6,
+        speed: index % 8 === 0 ? 9 + Math.random() * 12 : 0
+      };
+    });
+    var reduced = prefersReducedMotion();
+    var lastDraw = 0;
+    canvas.hidden = false;
+
+    function draw(now) {
+      rainGlassFrame = 0;
+      if (!state.inside || state.finaleOpen || clip !== currentClip()) {
+        stopRainGlass();
+        return;
+      }
+      if (!reduced) rainGlassFrame = window.requestAnimationFrame(draw);
+      if (document.hidden || (lastDraw && (state.paused || now - lastDraw < 33))) return;
+      var step = lastDraw ? Math.min(0.06, (now - lastDraw) / 1000) : 0;
+      lastDraw = now;
+      var width = canvas.clientWidth;
+      var height = canvas.clientHeight;
+      if (!width || !height) return;
+      var scale = Math.min(window.devicePixelRatio || 1, 1.5);
+      var pixelWidth = Math.round(width * scale);
+      var pixelHeight = Math.round(height * scale);
+      if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+        canvas.width = pixelWidth;
+        canvas.height = pixelHeight;
+      }
+      context.setTransform(scale, 0, 0, scale, 0, 0);
+      context.clearRect(0, 0, width, height);
+      drops.forEach(function (drop) {
+        if (!reduced && drop.speed) {
+          drop.y += drop.speed * step / height;
+          if (drop.y > 1.03) drop.y = -0.03;
+        }
+        var x = drop.x * width;
+        var y = drop.y * height;
+        var r = drop.radius;
+        var stretch = drop.speed ? 1.55 : 1.0;
+        context.save();
+        context.translate(x, y);
+        context.scale(0.84, stretch);
+        context.beginPath();
+        context.moveTo(0, -r);
+        context.bezierCurveTo(r * 0.7, -r * 0.86, r * 1.14, -r * 0.02, r, r * 0.45);
+        context.bezierCurveTo(r * 0.65, r * 1.12, -r * 0.68, r * 1.14, -r, r * 0.32);
+        context.bezierCurveTo(-r * 1.03, -r * 0.28, -r * 0.55, -r * 0.91, 0, -r);
+        var lens = context.createLinearGradient(0, -r, 0, r);
+        lens.addColorStop(0, 'rgba(15, 21, 20, 0.60)');
+        lens.addColorStop(0.48, 'rgba(15, 21, 20, 0.04)');
+        lens.addColorStop(0.78, 'rgba(217, 232, 229, 0.32)');
+        lens.addColorStop(1, 'rgba(19, 24, 23, 0.42)');
+        context.fillStyle = lens;
+        context.fill();
+        context.beginPath();
+        context.moveTo(-r * 0.54, r * 0.47);
+        context.quadraticCurveTo(-r * 0.10, r * 0.83, r * 0.38, r * 0.53);
+        context.strokeStyle = 'rgba(233, 246, 241, 0.52)';
+        context.lineWidth = Math.max(0.45, r * 0.1);
+        context.stroke();
+        context.restore();
+      });
+    }
+
+    if (reduced) draw(0);
+    else rainGlassFrame = window.requestAnimationFrame(draw);
+  }
+
   function showFrame(index, options) {
     var opts = options || {};
     if (!state.session) return;
@@ -1026,7 +1115,10 @@
     state.audioPending = state.muted ? null : {
       scene: index + 1
     };
-    if (STORY_PREVIEW) hideCaption();
+    if (STORY_PREVIEW) {
+      hideCaption();
+      stopRainGlass();
+    }
     window.SanctuaryPlayer.show(clip, following, playerOptions);
     if (window.SanctuaryAudio && window.SanctuaryAudio.unlock) window.SanctuaryAudio.unlock();
     state.warmTimer = window.setTimeout(function () {
@@ -1647,6 +1739,7 @@
   }
 
   function openFinale() {
+    if (STORY_PREVIEW) stopRainGlass();
     if (!el.finale) return;
     try {
       window.SanctuaryPlayer.freezeForFinale();
@@ -1759,6 +1852,7 @@
   }
 
   function lockEntry() {
+    if (STORY_PREVIEW) stopRainGlass();
     if (!state.locked) return;
     if (el.entryHead) el.entryHead.hidden = true;
     if (el.iosSheet) el.iosSheet.hidden = true;
@@ -2300,7 +2394,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=71').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=72').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -2335,6 +2429,7 @@
     el.stageSceneMeta = byId('stageSceneMeta');
     el.stageProgress = byId('stageProgress');
     el.stageAudioBtn = byId('stageAudioBtn');
+    el.rainGlass = byId('rainGlass');
     el.stageAudioLabel = byId('stageAudioLabel');
     el.stageHoldHint = byId('stageHoldHint');
     el.stageReticle = byId('stageReticle');

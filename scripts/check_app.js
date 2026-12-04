@@ -307,7 +307,8 @@ check('app: the threshold fog waits for player readiness',
   /SanctuaryPlayer\.onReady = handleFrameReady/.test(appSource) &&
   /function maybeStartMist/.test(appSource) &&
   /state\.mistPending = mistNow;/.test(appSource));
-check('app: the rain scene is gone', !/RAIN_INDEX|RAIN_CUT_MS|rainActive|SanctuaryRain|rainTap|startRain|stopRain/.test(appSource));
+check('app: the old interactive droplet gate stays removed',
+  !/RAIN_INDEX|RAIN_CUT_MS|rainActive|SanctuaryRain|rainTap|\bstartRain\b|\bstopRain\b/.test(appSource));
 check('app: no rain-only cut in the ordinary navigation',
   !/nextOptions\.fadeMs = 1;/.test(appSource) && !/RAIN_CUT_MS/.test(appSource));
 check('player: the spare frame is offered only when ready for the expected scene',
@@ -1701,16 +1702,18 @@ async function auditStoryboard() {
   const expected = ['ys14-01-17360918', 'ys14-02-5473790', 'ys14-03-31808047',
     'ys14-04-11514997', 'px-15-36687354', 'px-02-38839630', 'px-4k-06',
     'px-14-17701266', 'sc-16', 'sc-22', 'px-01-28716851', 'px-04-28462206',
-    'px-05-5873218', 'sc-06', 'ys14-15-8303295', 'ys14-16-40531225',
+    'sc-03', 'px-05-5873218', 'sc-06', 'ys14-15-8303295', 'ys14-16-40531225',
     'ys14-17-16072994', 'ys14-18-20363746', 'px-21-20545943'];
-  check('storyboard: 19 clips follow the approved order',
+  check('storyboard: 20 clips follow the approved order',
     Array.isArray(clips) && clips.map((clip) => clip.sourceId).join() === expected.join(),
     Array.isArray(clips) ? clips.map((clip) => clip.sourceId).join() : 'none');
   if (!clips || clips.length !== expected.length) return;
+  check('storyboard: rain on glass is a dedicated scene 13', clips[12].effect === 'rain-glass' &&
+    clips.filter((clip) => clip.effect === 'rain-glass').length === 1);
   check('storyboard: both renditions exist', clips.every((clip) => clip.url720 && clip.url1080));
   check('storyboard: fog is scene 5 and Niagara ends the session',
     clips[4].stage === 'threshold' && clips.filter((clip) => clip.is_finale).length === 1 &&
-    clips[18].is_finale && clips[18].sourceId === 'px-21-20545943');
+    clips[19].is_finale && clips[19].sourceId === 'px-21-20545943');
   check('storyboard: the eight new shots use their own test-version keys',
     clips.filter((clip) => clip.sourceKind === 'N').every((clip) =>
       clip.url720.indexOf('/mp4-720-story14/') !== -1 &&
@@ -1728,9 +1731,9 @@ async function auditStoryboard() {
   try {
     await h.enter();
     const state = h.state();
-    check('storyboard: entry uses 19 clips, 19 ticks and a separate lock',
-      state.inside && state.session.clips.length === 19 &&
-      state.mistIndex === 4 && h.element('stageProgress').children.length === 19);
+    check('storyboard: entry uses 20 clips, 20 ticks and a separate lock',
+      state.inside && state.session.clips.length === 20 &&
+      state.mistIndex === 4 && h.element('stageProgress').children.length === 20);
     check('storyboard: the sound preference is preserved',
       !state.muted && !h.storage.has('sanctuary.muted') && !h.storage.has('sanctuary.story.muted'));
     if (!state.session) return;
@@ -1746,26 +1749,26 @@ async function auditStoryboard() {
       h.lastShow().options.fadeMs === 320 && h.lastShow().options.filter === 'saturate(0.88)',
       JSON.stringify(h.lastShow().options));
 
-    h.app().showFrame(14, { skipMist: true });
     h.app().showFrame(15, { skipMist: true });
-    check('storyboard: 15 to 16 keeps neutral crop and brightness',
-      h.lastShow().options.fadeMs === 320 &&
-      !h.lastShow().options.filter &&
-      h.lastShow().options.objectPosition === '50% 50%',
-      JSON.stringify(h.lastShow().options));
     h.app().showFrame(16, { skipMist: true });
     check('storyboard: 16 to 17 keeps neutral crop and brightness',
       h.lastShow().options.fadeMs === 320 &&
       !h.lastShow().options.filter &&
       h.lastShow().options.objectPosition === '50% 50%',
       JSON.stringify(h.lastShow().options));
-
-    h.app().showFrame(16, { skipMist: true });
     h.app().showFrame(17, { skipMist: true });
-    check('storyboard: 17 to 18 keeps the normal join',
-      h.lastShow().options.fadeMs === 320 && !h.lastShow().options.filter);
+    check('storyboard: 17 to 18 keeps neutral crop and brightness',
+      h.lastShow().options.fadeMs === 320 &&
+      !h.lastShow().options.filter &&
+      h.lastShow().options.objectPosition === '50% 50%',
+      JSON.stringify(h.lastShow().options));
+
+    h.app().showFrame(17, { skipMist: true });
     h.app().showFrame(18, { skipMist: true });
-    check('storyboard: 18 to 19 is a direct cut',
+    check('storyboard: 18 to 19 keeps the normal join',
+      h.lastShow().options.fadeMs === 320 && !h.lastShow().options.filter);
+    h.app().showFrame(19, { skipMist: true });
+    check('storyboard: 19 to 20 is a direct cut',
       h.lastShow().options.fadeMs === 1 && !h.lastShow().options.filter &&
       !h.lastShow().options.objectPosition,
       JSON.stringify(h.lastShow().options));
@@ -1779,12 +1782,21 @@ async function auditStoryboard() {
       h.lastShow().options.fadeMs === 320,
       JSON.stringify(h.lastShow().options));
 
+    const rainGlass = h.element('rainGlass');
+    h.app().showFrame(12, { skipMist: true });
+    check('storyboard: rain glass remains hidden while the video loads', rainGlass.hidden);
+    h.player.onReady(clips[12]);
+    check('storyboard: the dedicated glass overlay appears when video is ready', !rainGlass.hidden);
+    h.app().showFrame(13, { skipMist: true });
+    h.player.onReady(clips[12]);
+    check('storyboard: leaving rain hides the overlay and ignores stale readiness', rainGlass.hidden);
+
     h.app().showFrame(4);
     h.player.onReady(state.session.clips[4]);
     await h.wait(20);
     check('storyboard: fog begins when scene 5 is ready', h.mistState.startCalls === 1);
 
-    h.app().showFrame(18, { skipMist: true });
+    h.app().showFrame(19, { skipMist: true });
     h.app().nextFrame();
     check('storyboard: its finale writes only the preview lock',
       state.finaleOpen && h.storage.has('sanctuary.story.door.until') &&
@@ -1801,7 +1813,7 @@ async function auditStoryboard() {
     reduced.app().showFrame(9, { skipMist: true });
     check('storyboard: reduced motion uses a direct cut without a filter',
       reduced.lastShow().options.fadeMs === 1 && !reduced.lastShow().options.filter &&
-      reducedState.session.clips.length === 19,
+      reducedState.session.clips.length === 20,
       JSON.stringify(reduced.lastShow().options));
   } finally {
     reduced.cleanup();
@@ -1824,15 +1836,15 @@ async function auditStoryboardNavigation() {
     await h.wait(20);
     check('storyboard: swiping forward moves 1 to 2',
       state.index === 1 && h.lastShow().clip === clips[1], String(state.index));
-    h.app().showFrame(17, { skipMist: true });
+    h.app().showFrame(18, { skipMist: true });
     fireSwipe(h, 640, 500);
     await h.wait(20);
-    check('storyboard: swiping forward moves 18 to 19',
-      state.index === 18 && h.lastShow().clip === clips[18] && clips[18].is_finale,
+    check('storyboard: swiping forward moves 19 to 20',
+      state.index === 19 && h.lastShow().clip === clips[19] && clips[19].is_finale,
       String(state.index));
     fireSwipe(h, 640, 500);
     await h.wait(20);
-    check('storyboard: the session closes after scene 19',
+    check('storyboard: the session closes after scene 20',
       state.finaleOpen === true && h.storage.has('sanctuary.story.door.until'));
   } finally {
     h.cleanup();
@@ -1842,10 +1854,10 @@ async function auditStoryboardNavigation() {
   try {
     await back.enter();
     const backState = back.state();
-    back.app().showFrame(18, { skipMist: true });
+    back.app().showFrame(19, { skipMist: true });
     back.app().previousFrame();
-    check('storyboard: swiping back moves 19 to 18',
-      backState.index === 17 && back.lastShow().clip === backState.session.clips[17],
+    check('storyboard: swiping back moves 20 to 19',
+      backState.index === 18 && back.lastShow().clip === backState.session.clips[18],
       String(backState.index));
   } finally {
     back.cleanup();
@@ -2405,14 +2417,17 @@ async function auditStoryboardAudio() {
   h.audio.play(5);
   check('storyboard audio: scene 5 is quiet and stays quiet during the gesture',
     h.audio.part() === 0 && h.audio.threshold() === false);
-  h.audio.play(17);
+  h.audio.play(13);
+  await h.wait(40);
+  check('storyboard audio: rain on glass uses First Snow', h.audio.part() === 14);
+  h.audio.play(18);
   await h.wait(40);
   check('storyboard audio: storm uses Undertow', h.audio.part() === 7 && h.findPart('02-undertow').length === 1);
-  h.audio.play(19);
+  h.audio.play(20);
   await h.wait(40);
   check('storyboard audio: Niagara starts The Distant Sun',
     h.audio.part() === 6 && h.findPart('01-the-distant-sun').length === 1);
-  check('storyboard audio: rejects positions outside the 19 scenes', h.audio.play(20) === false);
+  check('storyboard audio: rejects positions outside the 20 scenes', h.audio.play(21) === false);
 }
 
 async function auditAudioScore() {

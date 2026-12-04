@@ -110,6 +110,15 @@ button {
   transition: transform 2.4s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.rain-glass {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
 .stage-vignette {
   position: absolute;
   inset: -6%;
@@ -705,7 +714,7 @@ body:not(.is-inside) .hud {
   inset: -2%;
   z-index: 0;
   background-color: var(--void);
-  background-image: url("./assets/entry-bay.jpg?v=71");
+  background-image: url("./assets/entry-bay.jpg?v=72");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -719,12 +728,12 @@ body:not(.is-inside) .hud {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=71") 1x,
-      url("./assets/entry-bay.jpg?v=71") 1x
+      url("./assets/entry-bay-4k.webp?v=72") 1x,
+      url("./assets/entry-bay.jpg?v=72") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=71") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=71") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=72") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=72") type("image/jpeg")
     );
   }
 }

@@ -423,31 +423,33 @@ Preview: `?ys009=swap&clean=1` — the clean route over the first ten forest
 scenes with the final cue map.
 
 
-### 19-shot storyboard preview
+### 20-shot storyboard preview
 
 Open `index.html?story=14&clean=1`. The `story=14` flag keeps the
-existing test address; the route now has nineteen scenes. The default
+existing test address; the route now has twenty scenes. The default
 60-scene feed keeps its own order and audio. The storyboard has a
 separate session timer and sound preference, short RU/EN captions on key frames,
-and the fog gesture on scene 5. It ends after Niagara on scene 19.
+and the fog gesture on scene 5. It ends after Niagara on scene 20. Scene 13 is rain on glass, drawn over
+existing catalogue clip sc-03. The overlay clears when leaving the scene,
+and reduced-motion mode renders still droplets.
 
 The preview reuses the Scott Buckley excerpts credited above. Scenes 1–10
 follow the cue sequence above, including silence on scene 5. The provisional
-assignments for scenes 11–19 are I Walk With Ghosts, The Long Dark, Life in Motion,
+assignments for the original scenes 11–19 are I Walk With Ghosts, The Long Dark, Life in Motion,
 The Distant Sun, A Kind of Hope, The Long Dark, Undertow, Never Dying and
 The Distant Sun. Music starts with the displayed video; production audio
-routing is independent.
+routing is independent. The rain scene uses First Snow.
 
-The first four and the last four scenes are eight new Pexels shots,
+Scenes 1–4 and 16–19 are eight new Pexels shots,
 encoded by `.github/workflows/build.yml` (`mode: story14`) into
-`mp4-720-story14/` and `mp4-1080-story14/`. The other eleven scenes
+`mp4-720-story14/` and `mp4-1080-story14/`. The other twelve scenes
 reuse the existing catalogue objects. `px-4k-06` keeps its existing
 720p and 1080p renditions. The two new renditions share one centre
 crop, and every upload stays under its own test-version key.
 
 Only scene 10 starts with `saturate(0.88)` and a 200 ms opacity
-overlap; the 15 → 16 → 17 joins carry neutral crop and brightness
-settings, and 18 → 19 is a direct cut. All other joins keep the
+overlap; the 16 → 17 → 18 joins carry neutral crop and brightness
+settings, and 19 → 20 is a direct cut. All other joins keep the
 player's normal transition. Later joins wait for the first frame of
 the next scene, a fast swipe cancels the previous effect, and reduced
 motion falls back to a direct cut.

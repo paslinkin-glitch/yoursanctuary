@@ -44,7 +44,7 @@
      47-60 return. Index 0 is unused. */
   var STORY_PREVIEW = Boolean(window.location && /(?:^|[?&])story=14(?:&|$)/.test(window.location.search));
   // Reuse the approved Scott Buckley excerpts, with a quiet scene 5.
-  var STORY_PART = [0, 7, 8, 11, 12, 0, 6, 13, 10, 14, 9, 10, 9, 12, 6, 11, 9, 7, 13, 6];
+  var STORY_PART = [0, 7, 8, 11, 12, 0, 6, 13, 10, 14, 9, 10, 9, 14, 12, 6, 11, 9, 7, 13, 6];
   var SCENE_PART = [
     0,
     7, 8, 11, 12, 0, 6, 13, 10, 14, 9,
