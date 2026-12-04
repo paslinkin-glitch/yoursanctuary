@@ -3093,6 +3093,51 @@ async function auditSceneLifecycle() {
   h.cleanup();
 }
 
+/* ---------------------------------------------- production score (runtime) */
+
+async function auditProductionAudio() {
+  const h = makeAudioHarness();
+  h.audio.unlock();
+  h.audio.play(1);
+  await h.wait(40);
+  check('production audio: scene 1 uses the opening episode',
+    h.audio.current() === 'part8', h.audio.current());
+  check('production audio: the theme comes from the release prefix',
+    h.fetchLog.some((url) => url.indexOf('releases/ys-prod-02/audio/webm/in-this-moment.webm') !== -1),
+    h.fetchLog[0] || 'none');
+  const opening = h.findPart('in-this-moment');
+  check('production audio: the episode loops inside its boundaries',
+    opening.length === 1 && opening[0].loop === true &&
+    opening[0].loopStart === 1 && opening[0].loopEnd > 1,
+    opening.length ? String(opening[0].loopStart) + '/' + String(opening[0].loopEnd) : 'none');
+  const firstSource = opening[0];
+  h.audio.play(2);
+  await h.wait(10);
+  check('production audio: scene 2 keeps the same sounding theme',
+    h.findPart('in-this-moment').length === 1 && h.findPart('in-this-moment')[0] === firstSource);
+
+  const episodes = [
+    [3, 'part12', 'life-in-motion'],
+    [5, 'part9', 'the-long-dark'],
+    [7, 'part11', 'a-kind-of-hope'],
+    [10, 'part10', 'i-walk-with-ghosts'],
+    [14, 'part13', 'never-dying'],
+    [17, 'part7', 'undertow'],
+    [20, 'part6', 'the-distant-sun']
+  ];
+  for (const [scene, part, file] of episodes) {
+    h.audio.play(scene);
+    await h.wait(30);
+    check('production audio: scene ' + scene + ' starts ' + file,
+      h.audio.current() === part && h.findPart(file).length === 1,
+      h.audio.current() + ' / ' + String(h.findPart(file).length));
+  }
+  h.audio.stop(0.7);
+  check('production audio: leaving the route stops the episode',
+    h.audio.snapshot().stopped === true && h.audio.current() === '',
+    JSON.stringify(h.audio.snapshot()));
+}
+
 /* ------------------------------------------------ production route (runtime) */
 
 async function auditProductionRoute() {
@@ -3180,6 +3225,7 @@ async function auditProductionRoute() {
   await auditStallPause();
   await auditNextFrameReadiness();
   await auditThresholdFog();
+  await auditProductionAudio();
   await auditProductionRoute();
   await auditEntrance();
   await auditFirstFrameContinuity();
