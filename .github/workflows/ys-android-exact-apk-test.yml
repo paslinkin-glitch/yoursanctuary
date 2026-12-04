@@ -11,13 +11,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
-      - name: Fetch version 0.1.4 artifact from its exact build
+      - name: Fetch version 0.1.5 artifact from its exact build
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          run=47373412293
+          run=47377360761
           repo=paslinkin-glitch/yoursanctuary
           for i in $(seq 1 60); do
             status="$(gh run view "$run" -R "$repo" --json status --jq .status)"
@@ -25,7 +25,7 @@ jobs:
             sleep 5
           done
           test "$(gh run view "$run" -R "$repo" --json conclusion --jq .conclusion)" = success
-          test "$(gh run view "$run" -R "$repo" --json headSha --jq .headSha)" = ce990615ea727d1c6f8f2ce7f6e430668ed62847
+          test "$(gh run view "$run" -R "$repo" --json headSha --jq .headSha)" = d9e5a5e10f747721e5a5207c79ab925195db4fc8
           mkdir -p "$RUNNER_TEMP/ys-apk"
           gh run download "$run" -R "$repo" -n YOURSANCTUARY-internal-debug -D "$RUNNER_TEMP/ys-apk"
           cd "$RUNNER_TEMP/ys-apk"
@@ -141,6 +141,14 @@ jobs:
           "$adb" shell input swipe 540 550 540 1850 450
           wait_log 'STABLE token=[0-9]+ index=0 '
           echo "REVERSE_SWIPE_PASS"
+          "$adb" logcat -c
+          "$adb" shell input swipe 540 1850 540 550 250
+          sleep 0.4
+          "$adb" shell input swipe 540 550 540 1850 250
+          wait_log 'LOAD token=[0-9]+ index=1 '
+          wait_log 'LOAD token=[0-9]+ index=0 '
+          wait_log 'STABLE token=[0-9]+ index=0 '
+          echo "RAPID_SWIPE_LATEST_FRAME_PASS"
           "$adb" logcat -d -s YS_APP:I '*:S'
           echo "EXACT_APK_REELS_CONTROL_PASS"
 
