@@ -538,6 +538,7 @@
     state.paused = next;
     if (next) {
       endHold(false);
+      pauseDrops('paused');
       pauseMistAdvance();
       window.clearTimeout(state.audioTimer);
       state.audioTimer = 0;
@@ -735,7 +736,7 @@
     return Boolean(window.SanctuaryMist && typeof window.SanctuaryMist.isActive === 'function' && window.SanctuaryMist.isActive());
   }
 
-  function suspendRuntime() {
+  function suspendRuntime(reason) {
     endHold(false);
     state.pointer = null;
     window.clearTimeout(state.audioTimer);
@@ -743,6 +744,7 @@
     state.audioTimer = 0;
     state.warmTimer = 0;
     pauseMistAdvance();
+    if (reason !== 'blur') pauseDrops();
     stopPresence();
   }
 
@@ -761,6 +763,7 @@
     resumeMistAdvance();
     maybeStartMist();
     if (state.inside) syncRain();
+    syncDrops();
     if (!state.inside && !state.finaleOpen) startPresence();
     maybeReloadForUpdate();
   }
@@ -1008,7 +1011,7 @@
   function nextFrame(options) {
     if (state.paused) return;
     if (state.storyActive) return;
-    if (state.drops && state.drops.remaining > 0) return;
+    if (dropsBlocking()) return;
     if (!state.session) return;
     if (state.index >= state.session.clips.length - 1) {
       endSession();
@@ -1033,7 +1036,7 @@
   function previousFrame() {
     if (state.paused) return;
     if (state.storyActive) return;
-    if (state.drops && state.drops.remaining > 0) return;
+    if (dropsBlocking()) return;
     if (!state.session) return;
     if (state.index <= 0) return;
     showFrame(state.index - 1, { skipMist: state.mistDone, fadeMs: 320 });
@@ -1182,68 +1185,230 @@
     [0.28, 0.24], [0.68, 0.20], [0.38, 0.44],
     [0.72, 0.50], [0.26, 0.68], [0.62, 0.76]
   ];
+  var DROP_TRAIL_MAX = 28;
+  var DROP_TRAIL_MS = 900;
+  var DROP_MERGE_MS = 240;
+  var DROP_MAX_RADIUS = 78;
+  var DROP_GRAB_PAD = 12;
+  var DROP_MERGE_LIMIT = 6;
+
+  function pointerGestures() {
+    return typeof window.PointerEvent !== 'undefined';
+  }
+
+  function touchGestures() {
+    return ('ontouchstart' in window) || Number(navigator.maxTouchPoints) > 0;
+  }
 
   function dropContext() {
-    if (!el.drops || !el.drops.getContext) return null;
-    var ctx = el.drops.getContext('2d');
+    if (!el.drops || typeof el.drops.getContext !== 'function') return null;
+    var ctx = null;
+    try { ctx = el.drops.getContext('2d'); } catch (_) { return null; }
     if (!ctx) return null;
-    var rect = el.drops.getBoundingClientRect ? el.drops.getBoundingClientRect() : null;
-    var width = Math.max(1, Math.round((rect && rect.width) || window.innerWidth || 1));
-    var height = Math.max(1, Math.round((rect && rect.height) || window.innerHeight || 1));
+    var rect = null;
+    try { rect = el.drops.getBoundingClientRect ? el.drops.getBoundingClientRect() : null; } catch (_) { rect = null; }
+    var host = null;
+    try { host = el.stage && el.stage.getBoundingClientRect ? el.stage.getBoundingClientRect() : null; } catch (_) { host = null; }
+    var width = Math.max(1, Math.round((rect && rect.width) || (host && host.width) ||
+      window.innerWidth || 1));
+    var height = Math.max(1, Math.round((rect && rect.height) || (host && host.height) ||
+      window.innerHeight || 1));
     var ratio = Math.min(2, Math.max(1, Number(window.devicePixelRatio) || 1));
     var pixelWidth = Math.round(width * ratio);
     var pixelHeight = Math.round(height * ratio);
-    if (el.drops.width !== pixelWidth) el.drops.width = pixelWidth;
-    if (el.drops.height !== pixelHeight) el.drops.height = pixelHeight;
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    try {
+      if (el.drops.width !== pixelWidth) el.drops.width = pixelWidth;
+      if (el.drops.height !== pixelHeight) el.drops.height = pixelHeight;
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    } catch (_) {
+      return null;
+    }
     return { ctx: ctx, width: width, height: height };
   }
 
+  function dropRadius(index, width, height) {
+    return clamp(Math.min(width, height) * 0.032, 22, 32) + (index % 3) * 2;
+  }
+
+  function seedSmallDrops(width, height) {
+    var rand = seededRandom(1313 + Math.round(width) + Math.round(height) * 7);
+    var count = Math.round(clamp((width * height) / 16000, 12, 26));
+    var drops = [];
+    for (var i = 0; i < count; i += 1) {
+      var radius = 1.4 + rand() * 4.4;
+      drops.push({
+        x: radius + rand() * Math.max(1, width - radius * 2),
+        y: radius + rand() * Math.max(1, height - radius * 2),
+        r: radius,
+        a: 0.14 + rand() * 0.22
+      });
+    }
+    return drops;
+  }
+
+  function drawGlassDrop(ctx, x, y, r, gain) {
+    if (!(r > 0)) return;
+    var body = ctx.createRadialGradient(
+      x - r * 0.32, y - r * 0.36, Math.max(0.5, r * 0.08),
+      x, y, r
+    );
+    body.addColorStop(0, 'rgba(255, 255, 255, ' + (0.32 * gain).toFixed(3) + ')');
+    body.addColorStop(0.46, 'rgba(221, 237, 248, ' + (0.14 * gain).toFixed(3) + ')');
+    body.addColorStop(0.84, 'rgba(162, 190, 210, ' + (0.08 * gain).toFixed(3) + ')');
+    body.addColorStop(1, 'rgba(140, 168, 188, 0)');
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = body;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(
+      x - r * 0.28, y - r * 0.32,
+      Math.max(0.7, r * 0.12), Math.max(1, r * 0.2),
+      -0.5, 0, Math.PI * 2
+    );
+    ctx.fillStyle = 'rgba(255, 255, 255, ' + (0.5 * gain).toFixed(3) + ')';
+    ctx.fill();
+  }
+
+  function drawDropTrail(ctx, drops) {
+    var trail = drops.trail;
+    if (trail.length < 2) return;
+    var now = nowMs();
+    var span = trail.length - 1;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (var i = 1; i < trail.length; i += 1) {
+      var from = trail[i - 1];
+      var to = trail[i];
+      var fade = 1 - (now - to.t) / DROP_TRAIL_MS;
+      if (fade <= 0) continue;
+      var head = i / span;
+      var width = Math.max(0.7, to.w * (0.22 + 0.78 * head) * fade);
+      ctx.beginPath();
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(to.x, to.y);
+      ctx.lineWidth = width;
+      ctx.strokeStyle = 'rgba(226, 240, 250, ' + (0.16 * fade * (0.4 + 0.6 * head)).toFixed(3) + ')';
+      ctx.stroke();
+    }
+  }
+
+  function drawDropMerges(ctx, drops) {
+    if (!drops.merges.length) return;
+    var now = nowMs();
+    drops.merges.forEach(function (merge) {
+      var life = 1 - (now - merge.t) / DROP_MERGE_MS;
+      if (life <= 0) return;
+      drawGlassDrop(
+        ctx, merge.x2, merge.y2,
+        merge.r2 * (0.35 + 0.65 * life),
+        life * 0.85
+      );
+      ctx.beginPath();
+      ctx.moveTo(merge.x1, merge.y1);
+      ctx.quadraticCurveTo(
+        (merge.x1 + merge.x2) / 2, (merge.y1 + merge.y2) / 2 - Math.min(merge.r1, merge.r2) * 0.35,
+        merge.x2, merge.y2
+      );
+      ctx.lineCap = 'round';
+      ctx.lineWidth = Math.max(1, Math.min(merge.r1, merge.r2) * 0.7 * life);
+      ctx.strokeStyle = 'rgba(220, 240, 252, ' + (0.2 * life).toFixed(3) + ')';
+      ctx.stroke();
+    });
+  }
+
   function drawDrops() {
+    var drops = state.drops;
+    if (!drops || !drops.active) return;
     var frame = dropContext();
-    if (!frame || !state.drops) return;
+    if (!frame) {
+      if (state.drops === drops) stopDrops();
+      return;
+    }
     var ctx = frame.ctx;
     ctx.clearRect(0, 0, frame.width, frame.height);
-    state.drops.targets.forEach(function (drop) {
-      if (drop.collected) {
-        ctx.beginPath();
-        ctx.arc(drop.x, drop.y, drop.r * 0.55, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(235, 244, 250, 0.16)';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-        return;
-      }
-      var shade = ctx.createRadialGradient(
-        drop.x - drop.r * 0.34, drop.y - drop.r * 0.38, 1,
-        drop.x, drop.y, drop.r
-      );
-      shade.addColorStop(0, 'rgba(255, 255, 255, 0.46)');
-      shade.addColorStop(0.42, 'rgba(206, 224, 238, 0.20)');
-      shade.addColorStop(0.82, 'rgba(96, 116, 132, 0.22)');
-      shade.addColorStop(1, 'rgba(8, 12, 18, 0.46)');
+    drops.small.forEach(function (drop) {
       ctx.beginPath();
       ctx.arc(drop.x, drop.y, drop.r, 0, Math.PI * 2);
-      ctx.fillStyle = shade;
+      ctx.fillStyle = 'rgba(220, 236, 248, ' + drop.a.toFixed(3) + ')';
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(drop.x, drop.y, drop.r, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.30)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.ellipse(
-        drop.x - drop.r * 0.30, drop.y - drop.r * 0.34,
-        Math.max(1, drop.r * 0.16), Math.max(1, drop.r * 0.24),
-        -0.5, 0, Math.PI * 2
+      ctx.arc(
+        drop.x - drop.r * 0.28, drop.y - drop.r * 0.3,
+        Math.max(0.4, drop.r * 0.32), 0, Math.PI * 2
       );
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.58)';
+      ctx.fillStyle = 'rgba(255, 255, 255, ' + Math.min(0.6, drop.a * 1.7).toFixed(3) + ')';
       ctx.fill();
     });
+    drawDropTrail(ctx, drops);
+    drops.targets.forEach(function (drop) {
+      if (drop.collected) return;
+      drawGlassDrop(ctx, drop.x, drop.y, drop.r, 1);
+    });
+    drawDropMerges(ctx, drops);
+    if (drops.held) drawGlassDrop(ctx, drops.held.x, drops.held.y, drops.held.r, 1.12);
+    else if (drops.resting) {
+      drawGlassDrop(ctx, drops.resting.x, drops.resting.y, drops.resting.r, 1);
+    }
+  }
+
+  function requestDropsFrame() {
+    var drops = state.drops;
+    if (!drops || !drops.active || drops.frame) return;
+    if (typeof window.requestAnimationFrame === 'function') {
+      drops.frameNative = true;
+      drops.frame = window.requestAnimationFrame(dropsFrame);
+    } else {
+      drops.frameNative = false;
+      drops.frame = window.setTimeout(dropsFrame, 16);
+    }
+  }
+
+  function cancelDropsFrame(drops) {
+    var target = drops || state.drops;
+    if (!target || !target.frame) return;
+    var frame = target.frame;
+    target.frame = 0;
+    if (target.frameNative && typeof window.cancelAnimationFrame === 'function') {
+      try { window.cancelAnimationFrame(frame); } catch (_) {}
+    } else {
+      window.clearTimeout(frame);
+    }
+    target.frameNative = false;
+  }
+
+  function dropsFrame() {
+    var drops = state.drops;
+    if (!drops) return;
+    drops.frame = 0;
+    if (!drops.active) return;
+    var now = nowMs();
+    if (drops.trail.length) {
+      drops.trail = drops.trail.filter(function (point) { return now - point.t < DROP_TRAIL_MS; });
+    }
+    if (drops.merges.length) {
+      drops.merges = drops.merges.filter(function (merge) { return now - merge.t < DROP_MERGE_MS; });
+    }
+    try { drawDrops(); } catch (_) { stopDrops(); return; }
+    if (drops.active && (drops.trail.length > 1 || drops.merges.length)) requestDropsFrame();
+  }
+
+  function dropsGestureReady() {
+    return Boolean(
+      state.drops && state.drops.active && !state.drops.complete &&
+      state.inside && !state.finaleOpen && !state.paused && state.drops.remaining > 0
+    );
+  }
+
+  function dropsBlocking() {
+    var drops = state.drops;
+    if (!drops || !drops.active) return false;
+    return drops.remaining > 0 || drops.dragging;
   }
 
   function startDrops() {
     stopDrops();
-    if (!PROD_ROUTE || state.index !== DROP_INDEX || !el.drops) return;
+    if (!PROD_ROUTE || state.index !== DROP_INDEX || !el.drops) return false;
     el.drops.hidden = false;
     el.drops.classList.add('is-active');
     el.drops.classList.remove('is-complete');
@@ -1251,30 +1416,58 @@
     var frame = dropContext();
     if (!frame) {
       stopDrops();
-      return;
+      return false;
     }
     var targets = DROP_SPOTS.map(function (spot, index) {
       return {
         x: spot[0] * frame.width,
         y: spot[1] * frame.height,
-        r: 24 + (index % 3) * 3,
+        r: dropRadius(index, frame.width, frame.height),
         collected: false
       };
     });
     state.drops = {
       targets: targets,
+      small: seedSmallDrops(frame.width, frame.height),
       remaining: targets.length,
+      width: frame.width,
+      height: frame.height,
       dragging: false,
+      held: null,
+      pointerId: null,
+      touchId: null,
+      lastX: null,
+      lastY: null,
       active: true,
-      hideTimer: 0
+      complete: false,
+      frame: 0,
+      frameNative: false,
+      hideTimer: 0,
+      resizeTimer: 0,
+      trail: [],
+      merges: [],
+      resting: null,
+      picked: 0,
+      merged: 0
     };
-    drawDrops();
+    try {
+      drawDrops();
+    } catch (_) {
+      stopDrops();
+      return false;
+    }
+    if (!state.drops) return false;
+    track('drops_start', { frame: state.index + 1, drops: targets.length });
+    return true;
   }
 
   function stopDrops() {
-    if (state.drops) {
-      window.clearTimeout(state.drops.hideTimer);
-      state.drops.active = false;
+    var drops = state.drops;
+    if (drops) {
+      drops.active = false;
+      window.clearTimeout(drops.hideTimer);
+      window.clearTimeout(drops.resizeTimer);
+      cancelDropsFrame(drops);
       state.drops = null;
     }
     if (!el.drops) return;
@@ -1283,43 +1476,402 @@
     el.drops.setAttribute('aria-hidden', 'true');
   }
 
-  function collectDropsAt(x, y) {
-    if (!state.drops || !state.drops.active || state.drops.remaining <= 0) return;
-    var hit = false;
-    state.drops.targets.forEach(function (drop) {
-      if (drop.collected) return;
-      var dx = x - drop.x;
-      var dy = y - drop.y;
-      if (dx * dx + dy * dy > Math.max(36, drop.r * 1.7) * Math.max(36, drop.r * 1.7)) return;
-      drop.collected = true;
-      state.drops.remaining -= 1;
-      hit = true;
-    });
-    if (!hit) return;
-    pulse(5);
-    drawDrops();
-    updateCaption(currentClip(), state.index);
-    if (state.drops.remaining <= 0) {
-      el.drops.classList.remove('is-active');
-      el.drops.classList.add('is-complete');
-      window.clearTimeout(state.drops.hideTimer);
-      state.drops.hideTimer = window.setTimeout(function () {
-        if (!state.drops || state.drops.remaining > 0) return;
-        el.drops.classList.remove('is-complete');
-        el.drops.hidden = true;
-        el.drops.setAttribute('aria-hidden', 'true');
-      }, 900);
-      track('drops_cleared', { frame: state.index + 1 });
+  function completeDrops() {
+    var drops = state.drops;
+    if (!drops || drops.complete) return;
+    drops.complete = true;
+    el.drops.classList.remove('is-active');
+    el.drops.classList.add('is-complete');
+    window.clearTimeout(drops.hideTimer);
+    drops.hideTimer = window.setTimeout(function () {
+      if (!state.drops || state.drops !== drops) return;
+      drops.hideTimer = 0;
+      drops.active = false;
+      cancelDropsFrame(drops);
+      el.drops.classList.remove('is-complete');
+      el.drops.hidden = true;
+      el.drops.setAttribute('aria-hidden', 'true');
+      if (state.drops === drops) state.drops = null;
+    }, 900);
+    track('drops_cleared', { frame: state.index + 1 });
+  }
+
+  function finishDropGesture(reason) {
+    var drops = state.drops;
+    if (!drops) return false;
+    var wasDragging = drops.dragging;
+    if (wasDragging && drops.held && drops.remaining <= 0) {
+      drops.resting = { x: drops.held.x, y: drops.held.y, r: drops.held.r };
+    }
+    drops.dragging = false;
+    drops.held = null;
+    drops.pointerId = null;
+    drops.touchId = null;
+    drops.lastX = null;
+    drops.lastY = null;
+    if (!wasDragging) return false;
+    track('drop_release', { reason: reason || 'up', remaining: drops.remaining });
+    requestDropsFrame();
+    if (drops.remaining <= 0) completeDrops();
+    return true;
+  }
+
+  function pauseDrops(reason) {
+    var drops = state.drops;
+    if (!drops) return;
+    finishDropGesture(reason || 'hidden');
+    window.clearTimeout(drops.resizeTimer);
+    drops.resizeTimer = 0;
+    drops.trail.length = 0;
+    drops.merges.length = 0;
+    cancelDropsFrame(drops);
+    if (!document.hidden) {
+      try { drawDrops(); } catch (_) {}
     }
   }
 
-  function dropsPoint(event) {
-    if (!el.drops || !el.drops.getBoundingClientRect) return null;
-    var rect = el.drops.getBoundingClientRect();
-    var source = event;
-    if (event.touches && event.touches.length) source = event.touches[0];
-    if (!source || typeof source.clientX !== 'number') return null;
+  function syncDrops() {
+    if (!state.drops) return false;
+    if (!state.inside || state.finaleOpen || state.index !== DROP_INDEX) {
+      stopDrops();
+      return false;
+    }
+    resizeDrops();
+    return Boolean(state.drops);
+  }
+
+  function resizeDrops() {
+    var drops = state.drops;
+    if (!drops || !drops.active) return;
+    var oldWidth = drops.width || 1;
+    var oldHeight = drops.height || 1;
+    var frame = dropContext();
+    if (!frame) {
+      stopDrops();
+      return;
+    }
+    if (frame.width === oldWidth && frame.height === oldHeight) {
+      drawDrops();
+      return;
+    }
+    if (drops.dragging) finishDropGesture('viewport');
+    cancelDropsFrame(drops);
+    drops.trail.length = 0;
+    drops.merges.length = 0;
+    var scaleX = frame.width / oldWidth;
+    var scaleY = frame.height / oldHeight;
+    var scaleR = Math.min(scaleX, scaleY);
+    drops.targets.forEach(function (drop, index) {
+      drop.x *= scaleX;
+      drop.y *= scaleY;
+      drop.r = dropRadius(index, frame.width, frame.height);
+    });
+    drops.small = seedSmallDrops(frame.width, frame.height);
+    if (drops.resting) {
+      drops.resting.x *= scaleX;
+      drops.resting.y *= scaleY;
+      drops.resting.r *= scaleR;
+    }
+    drops.width = frame.width;
+    drops.height = frame.height;
+    drawDrops();
+  }
+
+  function scheduleDropsViewport() {
+    var drops = state.drops;
+    if (!drops || document.hidden) return;
+    window.clearTimeout(drops.resizeTimer);
+    drops.resizeTimer = window.setTimeout(function () {
+      if (state.drops !== drops) return;
+      drops.resizeTimer = 0;
+      resizeDrops();
+    }, 120);
+  }
+
+  function dropSegmentHit(startX, startY, endX, endY, target, reach) {
+    var dx = endX - startX;
+    var dy = endY - startY;
+    var length = dx * dx + dy * dy;
+    var t = length > 0 ? clamp(((target.x - startX) * dx + (target.y - startY) * dy) / length, 0, 1) : 0;
+    var offsetX = startX + dx * t - target.x;
+    var offsetY = startY + dy * t - target.y;
+    return offsetX * offsetX + offsetY * offsetY <= reach * reach;
+  }
+
+  function pushDropTrail(drops, x, y) {
+    var held = drops.held;
+    if (!held) return;
+    var last = drops.trail[drops.trail.length - 1];
+    if (last) {
+      var dx = x - last.x;
+      var dy = y - last.y;
+      if (dx * dx + dy * dy < 9) {
+        last.t = nowMs();
+        last.w = Math.max(2, held.r * 0.42);
+        return;
+      }
+    }
+    drops.trail.push({ x: x, y: y, w: Math.max(2, held.r * 0.42), t: nowMs() });
+    if (drops.trail.length > DROP_TRAIL_MAX) drops.trail.shift();
+    requestDropsFrame();
+  }
+
+  function grabDropAt(x, y) {
+    var drops = state.drops;
+    if (!drops) return false;
+    var best = null;
+    var bestDistance = Infinity;
+    drops.targets.forEach(function (drop) {
+      if (drop.collected) return;
+      var dx = x - drop.x;
+      var dy = y - drop.y;
+      var distance = Math.sqrt(dx * dx + dy * dy);
+      if (distance > drop.r + DROP_GRAB_PAD || distance >= bestDistance) return;
+      best = drop;
+      bestDistance = distance;
+    });
+    if (!best) return false;
+    best.collected = true;
+    best.x = x;
+    best.y = y;
+    drops.held = best;
+    drops.dragging = true;
+    drops.lastX = x;
+    drops.lastY = y;
+    drops.trail.length = 0;
+    drops.merges.length = 0;
+    drops.trail.push({ x: x, y: y, w: Math.max(2, best.r * 0.42), t: nowMs() });
+    drops.remaining -= 1;
+    drops.picked += 1;
+    pulse(5);
+    updateCaption(currentClip(), state.index);
+    track('drop_pick', { remaining: drops.remaining });
+    return true;
+  }
+
+  function mergeDrop(target) {
+    var drops = state.drops;
+    if (!drops || !drops.held || target === drops.held || target.collected) return false;
+    var held = drops.held;
+    drops.merges.push({
+      x1: held.x, y1: held.y, x2: target.x, y2: target.y,
+      r1: held.r, r2: target.r, t: nowMs()
+    });
+    if (drops.merges.length > DROP_MERGE_LIMIT) drops.merges.shift();
+    held.r = Math.min(DROP_MAX_RADIUS, Math.sqrt(held.r * held.r + target.r * target.r) * 1.02);
+    target.collected = true;
+    drops.remaining -= 1;
+    drops.merged += 1;
+    updateCaption(currentClip(), state.index);
+    track('drop_merge', { remaining: drops.remaining });
+    return true;
+  }
+
+  function collectDropsAt(x, y, fromX, fromY) {
+    var drops = state.drops;
+    if (!drops || !drops.active || drops.complete) return false;
+    if (!drops.held) return grabDropAt(x, y);
+    var held = drops.held;
+    var startX = typeof fromX === 'number' ? fromX : drops.lastX;
+    var startY = typeof fromY === 'number' ? fromY : drops.lastY;
+    if (typeof startX !== 'number' || typeof startY !== 'number') {
+      startX = x;
+      startY = y;
+    }
+    held.x = x;
+    held.y = y;
+    var merged = false;
+    drops.targets.forEach(function (target) {
+      if (target.collected || target === held) return;
+      if (!dropSegmentHit(startX, startY, x, y, target, held.r + target.r)) return;
+      if (mergeDrop(target)) merged = true;
+    });
+    drops.lastX = x;
+    drops.lastY = y;
+    pushDropTrail(drops, x, y);
+    if (merged) {
+      pulse([4, 26, 4]);
+      requestDropsFrame();
+    }
+    return merged;
+  }
+
+  function findDropTouch(list, id) {
+    if (!list || !list.length) return null;
+    if (id === null || id === undefined) return list[0];
+    for (var i = 0; i < list.length; i += 1) {
+      if (list[i] && list[i].identifier === id) return list[i];
+    }
+    return null;
+  }
+
+  function dropsPoint(event, touch) {
+    if (!el.drops || typeof el.drops.getBoundingClientRect !== 'function') return null;
+    var rect = null;
+    try { rect = el.drops.getBoundingClientRect(); } catch (_) { rect = null; }
+    if (!rect) return null;
+    var source = touch || event;
+    if (!touch) {
+      if (event && event.touches && event.touches.length) source = event.touches[0];
+      else if (event && event.changedTouches && event.changedTouches.length &&
+        typeof event.clientX !== 'number') source = event.changedTouches[0];
+    }
+    if (!source || typeof source.clientX !== 'number' || typeof source.clientY !== 'number') return null;
     return { x: source.clientX - rect.left, y: source.clientY - rect.top };
+  }
+
+  function bindDropGestures() {
+    if (!el.drops) return;
+
+    if (pointerGestures()) {
+      on(el.drops, 'pointerdown', function (event) {
+        if (!dropsGestureReady() || event.isPrimary === false) return;
+        if (event.preventDefault) event.preventDefault();
+        if (event.stopPropagation) event.stopPropagation();
+        var point = dropsPoint(event);
+        if (!point) return;
+        finishDropGesture('restart');
+        if (!state.drops) return;
+        state.drops.pointerId = event.pointerId;
+        try {
+          if (el.drops.setPointerCapture) el.drops.setPointerCapture(event.pointerId);
+        } catch (_) {}
+        collectDropsAt(point.x, point.y, point.x, point.y);
+      }, { passive: false });
+
+      on(el.drops, 'pointermove', function (event) {
+        var drops = state.drops;
+        if (!drops || !drops.dragging || drops.pointerId !== event.pointerId) return;
+        if (event.preventDefault) event.preventDefault();
+        var point = dropsPoint(event);
+        if (!point) return;
+        collectDropsAt(point.x, point.y, drops.lastX, drops.lastY);
+      }, { passive: false });
+
+      on(el.drops, 'pointerup', function (event) {
+        var drops = state.drops;
+        if (!drops || drops.pointerId !== event.pointerId) return;
+        finishDropGesture('up');
+        try {
+          if (el.drops.releasePointerCapture) el.drops.releasePointerCapture(event.pointerId);
+        } catch (_) {}
+      });
+
+      on(el.drops, 'pointercancel', function (event) {
+        var drops = state.drops;
+        if (!drops || !drops.dragging || drops.pointerId !== event.pointerId) return;
+        finishDropGesture('cancel');
+      });
+
+      on(el.drops, 'lostpointercapture', function (event) {
+        var drops = state.drops;
+        if (!drops || !drops.dragging) return;
+        if (drops.pointerId !== event.pointerId) return;
+        finishDropGesture('lost');
+      });
+
+      on(window, 'pointerup', function (event) {
+        var drops = state.drops;
+        if (!drops || !drops.dragging || drops.pointerId !== event.pointerId) return;
+        finishDropGesture('up');
+      });
+
+      on(window, 'pointercancel', function (event) {
+        var drops = state.drops;
+        if (!drops || !drops.dragging || drops.pointerId !== event.pointerId) return;
+        finishDropGesture('cancel');
+      });
+      return;
+    }
+
+    on(el.drops, 'touchstart', function (event) {
+      if (!dropsGestureReady()) return;
+      if (event.touches && event.touches.length > 1) return;
+      if (event.preventDefault) event.preventDefault();
+      if (event.stopPropagation) event.stopPropagation();
+      var touch = event.touches && event.touches[0];
+      var point = dropsPoint(event, touch);
+      if (!point) return;
+      finishDropGesture('restart');
+      if (!state.drops) return;
+      state.drops.pointerId = 'touch';
+      state.drops.touchId = touch ? touch.identifier : null;
+      collectDropsAt(point.x, point.y, point.x, point.y);
+    }, { passive: false });
+
+    on(el.drops, 'touchmove', function (event) {
+      var drops = state.drops;
+      if (!drops || !drops.dragging || drops.pointerId !== 'touch') return;
+      var touch = findDropTouch(event.touches, drops.touchId);
+      if (!touch) return;
+      if (event.preventDefault) event.preventDefault();
+      if (event.stopPropagation) event.stopPropagation();
+      var point = dropsPoint(event, touch);
+      if (!point) return;
+      collectDropsAt(point.x, point.y, drops.lastX, drops.lastY);
+    }, { passive: false });
+
+    on(el.drops, 'touchend', function (event) {
+      var drops = state.drops;
+      if (!drops || drops.pointerId !== 'touch') return;
+      if (!findDropTouch(event.changedTouches, drops.touchId)) return;
+      finishDropGesture('up');
+    }, { passive: true });
+
+    on(el.drops, 'touchcancel', function (event) {
+      var drops = state.drops;
+      if (!drops || drops.pointerId !== 'touch') return;
+      if (!findDropTouch(event.changedTouches, drops.touchId)) return;
+      finishDropGesture('cancel');
+    }, { passive: true });
+
+    on(window, 'touchend', function (event) {
+      var drops = state.drops;
+      if (!drops || !drops.dragging || drops.pointerId !== 'touch') return;
+      if (!findDropTouch(event.changedTouches, drops.touchId)) return;
+      finishDropGesture('up');
+    });
+
+    on(window, 'touchcancel', function (event) {
+      var drops = state.drops;
+      if (!drops || !drops.dragging || drops.pointerId !== 'touch') return;
+      if (!findDropTouch(event.changedTouches, drops.touchId)) return;
+      finishDropGesture('cancel');
+    });
+
+    if (touchGestures()) return;
+
+    on(el.drops, 'mousedown', function (event) {
+      if (!dropsGestureReady()) return;
+      if (event.preventDefault) event.preventDefault();
+      if (event.stopPropagation) event.stopPropagation();
+      var point = dropsPoint(event);
+      if (!point) return;
+      finishDropGesture('restart');
+      if (!state.drops) return;
+      state.drops.pointerId = 'mouse';
+      collectDropsAt(point.x, point.y, point.x, point.y);
+    });
+
+    on(el.drops, 'mousemove', function (event) {
+      var drops = state.drops;
+      if (!drops || !drops.dragging || drops.pointerId !== 'mouse') return;
+      var point = dropsPoint(event);
+      if (!point) return;
+      collectDropsAt(point.x, point.y, drops.lastX, drops.lastY);
+    });
+
+    on(el.drops, 'mouseup', function () {
+      var drops = state.drops;
+      if (!drops || drops.pointerId !== 'mouse') return;
+      finishDropGesture('up');
+    });
+
+    on(window, 'mouseup', function () {
+      var drops = state.drops;
+      if (!drops || !drops.dragging || drops.pointerId !== 'mouse') return;
+      finishDropGesture('up');
+    });
   }
 
   /* ------------------------------------------------------------------ mist */
@@ -1436,51 +1988,11 @@
       if (dy < ENTRY_SWIPE && dt < 900) enter();
     });
 
-    if (el.drops) {
-      on(el.drops, 'pointerdown', function (event) {
-        if (!state.drops || state.drops.remaining <= 0) return;
-        event.preventDefault();
-        event.stopPropagation();
-        state.drops.dragging = true;
-        try { el.drops.setPointerCapture(event.pointerId); } catch (_) {}
-        var point = dropsPoint(event);
-        if (point) collectDropsAt(point.x, point.y);
-      });
-      on(el.drops, 'pointermove', function (event) {
-        if (!state.drops || !state.drops.dragging || state.drops.remaining <= 0) return;
-        event.preventDefault();
-        var point = dropsPoint(event);
-        if (point) collectDropsAt(point.x, point.y);
-      });
-      on(el.drops, 'pointerup', function () {
-        if (state.drops) state.drops.dragging = false;
-      });
-      on(el.drops, 'pointercancel', function () {
-        if (state.drops) state.drops.dragging = false;
-      });
-      on(el.drops, 'touchstart', function (event) {
-        if (!state.drops || state.drops.remaining <= 0) return;
-        event.preventDefault();
-        event.stopPropagation();
-        state.drops.dragging = true;
-        var point = dropsPoint(event);
-        if (point) collectDropsAt(point.x, point.y);
-      }, { passive: false });
-      on(el.drops, 'touchmove', function (event) {
-        if (!state.drops || !state.drops.dragging || state.drops.remaining <= 0) return;
-        event.preventDefault();
-        event.stopPropagation();
-        var point = dropsPoint(event);
-        if (point) collectDropsAt(point.x, point.y);
-      }, { passive: false });
-      on(el.drops, 'touchend', function () {
-        if (state.drops) state.drops.dragging = false;
-      }, { passive: true });
-    }
+    bindDropGestures();
 
     on(el.stage, 'touchstart', function (event) {
       if (!state.inside || state.finaleOpen || state.paused || state.storyActive || mistActive()) return;
-      if (state.drops && state.drops.remaining > 0) return;
+      if (dropsBlocking()) return;
       if (!event.touches || !event.touches.length) return;
       var touch = event.touches[0];
       state.pointer = { x: touch.clientX, y: touch.clientY, at: nowMs(), moved: false };
@@ -1488,6 +2000,7 @@
     }, { passive: true });
 
     on(el.stage, 'touchmove', function (event) {
+      if (dropsBlocking()) return;
       if (!state.pointer || !event.touches || !event.touches.length) return;
       var touch = event.touches[0];
       if (Math.abs(touch.clientY - state.pointer.y) > 8 || Math.abs(touch.clientX - state.pointer.x) > 8) {
@@ -1498,6 +2011,10 @@
 
     on(el.stage, 'touchend', function (event) {
       if (!state.inside || state.finaleOpen || state.paused) return;
+      if (dropsBlocking()) {
+        state.pointer = null;
+        return;
+      }
       if (state.storyActive || mistActive()) {
         state.pointer = null;
         return;
@@ -1530,12 +2047,13 @@
 
     on(el.stage, 'mousedown', function (event) {
       if (!state.inside || state.finaleOpen || state.paused || state.storyActive) return;
-      if (state.drops && state.drops.remaining > 0) return;
+      if (dropsBlocking()) return;
       state.pointer = { x: event.clientX, y: event.clientY, at: nowMs(), moved: false };
       beginHold();
     });
 
     on(el.stage, 'mousemove', function (event) {
+      if (dropsBlocking()) return;
       if (!state.pointer) return;
       if (Math.abs(event.clientY - state.pointer.y) > 8 || Math.abs(event.clientX - state.pointer.x) > 8) {
         state.pointer.moved = true;
@@ -1545,6 +2063,10 @@
 
     on(el.stage, 'mouseup', function (event) {
       if (!state.inside || state.finaleOpen || state.paused || !state.pointer) return;
+      if (dropsBlocking()) {
+        state.pointer = null;
+        return;
+      }
       var start = state.pointer;
       state.pointer = null;
       var held = endHold(true);
@@ -1567,6 +2089,7 @@
 
     on(el.stage, 'wheel', function (event) {
       if (!state.inside || state.finaleOpen || state.paused || state.storyActive) return;
+      if (dropsBlocking()) return;
       var delta = event.deltaY;
       var time = nowMs();
       if (time - state.lastWheel < 700) return;
@@ -2440,7 +2963,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=72').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=73').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -2566,6 +3089,8 @@
       }
       resumeRuntime();
     });
+    on(window, 'orientationchange', scheduleDropsViewport);
+    on(window, 'resize', scheduleDropsViewport);
     on(window, 'pagehide', function () {
       suspendRuntime();
     });
@@ -2573,7 +3098,7 @@
       if (event && event.persisted) resumeRuntime();
     });
     on(window, 'blur', function () {
-      if (!document.hidden) suspendRuntime();
+      if (!document.hidden) suspendRuntime('blur');
     });
     on(window, 'focus', function () {
       if (!document.hidden) resumeRuntime();

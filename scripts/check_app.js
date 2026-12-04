@@ -376,6 +376,30 @@ check('app: the threshold fog waits for player readiness',
   /state\.mistPending = mistNow;/.test(appSource));
 check('app: the production drops sit on scene 13',
   /var DROP_INDEX = 12;/.test(appSource) && /var RAIN_INDEX = -1;/.test(appSource));
+check('app: the drops merge through the whole gesture segment',
+  /function dropSegmentHit/.test(appSource) &&
+  /function collectDropsAt\(x, y, fromX, fromY\)/.test(appSource) &&
+  /segment|dropSegmentHit\(startX, startY, x, y/.test(appSource));
+check('app: the drops bind Pointer Events once with a touch fallback',
+  /function pointerGestures\(\)/.test(appSource) &&
+  /function touchGestures\(\)/.test(appSource) &&
+  /function bindDropGestures\(\)/.test(appSource) &&
+  /if \(pointerGestures\(\)\) \{/.test(appSource));
+check('app: collected drops leave neither a ring nor a dark outline',
+  appSource.indexOf('rgba(235, 244, 250, 0.16)') === -1 &&
+  appSource.indexOf('rgba(8, 12, 18, 0.46)') === -1 &&
+  appSource.indexOf("ctx.strokeStyle = 'rgba(255, 255, 255, 0.30)'") === -1);
+check('app: the wet trail and merge flow are bounded',
+  /var DROP_TRAIL_MAX = 28;/.test(appSource) &&
+  /var DROP_TRAIL_MS = 900;/.test(appSource) &&
+  /var DROP_MERGE_MS = 240;/.test(appSource) &&
+  !/guardUntil/.test(appSource));
+const drawDropsBody = (appSource.match(/function drawDrops\(\) \{([\s\S]*?)\n  \}/) || [])[1] || '';
+const startDropsBody = (appSource.match(/function startDrops\(\) \{([\s\S]*?)\n  \}/) || [])[1] || '';
+check('app: the drops leave the video visible underneath',
+  drawDropsBody.indexOf('clearRect') !== -1 && drawDropsBody.indexOf('fillRect') === -1 &&
+  startDropsBody.indexOf('SanctuaryPlayer.show') === -1 &&
+  startDropsBody.indexOf('nextFrame') === -1);
 check('app: every transition clears the rain effect',
   /stopRain\(\);\s*\n\s*if \(window\.SanctuaryMist && index !== state\.mistIndex/.test(appSource));
 check('app: rain is started only on its own scene',
@@ -421,6 +445,20 @@ const rainStyle = (styleSource.match(/\.rain-canvas \{([\s\S]*?)\}/) || [])[1] |
 check('css: rain canvas is an inert overlay',
   /position: absolute;/.test(rainStyle) && /pointer-events: none;/.test(rainStyle) && /z-index: 3;/.test(rainStyle),
   rainStyle.slice(0, 60));
+const glassStyle = (styleSource.match(/\.rain-glass \{([\s\S]*?)\}/) || [])[1] || '';
+const glassActive = (styleSource.match(/\.rain-glass\.is-active \{([\s\S]*?)\}/) || [])[1] || '';
+const glassComplete = (styleSource.match(/\.rain-glass\.is-complete \{([\s\S]*?)\}/) || [])[1] || '';
+check('css: wet glass sits above the video and below the HUD',
+  /position: absolute;/.test(glassStyle) && /inset: 0;/.test(glassStyle) &&
+  /z-index: 4;/.test(glassStyle) && /pointer-events: none;/.test(glassStyle) &&
+  /touch-action: none;/.test(glassStyle),
+  glassStyle.slice(0, 80));
+check('css: wet glass captures gestures only while active',
+  /pointer-events: auto;/.test(glassActive) && /opacity: 1;/.test(glassActive));
+check('css: wet glass fades out after the last drop',
+  /opacity: 0;/.test(glassComplete) && /900ms/.test(glassComplete));
+check('index: the wet glass canvas is inert until scene 13',
+  /<canvas id="rainGlass" class="rain-glass" aria-hidden="true" hidden><\/canvas>/.test(indexHtml));
 check('index: exactly two video slots', (indexHtml.match(/<video\b/g) || []).length === 2);
 check('index: both slots are named', indexHtml.indexOf('id="playerCurrent"') !== -1 && indexHtml.indexOf('id="playerNext"') !== -1);
 
@@ -1328,6 +1366,10 @@ function createAppHarness(options) {
   const pauseCalls = [];
   const resumeCalls = [];
   const depthCalls = [];
+  const playerPauseCalls = [];
+  const playerLoadCalls = [];
+  const playerRateCalls = [];
+  const audioHoldCalls = [];
   const mistState = { startCalls: 0, active: false, lastOptions: null, dissolveCalls: 0, dissolveMs: 0 };
   const rainState = {
     startCalls: 0, stopCalls: 0, tapCalls: 0, revealCalls: 0, active: false,
@@ -1352,6 +1394,11 @@ function createAppHarness(options) {
   Array.from(html.matchAll(/\sid="([^"]+)"/g), (match) => match[1]).forEach((id) => {
     elements.set(id, new AppElement('div', id));
   });
+
+  if (opts.noDropsCanvas) {
+    const dropsCanvas = elements.get('rainGlass');
+    if (dropsCanvas) dropsCanvas.getContext = function () { return null; };
+  }
 
   function element(id) {
     if (!elements.has(id)) elements.set(id, new AppElement('div', id));
@@ -1445,8 +1492,15 @@ function createAppHarness(options) {
     show(clip, following, playerOptions) {
       showCalls.push({ clip, following, options: playerOptions });
     },
-    setRate() {},
-    pause() {},
+    setRate(value) {
+      playerRateCalls.push(Number(value));
+    },
+    pause() {
+      playerPauseCalls.push(true);
+    },
+    load() {
+      playerLoadCalls.push(true);
+    },
     resume() {
       resumeCalls.push(Date.now());
     },
@@ -1493,7 +1547,9 @@ function createAppHarness(options) {
       thresholdCalls.push(true);
       return true;
     },
-    setHold() {},
+    setHold(value) {
+      audioHoldCalls.push(Boolean(value));
+    },
     setDepth(value) {
       depthCalls.push(Number(value));
     },
@@ -1582,6 +1638,7 @@ function createAppHarness(options) {
   };
   sandbox.window = sandbox;
   sandbox.self = sandbox;
+  if (!opts.noPointerEvents) sandbox.PointerEvent = function PointerEvent() {};
   sandbox.addEventListener = (type, handler) => {
     (windowListeners[type] = windowListeners[type] || []).push(handler);
   };
@@ -1601,6 +1658,10 @@ function createAppHarness(options) {
     'applyLanguage: applyLanguage, ' +
     'previewFirstFrame: previewFirstFrame, startRain: startRain, stopRain: stopRain, ' +
     'rainTap: rainTap, rainSource: rainSource, revealRain: revealRain, syncRain: syncRain, ' +
+    'startDrops: startDrops, stopDrops: stopDrops, drawDrops: drawDrops, ' +
+    'collectDropsAt: collectDropsAt, dropsBlocking: dropsBlocking, ' +
+    'finishDropGesture: finishDropGesture, resizeDrops: resizeDrops, ' +
+    'scheduleDropsViewport: scheduleDropsViewport, ' +
     'suspendRuntime: suspendRuntime };\n})();'
   );
   vm.createContext(sandbox);
@@ -1626,6 +1687,10 @@ function createAppHarness(options) {
     pauseCalls,
     resumeCalls,
     depthCalls,
+    playerPauseCalls,
+    playerLoadCalls,
+    playerRateCalls,
+    audioHoldCalls,
     mistState,
     rainState,
     state: () => sandbox.__app.state,
@@ -1638,6 +1703,11 @@ function createAppHarness(options) {
     setHidden(value) {
       document.hidden = Boolean(value);
       dispatchDocument('visibilitychange');
+    },
+    dispatchWindow(type, extra) {
+      (windowListeners[type] || []).slice().forEach((handler) => {
+        handler(Object.assign({ type }, extra || {}));
+      });
     },
     async enter() {
       element('installBtn').fire('click');
@@ -3369,15 +3439,23 @@ async function auditProductionRoute() {
   h.app().nextFrame();
   check('production: uncollected drops hold the route on scene 13', state.index === 12,
     String(state.index));
+  const dropsCanvas = h.element('rainGlass');
   state.drops.targets.slice().forEach((drop) => {
-    h.element('rainGlass').fire('pointerdown', { clientX: drop.x, clientY: drop.y, pointerId: 1 });
+    dropsCanvas.fire('pointerdown', { clientX: drop.x, clientY: drop.y, pointerId: 1 });
   });
+  dropsCanvas.fire('pointerup', { pointerId: 1 });
   check('production: six drops clear the glass', state.drops && state.drops.remaining === 0,
     state.drops ? String(state.drops.remaining) : 'none');
   check('production: the caption returns to scene 13 once the glass is clear',
     h.element('captionText').textContent === PROD_CAPTIONS[12][0],
     h.element('captionText').textContent);
-  h.app().nextFrame();
+  h.element('stage').fire('touchend', {
+    touches: [], changedTouches: [{ clientX: 195, clientY: 500 }]
+  });
+  check('production: the tail of the last drop gesture cannot page',
+    state.index === 12, String(state.index));
+  await h.wait(80);
+  fireSwipe(h, 600, 470);
   await h.wait(20);
   check('production: the route continues after the drops', state.index === 13,
     String(state.index));
@@ -4077,6 +4155,437 @@ async function auditEpisodeRouteAtAppLevel() {
   controls.cleanup();
 }
 
+/* ------------------------------------------------ wet glass drops (runtime) */
+
+async function auditProductionDrops() {
+  /* 1. Six large collectible drops, small background drops, merge and growth. */
+  const h = createAppHarness();
+  await h.enter();
+  const state = h.state();
+  h.app().showFrame(12);
+  await h.wait(20);
+  const drops = state.drops;
+  const canvas = h.element('rainGlass');
+  check('drops: scene 13 starts six large drops',
+    Boolean(drops) && drops.targets.length === 6 && drops.remaining === 6,
+    drops ? String(drops.targets.length) : 'none');
+  check('drops: small background drops are present in different sizes',
+    Boolean(drops) && drops.small.length >= 12 &&
+    new Set(drops.small.map((drop) => Math.round(drop.r * 10))).size >= 6,
+    drops ? String(drops.small.length) : 'none');
+  check('drops: the small drops stay outside the counter',
+    drops.targets.length === 6 && drops.remaining === 6);
+  check('drops: the canvas is idle without an active gesture', drops.frame === 0);
+
+  const first = drops.targets[0];
+  const second = drops.targets[1];
+  const firstRadius = first.r;
+  const midX = (first.x + second.x) / 2;
+  const midY = (first.y + second.y) / 2;
+  const quiet = {
+    audio: h.audioCalls.length,
+    audioPause: h.pauseCalls.length,
+    hold: h.audioHoldCalls.length,
+    playerPause: h.playerPauseCalls.length,
+    playerRate: h.playerRateCalls.length,
+    load: h.playerLoadCalls.length,
+    show: h.showCalls.length,
+    warm: h.warmCalls.length
+  };
+  canvas.fire('pointerdown', { clientX: first.x, clientY: first.y, pointerId: 11 });
+  check('drops: touching a large drop picks it up',
+    drops.dragging === true && drops.held === first && drops.remaining === 5,
+    String(drops.remaining));
+  canvas.fire('pointermove', { clientX: midX, clientY: midY, pointerId: 11 });
+  check('drops: the moving drop leaves a wet trail',
+    drops.trail.length >= 2 && drops.frame !== 0,
+    String(drops.trail.length) + ' / ' + String(drops.frame));
+  h.element('stage').fire('touchstart', { touches: [{ clientX: 210, clientY: 520 }] });
+  h.element('stage').fire('touchend', {
+    touches: [], changedTouches: [{ clientX: 210, clientY: 520 }]
+  });
+  check('drops: a stage touch during the gesture is swallowed',
+    state.index === 12 && h.playerRateCalls.length === quiet.playerRate &&
+    h.audioHoldCalls.length === quiet.hold);
+  canvas.fire('pointermove', { clientX: second.x, clientY: second.y, pointerId: 11 });
+  check('drops: the edge contact merges the second drop',
+    second.collected === true && drops.remaining === 4,
+    String(drops.remaining));
+  check('drops: the merging water is animated between the two shapes',
+    drops.merges.length >= 1);
+  check('drops: the drop under the finger grows after the merge',
+    first.r > firstRadius * 1.2,
+    firstRadius.toFixed(1) + ' → ' + first.r.toFixed(1));
+  check('drops: the merge does not advance the scene', state.index === 12);
+  check('drops: the gesture never pauses, loads or restarts the video',
+    h.playerPauseCalls.length === quiet.playerPause &&
+    h.playerRateCalls.length === quiet.playerRate &&
+    h.playerLoadCalls.length === quiet.load &&
+    h.showCalls.length === quiet.show &&
+    h.warmCalls.length === quiet.warm);
+  check('drops: the gesture never pauses or restarts the music',
+    h.audioCalls.length === quiet.audio &&
+    h.audioHoldCalls.length === quiet.hold &&
+    h.pauseCalls.length === quiet.audioPause);
+
+  const trailAtRelease = drops.trail.length;
+  canvas.fire('pointerup', { pointerId: 11 });
+  check('drops: releasing the finger ends the gesture and keeps the trail fading',
+    drops.dragging === false && drops.held === null && trailAtRelease >= 2,
+    String(trailAtRelease));
+  await h.wait(1000);
+  check('drops: the trail disappears when its lifetime ends',
+    drops.trail.length === 0 && drops.frame === 0,
+    String(drops.trail.length) + ' / ' + String(drops.frame));
+  check('drops: the merge flow disappears after its short life',
+    drops.merges.length === 0);
+  check('drops: the drops still hold navigation after a partial gather',
+    state.index === 12 && h.app().dropsBlocking() === true);
+  h.cleanup();
+
+  /* 2. A fast horizontal pass checks the whole segment, not only the samples. */
+  const horizontal = createAppHarness();
+  await horizontal.enter();
+  horizontal.app().showFrame(12);
+  await horizontal.wait(20);
+  const horizontalDrops = horizontal.state().drops;
+  const horizontalCanvas = horizontal.element('rainGlass');
+  const horizontalStart = horizontalDrops.targets[0];
+  const horizontalStartRadius = horizontalStart.r;
+  horizontalCanvas.fire('pointerdown', {
+    clientX: horizontalStart.x, clientY: horizontalStart.y, pointerId: 21
+  });
+  horizontalCanvas.fire('pointermove', {
+    clientX: 380, clientY: horizontalStart.y, pointerId: 21
+  });
+  check('drops: one fast horizontal move merges the drops it passes',
+    horizontalDrops.targets[1].collected === true &&
+    horizontalDrops.remaining <= 4 && horizontalDrops.merged >= 1,
+    String(horizontalDrops.remaining) + ' / ' + String(horizontalDrops.merged));
+  check('drops: the horizontal pass grows the leading drop',
+    horizontalDrops.held !== null &&
+    horizontalDrops.held.r > horizontalStartRadius,
+    (horizontalDrops.held ? horizontalDrops.held.r.toFixed(1) : 'none') + ' / ' +
+      horizontalStartRadius.toFixed(1));
+  horizontalCanvas.fire('pointerup', { pointerId: 21 });
+  horizontal.cleanup();
+
+  /* 3. The same segment check holds for a fast diagonal pass. */
+  const diagonal = createAppHarness();
+  await diagonal.enter();
+  diagonal.app().showFrame(12);
+  await diagonal.wait(20);
+  const diagonalDrops = diagonal.state().drops;
+  const diagonalCanvas = diagonal.element('rainGlass');
+  const diagonalStart = diagonalDrops.targets[0];
+  const diagonalEnd = diagonalDrops.targets[4];
+  diagonalCanvas.fire('pointerdown', {
+    clientX: diagonalStart.x, clientY: diagonalStart.y, pointerId: 31
+  });
+  diagonalCanvas.fire('pointermove', {
+    clientX: diagonalEnd.x, clientY: diagonalEnd.y, pointerId: 31
+  });
+  check('drops: one fast diagonal move merges the drop on its path',
+    diagonalDrops.targets[2].collected === true && diagonalDrops.remaining <= 4,
+    String(diagonalDrops.remaining));
+  check('drops: the diagonal pass is checked along the whole segment',
+    diagonalDrops.merged >= 1 && diagonalDrops.trail.length >= 1,
+    String(diagonalDrops.merged) + ' / ' + String(diagonalDrops.trail.length));
+  diagonalCanvas.fire('pointerup', { pointerId: 31 });
+  diagonal.cleanup();
+
+  /* 4. Both directions stay blocked while the six drops remain. */
+  const blocked = createAppHarness();
+  await blocked.enter();
+  blocked.app().showFrame(12);
+  await blocked.wait(20);
+  blocked.app().nextFrame();
+  blocked.app().previousFrame();
+  fireSwipe(blocked, 640, 500);
+  fireSwipe(blocked, 470, 600);
+  check('drops: both swipes are blocked while the six drops remain',
+    blocked.state().index === 12, String(blocked.state().index));
+  blocked.cleanup();
+
+  /* 5. The last drop does not page; a separate swipe after release does. */
+  const last = createAppHarness();
+  await last.enter();
+  last.app().showFrame(12);
+  await last.wait(20);
+  const lastDrops = last.state().drops;
+  const lastCanvas = last.element('rainGlass');
+  lastDrops.targets.slice().forEach((drop) => {
+    lastCanvas.fire('pointerdown', { clientX: drop.x, clientY: drop.y, pointerId: 41 });
+  });
+  lastCanvas.fire('pointerup', { pointerId: 41 });
+  check('drops: the sixth drop clears the counter once',
+    last.state().drops.remaining === 0 && last.state().drops.picked === 6,
+    last.state().drops ? String(last.state().drops.remaining) : 'none');
+  last.element('stage').fire('touchend', {
+    touches: [], changedTouches: [{ clientX: 195, clientY: 500 }]
+  });
+  check('drops: the tail of the last drop gesture does not page',
+    last.state().index === 12, String(last.state().index));
+  await last.wait(80);
+  fireSwipe(last, 600, 470);
+  await last.wait(20);
+  check('drops: a separate swipe right after release pages forward',
+    last.state().index === 13, String(last.state().index));
+  check('drops: leaving scene 13 clears the effect and the overlay',
+    !last.state().drops && last.element('rainGlass').hidden === true);
+  last.cleanup();
+
+  /* 5b. The released glass can also go back to the previous scene. */
+  const back = createAppHarness();
+  await back.enter();
+  back.app().showFrame(12);
+  await back.wait(20);
+  const backDrops = back.state().drops;
+  const backCanvas = back.element('rainGlass');
+  backDrops.targets.slice().forEach((drop) => {
+    backCanvas.fire('pointerdown', { clientX: drop.x, clientY: drop.y, pointerId: 42 });
+  });
+  backCanvas.fire('pointerup', { pointerId: 42 });
+  await back.wait(80);
+  back.app().previousFrame();
+  await back.wait(20);
+  check('drops: after release the previous scene is reachable as well',
+    back.state().index === 11, String(back.state().index));
+  back.cleanup();
+
+  /* 6. A cancelled gesture releases the finger but keeps the glass blocked. */
+  const cancelled = createAppHarness();
+  await cancelled.enter();
+  cancelled.app().showFrame(12);
+  await cancelled.wait(20);
+  const cancelledDrops = cancelled.state().drops;
+  const cancelledCanvas = cancelled.element('rainGlass');
+  const cancelledStart = cancelledDrops.targets[0];
+  cancelledCanvas.fire('pointerdown', {
+    clientX: cancelledStart.x, clientY: cancelledStart.y, pointerId: 51
+  });
+  cancelledCanvas.fire('pointermove', {
+    clientX: cancelledStart.x + 90, clientY: cancelledStart.y + 20, pointerId: 51
+  });
+  cancelledCanvas.fire('pointercancel', { pointerId: 51 });
+  check('drops: a cancelled gesture drops the carried water',
+    cancelledDrops.dragging === false && cancelledDrops.held === null);
+  cancelled.app().nextFrame();
+  check('drops: a cancelled gesture keeps navigation blocked while drops remain',
+    cancelled.state().index === 12);
+  await cancelled.wait(1000);
+  check('drops: a cancelled gesture leaves no trail behind',
+    cancelledDrops.trail.length === 0);
+  cancelled.cleanup();
+
+  /* 6b. Losing pointer capture ends the drag without counting twice. */
+  const lost = createAppHarness();
+  await lost.enter();
+  lost.app().showFrame(12);
+  await lost.wait(20);
+  const lostDrops = lost.state().drops;
+  const lostCanvas = lost.element('rainGlass');
+  const lostStart = lostDrops.targets[0];
+  lostCanvas.fire('pointerdown', {
+    clientX: lostStart.x, clientY: lostStart.y, pointerId: 131
+  });
+  lostCanvas.fire('pointermove', {
+    clientX: lostStart.x + 70, clientY: lostStart.y + 10, pointerId: 131
+  });
+  lostCanvas.fire('lostpointercapture', { pointerId: 131 });
+  check('drops: losing pointer capture ends the drag without a second count',
+    lostDrops.dragging === false && lostDrops.held === null && lostDrops.remaining === 5,
+    String(lostDrops.remaining));
+  check('drops: lost capture keeps the route blocked while drops remain',
+    lost.app().dropsBlocking() === true && lost.state().index === 12);
+  await lost.wait(1000);
+  check('drops: lost capture lets the trail fade out',
+    lostDrops.trail.length === 0 && lostDrops.frame === 0);
+  lost.cleanup();
+
+  /* 6b2. The window-level pointerup catches a release outside the canvas. */
+  const socket = createAppHarness();
+  await socket.enter();
+  socket.app().showFrame(12);
+  await socket.wait(20);
+  const socketDrops = socket.state().drops;
+  const socketCanvas = socket.element('rainGlass');
+  const socketStart = socketDrops.targets[0];
+  socketCanvas.fire('pointerdown', {
+    clientX: socketStart.x, clientY: socketStart.y, pointerId: 151
+  });
+  socketCanvas.fire('pointermove', {
+    clientX: socketStart.x + 60, clientY: socketStart.y + 20, pointerId: 151
+  });
+  socket.dispatchWindow('pointerup', { pointerId: 151 });
+  check('drops: a pointer released outside the canvas still ends the drag',
+    socketDrops.dragging === false && socketDrops.held === null &&
+    socketDrops.remaining === 5);
+  socket.cleanup();
+
+  /* 6c. Leaving the scene during a drag cancels the animation at once. */
+  const leaving = createAppHarness();
+  await leaving.enter();
+  leaving.app().showFrame(12);
+  await leaving.wait(20);
+  const leavingDrops = leaving.state().drops;
+  const leavingCanvas = leaving.element('rainGlass');
+  const leavingStart = leavingDrops.targets[0];
+  leavingCanvas.fire('pointerdown', {
+    clientX: leavingStart.x, clientY: leavingStart.y, pointerId: 141
+  });
+  leavingCanvas.fire('pointermove', {
+    clientX: leavingStart.x + 80, clientY: leavingStart.y + 20, pointerId: 141
+  });
+  leaving.app().showFrame(13);
+  await leaving.wait(20);
+  check('drops: leaving the scene cancels the frame and clears the state',
+    !leaving.state().drops && leavingDrops.active === false &&
+    leavingDrops.frame === 0 && leaving.element('rainGlass').hidden === true);
+  leaving.cleanup();
+
+  /* 7. Rotation resizes and repositions the glass, and ends the gesture. */
+  const rotated = createAppHarness();
+  await rotated.enter();
+  rotated.app().showFrame(12);
+  await rotated.wait(20);
+  const rotatedDrops = rotated.state().drops;
+  const rotatedCanvas = rotated.element('rainGlass');
+  const rotatedStart = rotatedDrops.targets[0];
+  rotatedCanvas.fire('pointerdown', {
+    clientX: rotatedStart.x, clientY: rotatedStart.y, pointerId: 61
+  });
+  rotatedCanvas.fire('pointermove', {
+    clientX: rotatedStart.x + 60, clientY: rotatedStart.y + 30, pointerId: 61
+  });
+  rotatedCanvas.getBoundingClientRect = () => ({
+    width: 844, height: 390, left: 0, top: 0, right: 844, bottom: 390
+  });
+  rotated.dispatchWindow('orientationchange');
+  await rotated.wait(250);
+  check('drops: rotation resizes the canvas to the new viewport',
+    rotatedDrops.width === 844 && rotatedDrops.height === 390,
+    String(rotatedDrops.width) + 'x' + String(rotatedDrops.height));
+  check('drops: rotation keeps the six drops in their relative places',
+    Math.abs(rotatedDrops.targets[2].x / rotatedDrops.width - 0.38) < 0.02 &&
+    Math.abs(rotatedDrops.targets[2].y / rotatedDrops.height - 0.44) < 0.02,
+    rotatedDrops.targets[2].x + ',' + rotatedDrops.targets[2].y + ' / ' +
+      rotatedDrops.width + 'x' + rotatedDrops.height);
+  check('drops: rotation ends the gesture without collecting it twice',
+    rotatedDrops.dragging === false && rotatedDrops.held === null &&
+    rotatedDrops.remaining === 5 && rotatedDrops.trail.length === 0);
+  rotated.app().nextFrame();
+  check('drops: rotation does not release the route by itself',
+    rotated.state().index === 12);
+  rotated.cleanup();
+
+  /* 8. Hiding the tab cancels the gesture but keeps the scene state. */
+  const hidden = createAppHarness();
+  await hidden.enter();
+  hidden.app().showFrame(12);
+  await hidden.wait(20);
+  const hiddenDrops = hidden.state().drops;
+  const hiddenCanvas = hidden.element('rainGlass');
+  const hiddenStart = hiddenDrops.targets[0];
+  hiddenCanvas.fire('pointerdown', {
+    clientX: hiddenStart.x, clientY: hiddenStart.y, pointerId: 71
+  });
+  hiddenCanvas.fire('pointermove', {
+    clientX: hiddenStart.x + 50, clientY: hiddenStart.y + 10, pointerId: 71
+  });
+  hidden.setHidden(true);
+  check('drops: hiding the tab cancels the drag and clears the trail',
+    hiddenDrops.dragging === false && hiddenDrops.trail.length === 0);
+  hidden.setHidden(false);
+  await hidden.wait(30);
+  check('drops: returning to the tab keeps the uncollected drops and the block',
+    hidden.state().drops === hiddenDrops && hidden.state().index === 12 &&
+    hidden.app().dropsBlocking() === true);
+  hidden.cleanup();
+
+  /* 9. A pointer device binds one family, the touch fallback only one. */
+  const pointerMode = createAppHarness();
+  await pointerMode.enter();
+  pointerMode.app().showFrame(12);
+  await pointerMode.wait(20);
+  const pointerDrops = pointerMode.state().drops;
+  const pointerCanvas = pointerMode.element('rainGlass');
+  const pointerTarget = pointerDrops.targets[0];
+  pointerCanvas.fire('touchstart', {
+    touches: [{ clientX: pointerTarget.x, clientY: pointerTarget.y }],
+    changedTouches: [{ clientX: pointerTarget.x, clientY: pointerTarget.y }]
+  });
+  check('drops: with Pointer Events the touch fallback is not bound',
+    pointerDrops.remaining === 6, String(pointerDrops.remaining));
+  pointerCanvas.fire('pointerdown', {
+    clientX: pointerTarget.x, clientY: pointerTarget.y, pointerId: 81
+  });
+  check('drops: one pointer gesture counts one drop',
+    pointerDrops.remaining === 5, String(pointerDrops.remaining));
+  pointerCanvas.fire('pointerup', { pointerId: 81 });
+  pointerMode.cleanup();
+
+  const touchMode = createAppHarness({ noPointerEvents: true });
+  await touchMode.enter();
+  touchMode.app().showFrame(12);
+  await touchMode.wait(20);
+  const touchDrops = touchMode.state().drops;
+  const touchCanvas = touchMode.element('rainGlass');
+  const touchTarget = touchDrops.targets[0];
+  touchCanvas.fire('pointerdown', {
+    clientX: touchTarget.x, clientY: touchTarget.y, pointerId: 91
+  });
+  check('drops: without Pointer Events the pointer handler is not bound',
+    touchDrops.remaining === 6, String(touchDrops.remaining));
+  touchCanvas.fire('touchstart', {
+    touches: [{ clientX: touchTarget.x, clientY: touchTarget.y, identifier: 3 }],
+    changedTouches: [{ clientX: touchTarget.x, clientY: touchTarget.y, identifier: 3 }]
+  });
+  check('drops: the touch fallback counts the gesture once',
+    touchDrops.remaining === 5, String(touchDrops.remaining));
+  touchCanvas.fire('touchend', {
+    touches: [], changedTouches: [{ clientX: touchTarget.x, clientY: touchTarget.y, identifier: 3 }]
+  });
+  touchMode.cleanup();
+
+  /* 10. No Canvas 2D means no blocking effect and a usable route. */
+  const noCanvas = createAppHarness({ noDropsCanvas: true });
+  await noCanvas.enter();
+  noCanvas.app().showFrame(12);
+  await noCanvas.wait(20);
+  check('drops: a refused canvas starts no blocking effect',
+    !noCanvas.state().drops && noCanvas.element('rainGlass').hidden === true &&
+    noCanvas.app().dropsBlocking() === false,
+    String(noCanvas.state().drops) + ' / ' + String(noCanvas.element('rainGlass').hidden));
+  noCanvas.app().nextFrame();
+  await noCanvas.wait(10);
+  check('drops: a refused canvas releases both directions',
+    noCanvas.state().index === 13, String(noCanvas.state().index));
+  noCanvas.cleanup();
+
+  /* 11. The trail stays bounded even in a long fast gesture. */
+  const bounded = createAppHarness();
+  await bounded.enter();
+  bounded.app().showFrame(12);
+  await bounded.wait(20);
+  const boundedDrops = bounded.state().drops;
+  const boundedCanvas = bounded.element('rainGlass');
+  const boundedStart = boundedDrops.targets[0];
+  boundedCanvas.fire('pointerdown', {
+    clientX: boundedStart.x, clientY: boundedStart.y, pointerId: 101
+  });
+  for (let step = 0; step < 40; step += 1) {
+    boundedCanvas.fire('pointermove', {
+      clientX: 20 + step * 8, clientY: 120 + (step % 7) * 24, pointerId: 101
+    });
+  }
+  check('drops: the trail keeps a bounded number of points',
+    boundedDrops.trail.length > 0 && boundedDrops.trail.length <= 28,
+    String(boundedDrops.trail.length));
+  boundedCanvas.fire('pointerup', { pointerId: 101 });
+  bounded.cleanup();
+}
+
 /* ---------------------------------------------------------------------- run */
 
 (async () => {
@@ -4090,6 +4599,7 @@ async function auditEpisodeRouteAtAppLevel() {
   await auditThresholdFog();
   await auditProductionAudio();
   await auditProductionRoute();
+  await auditProductionDrops();
   await auditEpisodeContinuity();
   await auditEveryEpisodeBoundary();
   await auditProductionBoundaries();
