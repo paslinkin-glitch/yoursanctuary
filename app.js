@@ -921,6 +921,10 @@
   function handleFrameError(clip) {
     if (!state.inside || state.finaleOpen) return;
     if (!clip || clip !== currentClip()) return;
+    if (rainGlass) {
+      stopRainGlass();
+      updateCaption(clip, state.index);
+    }
     if (state.paused) {
       state.pendingFrameError = clip;
       return;
@@ -969,14 +973,65 @@
   }
 
   var rainGlassFrame = 0;
+  var rainGlass = null;
+
+  function rainGlassLocked() {
+    return rainGlass && (rainGlass.remaining > 0 || rainGlass.contact);
+  }
+
+  function collectGlassDrop(drop) {
+    if (drop.collected) return;
+    drop.collected = true;
+    rainGlass.remaining -= 1;
+    updateCaption(currentClip(), state.index);
+  }
+
+  function traceRainGlass(point) {
+    if (!rainGlass || !point || state.paused) return;
+    var bounds = el.rainGlass.getBoundingClientRect();
+    var x = point.clientX - bounds.left;
+    var y = point.clientY - bounds.top;
+    var start = rainGlass.contact || { x: x, y: y };
+    var dx = x - start.x;
+    var dy = y - start.y;
+    var lengthSquared = dx * dx + dy * dy;
+    rainGlass.contact = { x: x, y: y };
+    var remaining = rainGlass.remaining;
+    rainGlass.targets.forEach(function (drop) {
+      var relativeX = drop.x * bounds.width - start.x;
+      var relativeY = drop.y * bounds.height - start.y;
+      var fraction = lengthSquared
+        ? Math.max(0, Math.min(1, (relativeX * dx + relativeY * dy) / lengthSquared))
+        : 0;
+      if (Math.hypot(relativeX - fraction * dx, relativeY - fraction * dy) <= 26) {
+        collectGlassDrop(drop);
+      }
+    });
+    if (rainGlass.remaining !== remaining && rainGlass.repaint) rainGlass.repaint();
+  }
+
+  function beginRainGlassGesture(point) {
+    state.pointer = null;
+    endHold(false);
+    traceRainGlass(point);
+  }
+
+  function finishRainGlassGesture(point) {
+    if (!rainGlass || !rainGlass.contact) return false;
+    traceRainGlass(point);
+    if (rainGlass) rainGlass.contact = null;
+    return true;
+  }
 
   function stopRainGlass() {
     if (rainGlassFrame) window.cancelAnimationFrame(rainGlassFrame);
     rainGlassFrame = 0;
+    rainGlass = null;
     if (el.rainGlass) el.rainGlass.hidden = true;
   }
 
   function startRainGlass(clip) {
+    if (rainGlass && rainGlass.clip === clip) return;
     stopRainGlass();
     var canvas = el.rainGlass;
     if (!canvas || typeof canvas.getContext !== 'function') return;
@@ -991,11 +1046,28 @@
         speed: index % 8 === 0 ? 9 + Math.random() * 12 : 0
       };
     });
+    var targets = [
+      { x: 0.37, y: 0.27, radius: 12 },
+      { x: 0.61, y: 0.39, radius: 14 },
+      { x: 0.43, y: 0.53, radius: 12 },
+      { x: 0.64, y: 0.65, radius: 15 }
+    ];
     var reduced = prefersReducedMotion();
+    rainGlass = { clip: clip, targets: targets, remaining: targets.length, contact: null };
+    drops = drops.concat(targets);
     var lastDraw = 0;
     canvas.hidden = false;
 
     function draw(now) {
+      try {
+        render(now);
+      } catch (_) {
+        stopRainGlass();
+        updateCaption(clip, state.index);
+      }
+    }
+
+    function render(now) {
       rainGlassFrame = 0;
       if (!state.inside || state.finaleOpen || clip !== currentClip()) {
         stopRainGlass();
@@ -1018,6 +1090,7 @@
       context.setTransform(scale, 0, 0, scale, 0, 0);
       context.clearRect(0, 0, width, height);
       drops.forEach(function (drop) {
+        if (drop.collected) return;
         if (!reduced && drop.speed) {
           drop.y += drop.speed * step / height;
           if (drop.y > 1.03) drop.y = -0.03;
@@ -1051,8 +1124,10 @@
       });
     }
 
-    if (reduced) draw(0);
-    else rainGlassFrame = window.requestAnimationFrame(draw);
+    if (reduced) {
+      rainGlass.repaint = function () { draw(0); };
+      draw(0);
+    } else rainGlassFrame = window.requestAnimationFrame(draw);
   }
 
   function showFrame(index, options) {
@@ -1147,7 +1222,7 @@
   }
 
   function nextFrame(options) {
-    if (state.paused) return;
+    if (state.paused || rainGlassLocked()) return;
     if (state.storyActive) return;
     if (!state.session) return;
     if (state.index >= state.session.clips.length - 1) {
@@ -1170,7 +1245,7 @@
   }
 
   function previousFrame() {
-    if (state.paused) return;
+    if (state.paused || rainGlassLocked()) return;
     if (state.storyActive) return;
     if (!state.session) return;
     if (state.index <= 0) return;
@@ -1210,6 +1285,10 @@
     var storyCaption = STORY_PREVIEW && STORY_CAPTIONS[index + 1];
     var text = STORY_PREVIEW ? (storyCaption ? storyCaption[state.lang] || storyCaption.en : '')
       : captionForClip(clip || currentClip(), index, state.lang);
+    if (rainGlass && rainGlass.clip === clip && rainGlass.remaining) {
+      var progress = (rainGlass.targets.length - rainGlass.remaining) + '/' + rainGlass.targets.length;
+      text = (state.lang === 'ru' ? 'Проведи по крупным каплям · ' : 'Brush over the large drops · ') + progress;
+    }
     if (!text) {
       hideCaption();
       return;
@@ -1368,13 +1447,22 @@
       if (!state.inside || state.finaleOpen || state.paused || state.storyActive || mistActive()) return;
       if (!event.touches || !event.touches.length) return;
       var touch = event.touches[0];
+      if (rainGlassLocked()) {
+        if (!rainGlass.contact) beginRainGlassGesture(touch);
+        return;
+      }
       state.pointer = { x: touch.clientX, y: touch.clientY, at: nowMs(), moved: false };
       beginHold();
     }, { passive: true });
 
     on(el.stage, 'touchmove', function (event) {
-      if (!state.pointer || !event.touches || !event.touches.length) return;
+      if (!event.touches || !event.touches.length) return;
       var touch = event.touches[0];
+      if (rainGlass && rainGlass.contact) {
+        traceRainGlass(touch);
+        return;
+      }
+      if (!state.pointer) return;
       if (Math.abs(touch.clientY - state.pointer.y) > 8 || Math.abs(touch.clientX - state.pointer.x) > 8) {
         state.pointer.moved = true;
         endHold(false);
@@ -1382,6 +1470,7 @@
     }, { passive: true });
 
     on(el.stage, 'touchend', function (event) {
+      if (finishRainGlassGesture(event.changedTouches && event.changedTouches[0])) return;
       if (!state.inside || state.finaleOpen || state.paused) return;
       if (state.storyActive || mistActive()) {
         state.pointer = null;
@@ -1410,13 +1499,27 @@
       }
     }, { passive: true });
 
+    on(el.stage, 'touchcancel', function () {
+      finishRainGlassGesture();
+      state.pointer = null;
+      endHold(false);
+    });
+
     on(el.stage, 'mousedown', function (event) {
       if (!state.inside || state.finaleOpen || state.paused || state.storyActive) return;
+      if (rainGlassLocked()) {
+        if (event.button === 0) beginRainGlassGesture(event);
+        return;
+      }
       state.pointer = { x: event.clientX, y: event.clientY, at: nowMs(), moved: false };
       beginHold();
     });
 
     on(el.stage, 'mousemove', function (event) {
+      if (rainGlass && rainGlass.contact) {
+        traceRainGlass(event);
+        return;
+      }
       if (!state.pointer) return;
       if (Math.abs(event.clientY - state.pointer.y) > 8 || Math.abs(event.clientX - state.pointer.x) > 8) {
         state.pointer.moved = true;
@@ -1424,7 +1527,10 @@
       }
     });
 
+    on(el.stage, 'mouseleave', function () { finishRainGlassGesture(); });
+
     on(el.stage, 'mouseup', function (event) {
+      if (finishRainGlassGesture(event)) return;
       if (!state.inside || state.finaleOpen || state.paused || !state.pointer) return;
       var start = state.pointer;
       state.pointer = null;
@@ -1444,7 +1550,7 @@
     });
 
     on(el.stage, 'wheel', function (event) {
-      if (!state.inside || state.finaleOpen || state.paused || state.storyActive) return;
+      if (!state.inside || state.finaleOpen || state.paused || state.storyActive || rainGlassLocked()) return;
       var delta = event.deltaY;
       var time = nowMs();
       if (time - state.lastWheel < 700) return;
@@ -1522,6 +1628,16 @@
     }, { passive: true });
 
     on(document, 'keydown', function (event) {
+      if (rainGlass && rainGlass.remaining && !state.paused &&
+          (event.key === 'Enter' || event.key === ' ') &&
+          !(event.target && event.target.closest && event.target.closest('button, a'))) {
+        event.preventDefault();
+        if (!event.repeat) {
+          collectGlassDrop(rainGlass.targets.find(function (drop) { return !drop.collected; }));
+          if (rainGlass.repaint) rainGlass.repaint();
+        }
+        return;
+      }
       if (event.key === 'Enter' && !state.inside && !state.locked && el.entry && !el.entry.hidden) enter();
       if (event.key === 'ArrowDown' && state.inside && !state.finaleOpen && !state.paused) nextFrame();
       if (event.key === 'ArrowUp' && state.inside && !state.finaleOpen && !state.paused) previousFrame();
@@ -2305,7 +2421,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=73').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=74').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
