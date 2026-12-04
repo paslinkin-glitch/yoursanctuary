@@ -1479,6 +1479,7 @@ function createAppHarness(options) {
     'setPaused: setPaused, resumeRuntime: resumeRuntime, endSession: endSession, ' +
     'toggleMute: toggleMute, nextFrame: nextFrame, previousFrame: previousFrame, ' +
     'enter: enter, startSession: startSession, prepareEntrance: prepareEntrance, ' +
+    'applyLanguage: applyLanguage, ' +
     'previewFirstFrame: previewFirstFrame, startRain: startRain, stopRain: stopRain, ' +
     'rainTap: rainTap, rainSource: rainSource, revealRain: revealRain, syncRain: syncRain, ' +
     'suspendRuntime: suspendRuntime };\n})();'
@@ -1919,6 +1920,21 @@ async function auditEntrance() {
     locked.state().locked === false && locked.element('entryLock').hidden === true &&
     locked.showCalls.length >= 1);
   locked.cleanup();
+
+  const lang = createAppHarness();
+  lang.app().applyLanguage('ru', false);
+  check('language: Russian entry copy replaces the English pack',
+    lang.element('entryTitle').textContent === 'YOURSANCTUARY' &&
+    lang.element('entrySubtitle').textContent === 'Путешествие к себе' &&
+    lang.element('enterBtnLabel').textContent === 'ВОЙТИ');
+  check('language: the compass aria-label follows the Russian pack',
+    lang.element('installBtn').getAttribute('aria-label') === 'Открыть или закрыть полноэкранный режим');
+  lang.app().applyLanguage('en', false);
+  check('language: English returns for every entry control',
+    lang.element('entrySubtitle').textContent === 'A journey back to yourself' &&
+    lang.element('enterBtnLabel').textContent === 'ENTER' &&
+    lang.element('installBtn').getAttribute('aria-label') === 'Enter or leave full screen');
+  lang.cleanup();
 
   const full = createAppHarness({ fullscreen: true });
   const compass = full.element('installBtn');
