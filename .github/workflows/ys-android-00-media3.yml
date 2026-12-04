@@ -1,0 +1,197 @@
+name: YS Android 00 - Media3 first frame smoke
+on:
+  push:
+    branches: [android/ys-android-00]
+    paths: [.github/workflows/ys-android-00-media3.yml]
+permissions: {}
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Check KVM and SDK
+        shell: bash
+        run: |
+          if ! test -c /dev/kvm; then echo 'BLOCKER: /dev/kvm absent'; exit 1; fi
+          sudo setfacl -m "u:$(whoami):rw" /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          test -d "$JAVA_HOME_17_X64"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+      - name: Create isolated test harness
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/ys-media3/app/src/main/java/ys/probe"
+          cd "$RUNNER_TEMP/ys-media3"
+          printf "rootProject.name = 'ys-media3-probe'\n" > settings.gradle
+          gradle --no-daemon wrapper --gradle-version 8.10.2
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+          rootProject.name = 'ys-media3-probe'
+          include ':app'
+          EOF
+          cat > gradle.properties <<'EOF'
+          android.useAndroidX=true
+          org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8
+          EOF
+          cat > app/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application' version '8.8.2'
+              id 'org.jetbrains.kotlin.android' version '2.1.0'
+          }
+          android {
+              namespace 'ys.probe'
+              compileSdk 35
+              defaultConfig {
+                  applicationId 'ys.probe'
+                  minSdk 26
+                  targetSdk 35
+                  versionCode 1
+                  versionName '0.1-audit'
+              }
+              compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+              kotlinOptions { jvmTarget = '17' }
+          }
+          dependencies { implementation 'androidx.media3:media3-exoplayer:1.8.0' }
+          EOF
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET"/>
+              <application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false" android:label="YS internal probe">
+                  <activity android:name=".ProbeActivity" android:exported="true" android:screenOrientation="portrait">
+                      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+          cat > app/src/main/java/ys/probe/ProbeActivity.kt <<'EOF'
+          package ys.probe
+
+          import android.app.Activity
+          import android.os.Bundle
+          import android.os.Handler
+          import android.os.Looper
+          import android.os.SystemClock
+          import android.util.Log
+          import android.view.SurfaceHolder
+          import android.view.SurfaceView
+          import androidx.media3.common.MediaItem
+          import androidx.media3.common.Player
+          import androidx.media3.common.PlaybackException
+          import androidx.media3.exoplayer.ExoPlayer
+
+          class ProbeActivity : Activity() {
+              private val handler = Handler(Looper.getMainLooper())
+              private val ids = listOf("13835378", "30320376")
+              private var player: ExoPlayer? = null
+              private lateinit var view: SurfaceView
+              private var started = false
+              private var index = 0
+              private var done = false
+              override fun onCreate(state: Bundle?) {
+                  super.onCreate(state)
+                  view = SurfaceView(this)
+                  setContentView(view)
+                  view.holder.addCallback(object : SurfaceHolder.Callback {
+                      override fun surfaceCreated(holder: SurfaceHolder) {
+                          if (!started && !done) { started = true; next() }
+                      }
+                      override fun surfaceChanged(h: SurfaceHolder, f: Int, w: Int, height: Int) {}
+                      override fun surfaceDestroyed(holder: SurfaceHolder) {
+                          if (!done) fail("surface destroyed")
+                      }
+                  })
+              }
+              private fun fail(reason: String) {
+                  if (done) return
+                  done = true
+                  handler.removeCallbacksAndMessages(null)
+                  player?.release()
+                  player = null
+                  Log.e("YS_PROBE", "FAIL " + reason)
+              }
+              private fun next() {
+                  player?.release()
+                  player = null
+                  if (index == ids.size) {
+                      done = true
+                      Log.i("YS_PROBE", "ALL_PASS")
+                      return
+                  }
+                  val id = ids[index]
+                  val p = ExoPlayer.Builder(this).build()
+                  player = p
+                  var seen = false
+                  var begin = 0L
+                  val deadline = Runnable { if (!seen && player === p) fail("first frame timeout id=" + id) }
+                  p.setVideoSurfaceView(view)
+                  p.volume = 0f
+                  p.addListener(object : Player.Listener {
+                      override fun onPlayerError(error: PlaybackException) {
+                          if (player === p) fail("player_error id=" + id + " code=" + error.errorCodeName)
+                      }
+                      override fun onRenderedFirstFrame() {
+                          if (done || seen || player !== p) return
+                          seen = true
+                          handler.removeCallbacks(deadline)
+                          val ms = SystemClock.elapsedRealtime() - begin
+                          val size = p.videoSize
+                          Log.i("YS_PROBE", "FIRST_FRAME id=" + id + " ms=" + ms + " width=" + size.width + " height=" + size.height + " duration_ms=" + p.duration)
+                          if (size.width != 1080 || size.height != 1920) { fail("unexpected dimensions id=" + id); return }
+                          index++
+                          handler.postDelayed({ if (!done) next() }, 700)
+                      }
+                  })
+                  p.setMediaItem(MediaItem.fromUri("https://www.pexels.com/download/video/" + id + "/"))
+                  begin = SystemClock.elapsedRealtime()
+                  p.prepare()
+                  p.play()
+                  handler.postDelayed(deadline, 20000)
+              }
+              override fun onDestroy() {
+                  done = true
+                  handler.removeCallbacksAndMessages(null)
+                  player?.release()
+                  super.onDestroy()
+              }
+          }
+          EOF
+      - name: Build debug harness
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/ys-media3"
+          ./gradlew --no-daemon :app:assembleDebug
+      - name: Boot Android emulator and measure decoded first frames
+        shell: bash
+        run: |
+          SDK="$ANDROID_HOME"
+          SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          AVDMANAGER="$SDK/cmdline-tools/latest/bin/avdmanager"
+          IMAGE="system-images;android-35;google_apis;x86_64"
+          "$SDKMANAGER" "emulator" "$IMAGE"
+          "$SDK/emulator/emulator" -accel-check
+          echo no | "$AVDMANAGER" create avd -n ys-audit -k "$IMAGE" --force
+          "$SDK/emulator/emulator" -avd ys-audit -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect -accel on > "$RUNNER_TEMP/ys-emulator.log" 2>&1 &
+          adb="$SDK/platform-tools/adb"
+          trap '"$adb" emu kill >/dev/null 2>&1 || true' EXIT
+          timeout 120 "$adb" wait-for-device
+          for i in $(seq 1 90); do
+            if test "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" = 1; then break; fi
+            sleep 2
+          done
+          test "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" = 1
+          "$adb" shell input keyevent 82
+          "$adb" install "$RUNNER_TEMP/ys-media3/app/build/outputs/apk/debug/app-debug.apk"
+          "$adb" logcat -c
+          "$adb" shell am start -W -n ys.probe/.ProbeActivity
+          for i in $(seq 1 45); do
+            output="$("$adb" logcat -d -s YS_PROBE:I '*:S')"
+            if printf '%s\n' "$output" | grep -qE 'ALL_PASS|FAIL '; then break; fi
+            sleep 1
+          done
+          printf '%s\n' "$output"
+          printf '%s\n' "$output" | grep -q 'FIRST_FRAME id=13835378'
+          printf '%s\n' "$output" | grep -q 'FIRST_FRAME id=30320376'
+          printf '%s\n' "$output" | grep -q ALL_PASS
+          if printf '%s\n' "$output" | grep -q 'FAIL '; then exit 1; fi
