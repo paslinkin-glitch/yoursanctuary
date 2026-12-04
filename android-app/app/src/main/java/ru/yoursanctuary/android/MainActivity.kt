@@ -112,9 +112,9 @@ class MainActivity : ComponentActivity() {
                     if (inJourney && journey.isNotEmpty()) {
                         Feed(journey,foreground && !credits,{inJourney=false},{credits=true},pageMode)
                     } else Home(catalog.isNotEmpty(),loaded.isFailure && imported==null,
-                        {fullTest=false;seed=System.nanoTime();inJourney=true},{credits=true},catalog.size,
+                        {if(BuildConfig.DEBUG && !pageMode && imported==null)sourceDialog=true else {fullTest=false;seed=System.nanoTime();inJourney=true}},{credits=true},if(BuildConfig.DEBUG && !pageMode && imported==null)pageScenes.size else catalog.size,
                         {pageMode=false;importer.launch(arrayOf("application/json","text/plain","application/octet-stream"))},
-                        {fullTest=true;seed=System.nanoTime();inJourney=true},
+                        {if(BuildConfig.DEBUG && !pageMode && imported==null)sourceDialog=true else {fullTest=true;seed=System.nanoTime();inJourney=true}},
                         {sourceDialog=true})
                     if(credits) Credits(catalog){credits=false}
                     if(BuildConfig.DEBUG && sourceDialog) PageDialog(sourceCandidates.size,{sourceDialog=false}){
@@ -198,31 +198,50 @@ class MainActivity : ComponentActivity() {
         val context=androidx.compose.ui.platform.LocalContext.current
         val surface=remember{SurfaceView(context)}
         var surfaceReady by remember{mutableStateOf(false)}
+        var surfaceTimeout by remember{mutableStateOf(false)}
+        var surfaceEpoch by remember{mutableIntStateOf(0)}
+        var surfaceInstance by remember{mutableStateOf(surface)}
         var engine by remember{mutableStateOf<ResilientMedia3?>(null)}
         var phase by remember{mutableStateOf(ResiliencePolicy.Phase.IDLE)}
         var displayed by remember{mutableIntStateOf(-1)}
         var requested by remember{mutableIntStateOf(-1)}
         var stopReason by remember{mutableStateOf("")}
         val play=active && pager.settledPage<scenes.size
-        DisposableEffect(surface){
+        DisposableEffect(surfaceInstance){
+            val surface=surfaceInstance
             val cb=object:SurfaceHolder.Callback{
-                override fun surfaceCreated(h:SurfaceHolder){surfaceReady=true}
+                override fun surfaceCreated(h:SurfaceHolder){Log.i("YS_APP","SURFACE_CREATED");surfaceReady=true;surfaceTimeout=false}
                 override fun surfaceChanged(h:SurfaceHolder,f:Int,w:Int,height:Int){}
-                override fun surfaceDestroyed(h:SurfaceHolder){surfaceReady=false}
+                override fun surfaceDestroyed(h:SurfaceHolder){Log.i("YS_APP","SURFACE_DESTROYED");surfaceReady=false}
             }
             surface.holder.addCallback(cb)
             if(surface.holder.surface.isValid)surfaceReady=true
             onDispose{surface.holder.removeCallback(cb);surfaceReady=false}
         }
-        DisposableEffect(surfaceReady,play,scenes){
-            if(surfaceReady&&play){
-                val e=ResilientMedia3(context,surface,scenes.map{ResiliencePolicy.Clip(it.id,listOf(it.url),it.mime)},loop=true,resolvePage=if(pageMode)PageVideoResolver::resolve else null){line->
+        LaunchedEffect(surfaceInstance,surfaceReady,play){
+            if(play && !surfaceReady){
+                surfaceTimeout=false
+                delay(5000)
+                if(surfaceInstance.holder.surface.isValid){surfaceReady=true}else{surfaceTimeout=true;Log.w("YS_APP","SURFACE_TIMEOUT")}
+            }
+        }
+        var lastEvent by remember{mutableStateOf("")}
+        var startupTimedOut by remember{mutableStateOf(false)}
+        var lastSelectedToken by remember{mutableLongStateOf(0L)}
+        DisposableEffect(surfaceInstance,surfaceTimeout,play,scenes){
+            if(play && !surfaceTimeout){
+                val e=ResilientMedia3(context,surfaceInstance,scenes.map{ResiliencePolicy.Clip(it.id,listOf(it.url),it.mime)},loop=true,resolvePage=if(pageMode)PageVideoResolver::resolve else null,allowPortraitPreview=BuildConfig.DEBUG && pageMode){line->
                     Log.i("YS_APP",line)
                     if(line.startsWith("STOP "))stopReason=line
+                    if(line.startsWith("PREVIEW_ONLY") || line.startsWith("PLAYER_INIT_ERROR") || line.startsWith("PAGE_RESOLVE") || line.startsWith("PLAYER_ERROR") || line.startsWith("DIMENSIONS_") || line.startsWith("WAIT_NETWORK") || line.startsWith("LOAD ") || line.startsWith("FRAME ") || line.startsWith("STABLE ") || line.startsWith("STOP "))lastEvent=line
                 }
                 engine=e
+                startupTimedOut=false
+                stopReason=""
+                startupTimedOut=false
                 requested=pager.settledPage
                 e.select(requested)
+                lastSelectedToken=e.token
                 phase=e.phase
                 onDispose{e.close();if(engine===e)engine=null}
             }else onDispose{}
@@ -235,6 +254,7 @@ class MainActivity : ComponentActivity() {
                 requested=p
                 displayed=-1
                 e.select(p)
+                lastSelectedToken=e.token
                 phase=e.phase
             }
         }
@@ -252,8 +272,15 @@ class MainActivity : ComponentActivity() {
                 delay(100)
             }
         }
+        LaunchedEffect(engine,lastSelectedToken,play){
+            val e=engine ?: return@LaunchedEffect
+            if(play){
+                delay(28000)
+                if(e.phase==ResiliencePolicy.Phase.LOADING || e.phase==ResiliencePolicy.Phase.IDLE){startupTimedOut=true;Log.w("YS_APP","UI_STARTUP_TIMEOUT")}
+            }
+        }
         Box(Modifier.fillMaxSize().background(Night)){
-            AndroidView(factory={surface},modifier=Modifier.fillMaxSize())
+            key(surfaceEpoch){AndroidView(factory={surfaceInstance},modifier=Modifier.fillMaxSize())}
             VerticalPager(state=pager,modifier=Modifier.fillMaxSize()){page->
                 if(page==scenes.size){
                     Box(Modifier.fillMaxSize().background(Dark).safeDrawingPadding()){
@@ -267,14 +294,36 @@ class MainActivity : ComponentActivity() {
                     if(displayed!=page || phase!=ResiliencePolicy.Phase.PLAYING || pager.settledPage!=page){
                         Box(Modifier.fillMaxSize().background(Dark),contentAlignment=Alignment.Center){
                             if(page==pager.settledPage){
-                                when(phase){
+                                when{
+                                    surfaceTimeout -> Column(horizontalAlignment=Alignment.CenterHorizontally){
+                                        Text("Не удалось открыть видеоповерхность",color=Muted)
+                                        TextButton(onClick={surfaceReady=false;surfaceTimeout=false;surfaceInstance=SurfaceView(context);surfaceEpoch++}){Text("Повторить",color=Moss)}
+                                    }
+                                    startupTimedOut && phase!=ResiliencePolicy.Phase.PLAYING && phase!=ResiliencePolicy.Phase.STOPPED && phase!=ResiliencePolicy.Phase.OFFLINE -> Column(horizontalAlignment=Alignment.CenterHorizontally){
+                                        Text("Видео не загрузилось вовремя",color=Muted)
+                                        TextButton(onClick={startupTimedOut=false;engine?.let{it.select(page);lastSelectedToken=it.token}}){Text("Повторить",color=Moss)}
+                                    }
+                                    phase==ResiliencePolicy.Phase.OFFLINE -> Text("Нет соединения",color=Muted)
+                                    phase==ResiliencePolicy.Phase.STOPPED -> Column(horizontalAlignment=Alignment.CenterHorizontally){
+                                        Text(if(stopReason.contains("access_restricted"))"Источник недоступен" else "Не удалось загрузить видео",color=Muted)
+                                        if(!stopReason.contains("access_restricted")) TextButton(onClick={startupTimedOut=false;engine?.let{it.select(page);lastSelectedToken=it.token}}){Text("Повторить",color=Moss)}
+                                    }
+                                    else -> CircularProgressIndicator(Modifier.size(22.dp),color=Moss,strokeWidth=1.5.dp)
+                                }
+                                if(BuildConfig.DEBUG){
+                                    Box(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(bottom=48.dp,start=16.dp,end=16.dp)){
+                                        Text("Сцена "+(page+1)+"/"+scenes.size+" · "+scenes[page].id+" · "+(if(pageMode)Uri.parse(scenes[page].sourcePage).host else "прямая ссылка")+"\n"+(if(!surfaceReady)"Ожидание видеоповерхности" else lastEvent.ifBlank{"Запуск плеера"}),color=Muted,fontSize=10.sp,textAlign=TextAlign.Center,maxLines=3)
+                                    }
+                                }
+                                /* old phase branch removed */
+                                /*
                                     ResiliencePolicy.Phase.OFFLINE->Text("Нет соединения",color=Muted)
                                     ResiliencePolicy.Phase.STOPPED->Column(horizontalAlignment=Alignment.CenterHorizontally){
                                         Text(if(stopReason.contains("access_restricted"))"Источник недоступен" else "Не удалось загрузить видео",color=Muted)
                                         if(!stopReason.contains("access_restricted")) TextButton(onClick={engine?.select(page)}){Text("Повторить",color=Moss)}
                                     }
                                     else->CircularProgressIndicator(Modifier.size(22.dp),color=Moss,strokeWidth=1.5.dp)
-                                }
+                                }*/
                             }
                         }
                     }

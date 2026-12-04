@@ -32,6 +32,7 @@ class ResilientMedia3(
     private val clips: List<ResiliencePolicy.Clip>,
     private val loop: Boolean = false,
     private val resolvePage: ((String) -> String)? = null,
+    private val allowPortraitPreview: Boolean = false,
     private val log: (String) -> Unit
 ) {
     private val app = context.applicationContext
@@ -122,7 +123,7 @@ class ResilientMedia3(
                 handler.postDelayed({
                     if (!closed && policy.isCurrent(command.token)) {
                         if (!online()) apply(policy.error(command.token, Failure.TRANSIENT, false))
-                        else start(command)
+                        else try{start(command)}catch(e:Exception){log("PLAYER_INIT_ERROR "+e.javaClass.simpleName);apply(policy.error(command.token,Failure.UNSUPPORTED,online()))}
                     }
                 }, command.delayMs)
             }
@@ -143,7 +144,7 @@ class ResilientMedia3(
                 if(closed || !policy.isCurrent(c.token) || phase!=Phase.LOADING)return@post
                 if(result.isSuccess){
                     log("PAGE_RESOLVE_PASS token="+c.token+" index="+c.index)
-                    startResolved(c,result.getOrThrow())
+                    try{startResolved(c,result.getOrThrow())}catch(e:Exception){log("PLAYER_INIT_ERROR "+e.javaClass.simpleName);apply(policy.error(c.token,Failure.UNSUPPORTED,online()))}
                 } else {
                     val error=result.exceptionOrNull()
                     log("PAGE_RESOLVE_FAIL token="+c.token+" kind="+error?.javaClass?.simpleName)
@@ -166,7 +167,7 @@ class ResilientMedia3(
             .setBufferDurationsMs(1500,3500,300,750)
             .setTargetBufferBytes(8*1024*1024)
             .setPrioritizeTimeOverSizeThresholds(false).build()
-        val httpFactory = DefaultHttpDataSource.Factory().setUserAgent("YOURSANCTUARY-Android/0.1 (https://yoursanctuary.ru/)")
+        val httpFactory = DefaultHttpDataSource.Factory().setConnectTimeoutMs(5000).setReadTimeoutMs(6000).setUserAgent("YOURSANCTUARY-Android/0.1 (https://yoursanctuary.ru/)")
             .setContentTypePredicate { raw ->
                 val type = raw.substringBefore(';').trim().lowercase()
                 type == "video/mp4" || type == "video/webm" || type == "application/octet-stream"
@@ -198,11 +199,13 @@ class ResilientMedia3(
                 val variant = clips[c.index].verifiedUrls.indexOf(c.url)
                 val fullHd = p.videoSize.width == 1080 && p.videoSize.height == 1920
                 val fallbackHd = variant > 0 && p.videoSize.width == 720 && p.videoSize.height == 1280
-                if (!fullHd && !fallbackHd) {
+                val portraitPreview = allowPortraitPreview && p.videoSize.width>0 && p.videoSize.height>0 && p.videoSize.width<p.videoSize.height
+                if (!fullHd && !fallbackHd && !portraitPreview) {
                     log("DIMENSIONS_UNEXPECTED "+p.videoSize.width+"x"+p.videoSize.height)
                     apply(policy.error(c.token,Failure.UNSUPPORTED,online()))
                     return
                 }
+                if(portraitPreview && !fullHd)log("PREVIEW_ONLY "+p.videoSize.width+"x"+p.videoSize.height)
                 policy.firstFrame(c.token)
                 firstAt = SystemClock.elapsedRealtime()
                 baseline = p.currentPosition
