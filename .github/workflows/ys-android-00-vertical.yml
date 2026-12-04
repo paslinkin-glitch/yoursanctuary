@@ -1,0 +1,111 @@
+name: YS Android 00 - vertical source probe
+on:
+  push:
+    branches: [android/ys-android-00]
+    paths: [.github/workflows/ys-android-00-vertical.yml]
+permissions: {}
+jobs:
+  vertical:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Bounded checks of existing public links
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import urllib.request as u, urllib.error as e
+          import json, time, re
+          from urllib.parse import urlsplit, urljoin
+          from html.parser import HTMLParser
+          from concurrent.futures import ThreadPoolExecutor
+
+          # Exact public source pages or download endpoints from the existing repository,
+          # plus Pixabay public pages independently documented as 1080x1920.
+          rows = [
+            ("pexels", "30682768", "https://www.pexels.com/download/video/30682768/", "endpoint"),
+            ("pexels", "28462206", "https://www.pexels.com/download/video/28462206/", "endpoint"),
+            ("pexels", "8859850", "https://www.pexels.com/download/video/8859850/", "endpoint"),
+            ("pixabay", "147899", "https://pixabay.com/videos/road-trees-forest-sunrise-lights-147899/", "page"),
+            ("pixabay", "169559", "https://pixabay.com/videos/grass-sunset-forest-evening-169559/", "page"),
+            ("pixabay", "149596", "https://pixabay.com/videos/trees-forest-leaves-daylight-149596/", "page"),
+          ]
+          class PublicMedia(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.urls = []
+                  self.video_depth = 0
+              def handle_starttag(self, tag, attrs):
+                  d = dict(attrs)
+                  if tag == "meta" and (d.get("property") or d.get("name")) in ("og:video", "og:video:url", "og:video:secure_url"):
+                      self.urls.append(d.get("content"))
+                  if tag == "video":
+                      self.video_depth += 1
+                      self.urls.append(d.get("src"))
+                  if tag == "source" and self.video_depth:
+                      self.urls.append(d.get("src"))
+              def handle_endtag(self, tag):
+                  if tag == "video":
+                      self.video_depth = max(0,self.video_depth-1)
+          def safe(url):
+              p = urlsplit(url)
+              return p.scheme == "https" and p.hostname and any(p.hostname == h or p.hostname.endswith("."+h) for h in ("pixabay.com","pexels.com"))
+          class Redirect(u.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, hdrs, newurl):
+                  if not safe(newurl):
+                      raise ValueError("redirect outside approved hosts")
+                  return super().redirect_request(req,fp,code,msg,hdrs,newurl)
+          opener=u.build_opener(Redirect())
+          def request(url,method="HEAD",range_value=None):
+              if not safe(url): raise ValueError("not allowlisted")
+              headers={"User-Agent":"YOURSANCTUARY-Transport-Audit/1.0","Accept-Encoding":"identity"}
+              if range_value: headers["Range"]=range_value
+              return opener.open(u.Request(url,headers=headers,method=method),timeout=12)
+          def info(r,t):
+              return {"http":r.status,"mime":r.headers.get("Content-Type"),"length":r.headers.get("Content-Length"),
+                      "range":r.headers.get("Content-Range"),"host":urlsplit(r.url).hostname,"header_ms":round((time.monotonic()-t)*1000)}
+          def probe(row):
+              source,id,url,kind=row
+              out={"source":source,"id":id,"kind":kind,"transport":"UNVERIFIED","media_bytes_read":0,"resolution":"UNVERIFIED"}
+              try:
+                  if kind=="page":
+                      # One public page request only; no hidden JS, credentials, or bypass.
+                      with request(url,"GET") as r:
+                          out["page_http"]=r.status
+                          if not (r.headers.get("Content-Type") or "").startswith("text/html"):
+                              return out
+                          parser=PublicMedia()
+                          parser.feed(r.read(262144).decode("utf-8","replace"))
+                          links=[urljoin(r.url,x) for x in parser.urls if x and safe(urljoin(r.url,x))]
+                      links=[x for x in links if urlsplit(x).path.lower().endswith(".mp4") and not urlsplit(x).query]
+                      if not links:
+                          out["reason"]="No explicit unsigned MP4 in public media tags";return out
+                      url=links[0]
+                  t=time.monotonic()
+                  with request(url) as r:
+                      out["head"]=info(r,t)
+                      if not (r.headers.get("Content-Type") or "").lower().startswith("video/"):
+                          out["reason"]="HEAD did not return video";return out
+                      url=r.url
+                  t=time.monotonic()
+                  with request(url,"GET","bytes=0-1023") as r:
+                      out["get"]=info(r,t)
+                      m=re.fullmatch(r"bytes 0-([0-9]+)/([0-9]+)",r.headers.get("Content-Range") or "")
+                      if r.status==206 and m and int(m[1])<=1023 and int(m[2])>int(m[1]):
+                          b=r.read(int(m[1])+1)
+                          out["media_bytes_read"]=len(b)
+                          out["mp4_ftyp"]=b[4:8]==b"ftyp"
+                          if len(b)==int(m[1])+1 and out["mp4_ftyp"]:
+                              out["transport"]="PASS_RANGE"
+                      elif r.status==200:
+                          out["transport"]="RANGE_NOT_HONORED"
+                  return out
+              except (OSError,ValueError) as exc:
+                  out["error"]=type(exc).__name__
+                  out["http_status"]=getattr(exc,"code",None)
+                  return out
+          # Sequential, only 6 operator-initiated samples, no catalogue crawling.
+          results=[probe(row) for row in rows]
+          print("YS_VERTICAL_RESULTS="+json.dumps(results,ensure_ascii=False))
+          if not any(r["transport"]=="PASS_RANGE" for r in results):
+              raise SystemExit("No source candidate verified for bounded transport")
+          PY
