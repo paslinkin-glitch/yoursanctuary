@@ -788,17 +788,35 @@
 
   var rainGlassPending = false;
   var rainGlassFrame = 0;
+  var rainGlassProgressTimer = 0;
   var rainGlass = null;
 
   function rainGlassLocked() {
     return rainGlass && (rainGlass.remaining > 0 || rainGlass.contact);
   }
 
-  function collectGlassDrop(drop) {
+  function collectGlassDrop(drop, dx, dy) {
     if (drop.collected) return;
-    drop.collected = true;
+    drop.collected = nowMs();
+    drop.angle = dx || dy ? Math.atan2(dy, dx) - Math.PI / 2 : 0;
     rainGlass.remaining -= 1;
+    rainGlass.lastCollected = drop.collected;
+    return true;
+  }
+
+  function showRainGlassProgress() {
+    window.clearTimeout(rainGlassProgressTimer);
+    rainGlass.progressVisible = true;
     updateCaption(currentClip(), state.index);
+    if (rainGlass.remaining) {
+      rainGlassProgressTimer = window.setTimeout(function () {
+        rainGlassProgressTimer = 0;
+        if (!rainGlass) return;
+        rainGlass.progressVisible = false;
+        updateCaption(currentClip(), state.index);
+      }, 1100);
+    }
+    if (rainGlass.repaint) rainGlass.repaint();
   }
 
   function traceRainGlass(point) {
@@ -818,11 +836,11 @@
       var fraction = lengthSquared
         ? Math.max(0, Math.min(1, (relativeX * dx + relativeY * dy) / lengthSquared))
         : 0;
-      if (Math.hypot(relativeX - fraction * dx, relativeY - fraction * dy) <= 26) {
-        collectGlassDrop(drop);
+      if (Math.hypot(relativeX - fraction * dx, relativeY - fraction * dy) <= drop.radius + 19) {
+        collectGlassDrop(drop, dx, dy);
       }
     });
-    if (rainGlass.remaining !== remaining && rainGlass.repaint) rainGlass.repaint();
+    if (rainGlass.remaining !== remaining) showRainGlassProgress();
   }
 
   function beginRainGlassGesture(point) {
@@ -841,6 +859,8 @@
   function stopRainGlass() {
     if (rainGlassFrame) window.cancelAnimationFrame(rainGlassFrame);
     rainGlassFrame = 0;
+    window.clearTimeout(rainGlassProgressTimer);
+    rainGlassProgressTimer = 0;
     rainGlassPending = false;
     rainGlass = null;
     if (el.rainGlass) el.rainGlass.hidden = true;
@@ -863,17 +883,19 @@
       };
     });
     var targets = [
-      { x: 0.37, y: 0.27, radius: 12 },
-      { x: 0.61, y: 0.39, radius: 14 },
-      { x: 0.43, y: 0.53, radius: 12 },
-      { x: 0.64, y: 0.65, radius: 15 },
-      { x: 0.22, y: 0.40, radius: 11 },
-      { x: 0.76, y: 0.23, radius: 13 },
-      { x: 0.28, y: 0.68, radius: 12 },
-      { x: 0.78, y: 0.48, radius: 11 }
+      { x: 0.50, y: 0.16, radius: 13 },
+      { x: 0.66, y: 0.20, radius: 14 },
+      { x: 0.80, y: 0.24, radius: 13 },
+      { x: 0.91, y: 0.27, radius: 12 },
+      { x: 0.54, y: 0.35, radius: 14 },
+      { x: 0.67, y: 0.41, radius: 13 },
+      { x: 0.80, y: 0.46, radius: 14 },
+      { x: 0.91, y: 0.50, radius: 12 }
     ];
     var reduced = prefersReducedMotion();
-    rainGlass = { clip: clip, targets: targets, remaining: targets.length, contact: null };
+    targets.forEach(function (drop) { drop.target = true; });
+    rainGlass = { clip: clip, targets: targets, remaining: targets.length, contact: null,
+      lastCollected: nowMs(), progressVisible: false };
     drops = drops.concat(targets);
     var lastDraw = 0;
     canvas.hidden = false;
@@ -909,8 +931,18 @@
       }
       context.setTransform(scale, 0, 0, scale, 0, 0);
       context.clearRect(0, 0, width, height);
+      var time = nowMs();
+      var idle = time - rainGlass.lastCollected - 3200;
+      var hint = !reduced && idle >= 0 && idle < 850
+        ? targets.find(function (drop) { return !drop.collected; }) : null;
+      var video = window.SanctuaryPlayer.active();
+      var videoScale = video && video.readyState >= 2 && video.videoWidth && video.videoHeight
+        ? Math.max(width / video.videoWidth, height / video.videoHeight) : 0;
+      var cropX = videoScale ? (video.videoWidth * videoScale - width) / 2 : 0;
+      var cropY = videoScale ? (video.videoHeight * videoScale - height) / 2 : 0;
       drops.forEach(function (drop) {
-        if (drop.collected) return;
+        var age = drop.collected ? time - drop.collected : 0;
+        if (drop.collected && (reduced || age >= 620)) return;
         if (!reduced && drop.speed) {
           drop.y += drop.speed * step / height;
           if (drop.y > 1.03) drop.y = -0.03;
@@ -921,12 +953,45 @@
         var stretch = drop.speed ? 1.55 : 1.0;
         context.save();
         context.translate(x, y);
+        if (drop.collected) {
+          context.rotate(drop.angle);
+          context.globalAlpha = 1 - age / 620;
+          context.beginPath();
+          context.moveTo(0, -r * 0.5);
+          context.quadraticCurveTo(-r * 0.14, r * 0.7, r * 0.12, r * 2.9);
+          context.strokeStyle = 'rgba(218, 242, 234, 0.49)';
+          context.lineWidth = 1.1;
+          context.stroke();
+          context.translate(0, r * Math.min(2.3, age / 110));
+          stretch = 1.15 + Math.min(0.7, age / 280);
+          if (age > 230) {
+            context.restore();
+            return;
+          }
+        }
         context.scale(0.84, stretch);
         context.beginPath();
         context.moveTo(0, -r);
         context.bezierCurveTo(r * 0.7, -r * 0.86, r * 1.14, -r * 0.02, r, r * 0.45);
         context.bezierCurveTo(r * 0.65, r * 1.12, -r * 0.68, r * 1.14, -r, r * 0.32);
         context.bezierCurveTo(-r * 1.03, -r * 0.28, -r * 0.55, -r * 0.91, 0, -r);
+        context.closePath();
+        if (drop.target && !drop.collected && videoScale) {
+          var sample = r * 0.82 / videoScale;
+          var sourceX = clamp((x + cropX) / videoScale - sample, 0, Math.max(0, video.videoWidth - 2 * sample));
+          var sourceY = clamp((y + cropY) / videoScale - sample, 0, Math.max(0, video.videoHeight - 2 * sample));
+          context.save();
+          context.clip();
+          try {
+            context.drawImage(video, sourceX, sourceY, 2 * sample, 2 * sample, -r, -r, 2 * r, 2 * r);
+          } catch (_) {}
+          context.restore();
+        }
+        if (drop.target) {
+          context.strokeStyle = 'rgba(5, 16, 14, 0.68)';
+          context.lineWidth = 1.45;
+          context.stroke();
+        }
         var lens = context.createLinearGradient(0, -r, 0, r);
         lens.addColorStop(0, 'rgba(15, 21, 20, 0.60)');
         lens.addColorStop(0.48, 'rgba(15, 21, 20, 0.04)');
@@ -937,8 +1002,9 @@
         context.beginPath();
         context.moveTo(-r * 0.54, r * 0.47);
         context.quadraticCurveTo(-r * 0.10, r * 0.83, r * 0.38, r * 0.53);
-        context.strokeStyle = 'rgba(233, 246, 241, 0.52)';
-        context.lineWidth = Math.max(0.45, r * 0.1);
+        var highlight = drop === hint ? 0.84 + 0.16 * Math.sin(Math.PI * idle / 850) : 0.84;
+        context.strokeStyle = 'rgba(233, 246, 241, ' + (drop.target ? highlight : 0.52) + ')';
+        context.lineWidth = drop === hint ? 1.5 + Math.sin(Math.PI * idle / 850) : Math.max(0.45, r * 0.1);
         context.stroke();
         context.restore();
       });
@@ -1107,8 +1173,9 @@
     var text = STORY_PREVIEW ? (storyCaption ? storyCaption[state.lang] || storyCaption.en : '')
       : captionForClip(clip || currentClip(), index, state.lang);
     if (rainGlass && rainGlass.clip === clip && rainGlass.remaining) {
-      var progress = (rainGlass.targets.length - rainGlass.remaining) + '/' + rainGlass.targets.length;
-      text = (state.lang === 'ru' ? 'Проведи по крупным каплям · ' : 'Brush over the large drops · ') + progress;
+      var progress = rainGlass.targets.length - rainGlass.remaining;
+      text = progress === 0 ? (state.lang === 'ru' ? 'Проведи по каплям' : 'Brush over the drops')
+        : rainGlass.progressVisible ? progress + '/' + rainGlass.targets.length : '';
     }
     if (!text) {
       hideCaption();
@@ -1551,7 +1618,7 @@
         event.preventDefault();
         if (!event.repeat) {
           collectGlassDrop(rainGlass.targets.find(function (drop) { return !drop.collected; }));
-          if (rainGlass.repaint) rainGlass.repaint();
+          showRainGlassProgress();
         }
         return;
       }
@@ -2241,7 +2308,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=77').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=78').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

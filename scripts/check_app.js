@@ -1665,11 +1665,11 @@ function fireTap(h, x, y) {
   stage.fire('touchend', { touches: [], changedTouches: [{ clientX: x, clientY: y }] });
 }
 
-function fireSwipe(h, fromY, toY) {
+function fireSwipe(h, fromY, toY, x = 195) {
   const stage = h.element('stage');
-  stage.fire('touchstart', { touches: [{ clientX: 195, clientY: fromY }] });
-  stage.fire('touchmove', { touches: [{ clientX: 195, clientY: (fromY + toY) / 2 }] });
-  stage.fire('touchend', { touches: [], changedTouches: [{ clientX: 195, clientY: toY }] });
+  stage.fire('touchstart', { touches: [{ clientX: x, clientY: fromY }] });
+  stage.fire('touchmove', { touches: [{ clientX: x, clientY: (fromY + toY) / 2 }] });
+  stage.fire('touchend', { touches: [], changedTouches: [{ clientX: x, clientY: toY }] });
 }
 
 async function auditNavigation() {
@@ -1837,15 +1837,15 @@ async function auditStoryboard() {
     check('storyboard: the dedicated glass overlay appears when video is ready', !rainGlass.hidden);
     const count = () => h.element('captionText').textContent;
     const stage = h.element('stage');
-    fireSwipe(h, 720, 100);
-    fireSwipe(h, 100, 720);
+    fireSwipe(h, 720, 100, 45);
+    fireSwipe(h, 100, 720, 45);
     stage.fire('wheel', { deltaY: 100 });
     check('storyboard: rain blocks forward and backward swipes and wheel',
-      state.index === 12 && count().endsWith('0/8'));
+      state.index === 12 && /^(Проведи по каплям|Brush over the drops)$/.test(count()));
     const point = (x, y) => ({ clientX: x * 390, clientY: y * 844 });
     const drops = [
-      point(0.37, 0.27), point(0.61, 0.39), point(0.43, 0.53), point(0.64, 0.65),
-      point(0.22, 0.40), point(0.76, 0.23), point(0.28, 0.68), point(0.78, 0.48)
+      point(0.50, 0.16), point(0.66, 0.20), point(0.80, 0.24), point(0.91, 0.27),
+      point(0.54, 0.35), point(0.67, 0.41), point(0.80, 0.46), point(0.91, 0.50)
     ];
     stage.fire('touchstart', { touches: [drops[0]] });
     stage.fire('touchmove', { touches: [drops[1]] });
@@ -1853,7 +1853,13 @@ async function auditStoryboard() {
     stage.fire('touchcancel');
     h.player.onReady(clips[12]);
     check('storyboard: cancellation and duplicate readiness preserve collected drops', count().endsWith('2/8'));
-    drops.slice(4).forEach(({ clientX, clientY }) => fireTap(h, clientX, clientY));
+    await h.wait(1150);
+    check('storyboard: the counter hides after the gesture while the scene remains locked',
+      !h.element('caption').classList.contains('is-visible') && state.index === 12);
+    const firstLowerDrop = drops[4];
+    fireTap(h, firstLowerDrop.clientX - 30, firstLowerDrop.clientY);
+    check('storyboard: the touch target extends beyond the drop', count() === '3/8');
+    drops.slice(5).forEach(({ clientX, clientY }) => fireTap(h, clientX, clientY));
     stage.fire('mousedown', { ...drops[2], button: 0 });
     stage.fire('mousemove', drops[3]);
     h.app().nextFrame();
