@@ -257,7 +257,7 @@ check('audio: the threshold part is not looped',
 check('audio: production score lives under releases/ys-prod-02',
   /PROD_ROOT = 'https:\/\/s3\.twcstorage\.ru\/digital-sanctuary\/releases\/ys-prod-02\/audio\/'/.test(audioSource));
 check('audio: eight approved themes are declared',
-  ['the-distant-sun', 'undertow', 'in-this-moment', 'the-long-dark', 'i-walk-with-ghosts',
+  ['the-distant-sun', 'undertow', 'cirrus', 'the-long-dark', 'i-walk-with-ghosts',
     'a-kind-of-hope', 'life-in-motion', 'never-dying']
     .every((name) => audioSource.indexOf("'" + name + "'") !== -1));
 check('audio: the story map covers twenty scenes',
@@ -267,7 +267,7 @@ const STORY_PART = storyBlock
   ? storyBlock[1].split(',').map((value) => Number(value.trim())).filter((value) => !isNaN(value))
   : [];
 const STORY_THEMES = {
-  8: 'in-this-moment',
+  8: 'cirrus',
   12: 'life-in-motion',
   9: 'the-long-dark',
   11: 'a-kind-of-hope',
@@ -277,7 +277,7 @@ const STORY_THEMES = {
   6: 'the-distant-sun'
 };
 const STORY_EPISODES = [
-  [1, 2, 8, 'In This Moment'],
+  [1, 2, 8, 'Cirrus'],
   [3, 4, 12, 'Life in Motion'],
   [5, 6, 9, 'The Long Dark'],
   [7, 9, 11, 'A Kind of Hope'],
@@ -302,12 +302,12 @@ check('audio: the eight production themes are unique',
   new Set(STORY_EPISODES.map((episode) => episode[2])).size === 8);
 check('audio: the louder episode masters keep their levels',
   /STORY_LEVEL = \{ 7: 0\.91, 9: 0\.88, 13: 0\.83 \}/.test(audioSource));
-check('audio: fog entry uses 1.2 s and other episode transitions use 0.7 s',
-  audioSource.includes('enteringMist ? 1.2 : (PROD_ROUTE ? 0.7 : OUT_FADE)') &&
+check('audio: the fog and storm have their own longer transitions',
+  audioSource.includes('enteringStorm ? 2 : (enteringMist ? 1.2 : (PROD_ROUTE ? 0.95 : OUT_FADE))') &&
   audioSource.includes('fadeIn || (PROD_ROUTE ? 0.7 : IN_FADE)'));
 check('audio: the production route loops inside its episode',
   /source\.loop = PROD_ROUTE \|\| Boolean\(PARTS\[part\]\.loop\)/.test(audioSource) &&
-  /source\.loopStart = 1/.test(audioSource));
+  audioSource.includes('source.loopStart = SCORE_LOOP_START'));
 check('audio: the production route stops when the session closes',
   /SanctuaryAudio\.stop\(PROD_ROUTE \? 0\.7 : 4\.5\)/.test(appSource) &&
   /SanctuaryAudio\.stop\(0\.7\)/.test(appSource));
@@ -470,9 +470,8 @@ const finaleHtml = (indexHtml.match(/<section class="finale"[\s\S]*?<\/section>/
 check('finale: no #finaleTimer in the markup', finaleHtml.indexOf('finaleTimer') === -1);
 check('finale: the removed door block and label are gone',
   finaleHtml.indexOf('finaleDoorBlock') === -1 && finaleHtml.indexOf('finaleDoorLabel') === -1);
-check('finale: only the closing line and return action are present',
-  ['finaleCaption', 'restartBtn'].every((id) => finaleHtml.includes('id="' + id + '"')) &&
-  !/cardButton|giftBtn|finaleFeedback/.test(finaleHtml));
+check('finale: return is the only action and the caption is absent',
+  finaleHtml.includes('id="restartBtn"') && !/finaleCaption|cardButton|giftBtn|finaleFeedback/.test(finaleHtml));
 check('app: no bindings remain for the removed finale timer',
   !/finaleTimer|finaleDoorBlock|finaleDoorLabel|doorLabel/.test(appSource));
 check('door: #entryLockTime stays the closed-door countdown',
@@ -525,11 +524,7 @@ const subtitleBlock = (styleSource.match(/\n\.entry-subtitle \{([\s\S]*?)\n\}/) 
 const portalBlock = (styleSource.match(/\n\.entry-portal \{([\s\S]*?)\n\}/) || [])[1] || '';
 const compassBlock = (styleSource.match(/\n\.entry-compass \{([\s\S]*?)\n\}/) || [])[1] || '';
 const ringBlock = (styleSource.match(/\n\.compass-ring \{([\s\S]*?)\n\}/) || [])[1] || '';
-const outerBlock = (styleSource.match(/\n\.compass-ring-outer \{([\s\S]*?)\n\}/) || [])[1] || '';
-const innerBlock = (styleSource.match(/\n\.compass-ring-inner \{([\s\S]*?)\n\}/) || [])[1] || '';
-const tickBlock = (styleSource.match(/\n\.compass-tick \{([\s\S]*?)\n\}/) || [])[1] || '';
 const needleBlock = (styleSource.match(/\n\.compass-needle \{([\s\S]*?)\n\}/) || [])[1] || '';
-const needleEdgeBlock = (styleSource.match(/\n\.compass-needle::before,\r?\n\.compass-needle::after \{([\s\S]*?)\n\}/) || [])[1] || '';
 const compassHtml = (indexHtml.match(/<button class="entry-compass"[\s\S]*?<\/button>/) || [''])[0];
 const footerBlock = (styleSource.match(/\n\.entry-footer \{([\s\S]*?)\n\}/) || [])[1] || '';
 const bgBlock = (styleSource.match(/\n\.entry-bg \{([\s\S]*?)\n\}/) || [])[1] || '';
@@ -567,37 +562,13 @@ check('entry: the compass is clamp(48px, 14vw, 64px) with a 48 px target',
   /width: clamp\(48px, 14vw, 64px\);/.test(compassBlock) &&
   /height: clamp\(48px, 14vw, 64px\);/.test(compassBlock) &&
   /min-width: var\(--tap\);/.test(compassBlock) && /min-height: var\(--tap\);/.test(compassBlock));
-check('entry: two 0.6 px concentric rings 3 px apart in #F1EDE3',
-  (indexHtml.match(/compass-ring compass-ring-/g) || []).length === 2 &&
-  /border: 0\.6px solid currentColor;/.test(ringBlock) &&
-  /inset: 0;/.test(outerBlock) && /inset: calc\(3px \+ 0\.6px\);/.test(innerBlock) &&
-  /color: #F1EDE3;/.test(compassBlock));
-check('entry: the compass has no backing, shadow or glow',
-  /background: none;/.test(compassBlock) && /box-shadow: none;/.test(compassBlock) &&
-  !/filter:/.test(compassBlock));
-check('entry: the compass uses 0.7 opacity',
-  /opacity: 0\.7;/.test(ringBlock) && /opacity: 0\.7;/.test(needleBlock));
-check('entry: four thin protruding cardinal marks',
-  (indexHtml.match(/compass-tick compass-tick-/g) || []).length === 4 &&
-  /width: 0\.6px;/.test(tickBlock) && /height: 5px;/.test(tickBlock) &&
-  /top: -2\.5px;/.test(styleSource) && /right: -2\.5px;/.test(styleSource));
-check('entry: the needle is a curved arrowhead, not a straight bar',
-  /width: 6\.25%;/.test(needleBlock) && /height: 32%;/.test(needleBlock) &&
-  !/background: currentColor/.test(needleBlock) &&
-  /border-top: 0\.6px solid currentColor;/.test(needleEdgeBlock) &&
-  /border-right: 0\.6px solid currentColor;/.test(needleEdgeBlock) &&
-  /border-top-right-radius: 100% 100%;/.test(needleEdgeBlock) &&
-  /rotate\(11\.05deg\)/.test(needleEdgeBlock) && /scaleX\(-1\)/.test(styleSource));
-check('entry: the outer ring turns clockwise in 40 s',
-  /animation: compassTurn 40s linear infinite/.test(outerBlock));
-check('entry: the inner ring turns counter-clockwise in 60 s',
-  /animation: compassTurnBack 60s linear infinite/.test(innerBlock));
-check('entry: the needle sways from -3 to +3 degrees every 6 s',
-  /animation: compassSway 6s ease-in-out infinite/.test(needleBlock) &&
-  /rotate\(-3deg\)/.test(styleSource) && /rotate\(3deg\)/.test(styleSource));
-check('entry: the rings breathe from 0.5 to 0.8 every 8 s',
-  /compassBreathe 8s ease-in-out infinite/.test(outerBlock) &&
-  /opacity: 0\.5;/.test(styleSource) && /opacity: 0\.8;/.test(styleSource));
+check('entry: the mark has a single ring and a filled compass needle',
+  (compassHtml.match(/compass-ring compass-ring-/g) || []).length === 1 &&
+  /border: 1px solid currentColor;/.test(ringBlock) &&
+  /clip-path: polygon\(/.test(needleBlock));
+check('entry: the compass retains gentle ring and needle animation',
+  /compassBreathe 6s ease-in-out infinite/.test(ringBlock) &&
+  /compassSway 6s ease-in-out infinite/.test(needleBlock));
 check('entry: a press scales the compass to 0.95 over 200 ms',
   /\.entry-compass:active \{[\s\S]*?transform: scale\(0\.95\);/.test(styleSource) &&
   /transition: transform 200ms/.test(compassBlock));
@@ -611,7 +582,7 @@ check('entry: the compass requests fullscreen and then enters',
   /requestFullscreen\(\);/.test((appSource.match(/function enterFromCompass\(event\) \{([\s\S]*?)\n  \}/) || [])[1] || '') &&
   /enter\(\);/.test((appSource.match(/function enterFromCompass\(event\) \{([\s\S]*?)\n  \}/) || [])[1] || ''));
 check('entry: a locked session blocks the compass before fullscreen',
-  /state\.locked \|\| state\.inside/.test((appSource.match(/function enterFromCompass\(event\) \{([\s\S]*?)\n  \}/) || [])[1] || '') &&
+  /if \(state\.locked\)/.test((appSource.match(/function enterFromCompass\(event\) \{([\s\S]*?)\n  \}/) || [])[1] || '') &&
   (appSource.match(/function enterFromCompass\(event\) \{([\s\S]*?)\n  \}/) || [''])[1].indexOf('state.locked') <
     (appSource.match(/function enterFromCompass\(event\) \{([\s\S]*?)\n  \}/) || [''])[1].indexOf('requestFullscreen'));
 check('entry: no Fullscreen API still reaches enter()',
@@ -2008,7 +1979,7 @@ async function auditEntrance() {
   touchEntry.fire('touchstart', { touches: [{ clientX: 195, clientY: 700 }] });
   touchEntry.fire('touchend', { changedTouches: [{ clientX: 195, clientY: 600 }] });
   await touch.wait(20);
-  check('entrance: a touch swipe up enters', touch.state().inside === true);
+  check('entrance: a touch swipe leaves the compass entrance in place', touch.state().inside === false);
   touch.cleanup();
 
   const mouse = createAppHarness();
@@ -2016,7 +1987,7 @@ async function auditEntrance() {
   mouseEntry.fire('mousedown', { clientX: 195, clientY: 720 });
   mouseEntry.fire('mouseup', { clientY: 620 });
   await mouse.wait(20);
-  check('entrance: a mouse swipe up enters', mouse.state().inside === true);
+  check('entrance: a mouse drag leaves the compass entrance in place', mouse.state().inside === false);
   mouse.cleanup();
 
   const muted = createAppHarness({ storage: { 'sanctuary.muted': '1' } });
@@ -2472,7 +2443,7 @@ function makeAudioHarness(options) {
     'part3-threshold': 24,
     'part4-emergence': 48,
     'part5-return': 52,
-    'in-this-moment': 96,
+    'cirrus': 96,
     'life-in-motion': 92,
     'the-long-dark': 88,
     'a-kind-of-hope': 94,
@@ -2618,11 +2589,19 @@ function makeAudioHarness(options) {
           this.name = this.buffer && this.buffer.__name
             ? String(this.buffer.__name).replace(/\.(webm|m4a)$/, '')
             : '';
+          if (opts.rejectStart && opts.rejectStart(this.name)) throw new Error('start failed');
           this.playing = true;
         },
-        stop() {
+        stop(when) {
           this.stopCalls += 1;
-          this.playing = false;
+          unscheduleTimer(this.stopTimer);
+          const complete = () => {
+            this.playing = false;
+            if (this.onended) this.onended();
+          };
+          const delay = (Number(when) - context.currentTime) * 1000;
+          if (delay > 0) this.stopTimer = scheduleTimer(complete, delay);
+          else complete();
         }
       });
       sources.push(created);
@@ -3035,7 +3014,7 @@ const SCORE_FILES = [
 const SCORE_BASE = 'https://s3.twcstorage.ru/digital-sanctuary/audio-score-v1/';
 const PROD_AUDIO_BASE = 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-prod-02/audio/';
 const PROD_AUDIO_THEMES = [
-  'in-this-moment',
+  'cirrus',
   'life-in-motion',
   'the-long-dark',
   'a-kind-of-hope',
@@ -3069,7 +3048,7 @@ async function onlineAudit() {
   PROD_AUDIO_THEMES.forEach((name) => {
     ['webm', 'm4a'].forEach((ext) => {
       jobs.push({
-        url: PROD_AUDIO_BASE + ext + '/' + name + '.' + ext,
+        url: (name === 'cirrus' ? PROD_AUDIO_BASE.replace('ys-prod-02', 'ys-review-v74') : PROD_AUDIO_BASE) + ext + '/' + name + '.' + ext,
         size: 0,
         min: 40000,
         range: true,
@@ -3235,9 +3214,9 @@ async function auditProductionAudio() {
   check('production audio: scene 1 uses the opening episode',
     h.audio.current() === 'part8', h.audio.current());
   check('production audio: the theme comes from the release prefix',
-    h.fetchLog.some((url) => url.indexOf('releases/ys-prod-02/audio/webm/in-this-moment.webm') !== -1),
+    h.fetchLog.some((url) => url.indexOf('releases/ys-review-v74/audio/webm/cirrus.webm') !== -1),
     h.fetchLog[0] || 'none');
-  const opening = h.findPart('in-this-moment');
+  const opening = h.findPart('cirrus');
   check('production audio: the episode loops inside its boundaries',
     opening.length === 1 && opening[0].loop === true &&
     opening[0].loopStart === 1 && opening[0].loopEnd > 1,
@@ -3246,7 +3225,7 @@ async function auditProductionAudio() {
   h.audio.play(2);
   await h.wait(10);
   check('production audio: scene 2 keeps the same sounding theme',
-    h.findPart('in-this-moment').length === 1 && h.findPart('in-this-moment')[0] === firstSource);
+    h.findPart('cirrus').length === 1 && h.findPart('cirrus')[0] === firstSource);
 
   const episodes = [
     [3, 'part12', 'life-in-motion'],
@@ -3389,14 +3368,19 @@ async function auditProductionRoute() {
     state.finaleOpen === true && h.element('finale').hidden === false);
   check('production: the finale carries no two-hour timer',
     indexHtml.indexOf('finaleTimer') === -1 && h.element('finale').hidden === false);
-  check('production: finale shows the last caption and no Telegram link',
-    h.element('finaleCaption').textContent === PROD_CAPTIONS[19][0] && !indexHtml.includes('finaleFeedbackLink'));
+  check('production: the finale opens with the video HUD hidden and no Telegram link',
+    h.element('stage').classList.contains('is-zero-ui') && !indexHtml.includes('finaleFeedbackLink'));
   check('production: closing the route fades the episode score for 0.7 seconds',
     h.stopCalls[h.stopCalls.length - 1] === 0.7, String(h.stopCalls[h.stopCalls.length - 1]));
 
   h.element('restartBtn').fire('click');
   check('production: return closes the finale and opens the entry screen',
-    state.finaleOpen === false && h.element('finale').hidden && !h.element('entry').hidden);
+    state.finaleOpen === false && h.element('finale').hidden && !h.element('entry').hidden &&
+    h.element('entryLock').hidden && !h.element('entryHead').hidden);
+  h.element('entry').fire('touchstart', { touches: [{ clientX: 150, clientY: 700 }] });
+  h.element('entry').fire('touchend', { changedTouches: [{ clientX: 150, clientY: 550 }] });
+  check('production: swiping the entry after return does not show its lock or restart the route',
+    !state.inside && h.element('entryLock').hidden);
 
   const reentry = createAppHarness();
   await reentry.enter();
@@ -3423,7 +3407,7 @@ const PROD_STORY_PART = [0, 8, 8, 12, 12, 9, 9, 11, 11, 11, 10, 10, 10, 10, 7, 7
 const PROD_PART_FILE = {
   6: 'the-distant-sun',
   7: 'undertow',
-  8: 'in-this-moment',
+  8: 'cirrus',
   9: 'the-long-dark',
   10: 'i-walk-with-ghosts',
   11: 'a-kind-of-hope',
@@ -3553,7 +3537,7 @@ async function auditEveryEpisodeBoundary() {
       const old = h.findPart(fromTheme)[0];
       const oldGain = h.gainForPart(fromPart);
       const oldEvents = oldGain.gain.events.length;
-      const duration = fromScene === 4 && toScene === 5 ? 1.2 : 0.7;
+      const duration = fromScene === 4 && toScene === 5 ? 1.2 : fromScene === 16 && toScene === 17 ? 2 : 0.95;
       const startedAt = h.context().currentTime;
       h.audio.play(toScene);
       await h.wait(1);
@@ -3638,11 +3622,11 @@ async function auditProductionBoundaries() {
   const darkFade = lastLinearAfter(darkGain.gain.events, beforeHope, 0);
   const hopeAttack = lastLinearTo(h.gainForPart(11).gain.events, PROD_PART_LEVEL[11]);
   check('boundary 6 → 7: The Long Dark and A Kind of Hope overlap', dark.playing && hope.playing);
-  check('boundary 6 → 7: the old theme fades in 0.7 s',
-    Boolean(darkFade) && Math.abs((darkFade.at - t2) - 0.7) < 0.03,
+  check('boundary 6 → 7: the old theme fades in 0.95 s',
+    Boolean(darkFade) && Math.abs((darkFade.at - t2) - 0.95) < 0.03,
     darkFade ? String(darkFade.at - t2) : 'none');
-  check('boundary 6 → 7: the new theme attacks in 0.7 s',
-    Boolean(hopeAttack) && Math.abs((hopeAttack.at - (t2 + 0.03)) - 0.7) < 0.03,
+  check('boundary 6 → 7: the new theme attacks in 0.95 s',
+    Boolean(hopeAttack) && Math.abs((hopeAttack.at - (t2 + 0.03)) - 0.95) < 0.03,
     hopeAttack ? String(hopeAttack.at - (t2 + 0.03)) : 'none');
   check('boundary 6 → 7: the master gain is untouched',
     h.master().gain.events.length === masterEvents);
@@ -3676,14 +3660,14 @@ async function auditProductionBoundaries() {
     String(slow.active().length));
   const ghostsFade = lastLinearAfter(ghostsGain.gain.events, ghostsEvents, 0);
   const seaAttack = lastLinearTo(slow.gainForPart(13).gain.events, PROD_PART_LEVEL[13]);
-  check('boundary 16 → 17: the old theme fades in 0.7 s',
-    Boolean(ghostsFade) && Math.abs((ghostsFade.at - t3) - 0.7) < 0.03,
+  check('boundary 16 → 17: the old theme fades in 2 s',
+    Boolean(ghostsFade) && Math.abs((ghostsFade.at - t3) - 2) < 0.03,
     ghostsFade ? String(ghostsFade.at - t3) : 'none');
-  check('boundary 16 → 17: Never Dying attacks in 0.7 s',
-    Boolean(seaAttack) && Math.abs((seaAttack.at - (t3 + 0.03)) - 0.7) < 0.03,
+  check('boundary 16 → 17: Never Dying attacks in 2 s',
+    Boolean(seaAttack) && Math.abs((seaAttack.at - (t3 + 0.03)) - 2) < 0.03,
     seaAttack ? String(seaAttack.at - (t3 + 0.03)) : 'none');
   check('boundary 16 → 17: Never Dying starts at offset zero', seaTheme.offset === 0);
-  await slow.tick(800);
+  await slow.tick(2100);
   check('boundary 16 → 17: the old source is released after the crossfade',
     ghosts.playing === false && seaTheme.playing === true);
   slow.context().currentTime += 5;
@@ -3853,6 +3837,35 @@ async function auditStaleAudioLoads() {
   [back, paused, muted, stopped, hidden, fast].forEach((item) => {
     try { item.audio.stop(0.1); } catch (_) {}
   });
+}
+
+async function auditEvictedScoreReplay() {
+  const harness = makeAudioHarness({ virtualClock: true });
+  harness.audio.unlock();
+  for (const scene of [1, 3, 5, 7, 10, 7, 5, 3, 1]) {
+    harness.audio.play(scene);
+    await harness.wait(1);
+    const part = PROD_STORY_PART[scene];
+    const sounding = harness.findPart(PROD_PART_FILE[part]);
+    check('audio cache: reversing to scene ' + scene + ' plays the requested theme',
+      harness.audio.part() === part && sounding.some((source) => source.playing));
+  }
+  check('audio cache: an evicted opening theme is fetched again on return',
+    harness.fetchLog.filter((url) => url.includes('/cirrus.')).length === 2);
+  harness.audio.stop(0.1);
+}
+
+async function auditRejectedScoreStart() {
+  const harness = makeAudioHarness({ virtualClock: true, rejectStart: (name) => name === 'life-in-motion' });
+  harness.audio.unlock();
+  harness.audio.play(5);
+  await harness.wait(1);
+  const current = harness.findPart('the-long-dark')[0];
+  harness.audio.play(4);
+  await harness.wait(1);
+  check('audio: a failed backward source start keeps the current theme playing',
+    current && current.playing && harness.audio.current() === 'part9');
+  harness.audio.stop(0.1);
 }
 
 async function auditAudioFallback() {
@@ -4097,6 +4110,8 @@ async function auditEpisodeRouteAtAppLevel() {
   await auditEveryEpisodeBoundary();
   await auditProductionBoundaries();
   await auditStaleAudioLoads();
+  await auditEvictedScoreReplay();
+  await auditRejectedScoreStart();
   await auditAudioFallback();
   await auditMistAudioDecoupling();
   await auditEpisodeRouteAtAppLevel();
