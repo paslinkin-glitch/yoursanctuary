@@ -1186,12 +1186,15 @@
     [0.28, 0.24], [0.68, 0.20], [0.38, 0.44],
     [0.72, 0.50], [0.26, 0.68], [0.62, 0.76]
   ];
+  var DROP_SPECK_COUNT = 132;
+  var DROP_TRICKLE_COUNT = 9;
   var DROP_TRAIL_MAX = 28;
   var DROP_TRAIL_MS = 900;
   var DROP_MERGE_MS = 240;
   var DROP_MAX_RADIUS = 78;
-  var DROP_GRAB_PAD = 12;
+  var DROP_GRAB_PAD = 14;
   var DROP_MERGE_LIMIT = 6;
+  var DROP_FRAME_MS = 33;
 
   function pointerGestures() {
     return typeof window.PointerEvent !== 'undefined';
@@ -1224,51 +1227,139 @@
     } catch (_) {
       return null;
     }
-    return { ctx: ctx, width: width, height: height };
+    return { ctx: ctx, width: width, height: height, ratio: ratio };
   }
 
   function dropRadius(index, width, height) {
     return clamp(Math.min(width, height) * 0.032, 22, 32) + (index % 3) * 2;
   }
 
-  function seedSmallDrops(width, height) {
-    var rand = seededRandom(1313 + Math.round(width) + Math.round(height) * 7);
-    var count = Math.round(clamp((width * height) / 16000, 12, 26));
-    var drops = [];
-    for (var i = 0; i < count; i += 1) {
-      var radius = 1.4 + rand() * 4.4;
-      drops.push({
-        x: radius + rand() * Math.max(1, width - radius * 2),
-        y: radius + rand() * Math.max(1, height - radius * 2),
+  function seedGlassSpecks() {
+    var rand = seededRandom(1313);
+    var specks = [];
+    for (var i = 0; i < DROP_SPECK_COUNT; i += 1) {
+      var radius = 0.8 + Math.pow(rand(), 2) * 3.0;
+      specks.push({
+        x: rand(),
+        y: rand(),
         r: radius,
-        a: 0.14 + rand() * 0.22
+        a: 0.35 + radius * 0.09
       });
     }
-    return drops;
+    return specks;
   }
 
-  function drawGlassDrop(ctx, x, y, r, gain) {
-    if (!(r > 0)) return;
-    var body = ctx.createRadialGradient(
-      x - r * 0.32, y - r * 0.36, Math.max(0.5, r * 0.08),
-      x, y, r
-    );
-    body.addColorStop(0, 'rgba(255, 255, 255, ' + (0.32 * gain).toFixed(3) + ')');
-    body.addColorStop(0.46, 'rgba(221, 237, 248, ' + (0.14 * gain).toFixed(3) + ')');
-    body.addColorStop(0.84, 'rgba(162, 190, 210, ' + (0.08 * gain).toFixed(3) + ')');
-    body.addColorStop(1, 'rgba(140, 168, 188, 0)');
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fillStyle = body;
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(
-      x - r * 0.28, y - r * 0.32,
-      Math.max(0.7, r * 0.12), Math.max(1, r * 0.2),
-      -0.5, 0, Math.PI * 2
-    );
-    ctx.fillStyle = 'rgba(255, 255, 255, ' + (0.5 * gain).toFixed(3) + ')';
-    ctx.fill();
+  function seedGlassTrickles() {
+    var rand = seededRandom(9109);
+    var trickles = [];
+    for (var i = 0; i < DROP_TRICKLE_COUNT; i += 1) {
+      trickles.push({
+        x: rand(),
+        y: rand(),
+        r: 1.7 + rand() * 2.6,
+        speed: 11 + rand() * 17
+      });
+    }
+    return trickles;
+  }
+
+  function buildGlassSprite() {
+    var sprite = document.createElement('canvas');
+    if (!sprite || typeof sprite.getContext !== 'function') return null;
+    sprite.width = 72;
+    sprite.height = 72;
+    var ink = null;
+    try { ink = sprite.getContext('2d'); } catch (_) { return null; }
+    if (!ink || typeof ink.translate !== 'function') return null;
+    ink.translate(36, 36);
+    ink.beginPath();
+    ink.moveTo(0, -25);
+    ink.bezierCurveTo(10, -26, 22, -14, 25, 1);
+    ink.bezierCurveTo(30, 15, 16, 26, 0, 26);
+    ink.bezierCurveTo(-16, 27, -28, 18, -26, 3);
+    ink.bezierCurveTo(-25, -11, -13, -23, 0, -25);
+    var lens = ink.createLinearGradient(-13, -25, 10, 25);
+    lens.addColorStop(0, 'rgba(111, 151, 138, 0.35)');
+    lens.addColorStop(0.33, 'rgba(35, 82, 69, 0.18)');
+    lens.addColorStop(0.57, 'rgba(206, 237, 220, 0.07)');
+    lens.addColorStop(0.86, 'rgba(220, 242, 232, 0.36)');
+    lens.addColorStop(1, 'rgba(92, 139, 121, 0.25)');
+    ink.fillStyle = lens;
+    ink.fill();
+    ink.beginPath();
+    ink.moveTo(-20, -6);
+    ink.quadraticCurveTo(-17, -17, -8, -19);
+    ink.strokeStyle = 'rgba(240, 253, 246, 0.79)';
+    ink.lineWidth = 2.4;
+    ink.lineCap = 'round';
+    ink.stroke();
+    return sprite;
+  }
+
+  function drawGlassDrop(ctx, drops, x, y, r, stretch, alpha) {
+    if (!(r > 0) || !drops || !drops.sprite) return;
+    var edge = r * 1.38;
+    var height = edge * (stretch || 1);
+    ctx.globalAlpha = typeof alpha === 'number' ? alpha : 1;
+    ctx.drawImage(drops.sprite, x - edge, y - height, edge * 2, height * 2);
+    ctx.globalAlpha = 1;
+  }
+
+  function drawGlassPane(ctx, drops, width, height, ratio) {
+    if (!drops || !drops.sprite) return;
+    var scale = ratio || 1;
+    if (!drops.pane || typeof drops.pane.getContext !== 'function') {
+      drops.pane = document.createElement('canvas');
+      drops.paneContext = drops.pane && typeof drops.pane.getContext === 'function'
+        ? drops.pane.getContext('2d') : null;
+    }
+    var pane = drops.pane;
+    var paneContext = drops.paneContext;
+    if (!paneContext) return;
+    var pixelWidth = Math.max(1, Math.round(width * scale));
+    var pixelHeight = Math.max(1, Math.round(height * scale));
+    if (pane.width !== pixelWidth || pane.height !== pixelHeight) {
+      pane.width = pixelWidth;
+      pane.height = pixelHeight;
+      paneContext.setTransform(scale, 0, 0, scale, 0, 0);
+      paneContext.clearRect(0, 0, width, height);
+      var reflection = paneContext.createLinearGradient(0, 0, width, height * 0.7);
+      reflection.addColorStop(0, 'rgba(178, 212, 200, 0.10)');
+      reflection.addColorStop(0.27, 'rgba(178, 212, 200, 0.02)');
+      reflection.addColorStop(0.56, 'rgba(225, 246, 237, 0.05)');
+      reflection.addColorStop(1, 'rgba(178, 212, 200, 0)');
+      paneContext.fillStyle = reflection;
+      paneContext.fillRect(0, 0, width, height);
+      drops.small.forEach(function (drop) {
+        var radius = drop.r * 1.38;
+        paneContext.globalAlpha = drop.a;
+        paneContext.drawImage(drops.sprite,
+          drop.x * width - radius, drop.y * height - radius,
+          radius * 2, radius * 2);
+      });
+      paneContext.globalAlpha = 1;
+    }
+    ctx.drawImage(pane, 0, 0, width, height);
+  }
+
+  function drawGlassTrickles(ctx, drops, width, height, step, reduced) {
+    drops.trickles.forEach(function (drop) {
+      var x = drop.x * width;
+      if (!reduced && drop.speed) {
+        drop.y += drop.speed * step / height;
+        if (drop.y > 1.04) drop.y = -0.035;
+        var bottom = drop.y * height;
+        ctx.lineCap = 'round';
+        ctx.lineWidth = Math.max(0.65, drop.r * 0.34);
+        ctx.strokeStyle = 'rgba(204, 239, 225, 0.49)';
+        ctx.beginPath();
+        ctx.moveTo(x, bottom - drop.r * 5);
+        ctx.lineTo(x, bottom - drop.r * 0.7);
+        ctx.stroke();
+      }
+      drawGlassDrop(ctx, drops, x, drop.y * height, drop.r,
+        drop.speed ? 1.34 : 1, 0.52);
+    });
   }
 
   function drawDropTrail(ctx, drops) {
@@ -1300,11 +1391,8 @@
     drops.merges.forEach(function (merge) {
       var life = 1 - (now - merge.t) / DROP_MERGE_MS;
       if (life <= 0) return;
-      drawGlassDrop(
-        ctx, merge.x2, merge.y2,
-        merge.r2 * (0.35 + 0.65 * life),
-        life * 0.85
-      );
+      drawGlassDrop(ctx, drops, merge.x2, merge.y2,
+        merge.r2 * (0.35 + 0.65 * life), 1, life * 0.85);
       ctx.beginPath();
       ctx.moveTo(merge.x1, merge.y1);
       ctx.quadraticCurveTo(
@@ -1313,7 +1401,7 @@
       );
       ctx.lineCap = 'round';
       ctx.lineWidth = Math.max(1, Math.min(merge.r1, merge.r2) * 0.7 * life);
-      ctx.strokeStyle = 'rgba(220, 240, 252, ' + (0.2 * life).toFixed(3) + ')';
+      ctx.strokeStyle = 'rgba(226, 240, 250, ' + (0.22 * life).toFixed(3) + ')';
       ctx.stroke();
     });
   }
@@ -1327,35 +1415,28 @@
       return;
     }
     var ctx = frame.ctx;
+    var now = nowMs();
+    var step = drops.lastFrame ? Math.min(0.06, (now - drops.lastFrame) / 1000) : 0;
+    drops.lastFrame = now;
     ctx.clearRect(0, 0, frame.width, frame.height);
-    drops.small.forEach(function (drop) {
-      ctx.beginPath();
-      ctx.arc(drop.x, drop.y, drop.r, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(220, 236, 248, ' + drop.a.toFixed(3) + ')';
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(
-        drop.x - drop.r * 0.28, drop.y - drop.r * 0.3,
-        Math.max(0.4, drop.r * 0.32), 0, Math.PI * 2
-      );
-      ctx.fillStyle = 'rgba(255, 255, 255, ' + Math.min(0.6, drop.a * 1.7).toFixed(3) + ')';
-      ctx.fill();
-    });
+    drawGlassPane(ctx, drops, frame.width, frame.height, frame.ratio);
+    drawGlassTrickles(ctx, drops, frame.width, frame.height, step, drops.reduced);
     drawDropTrail(ctx, drops);
     drops.targets.forEach(function (drop) {
       if (drop.collected) return;
-      drawGlassDrop(ctx, drop.x, drop.y, drop.r, 1);
+      drawGlassDrop(ctx, drops, drop.x, drop.y, drop.r, 1, 1);
     });
     drawDropMerges(ctx, drops);
-    if (drops.held) drawGlassDrop(ctx, drops.held.x, drops.held.y, drops.held.r, 1.12);
+    if (drops.held) drawGlassDrop(ctx, drops, drops.held.x, drops.held.y, drops.held.r, 1.12, 1);
     else if (drops.resting) {
-      drawGlassDrop(ctx, drops.resting.x, drops.resting.y, drops.resting.r, 1);
+      drawGlassDrop(ctx, drops, drops.resting.x, drops.resting.y, drops.resting.r, 1, 1);
     }
+    ctx.globalAlpha = 1;
   }
 
   function requestDropsFrame() {
     var drops = state.drops;
-    if (!drops || !drops.active || drops.frame) return;
+    if (!drops || !drops.active || drops.frame || drops.reduced) return;
     if (typeof window.requestAnimationFrame === 'function') {
       drops.frameNative = true;
       drops.frame = window.requestAnimationFrame(dropsFrame);
@@ -1390,8 +1471,11 @@
     if (drops.merges.length) {
       drops.merges = drops.merges.filter(function (merge) { return now - merge.t < DROP_MERGE_MS; });
     }
-    try { drawDrops(); } catch (_) { stopDrops(); return; }
-    if (drops.active && (drops.trail.length > 1 || drops.merges.length)) requestDropsFrame();
+    if (now - drops.lastDraw >= DROP_FRAME_MS) {
+      try { drawDrops(); } catch (_) { stopDrops(); return; }
+      drops.lastDraw = now;
+    }
+    if (drops.active) requestDropsFrame();
   }
 
   function dropsGestureReady() {
@@ -1405,6 +1489,14 @@
     var drops = state.drops;
     if (!drops || !drops.active) return false;
     return drops.remaining > 0 || drops.dragging;
+  }
+
+  function prefersReducedMotion() {
+    try {
+      return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    } catch (_) {
+      return false;
+    }
   }
 
   function startDrops() {
@@ -1429,7 +1521,12 @@
     });
     state.drops = {
       targets: targets,
-      small: seedSmallDrops(frame.width, frame.height),
+      small: seedGlassSpecks(),
+      trickles: seedGlassTrickles(),
+      sprite: buildGlassSprite(),
+      pane: null,
+      paneContext: null,
+      reduced: prefersReducedMotion(),
       remaining: targets.length,
       width: frame.width,
       height: frame.height,
@@ -1437,6 +1534,7 @@
       held: null,
       pointerId: null,
       touchId: null,
+      captured: false,
       lastX: null,
       lastY: null,
       active: true,
@@ -1449,15 +1547,23 @@
       merges: [],
       resting: null,
       picked: 0,
-      merged: 0
+      merged: 0,
+      lastDraw: 0,
+      lastFrame: 0
     };
     try {
       drawDrops();
+      state.drops.lastDraw = nowMs();
+      requestDropsFrame();
     } catch (_) {
       stopDrops();
       return false;
     }
     if (!state.drops) return false;
+    if (!state.drops.sprite) {
+      stopDrops();
+      return false;
+    }
     track('drops_start', { frame: state.index + 1, drops: targets.length });
     return true;
   }
@@ -1466,6 +1572,7 @@
     var drops = state.drops;
     if (drops) {
       drops.active = false;
+      drops.captured = false;
       window.clearTimeout(drops.hideTimer);
       window.clearTimeout(drops.resizeTimer);
       cancelDropsFrame(drops);
@@ -1508,10 +1615,12 @@
     drops.held = null;
     drops.pointerId = null;
     drops.touchId = null;
+    drops.captured = false;
     drops.lastX = null;
     drops.lastY = null;
     if (!wasDragging) return false;
     track('drop_release', { reason: reason || 'up', remaining: drops.remaining });
+    try { drawDrops(); } catch (_) {}
     requestDropsFrame();
     if (drops.remaining <= 0) completeDrops();
     return true;
@@ -1553,6 +1662,7 @@
     }
     if (frame.width === oldWidth && frame.height === oldHeight) {
       drawDrops();
+      requestDropsFrame();
       return;
     }
     if (drops.dragging) finishDropGesture('viewport');
@@ -1567,7 +1677,6 @@
       drop.y *= scaleY;
       drop.r = dropRadius(index, frame.width, frame.height);
     });
-    drops.small = seedSmallDrops(frame.width, frame.height);
     if (drops.resting) {
       drops.resting.x *= scaleX;
       drops.resting.y *= scaleY;
@@ -1576,6 +1685,7 @@
     drops.width = frame.width;
     drops.height = frame.height;
     drawDrops();
+    requestDropsFrame();
   }
 
   function scheduleDropsViewport() {
@@ -1647,6 +1757,8 @@
     pulse(5);
     updateCaption(currentClip(), state.index);
     track('drop_pick', { remaining: drops.remaining });
+    try { drawDrops(); } catch (_) {}
+    requestDropsFrame();
     return true;
   }
 
@@ -1665,6 +1777,8 @@
     drops.merged += 1;
     updateCaption(currentClip(), state.index);
     track('drop_merge', { remaining: drops.remaining });
+    try { drawDrops(); } catch (_) {}
+    requestDropsFrame();
     return true;
   }
 
@@ -1690,10 +1804,9 @@
     drops.lastX = x;
     drops.lastY = y;
     pushDropTrail(drops, x, y);
-    if (merged) {
-      pulse([4, 26, 4]);
-      requestDropsFrame();
-    }
+    if (merged) pulse([4, 26, 4]);
+    try { drawDrops(); } catch (_) {}
+    requestDropsFrame();
     return merged;
   }
 
@@ -1718,7 +1831,15 @@
         typeof event.clientX !== 'number') source = event.changedTouches[0];
     }
     if (!source || typeof source.clientX !== 'number' || typeof source.clientY !== 'number') return null;
-    return { x: source.clientX - rect.left, y: source.clientY - rect.top };
+    var drops = state.drops;
+    var scaleX = drops && drops.width && rect.width ? drops.width / rect.width : 1;
+    var scaleY = drops && drops.height && rect.height ? drops.height / rect.height : 1;
+    var x = (source.clientX - rect.left) * scaleX;
+    var y = (source.clientY - rect.top) * scaleY;
+    if (!isFinite(x) || !isFinite(y)) return null;
+    if (drops && drops.width) x = clamp(x, 0, drops.width);
+    if (drops && drops.height) y = clamp(y, 0, drops.height);
+    return { x: x, y: y };
   }
 
   function bindDropGestures() {
@@ -1735,7 +1856,10 @@
         if (!state.drops) return;
         state.drops.pointerId = event.pointerId;
         try {
-          if (el.drops.setPointerCapture) el.drops.setPointerCapture(event.pointerId);
+          if (el.drops.setPointerCapture) {
+            el.drops.setPointerCapture(event.pointerId);
+            state.drops.captured = true;
+          }
         } catch (_) {}
         collectDropsAt(point.x, point.y, point.x, point.y);
       }, { passive: false });
@@ -1752,7 +1876,9 @@
       on(el.drops, 'pointerup', function (event) {
         var drops = state.drops;
         if (!drops || drops.pointerId !== event.pointerId) return;
+        var captured = drops.captured;
         finishDropGesture('up');
+        if (!captured) return;
         try {
           if (el.drops.releasePointerCapture) el.drops.releasePointerCapture(event.pointerId);
         } catch (_) {}
@@ -3092,6 +3218,8 @@
     });
     on(window, 'orientationchange', scheduleDropsViewport);
     on(window, 'resize', scheduleDropsViewport);
+    on(document, 'fullscreenchange', scheduleDropsViewport);
+    on(document, 'webkitfullscreenchange', scheduleDropsViewport);
     on(window, 'pagehide', function () {
       suspendRuntime();
     });

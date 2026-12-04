@@ -1280,6 +1280,11 @@ class AppElement {
     this.height = 704;
     this.offsetWidth = 0;
     this._html = '';
+    this.context = null;
+    this.drawCalls = [];
+    this.captureCalls = [];
+    this.releaseCalls = [];
+    this.capturedPointers = new Set();
   }
   get innerHTML() {
     return this._html;
@@ -1330,15 +1335,31 @@ class AppElement {
     return { width: 390, height: 844, left: 0, top: 0, right: 390, bottom: 844 };
   }
   getContext() {
-    return {
+    if (this.context) return this.context;
+    const element = this;
+    this.context = {
+      globalAlpha: 1,
       fillRect() {}, clearRect() {}, beginPath() {}, closePath() {}, fill() {}, stroke() {},
       moveTo() {}, lineTo() {}, fillText() {}, setTransform() {}, translate() {}, scale() {},
       rotate() {}, rect() {}, clip() {}, quadraticCurveTo() {}, bezierCurveTo() {}, arcTo() {},
-      ellipse() {}, arc() {}, drawImage() {}, save() {}, restore() {},
+      ellipse() {}, arc() {}, save() {}, restore() {},
+      drawImage() { element.drawCalls.push(Array.from(arguments)); },
       createLinearGradient() { return { addColorStop() {} }; },
       createRadialGradient() { return { addColorStop() {} }; },
       measureText: (text) => ({ width: String(text).length * 7 })
     };
+    return this.context;
+  }
+  setPointerCapture(pointerId) {
+    this.captureCalls.push(pointerId);
+    this.capturedPointers.add(pointerId);
+  }
+  releasePointerCapture(pointerId) {
+    this.releaseCalls.push(pointerId);
+    this.capturedPointers.delete(pointerId);
+  }
+  hasPointerCapture(pointerId) {
+    return this.capturedPointers.has(pointerId);
   }
   toDataURL() {
     return 'data:image/png;base64,AAAA';
@@ -1355,6 +1376,7 @@ function createAppHarness(options) {
   const html = read('index.html');
   const timers = new Set();
   const elements = new Map();
+  const created = [];
   const windowListeners = {};
   const showCalls = [];
   const warmCalls = [];
@@ -1427,7 +1449,9 @@ function createAppHarness(options) {
       return elements.has(id) ? elements.get(id) : null;
     },
     createElement(tag) {
-      return new AppElement(tag, '');
+      const createdElement = new AppElement(tag, '');
+      created.push(createdElement);
+      return createdElement;
     },
     addEventListener(type, handler) {
       if (!handler) return;
@@ -1638,6 +1662,7 @@ function createAppHarness(options) {
   };
   sandbox.window = sandbox;
   sandbox.self = sandbox;
+  sandbox.devicePixelRatio = Number(opts.devicePixelRatio) || 1;
   if (!opts.noPointerEvents) sandbox.PointerEvent = function PointerEvent() {};
   sandbox.addEventListener = (type, handler) => {
     (windowListeners[type] = windowListeners[type] || []).push(handler);
@@ -1671,6 +1696,7 @@ function createAppHarness(options) {
     sandbox,
     element,
     document,
+    created,
     storage,
     player,
     audio,
@@ -4169,13 +4195,34 @@ async function auditProductionDrops() {
   check('drops: scene 13 starts six large drops',
     Boolean(drops) && drops.targets.length === 6 && drops.remaining === 6,
     drops ? String(drops.targets.length) : 'none');
-  check('drops: small background drops are present in different sizes',
-    Boolean(drops) && drops.small.length >= 12 &&
-    new Set(drops.small.map((drop) => Math.round(drop.r * 10))).size >= 6,
+  check('drops: the glass carries 132 small specks in different sizes',
+    Boolean(drops) && drops.small.length === 132 &&
+    new Set(drops.small.map((drop) => Math.round(drop.r * 10))).size >= 8,
     drops ? String(drops.small.length) : 'none');
+  check('drops: nine trickles run down the glass',
+    Boolean(drops) && drops.trickles.length === 9,
+    drops ? String(drops.trickles.length) : 'none');
   check('drops: the small drops stay outside the counter',
     drops.targets.length === 6 && drops.remaining === 6);
-  check('drops: the canvas is idle without an active gesture', drops.frame === 0);
+  check('drops: the glass keeps animating its trickles without a touch',
+    drops.frame !== 0);
+  const spriteDraws = h.created
+    .filter((created) => created !== canvas && created.drawCalls.length >= 132)
+    .map((created) => created.drawCalls.length);
+  const paneCanvas = h.created.find(
+    (created) => created !== canvas && created.drawCalls.length >= 132);
+  check('drops: all 132 specks really pass through the sprite layer',
+    spriteDraws.some((count) => count >= 132),
+    spriteDraws.join(',') || 'none');
+  check('drops: the glass pane is painted onto the canvas',
+    canvas.drawCalls.length > 0,
+    String(canvas.drawCalls.length));
+  const firstTrickleY = drops.trickles[0].y;
+  await h.wait(140);
+  check('drops: the nine trickles keep moving down the glass',
+    drops.trickles[0].y !== firstTrickleY &&
+    drops.small.length === 132,
+    firstTrickleY.toFixed(3) + ' → ' + drops.trickles[0].y.toFixed(3));
 
   const first = drops.targets[0];
   const second = drops.targets[1];
@@ -4196,6 +4243,9 @@ async function auditProductionDrops() {
   check('drops: touching a large drop picks it up',
     drops.dragging === true && drops.held === first && drops.remaining === 5,
     String(drops.remaining));
+  check('drops: the 132 small drops stay on the glass during collection',
+    drops.small.length === 132 && Boolean(paneCanvas) &&
+    canvas.drawCalls.some((args) => args[0] === paneCanvas));
   canvas.fire('pointermove', { clientX: midX, clientY: midY, pointerId: 11 });
   check('drops: the moving drop leaves a wet trail',
     drops.trail.length >= 2 && drops.frame !== 0,
@@ -4235,13 +4285,91 @@ async function auditProductionDrops() {
     String(trailAtRelease));
   await h.wait(1000);
   check('drops: the trail disappears when its lifetime ends',
-    drops.trail.length === 0 && drops.frame === 0,
+    drops.trail.length === 0 && drops.frame !== 0,
     String(drops.trail.length) + ' / ' + String(drops.frame));
   check('drops: the merge flow disappears after its short life',
     drops.merges.length === 0);
   check('drops: the drops still hold navigation after a partial gather',
     state.index === 12 && h.app().dropsBlocking() === true);
   h.cleanup();
+
+  /* 1b. A visible drop is touched through its CSS position on the canvas at
+   * device pixel ratios 2 and 3, with the canvas moved away from the origin. */
+  for (const ratio of [2, 3]) {
+    const scaled = createAppHarness({ devicePixelRatio: ratio });
+    await scaled.enter();
+    const scaledCanvas = scaled.element('rainGlass');
+    scaledCanvas.getBoundingClientRect = () => ({
+      width: 390, height: 844, left: 17, top: 53, right: 407, bottom: 897
+    });
+    scaled.app().showFrame(12);
+    await scaled.wait(20);
+    const scaledDrops = scaled.state().drops;
+    const scaledTarget = scaledDrops.targets[2];
+    const scaledNext = scaledDrops.targets[3];
+    const scaledRect = scaledCanvas.getBoundingClientRect();
+    const toClient = (drop) => ({
+      clientX: scaledRect.left + drop.x * scaledRect.width / scaledDrops.width,
+      clientY: scaledRect.top + drop.y * scaledRect.height / scaledDrops.height
+    });
+    const targetPoint = toClient(scaledTarget);
+    scaledCanvas.fire('pointerdown', Object.assign({ pointerId: 201 + ratio }, targetPoint));
+    check('drops: DPR ' + ratio + ' touch reaches the visible drop',
+      scaledDrops.dragging === true && scaledDrops.held === scaledTarget &&
+      scaledDrops.remaining === 5,
+      String(scaledDrops.remaining) + ' / ' + scaledCanvas.width + 'x' + scaledCanvas.height);
+    check('drops: DPR ' + ratio + ' keeps the pointer captured for the gesture',
+      scaledCanvas.hasPointerCapture(201 + ratio) &&
+      scaledCanvas.captureCalls.indexOf(201 + ratio) !== -1);
+    const nextPoint = toClient(scaledNext);
+    scaledCanvas.fire('pointermove', Object.assign({ pointerId: 201 + ratio }, nextPoint));
+    check('drops: DPR ' + ratio + ' movement along the visible glass merges the neighbour',
+      scaledNext.collected === true && scaledDrops.remaining === 4 &&
+      scaledCanvas.hasPointerCapture(201 + ratio),
+      String(scaledDrops.remaining));
+    const outsidePoint = {
+      clientX: scaledRect.right + 90,
+      clientY: scaledRect.top + scaledTarget.y
+    };
+    scaledCanvas.fire('pointermove', Object.assign({ pointerId: 201 + ratio }, outsidePoint));
+    check('drops: DPR ' + ratio + ' capture carries the drop past the canvas edge',
+      scaledDrops.held === scaledTarget && scaledDrops.trail.length >= 2 &&
+      scaledDrops.held.x === scaledDrops.width,
+      String(scaledDrops.held ? scaledDrops.held.x : 'none') + ' / ' + scaledDrops.width);
+    scaledCanvas.fire('pointerup', { pointerId: 201 + ratio });
+    check('drops: DPR ' + ratio + ' release frees the pointer capture',
+      scaledCanvas.releaseCalls.indexOf(201 + ratio) !== -1 &&
+      scaledDrops.dragging === false);
+    scaled.cleanup();
+  }
+
+  /* 1c. Fullscreen changes the canvas rectangle; the visible coordinates and
+   * the six drops must follow it without losing the active gesture. */
+  const fullscreen = createAppHarness({ fullscreen: true });
+  await fullscreen.enter();
+  fullscreen.app().showFrame(12);
+  await fullscreen.wait(20);
+  const fullscreenCanvas = fullscreen.element('rainGlass');
+  const fullscreenDrops = fullscreen.state().drops;
+  fullscreenCanvas.getBoundingClientRect = () => ({
+    width: 844, height: 390, left: 0, top: 0, right: 844, bottom: 390
+  });
+  fullscreen.dispatchWindow('resize');
+  await fullscreen.wait(180);
+  const fullscreenTarget = fullscreenDrops.targets[4];
+  fullscreenCanvas.fire('pointerdown', {
+    clientX: fullscreenTarget.x, clientY: fullscreenTarget.y, pointerId: 211
+  });
+  check('drops: fullscreen keeps the six drops in their relative places',
+    fullscreenDrops.width === 844 && fullscreenDrops.height === 390 &&
+    Math.abs(fullscreenDrops.targets[4].x / fullscreenDrops.width - 0.26) < 0.03 &&
+    Math.abs(fullscreenDrops.targets[4].y / fullscreenDrops.height - 0.68) < 0.03,
+    fullscreenDrops.width + 'x' + fullscreenDrops.height);
+  check('drops: fullscreen touch still reaches the visible drop',
+    fullscreenDrops.held === fullscreenTarget && fullscreenDrops.remaining === 5,
+    String(fullscreenDrops.remaining));
+  fullscreenCanvas.fire('pointerup', { pointerId: 211 });
+  fullscreen.cleanup();
 
   /* 2. A fast horizontal pass checks the whole segment, not only the samples. */
   const horizontal = createAppHarness();
@@ -4400,7 +4528,7 @@ async function auditProductionDrops() {
     lost.app().dropsBlocking() === true && lost.state().index === 12);
   await lost.wait(1000);
   check('drops: lost capture lets the trail fade out',
-    lostDrops.trail.length === 0 && lostDrops.frame === 0);
+    lostDrops.trail.length === 0 && lostDrops.frame !== 0);
   lost.cleanup();
 
   /* 6b2. The window-level pointerup catches a release outside the canvas. */
