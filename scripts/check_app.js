@@ -406,6 +406,17 @@ check('player: a hovered 720p gets a bounded reload instead of an endless loop',
 check('player: a visible stall retries the same clip in 720p through the spare slot',
   /var STALL_MS = 2000/.test(playerSource) && /function rescueStalled/.test(playerSource) &&
   /addEventListener\('waiting'/.test(playerSource) && /addEventListener\('stalled'/.test(playerSource));
+check('player: the opening scene is the only one that never loops itself',
+  /currentClip\.id === 'p02-01'/.test(playerSource) &&
+  /addEventListener\('ended'/.test(playerSource) &&
+  /video\.duration - 0\.05/.test(playerSource));
+check('audio: the production loop boundaries are smoothed before the jump',
+  /SCORE_LOOP_START = 1;/.test(audioSource) &&
+  /SCORE_LOOP_TAIL = 1\.2;/.test(audioSource) &&
+  /SCORE_LOOP_BLEND = 0\.03;/.test(audioSource) &&
+  /smoothScoreLoop\(buffer\)/.test(audioSource) &&
+  /source\.loopStart = SCORE_LOOP_START/.test(audioSource) &&
+  /source\.loopEnd = buffer\.duration - SCORE_LOOP_TAIL/.test(audioSource));
 check('player: a blocked play() is reported instead of silently freezing',
   /function onPlayBlocked/.test(playerSource) &&
   /NotAllowedError/.test(playerSource));
@@ -4020,6 +4031,19 @@ async function auditExitPaths() {
   check('back: the system Back closes the session even during the fog',
     back.state().inside === false && back.state().storyActive === false &&
     back.mistState.active === false && !back.element('entry').hidden);
+
+  const mistExit = createAppHarness();
+  await mistExit.enter();
+  mistExit.app().showFrame(4);
+  await mistExit.wait(10);
+  mistExit.player.onReady(mistExit.state().session.clips[4]);
+  await mistExit.wait(20);
+  mistExit.element('exitBtn').fire('click');
+  await mistExit.wait(20);
+  check('exit: the exit action also closes the session during the fog',
+    mistExit.state().inside === false && mistExit.state().storyActive === false &&
+    mistExit.mistState.active === false && !mistExit.element('entry').hidden);
+  mistExit.cleanup();
   check('back: focus returns to the entrance after the system Back',
     back.focused().indexOf(back.element('installBtn')) !== -1);
   back.cleanup();
