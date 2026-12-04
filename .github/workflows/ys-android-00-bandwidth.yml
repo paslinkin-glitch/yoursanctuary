@@ -1,0 +1,261 @@
+name: YS Android 00 - constrained cellular benchmark
+on:
+  push:
+    branches: [android/ys-android-00]
+    paths: [.github/workflows/ys-android-00-bandwidth.yml]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check KVM and SDK
+        shell: bash
+        run: |
+          if ! test -c /dev/kvm; then echo 'BLOCKER: /dev/kvm absent'; exit 1; fi
+          sudo setfacl -m "u:$(whoami):rw" /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          test -d "$JAVA_HOME_17_X64"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+      - name: Create isolated test harness
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/ys-media3/app/src/main/java/ys/probe"
+          mkdir -p "$RUNNER_TEMP/ys-media3/app/src/main/java/ys/prototype"
+          cp "$GITHUB_WORKSPACE/android-prototype/src/"{ResiliencePolicy,ResilientMedia3}.kt "$RUNNER_TEMP/ys-media3/app/src/main/java/ys/prototype/"
+          cd "$RUNNER_TEMP/ys-media3"
+          printf "rootProject.name = 'ys-media3-probe'\n" > settings.gradle
+          gradle --no-daemon wrapper --gradle-version 8.10.2
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+          rootProject.name = 'ys-media3-probe'
+          include ':app'
+          EOF
+          cat > gradle.properties <<'EOF'
+          android.useAndroidX=true
+          org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8
+          EOF
+          cat > app/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application' version '8.8.2'
+              id 'org.jetbrains.kotlin.android' version '2.1.0'
+          }
+          android {
+              namespace 'ys.probe'
+              compileSdk 35
+              defaultConfig {
+                  applicationId 'ys.probe'
+                  minSdk 26
+                  targetSdk 35
+                  versionCode 1
+                  versionName '0.1-audit'
+              }
+              compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+              kotlinOptions { jvmTarget = '17' }
+          }
+          dependencies { implementation 'androidx.media3:media3-exoplayer:1.8.0' }
+          EOF
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET"/>
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+              <application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false" android:label="YS internal probe">
+                  <activity android:name=".ProbeActivity" android:exported="true" android:screenOrientation="portrait">
+                      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+          cat > app/src/main/java/ys/probe/ProbeActivity.kt <<'EOF'
+          package ys.probe
+
+          import android.app.Activity
+          import android.net.ConnectivityManager
+          import android.net.NetworkCapabilities
+          import android.os.Bundle
+          import android.os.Handler
+          import android.os.Looper
+          import android.os.SystemClock
+          import android.util.Log
+          import android.view.SurfaceHolder
+          import android.view.SurfaceView
+          import androidx.media3.common.util.UnstableApi
+          import ys.prototype.ResiliencePolicy
+          import ys.prototype.ResilientMedia3
+
+          @UnstableApi
+          class ProbeActivity : Activity() {
+              private val h=Handler(Looper.getMainLooper())
+              private var engine:ResilientMedia3?=null
+              private var done=false
+              private var began=0L
+              private var requested=0L
+              private var initialFrame=-1L
+              private var firstStable=-1L
+              private var lastPos=0L
+              private var lastToken=-1L
+              private var maxPosition=0L
+              private var stallTicks=0
+              private var restarts=0
+              private var samples=0
+              private var lostTransport=false
+              private val profile get()=intent.getStringExtra("profile") ?: "unknown"
+              private fun now()=SystemClock.elapsedRealtime()
+              private fun log(s:String)=Log.i("YS_PROBE",s)
+              private fun cellular():Boolean {
+                  val cm=getSystemService(ConnectivityManager::class.java)
+                  val n=cm.activeNetwork?:return false
+                  val c=cm.getNetworkCapabilities(n)?:return false
+                  return c.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)&&
+                      !c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)&&
+                      c.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+              }
+              override fun onCreate(state:Bundle?){
+                  super.onCreate(state)
+                  val view=SurfaceView(this)
+                  setContentView(view)
+                  view.holder.addCallback(object:SurfaceHolder.Callback{
+                      override fun surfaceCreated(holder:SurfaceHolder){
+                          if(engine!=null||done)return
+                          engine=ResilientMedia3(this@ProbeActivity,view,listOf(
+                              ResiliencePolicy.Clip("13835378",listOf("https://www.pexels.com/download/video/13835378/"))
+                          )){line->
+                              log(line)
+                              if(line.startsWith("FRAME ")&&initialFrame<0&&requested>0)initialFrame=now()-requested
+                          }
+                          began=now()
+                          observe()
+                      }
+                      override fun surfaceChanged(holder:SurfaceHolder,format:Int,width:Int,height:Int){}
+                      override fun surfaceDestroyed(holder:SurfaceHolder){if(!done)fail("surface lost")}
+                  })
+              }
+              private fun observe(){
+                  if(done)return
+                  val e=engine?:return
+                  if(requested==0L){
+                      if(cellular()){
+                          log("CELLULAR_VALIDATED profile="+profile)
+                          requested=now()
+                          e.select(0)
+                      }else if(now()-began>30000){fail("no validated cellular transport");return}
+                  }else{
+                      if(!cellular())lostTransport=true
+                      if(e.token!=lastToken){
+                          if(lastToken!=-1L)restarts++
+                          lastToken=e.token
+                          lastPos=e.positionMs
+                      }else if(e.stable){
+                          samples++
+                          val pos=e.positionMs
+                          if(firstStable<0)firstStable=now()-requested
+                          if(pos<=lastPos)stallTicks++
+                          lastPos=pos
+                      }
+                      maxPosition=maxOf(maxPosition,e.positionMs)
+                      if(maxPosition>=6000 || now()-requested>=30000 || e.phase==ResiliencePolicy.Phase.STOPPED){
+                          if(lostTransport){fail("transport changed or lost validation");return}
+                          log("PROFILE_RESULT name="+profile+" first_frame_ms="+initialFrame+" stable_ms="+firstStable+
+                              " max_position_ms="+maxPosition+" elapsed_ms="+(now()-requested)+" stall_samples="+stallTicks+
+                              " progress_samples="+samples+" attempts="+e.attempts+" token_changes="+restarts+" phase="+e.phase)
+                          if(maxPosition>=6000&&firstStable>=0)log("SIX_SECONDS_PASS name="+profile)
+                          else log("SIX_SECONDS_NOT_REACHED name="+profile)
+                          done=true;h.removeCallbacksAndMessages(null);e.close();return
+                      }
+                  }
+                  h.postDelayed({observe()},250)
+              }
+              private fun fail(s:String){if(done)return;done=true;Log.e("YS_PROBE","FAIL "+s);h.removeCallbacksAndMessages(null);engine?.close()}
+              override fun onDestroy(){done=true;h.removeCallbacksAndMessages(null);engine?.close();super.onDestroy()}
+          }
+          EOF
+      - name: Build debug harness
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/ys-media3"
+          ./gradlew --no-daemon :app:assembleDebug
+      - name: Boot emulator and measure cellular throughput profiles
+        shell: bash
+        run: |
+          SDK="$ANDROID_HOME"
+          SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          AVDMANAGER="$SDK/cmdline-tools/latest/bin/avdmanager"
+          IMAGE="system-images;android-35;google_apis;x86_64"
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libpulse0 libnss3 libx11-6 libxcomposite1 libxcursor1 libxi6 libxrandr2 libxtst6 libgl1 libegl1 libdbus-1-3 libfontconfig1 libx11-xcb1 libxcb1 libxext6 libxdamage1 libxfixes3 libasound2t64 libxcb-cursor0 libxkbcommon0 libxkbcommon-x11-0
+          "$SDKMANAGER" "emulator" "$IMAGE"
+          qemu="$SDK/emulator/qemu/linux-x86_64/qemu-system-x86_64"
+          # The official emulator launcher sets its own library paths.
+          # Raw qemu ldd without them produces false missing-library reports.
+          LD_LIBRARY_PATH="$SDK/emulator/lib64:$SDK/emulator/lib64/qt/lib:$SDK/emulator/lib64/qt:$SDK/emulator/lib64/libstdc++:$SDK/emulator/lib64/gles_swiftshader" ldd "$qemu" | tee "$RUNNER_TEMP/ys-ldd.log"
+          ldconfig -p | grep 'libpulse.so.0' > /dev/null
+          # Actual launcher exit and boot completion are the acceptance gates.
+          "$SDK/emulator/emulator" -accel-check
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/ys-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | "$AVDMANAGER" create avd -n ys-audit -k "$IMAGE" --device pixel_2 --force
+          "$SDK/emulator/emulator" -version
+          "$SDK/emulator/emulator" -list-avds
+          adb="$SDK/platform-tools/adb"
+          "$adb" start-server
+          log="$RUNNER_TEMP/ys-emulator.log"
+          "$SDK/emulator/emulator" -avd ys-audit -port 5554 -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader -feature -Vulkan -camera-back none -camera-front none -cores 2 -memory 2048 -accel on -verbose > "$log" 2>&1 &
+          emupid=$!
+          cleanup() {
+            rc=$?
+            trap - EXIT
+            if test "$rc" != 0; then
+              echo "EMULATOR_DIAGNOSTICS exit=$rc"
+              "$adb" devices -l || true
+              tail -n 160 "$log" || true
+              "$adb" -s emulator-5554 logcat -d -t 120 -s AndroidRuntime:E MediaCodec:E ExoPlayerImplInternal:E YS_PROBE:V '*:S' || true
+            fi
+            "$adb" -s emulator-5554 emu kill >/dev/null 2>&1 || true
+            kill "$emupid" 2>/dev/null || true
+            exit "$rc"
+          }
+          trap cleanup EXIT
+          ready=0
+          for i in $(seq 1 120); do
+            if ! kill -0 "$emupid" 2>/dev/null; then echo "EMULATOR_EXITED_BEFORE_BOOT"; exit 1; fi
+            if test "$(timeout 5 "$adb" -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1; then ready=1; break; fi
+            sleep 2
+          done
+          test "$ready" = 1 || { echo "EMULATOR_BOOT_TIMEOUT"; exit 1; }
+          echo "EMULATOR_BOOT=PASS"
+          "$adb" shell input keyevent 82
+          "$adb" install "$RUNNER_TEMP/ys-media3/app/build/outputs/apk/debug/app-debug.apk"
+          "$adb" shell svc wifi disable
+          "$adb" shell svc data enable
+          run_profile() {
+            profile="$1"; speed="$2"; delay="$3"
+            "$adb" shell am force-stop ys.probe
+            "$adb" emu network speed "$speed" | tee "$RUNNER_TEMP/ys-speed.log"
+            grep -q OK "$RUNNER_TEMP/ys-speed.log"
+            "$adb" emu network delay "$delay" | tee "$RUNNER_TEMP/ys-delay.log"
+            grep -q OK "$RUNNER_TEMP/ys-delay.log"
+            "$adb" emu network status
+            "$adb" logcat -c
+            "$adb" shell am start -W -n ys.probe/.ProbeActivity --es profile "$profile"
+            result=0
+            for i in $(seq 1 70); do
+              output="$("$adb" logcat -d -s YS_PROBE:I '*:S')"
+              if printf '%s\n' "$output" | grep -q 'FAIL '; then printf '%s\n' "$output"; return 1; fi
+              if printf '%s\n' "$output" | grep -q "PROFILE_RESULT name=$profile"; then result=1; break; fi
+              sleep 1
+            done
+            printf '%s\n' "$output"
+            test "$result" = 1
+            printf '%s\n' "$output" | grep -q "CELLULAR_VALIDATED profile=$profile"
+          }
+          run_profile moderate_12mbps 12000 80
+          run_profile weak_2mbps 2000 120
+          "$adb" emu network speed full
+          "$adb" emu network delay none
+          echo "MEASUREMENT_COMPLETE"
