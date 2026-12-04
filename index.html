@@ -18,23 +18,23 @@
   <meta property="og:description" content="A closed space to slow down and become more aware. Just watch. Free, without registration.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://yoursanctuary.ru/">
-  <meta property="og:image" content="https://yoursanctuary.ru/og-preview.png?v=72">
+  <meta property="og:image" content="https://yoursanctuary.ru/og-preview.png?v=73">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Yoursanctuary — Slow down when your thoughts won’t stop">
   <meta name="twitter:description" content="A closed space to slow down and become more aware. Just watch.">
-  <meta name="twitter:image" content="https://yoursanctuary.ru/og-preview.png?v=72">
+  <meta name="twitter:image" content="https://yoursanctuary.ru/og-preview.png?v=73">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Yoursanctuary","url":"https://yoursanctuary.ru/","applicationCategory":"HealthApplication","operatingSystem":"Any","description":"A quiet vertical video sanctuary with ambient scenes and pure sound, made to slow down when thoughts won't stop."}</script>
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="icon" href="./favicon.ico">
-  <link rel="manifest" href="./manifest.json?v=72">
+  <link rel="manifest" href="./manifest.json?v=73">
   <link rel="preconnect" href="https://s3.twcstorage.ru" crossorigin>
   <link rel="dns-prefetch" href="https://s3.twcstorage.ru">
-  <link rel="preload" as="image" href="./assets/entry-bay-4k.webp?v=72" type="image/webp" media="(min-width: 768px), (min-resolution: 2dppx)" fetchpriority="high">
-  <link rel="preload" as="image" href="./assets/entry-bay.jpg?v=72" media="(max-width: 767.98px) and (max-resolution: 1.99dppx)" fetchpriority="high">
-  <link rel="stylesheet" href="./style.css?v=72">
+  <link rel="preload" as="image" href="./assets/entry-bay-4k.webp?v=73" type="image/webp" media="(min-width: 768px), (min-resolution: 2dppx)" fetchpriority="high">
+  <link rel="preload" as="image" href="./assets/entry-bay.jpg?v=73" media="(max-width: 767.98px) and (max-resolution: 1.99dppx)" fetchpriority="high">
+  <link rel="stylesheet" href="./style.css?v=73">
 </head>
 <body>
   <main class="stage" id="stage" aria-label="Yoursanctuary — a quiet vertical space">
@@ -47,7 +47,6 @@
     <div class="stage-vignette" aria-hidden="true"></div>
     <canvas id="mistCanvas" class="mist-canvas" aria-hidden="true" hidden></canvas>
     <canvas id="rainCanvas" class="rain-canvas" aria-hidden="true" hidden></canvas>
-    <canvas id="rainGlass" class="rain-glass" aria-hidden="true" hidden></canvas>
     <div class="hud" id="hud">
       <header class="stage-top">
         <span class="stage-brand">YOURSANCTUARY</span>
@@ -85,7 +84,6 @@
         </div>
       </div>
     </div>
-    <div class="mother-threshold" id="motherThreshold" aria-live="polite"></div>
     <div class="grain" aria-hidden="true"></div>
   </main>
 
@@ -134,50 +132,18 @@
 
   <section class="finale" id="finale" aria-label="The session is complete" hidden>
     <div class="finale-inner">
-      <header class="finale-head">
-        <p class="finale-brand">YOURSANCTUARY</p>
-        <p class="finale-cycle" id="finaleCycle">ACT I COMPLETED · 20 OF 20</p>
-      </header>
-      <h2 class="finale-title" id="finaleTitle">THE JOURNEY IS COMPLETE</h2>
-      <button class="finale-paper-card" id="cardButton" type="button" aria-label="Open the session card">
-        <span class="finale-card-archive" id="finaleArchive">ARCHIVE NO. 020</span>
-        <canvas id="cardCanvas" width="640" height="704" aria-hidden="true"></canvas>
-        <span class="finale-card-cycle" id="finaleCardCycle">ACT I · SCENE 20</span>
-        <span class="finale-card-title" id="finaleCardTitle">NIAGARA</span>
-        <span class="finale-card-stamp" id="finaleCardStamp">06:14 AM · COMPLETED</span>
-      </button>
-      <p class="finale-echo" id="finaleEcho">“Your journey had its own steady rhythm, unhurried and clear.”</p>
-      <div class="finale-actions">
-        <button class="finale-gift" id="giftBtn" type="button">Give silence</button>
-        <button class="finale-restart" id="restartBtn" type="button" hidden>Enter again</button>
-        <p class="finale-note" id="finaleNote"></p>
-      </div>
-    </div>
-    <div class="finale-feedback" id="finaleFeedback" aria-hidden="true">
-      <div class="finale-feedback-copy">
-        <p class="finale-feedback-text" id="finaleFeedbackText">If the stillness resonated — share a few words on Telegram</p>
-        <a class="finale-feedback-link" id="finaleFeedbackLink" href="https://t.me/yoursanctuary_ru" target="_blank" rel="noopener noreferrer">@yoursanctuary_ru</a>
-      </div>
-      <button class="finale-feedback-close" id="finaleFeedbackClose" type="button" aria-label="Close">×</button>
+      <p class="finale-echo" id="finaleCaption"></p>
+      <button class="finale-restart" id="restartBtn" type="button">Return</button>
     </div>
   </section>
 
-  <div class="lightbox" id="lightbox" hidden>
-    <button class="lightbox-close" id="lightboxClose" type="button" aria-label="Close">×</button>
-    <img class="lightbox-image" id="lightboxImage" alt="Your session card">
-    <div class="lightbox-actions">
-      <a class="lightbox-save" id="lightboxSave" download="yoursanctuary-card.png">Save the card</a>
-      <button class="lightbox-gift" id="lightboxGift" type="button">Give silence</button>
-    </div>
-  </div>
-
-  <script src="./videos-data.js?v=72" defer></script>
-  <script src="./videos-pexels.js?v=72" defer></script>
-  <script src="./videos-unified.js?v=72" defer></script>
-  <script src="./player.js?v=72" defer></script>
-  <script src="./mist.js?v=72" defer></script>
-  <script src="./rain.js?v=72" defer></script>
-  <script src="./audio.js?v=72" defer></script>
-  <script src="./app.js?v=72" defer></script>
+  <script src="./videos-data.js?v=73" defer></script>
+  <script src="./videos-pexels.js?v=73" defer></script>
+  <script src="./videos-unified.js?v=73" defer></script>
+  <script src="./player.js?v=73" defer></script>
+  <script src="./mist.js?v=73" defer></script>
+  <script src="./rain.js?v=73" defer></script>
+  <script src="./audio.js?v=73" defer></script>
+  <script src="./app.js?v=73" defer></script>
 </body>
 </html>
