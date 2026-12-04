@@ -1,0 +1,128 @@
+name: YS Android 00 - native Full HD transport
+on:
+  push:
+    branches: [android/ys-android-00]
+    paths: [.github/workflows/ys-android-00-fullhd.yml]
+permissions: {}
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: MP4 metadata only and public page checks
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, struct, re, time
+          import urllib.request as u
+          from urllib.parse import urlsplit
+          ALLOWED=("pexels.com","coverr.co","mixkit.co")
+          def safe(url):
+              p=urlsplit(url)
+              return p.scheme=="https" and p.hostname and any(p.hostname==h or p.hostname.endswith("."+h) for h in ALLOWED)
+          class Redirect(u.HTTPRedirectHandler):
+              def redirect_request(self,req,fp,code,msg,hdrs,newurl):
+                  if not safe(newurl): raise ValueError("unapproved redirect")
+                  return super().redirect_request(req,fp,code,msg,hdrs,newurl)
+          opener=u.build_opener(Redirect())
+          def request(url, method="HEAD", span=None):
+              if not safe(url): raise ValueError("unapproved host")
+              h={"User-Agent":"YOURSANCTUARY-Transport-Audit/1.0","Accept-Encoding":"identity"}
+              if span: h["Range"]="bytes=%d-%d"%span
+              return opener.open(u.Request(url,headers=h,method=method),timeout=10)
+          def boxes(b,start=0,end=None):
+              end=len(b) if end is None else end
+              while start+8<=end:
+                  n,typ=struct.unpack_from(">I4s",b,start)
+                  hdr=8
+                  if n==1:
+                      if start+16>end: return
+                      n=struct.unpack_from(">Q",b,start+8)[0];hdr=16
+                  if n==0:n=end-start
+                  if n<hdr or start+n>end:return
+                  yield typ,b[start+hdr:start+n]
+                  start+=n
+          def child(b,k):
+              return next((v for t,v in boxes(b) if t==k),None)
+          def parse_moov(data):
+              for typ,trak in boxes(data):
+                  if typ!=b"trak":continue
+                  mdia=child(trak,b"mdia")
+                  if mdia is None:continue
+                  hdlr=child(mdia,b"hdlr")
+                  if hdlr is None or hdlr[8:12]!=b"vide":continue
+                  tkhd=child(trak,b"tkhd")
+                  mdhd=child(mdia,b"mdhd")
+                  w,h=struct.unpack_from(">II",tkhd,len(tkhd)-8)
+                  duration=None
+                  if mdhd:
+                      ts,d=struct.unpack_from(">IQ" if mdhd[0]==1 else ">II",mdhd,20 if mdhd[0]==1 else 12)
+                      duration=round(d/ts,3) if ts else None
+                  minf=child(mdia,b"minf")
+                  stbl=child(minf,b"stbl") if minf else None
+                  stsd=child(stbl,b"stsd") if stbl else None
+                  codec=None; coded=None
+                  if stsd and len(stsd)>=44:
+                      for c,entry in boxes(stsd,8):
+                          codec=c.decode("ascii","replace")
+                          if len(entry)>=28:coded=list(struct.unpack_from(">HH",entry,24))
+                          break
+                  return {"track_display":[w/65536,h/65536],"coded_dimensions":coded,"codec":codec,"duration_s":duration}
+              return None
+          def media(id):
+              o={"source":"pexels","id":id,"status":"UNVERIFIED","bytes_read":0}
+              url="https://www.pexels.com/download/video/"+id+"/"
+              try:
+                  with request(url) as r:
+                      o["head"]=r.status
+                      o["host"]=urlsplit(r.url).hostname
+                      o["size"]=int(r.headers.get("Content-Length",0))
+                      if not (r.headers.get("Content-Type") or "").startswith("video/mp4"):return o
+                      url=r.url
+                  size=o["size"];budget=262144
+                  def grab(start,end):
+                      n=end-start+1
+                      if n<=0 or o["bytes_read"]+n>budget or end>=size:raise ValueError("metadata budget")
+                      with request(url,"GET",(start,end)) as r:
+                          expected="bytes %d-%d/%d"%(start,end,size)
+                          if r.status!=206 or r.headers.get("Content-Range")!=expected:raise ValueError("range not honored")
+                          b=r.read(n);o["bytes_read"]+=len(b)
+                          if len(b)!=n:raise ValueError("short read")
+                          return b
+                  pos=0
+                  for _ in range(32):
+                      if pos+16>size:break
+                      hdr=grab(pos,pos+15)
+                      n,kind=struct.unpack_from(">I4s",hdr)
+                      hs=8
+                      if n==1:n=struct.unpack_from(">Q",hdr,8)[0];hs=16
+                      if n==0:n=size-pos
+                      if n<hs or pos+n>size:raise ValueError("invalid box")
+                      if kind==b"moov":
+                          data=grab(pos+hs,pos+n-1)
+                          o["metadata"]=parse_moov(data)
+                          o["status"]="PASS_METADATA" if o["metadata"] else "UNVERIFIED"
+                          break
+                      pos+=n
+              except (OSError,ValueError,TypeError,struct.error) as ex:
+                  o["error"]=type(ex).__name__;o["reason"]=str(ex).split("?")[0][:100];o["http_status"]=getattr(ex,"code",None)
+              return o
+          results=[media(x) for x in ("20669771","13835378","30320376")]
+          for item in results:
+              m=item.get("metadata") or {}
+              item["fullhd_verified"] = item["status"]=="PASS_METADATA" and m.get("coded_dimensions")==[1080,1920] and m.get("track_display")==[1080.0,1920.0]
+          print("YS_FULLHD_RESULTS="+json.dumps(results,ensure_ascii=False))
+          if not any(x["fullhd_verified"] for x in results):raise SystemExit("No Full HD file verified")
+          PY
+      - name: Check emulator prerequisites
+        if: always()
+        shell: bash
+        run: |
+          if test -r /dev/kvm && test -w /dev/kvm; then echo KVM_ACCESS=YES; else echo KVM_ACCESS=NO; fi
+          command -v gradle || true
+          java -version
+          command -v emulator || true
+          if test -n "$ANDROID_HOME"; then
+            ls "$ANDROID_HOME/platforms" || true
+            ls "$ANDROID_HOME/system-images" || true
+          fi
