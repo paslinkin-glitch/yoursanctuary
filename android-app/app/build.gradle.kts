@@ -1,4 +1,5 @@
 import groovy.json.JsonSlurper
+import java.net.URI
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -44,7 +45,7 @@ val verifyReleaseCatalog by tasks.registering {
             }
             check(listOf("id","title","author","sourcePage","license","licenseUrl","verifiedAt","playbackUrl","approvalReference").all { (entry[it] as? String)?.isNotBlank() == true })
             check(listOf("sourcePage","licenseUrl","playbackUrl").all { key ->
-                val uri = java.net.URI(entry[key] as String)
+                val uri = URI(entry[key] as String)
                 uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.userInfo == null && uri.fragment == null
             })
             check(entry["width"] == 1080 && entry["height"] == 1920 &&
