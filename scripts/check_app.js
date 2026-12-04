@@ -4503,6 +4503,32 @@ async function auditProductionDrops() {
     hidden.app().dropsBlocking() === true);
   hidden.cleanup();
 
+  /* 8b. A transient window blur ends the drag without wiping the wet trail. */
+  const blurred = createAppHarness();
+  await blurred.enter();
+  blurred.app().showFrame(12);
+  await blurred.wait(20);
+  const blurredDrops = blurred.state().drops;
+  const blurredCanvas = blurred.element('rainGlass');
+  const blurredStart = blurredDrops.targets[0];
+  blurredCanvas.fire('pointerdown', {
+    clientX: blurredStart.x, clientY: blurredStart.y, pointerId: 72
+  });
+  blurredCanvas.fire('pointermove', {
+    clientX: blurredStart.x + 70, clientY: blurredStart.y + 10, pointerId: 72
+  });
+  blurred.dispatchWindow('blur');
+  check('drops: a window blur ends the carried drop',
+    blurredDrops.dragging === false && blurredDrops.held === null &&
+    blurredDrops.remaining === 5);
+  check('drops: a window blur keeps the wet trail fading',
+    blurredDrops.trail.length >= 2);
+  blurred.dispatchWindow('focus');
+  await blurred.wait(30);
+  check('drops: returning from a blur keeps the glass state',
+    blurred.state().drops === blurredDrops && blurred.state().index === 12);
+  blurred.cleanup();
+
   /* 9. A pointer device binds one family, the touch fallback only one. */
   const pointerMode = createAppHarness();
   await pointerMode.enter();

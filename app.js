@@ -744,7 +744,8 @@
     state.audioTimer = 0;
     state.warmTimer = 0;
     pauseMistAdvance();
-    if (reason !== 'blur') pauseDrops();
+    if (reason === 'blur') finishDropGesture('blur');
+    else pauseDrops();
     stopPresence();
   }
 
