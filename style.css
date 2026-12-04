@@ -674,7 +674,7 @@ body:not(.is-inside) .hud {
   inset: 0;
   z-index: 0;
   background-color: var(--void);
-  background-image: url("./assets/entry-bay.jpg?v=75");
+  background-image: url("./assets/entry-bay.jpg?v=76");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -684,12 +684,12 @@ body:not(.is-inside) .hud {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=75") 1x,
-      url("./assets/entry-bay.jpg?v=75") 1x
+      url("./assets/entry-bay-4k.webp?v=76") 1x,
+      url("./assets/entry-bay.jpg?v=76") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=75") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=75") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=76") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=76") type("image/jpeg")
     );
   }
 }
@@ -697,12 +697,23 @@ body:not(.is-inside) .hud {
 .entry-bg::after {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: -3%;
   pointer-events: none;
+  opacity: 0.88;
+  animation: entryLightDrift 16s ease-in-out infinite alternate;
   background:
     radial-gradient(ellipse 74% 48% at 68% 28%, rgba(201, 196, 184, 0.17), rgba(201, 196, 184, 0) 68%),
     radial-gradient(ellipse 96% 58% at 46% 58%, rgba(241, 237, 227, 0.07), rgba(241, 237, 227, 0) 72%),
     linear-gradient(180deg, rgba(241, 237, 227, 0.06) 0%, rgba(241, 237, 227, 0) 42%);
+}
+
+.entry.is-leaving .entry-bg::after {
+  animation-play-state: paused;
+}
+
+@keyframes entryLightDrift {
+  from { opacity: 0.76; transform: translate(-1.2%, 0.7%); }
+  to { opacity: 1; transform: translate(1.2%, -0.7%); }
 }
 
 .entry-veil {
@@ -1213,6 +1224,7 @@ body:not(.is-inside) .hud {
   }
 
   .entry-bg,
+  .entry-bg::after,
   .eq-bar,
   .compass-ring,
   .compass-needle,
