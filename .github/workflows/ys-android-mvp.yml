@@ -39,6 +39,20 @@ jobs:
           fi
           grep -F 'Release blocked: require 90 unique, fully approved clips.' "$RUNNER_TEMP/rights.log"
           echo "RELEASE_GATE_PASS"
+      - name: Package compiled internal APK for physical-device evaluation
+        run: |
+          mkdir -p "$RUNNER_TEMP/ys-internal-apk"
+          cp android-app/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/ys-internal-apk/YOURSANCTUARY-internal-debug.apk"
+          cd "$RUNNER_TEMP/ys-internal-apk"
+          sha256sum YOURSANCTUARY-internal-debug.apk > SHA256SUMS.txt
+          printf '%s\n' "Internal debug build; unit tests and release gate passed. Emulator/90-page playback are separate checks. No public distribution." "Commit: $GITHUB_SHA" > README.txt
+      - name: Upload internal APK and checksum
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: YOURSANCTUARY-internal-debug
+          path: ${{ runner.temp }}/ys-internal-apk/
+          if-no-files-found: error
+          retention-days: 3
       - name: Boot emulator and verify native MVP journey
         shell: bash
         run: |
@@ -136,10 +150,3 @@ jobs:
           "$adb" logcat -d -s YS_APP:I '*:S'
           echo "MVP_UI_JOURNEY_PASS"
 
-      - name: Publish tested internal APK
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: YOURSANCTUARY-internal-debug
-          path: android-app/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 3
