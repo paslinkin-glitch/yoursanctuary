@@ -1,84 +1,32 @@
-name: Build the original five-part score
-
-# Manual, cloud-only. The runner synthesises the E-D-A score from
-# scripts/build_session_audio.py, renders WebM/Opus and M4A/AAC, uploads both
-# to audio-score-v1/ and verifies public HEAD, MIME, size, CORS and one-byte
-# Range 206. No source media is downloaded and existing objects stay untouched.
-
+name: Encode Cirrus for the v74 preview
 on:
-  workflow_dispatch:
-    inputs:
-      dry_run:
-        description: "true = render locally only, never touch the bucket"
-        required: false
-        default: false
-        type: boolean
   push:
-    paths:
-      - scripts/build_session_audio.py
-      - .github/workflows/build-session-audio.yml
-
-concurrency:
-  group: build-session-audio
-  cancel-in-progress: false
-
+    branches: [ys/cirrus-preview-audio]
+    paths: [.github/workflows/build-session-audio.yml]
 permissions:
   contents: read
-
 jobs:
-  build:
-    name: Render and upload the five score parts
+  encode:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-
+    timeout-minutes: 10
     steps:
-      - name: Check out the repository
-        uses: actions/checkout@v4
-        with:
-          ref: main
-          fetch-depth: 0
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Install FFmpeg
-        run: |
-          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
-            sudo apt-get update -qq
-            sudo apt-get install -y -qq ffmpeg
-          fi
-          ffmpeg -version | head -n 1
-          ffprobe -version | head -n 1
-
-      - name: Install the S3 client and score renderer
-        run: python -m pip install --quiet --disable-pip-version-check boto3 numpy
-
-      - name: Verify the script compiles
-        run: python -m py_compile scripts/build_session_audio.py
-
-      - name: Render and upload the five parts
+      - name: Encode and upload only new preview assets
         env:
-          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
-          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_KEY }}
+          AWS_DEFAULT_REGION: ${{ secrets.S3_REGION || 'ru-1' }}
           S3_BUCKET: ${{ secrets.S3_BUCKET }}
           S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
-          S3_REGION: ${{ secrets.S3_REGION }}
         run: |
-          if [ "${{ inputs.dry_run }}" = "true" ]; then
-            python scripts/build_session_audio.py --dry-run --prefix audio-score-v1/
-          else
-            python scripts/build_session_audio.py --execute --prefix audio-score-v1/
-          fi
-
-      - name: Upload the session audio report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: score-report
-          path: |
-            audio-score-report.json
-            audio-score-report.md
-          if-no-files-found: warn
-          retention-days: 30
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
+          curl --retry 2 --max-time 70 -fsSL 'https://www.scottbuckley.com.au/library/wp-content/uploads/2023/03/Cirrus.mp3' -o "$RUNNER_TEMP/cirrus-source.mp3"
+          ffmpeg -nostdin -v error -i "$RUNNER_TEMP/cirrus-source.mp3" -t 48 -vn -ar 48000 -ac 2 -af 'afade=t=in:d=0.6,alimiter=limit=0.8:level=0' -c:a libopus -b:a 112k "$RUNNER_TEMP/cirrus.webm"
+          ffmpeg -nostdin -v error -i "$RUNNER_TEMP/cirrus-source.mp3" -t 48 -vn -ar 48000 -ac 2 -af 'afade=t=in:d=0.6,alimiter=limit=0.8:level=0' -c:a aac -b:a 144k -movflags +faststart "$RUNNER_TEMP/cirrus.m4a"
+          for ext in webm m4a; do
+            case "$ext" in webm) dir=webm; mime=audio/webm ;; m4a) dir=m4a; mime=audio/mp4 ;; esac
+            key="releases/ys-review-v74/audio/$dir/cirrus.$ext"
+            ffprobe -v error -show_entries stream=codec_name -of csv=p=0 "$RUNNER_TEMP/cirrus.$ext"
+            aws --endpoint-url "$S3_ENDPOINT" s3api put-object --bucket "$S3_BUCKET" --key "$key" --if-none-match '*' --body "$RUNNER_TEMP/cirrus.$ext" --content-type "$mime" --cache-control 'public,max-age=31536000,immutable' >/dev/null
+            curl -fsSI "https://s3.twcstorage.ru/digital-sanctuary/$key" | tr -d '\r' | grep -i "^content-type: $mime"
+          done
