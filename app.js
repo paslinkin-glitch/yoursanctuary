@@ -906,23 +906,20 @@
     var context;
     try { context = canvas.getContext('2d'); } catch (_) { return; }
     if (!context) return;
-    var drops = Array.from({ length: 48 }, function (_, index) {
-      return {
-        x: Math.random(),
-        y: Math.random(),
-        radius: 1.1 + Math.pow(Math.random(), 2) * 6,
-        speed: index % 8 === 0 ? 9 + Math.random() * 12 : 0
-      };
+    var specks = Array.from({ length: 132 }, function () {
+      return { x: Math.random(), y: Math.random(), radius: 0.8 + Math.pow(Math.random(), 2) * 3.0 };
+    });
+    var trickles = Array.from({ length: 9 }, function () {
+      return { x: Math.random(), y: Math.random(), radius: 1.7 + Math.random() * 2.6,
+        speed: 11 + Math.random() * 17 };
     });
     var targets = [
-      { x: 0.50, y: 0.16, radius: 13 },
-      { x: 0.66, y: 0.20, radius: 14 },
-      { x: 0.80, y: 0.24, radius: 13 },
-      { x: 0.91, y: 0.27, radius: 12 },
-      { x: 0.54, y: 0.35, radius: 14 },
-      { x: 0.67, y: 0.41, radius: 13 },
-      { x: 0.80, y: 0.46, radius: 14 },
-      { x: 0.91, y: 0.50, radius: 12 }
+      { x: 0.50, y: 0.16, radius: 14 },
+      { x: 0.66, y: 0.20, radius: 16 },
+      { x: 0.86, y: 0.256, radius: 15 },
+      { x: 0.54, y: 0.35, radius: 16 },
+      { x: 0.72, y: 0.402, radius: 14 },
+      { x: 0.90, y: 0.455, radius: 15 }
     ];
     var reduced = prefersReducedMotion();
     var sprite = document.createElement('canvas');
@@ -959,8 +956,62 @@
     ink.stroke();
     rainGlass = { clip: clip, targets: targets, remaining: targets.length, contact: null,
       lastCollected: nowMs(), progressVisible: false, merge: null, released: null, trails: [] };
+    var pane = document.createElement('canvas');
+    var paneContext = pane.getContext('2d');
+    var sample = document.createElement('canvas');
+    var sampleContext = sample.getContext('2d');
+    var sampled = false;
+    var lastSample = -Infinity;
     var lastDraw = 0;
     canvas.hidden = false;
+
+    function preparePane(width, height) {
+      if (!paneContext || (pane.width === width && pane.height === height)) return;
+      pane.width = width;
+      pane.height = height;
+      var reflection = paneContext.createLinearGradient(0, 0, width, height * 0.7);
+      reflection.addColorStop(0, 'rgba(178, 212, 200, 0.10)');
+      reflection.addColorStop(0.27, 'rgba(178, 212, 200, 0.02)');
+      reflection.addColorStop(0.56, 'rgba(225, 246, 237, 0.05)');
+      reflection.addColorStop(1, 'rgba(178, 212, 200, 0)');
+      paneContext.fillStyle = reflection;
+      paneContext.fillRect(0, 0, width, height);
+      specks.forEach(function (drop) {
+        var radius = drop.radius * 1.38;
+        paneContext.globalAlpha = 0.35 + drop.radius * 0.09;
+        paneContext.drawImage(sprite, drop.x * width - radius, drop.y * height - radius,
+          radius * 2, radius * 2);
+      });
+      paneContext.globalAlpha = 1;
+    }
+
+    function updateRefraction(width, height, time) {
+      if (!sampleContext) return;
+      var scale = Math.min(1, 320 / Math.max(width, height));
+      var w = Math.max(1, Math.round(width * scale));
+      var h = Math.max(1, Math.round(height * scale));
+      if (sample.width !== w || sample.height !== h) {
+        sample.width = w;
+        sample.height = h;
+        sampled = false;
+        lastSample = -Infinity;
+      }
+      if ((reduced && sampled) || time - lastSample < 165) return;
+      lastSample = time;
+      var video = window.SanctuaryPlayer.active();
+      if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return;
+      var cover = Math.max(width / video.videoWidth, height / video.videoHeight);
+      var sourceW = width / cover;
+      var sourceH = height / cover;
+      try {
+        // One shared, small copy for every drop. No pixel reads or per-drop video copies.
+        sampleContext.drawImage(video, (video.videoWidth - sourceW) / 2,
+          (video.videoHeight - sourceH) / 2, sourceW, sourceH, 0, 0, w, h);
+        sampled = true;
+      } catch (_) {
+        sampled = false;
+      }
+    }
 
     function draw(now) {
       try {
@@ -994,6 +1045,9 @@
       context.setTransform(scale, 0, 0, scale, 0, 0);
       context.clearRect(0, 0, width, height);
       var time = nowMs();
+      preparePane(width, height);
+      if (paneContext) context.drawImage(pane, 0, 0, width, height);
+      updateRefraction(width, height, time);
       var idle = time - rainGlass.lastCollected - 3200;
       var hint = !reduced && idle >= 0 && idle < 850
         ? targets.find(function (drop) { return !drop.collected; }) : null;
@@ -1001,6 +1055,24 @@
         var edge = radius * 1.38;
         var height = edge * stretch;
         context.drawImage(sprite, x - edge, y - height, edge * 2, height * 2);
+      }
+
+      function paintLens(x, y, radius, stretch, alpha, sourceX, sourceY) {
+        if (!sampled) return;
+        var sampleScaleX = sample.width / width;
+        var sampleScaleY = sample.height / height;
+        var w = radius * 1.48 * sampleScaleX;
+        var h = radius * 1.48 * stretch * sampleScaleY;
+        var sx = clamp(sourceX * sampleScaleX - w * 0.4, 0, Math.max(0, sample.width - w));
+        var sy = clamp(sourceY * sampleScaleY - h * 0.42, 0, Math.max(0, sample.height - h));
+        context.save();
+        context.globalAlpha = alpha * 0.72;
+        context.beginPath();
+        context.ellipse(x, y + 0.45, radius * 0.91, radius * stretch * 0.89, 0, 0, Math.PI * 2);
+        context.clip();
+        context.drawImage(sample, sx, sy, w, h, x - radius, y - radius * stretch,
+          2 * radius, 2 * radius * stretch);
+        context.restore();
       }
 
       function paintTrail(x, y, toX, toY, radius, alpha) {
@@ -1024,7 +1096,7 @@
         paintTrail(trail.x * width, trail.y * height, trail.toX * width, trail.toY * height,
           1 + trail.radius * 0.12, 0.59 * (1 - age / 1700));
       }
-      drops.forEach(function (drop) {
+      trickles.forEach(function (drop) {
         var x = drop.x * width;
         if (!reduced && drop.speed) {
           drop.y += drop.speed * step / height;
@@ -1039,7 +1111,10 @@
       targets.forEach(function (drop) {
         if (drop.collected) return;
         context.globalAlpha = 1;
-        paintDrop(drop.x * width, drop.y * height, drop.radius, 1);
+        var x = drop.x * width;
+        var y = drop.y * height;
+        paintLens(x, y, drop.radius, 1, 1, x, y);
+        paintDrop(x, y, drop.radius, 1);
         if (drop === hint) {
           context.globalAlpha = 0.5 * Math.sin(Math.PI * idle / 850);
           paintDrop(drop.x * width, drop.y * height, drop.radius, 1);
@@ -1060,7 +1135,11 @@
             paintTrail(0, 0, 0, glide, 1 + merged.radius * 0.12, 0.42 * (1 - elapsed / 450));
             context.globalAlpha = 1 - elapsed / 450;
           }
-          paintDrop(0, glide, merged.radius, reduced ? 1 : 1.3);
+          var stretch = reduced ? 1 : 1.3;
+          paintLens(0, glide, merged.radius, stretch, 1 - elapsed / 450,
+            merged.x * width - Math.sin(merged.angle) * glide,
+            merged.y * height + Math.cos(merged.angle) * glide);
+          paintDrop(0, glide, merged.radius, stretch);
           context.restore();
         }
       }
@@ -2365,7 +2444,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=79').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=80').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

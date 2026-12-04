@@ -431,7 +431,7 @@ body:not(.is-inside) .hud {
   inset: -2%;
   z-index: 0;
   background-color: var(--void);
-  background-image: url("./assets/entry-bay.jpg?v=79");
+  background-image: url("./assets/entry-bay.jpg?v=80");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -445,12 +445,12 @@ body:not(.is-inside) .hud {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=79") 1x,
-      url("./assets/entry-bay.jpg?v=79") 1x
+      url("./assets/entry-bay-4k.webp?v=80") 1x,
+      url("./assets/entry-bay.jpg?v=80") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=79") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=79") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=80") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=80") type("image/jpeg")
     );
   }
 }

@@ -1844,12 +1844,12 @@ async function auditStoryboard() {
       state.index === 12 && /^(Проведи по каплям|Brush over the drops)$/.test(count()));
     const point = (x, y) => ({ clientX: x * 390, clientY: y * 844 });
     const drops = [
-      point(0.50, 0.16), point(0.66, 0.20), point(0.80, 0.24), point(0.91, 0.27),
-      point(0.54, 0.35), point(0.67, 0.41), point(0.80, 0.46), point(0.91, 0.50)
+      point(0.50, 0.16), point(0.66, 0.20), point(0.86, 0.256),
+      point(0.54, 0.35), point(0.72, 0.402), point(0.90, 0.455)
     ];
     stage.fire('touchstart', { touches: [drops[0]] });
     stage.fire('touchmove', { touches: [drops[1]] });
-    check('storyboard: one continuous gesture collects both touched drops', count().endsWith('2/8'));
+    check('storyboard: one continuous gesture collects both touched drops', count().endsWith('2/6'));
     const merged = h.app().rainGlass().merge;
     check('storyboard: successive droplets merge into one larger drop at the touch position',
       merged && merged.radius > 14 && Math.abs(merged.x - 0.66) < 0.001);
@@ -1863,20 +1863,20 @@ async function auditStoryboard() {
     check('storyboard: release retains the wet trail and detaches the merged drop',
       h.app().rainGlass().released === merged && !h.app().rainGlass().merge && h.app().rainGlass().trails.length > 0);
     h.player.onReady(clips[12]);
-    check('storyboard: cancellation and duplicate readiness preserve collected drops', count().endsWith('2/8'));
+    check('storyboard: cancellation and duplicate readiness preserve collected drops', count().endsWith('2/6'));
     await h.wait(1150);
     check('storyboard: the counter hides after the gesture while the scene remains locked',
       !h.element('caption').classList.contains('is-visible') && state.index === 12);
-    const firstLowerDrop = drops[4];
+    const firstLowerDrop = drops[3];
     fireTap(h, firstLowerDrop.clientX - 30, firstLowerDrop.clientY);
-    check('storyboard: the touch target extends beyond the drop', count() === '3/8');
-    drops.slice(5).forEach(({ clientX, clientY }) => fireTap(h, clientX, clientY));
-    stage.fire('mousedown', { ...drops[2], button: 0 });
-    stage.fire('mousemove', drops[3]);
+    check('storyboard: the touch target extends beyond the drop', count() === '3/6');
+    fireTap(h, drops[2].clientX, drops[2].clientY);
+    stage.fire('mousedown', { ...drops[4], button: 0 });
+    stage.fire('mousemove', drops[5]);
     h.app().nextFrame();
     check('storyboard: collecting the final drop keeps navigation blocked until release', state.index === 12);
-    stage.fire('mouseup', { clientX: drops[3].clientX, clientY: 818 });
-    check('storyboard: the collecting gesture never turns the page', state.index === 12 && !count().includes('/8'));
+    stage.fire('mouseup', { clientX: drops[5].clientX, clientY: 818 });
+    check('storyboard: the collecting gesture never turns the page', state.index === 12 && !count().includes('/6'));
     fireSwipe(h, 100, 720);
     check('storyboard: a separate backward swipe works after collecting', state.index === 11);
     h.app().showFrame(12, { skipMist: true });
