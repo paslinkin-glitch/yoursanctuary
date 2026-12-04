@@ -53,6 +53,25 @@ jobs:
                   result.append({"term":term,"status":"UNVERIFIED","error":type(ex).__name__,"http":getattr(ex,"code",None)})
                   if getattr(ex,"code",None) in (403,429,503):break
               time.sleep(1)
+          # Bounded transport test on three nature titles actually returned by API.
+          selected={"File:Cascade de Syratu.webm","File:Piljski vodopad.webm","File:Mt Nimrod Scenic Reserve - Waterfall on Nimrod Stream (video).webm"}
+          checked={}
+          for row in result:
+              for item in row.get("matches",[]):
+                  if item["title"] not in selected or item["title"] in checked:continue
+                  entry={"title":item["title"],"status":"UNVERIFIED","bytes_read":0}
+                  try:
+                      req=urllib.request.Request(item["direct_url"],headers={"User-Agent":UA,"Range":"bytes=0-1023","Accept-Encoding":"identity"})
+                      started=time.monotonic()
+                      with urllib.request.urlopen(req,timeout=12) as resp:
+                          entry.update(http=resp.status,mime=resp.headers.get("Content-Type"),content_range=resp.headers.get("Content-Range"),headers_ms=round((time.monotonic()-started)*1000))
+                          if resp.status==206 and (entry["content_range"] or "").startswith("bytes 0-1023/") and entry["mime"]=="video/webm" and urllib.parse.urlsplit(resp.url).hostname=="upload.wikimedia.org":
+                              data=resp.read(1024);entry["bytes_read"]=len(data)
+                              if len(data)==1024 and data[:4]==bytes.fromhex("1a45dfa3"):entry["status"]="PASS_RANGE_WEBM"
+                  except (OSError,ValueError) as ex:entry.update(error=type(ex).__name__,http=getattr(ex,"code",None))
+                  checked[item["title"]]=entry
+                  time.sleep(1)
+          print("YS_COMMONS_TRANSPORT="+json.dumps(list(checked.values()),ensure_ascii=False))
           print("YS_COMMONS_RESULTS="+json.dumps(result,ensure_ascii=False))
           if not any(r["status"]=="PASS_API" for r in result):raise SystemExit("API feasibility not established")
           PY
