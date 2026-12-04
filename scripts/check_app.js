@@ -392,34 +392,77 @@ cssUrls.forEach((ref) => {
   check('css asset exists: ' + file, exists(file));
 });
 const fontCount = (styleSource.match(/@font-face/g) || []).length;
-check('css: 28 font subsets', fontCount === 28, String(fontCount));
-const remoteFontLink = (indexHtml.match(/<link[^>]+href="(https:\/\/[^"]*googleapis\.com\/css2\?[^"]*Cormorant[^"]*)"/) || [])[1] || '';
-check('html: loads Cormorant Garamond 400/500 italic', /Cormorant\+Garamond:ital,wght@0,400;1,400;1,500/.test(remoteFontLink), remoteFontLink);
-check('html: preconnects to the font hosts',
-  /rel="preconnect" href="https:\/\/(?:fonts\.)?googleapis\.com"/.test(indexHtml) &&
-  /rel="preconnect" href="https:\/\/(?:fonts\.)?gstatic\.com" crossorigin/.test(indexHtml));
+check('css: four local variable font faces', fontCount === 4, String(fontCount));
+check('css: Cormorant Garamond and Manrope are served locally',
+  /fonts\/cormorant-garamond-cyrillic\.woff2/.test(styleSource) &&
+  /fonts\/cormorant-garamond-latin\.woff2/.test(styleSource) &&
+  /fonts\/manrope-cyrillic\.woff2/.test(styleSource) &&
+  /fonts\/manrope-latin\.woff2/.test(styleSource));
+check('html: no remote font host is requested',
+  !/fonts\.(?:googleapis|gstatic)\.com/.test(indexHtml) &&
+  !/<link[^>]+href="https:\/\/[^"]*googleapis\.com/.test(indexHtml));
 const captionBlock = (styleSource.match(/\.caption,\s*#caption \{([\s\S]*?)\}/) || [])[1] || '';
-check('css: caption uses Cormorant Garamond 400 italic',
-  /font-family: 'Cormorant Garamond', Georgia, serif;/.test(captionBlock) &&
-  /font-style: italic;/.test(captionBlock) &&
-  /font-weight: 400;/.test(captionBlock), captionBlock.slice(0, 80));
+check('css: caption uses Cormorant Garamond 500',
+  /font-family: var\(--serif\);/.test(captionBlock) &&
+  /font-style: normal;/.test(captionBlock) &&
+  /font-weight: 500;/.test(captionBlock), captionBlock.slice(0, 80));
 check('css: dynamic viewport floor on the stage', /\.stage \{[\s\S]*?min-height: 100svh/.test(styleSource));
 check('css: bottom inset is additive', /padding-bottom: calc\(env\(safe-area-inset-bottom, 0px\) \+/.test(styleSource));
 
 /* ------------------------------------------------------------ entrance */
 const entryBlock = (styleSource.match(/\n\.entry \{([\s\S]*?)\n\}/) || [])[1] || '';
 const enterBlock = (styleSource.match(/\n\.entry-enter \{([\s\S]*?)\n\}/) || [])[1] || '';
+const footBlock = (styleSource.match(/\n\.entry-foot \{([\s\S]*?)\n\}/) || [])[1] || '';
+const headBlock = (styleSource.match(/\n\.entry-head \{([\s\S]*?)\n\}/) || [])[1] || '';
+const titleBlock = (styleSource.match(/\n\.entry-title \{([\s\S]*?)\n\}/) || [])[1] || '';
+const hairlineBlock = (styleSource.match(/\n\.entry-hairline \{([\s\S]*?)\n\}/) || [])[1] || '';
+const subtitleBlock = (styleSource.match(/\n\.entry-subtitle \{([\s\S]*?)\n\}/) || [])[1] || '';
+const markBlock = (styleSource.match(/\n\.entry-mark \{([\s\S]*?)\n\}/) || [])[1] || '';
+const footerBlock = (styleSource.match(/\n\.entry-footer \{([\s\S]*?)\n\}/) || [])[1] || '';
+const bgBlock = (styleSource.match(/\n\.entry-bg \{([\s\S]*?)\n\}/) || [])[1] || '';
 check('entry: the entrance fades over 250 ms', /transition: opacity 250ms/.test(entryBlock));
-check('entry: the entrance keeps a 24 px inset around all four safe areas',
-  /calc\(env\(safe-area-inset-top, 0px\) \+ 24px\)/.test(entryBlock) &&
-  /calc\(env\(safe-area-inset-bottom, 0px\) \+ 24px\)/.test(entryBlock) &&
-  /max\(24px, env\(safe-area-inset-left, 0px\)\)/.test(entryBlock) &&
-  /max\(24px, env\(safe-area-inset-right, 0px\)\)/.test(entryBlock));
-check('entry: the first frame owns the screen instead of a photograph',
-  /background: transparent;/.test(entryBlock) && /body\.is-first-frame \.entry-bg/.test(styleSource));
-check('entry: the enter control is at least 48 px tall', /min-height: 48px;/.test(enterBlock));
+check('entry: the entrance fills the dynamic viewport and keeps safe areas',
+  /height: 100dvh;/.test(entryBlock) && /min-height: 100svh;/.test(entryBlock) &&
+  /env\(safe-area-inset-top, 0px\)/.test(entryBlock) && /env\(safe-area-inset-bottom, 0px\)/.test(entryBlock));
+check('entry: the background photograph is static, cover and centred',
+  /background-image: url\("\.\/assets\/entry-bay\.jpg\?v=/.test(bgBlock) &&
+  /background-position: center center;/.test(bgBlock) &&
+  /background-size: cover;/.test(bgBlock) && !/animation:/.test(bgBlock) && !/transform:/.test(bgBlock));
+check('entry: the foot is centred and respects the safe area',
+  /top: var\(--entry-safe-top\);/.test(footBlock) && /bottom: var\(--entry-safe-bottom\);/.test(footBlock) &&
+  /text-align: center;/.test(footBlock));
+check('entry: the title sits at 13% of the available height',
+  /top: max\(13%,/.test(headBlock));
+check('entry: the title is Cormorant Garamond 500 at 24-36 px',
+  /font-family: var\(--serif\);/.test(titleBlock) && /font-weight: 500;/.test(titleBlock) &&
+  /font-size: clamp\(24px, 6vw, 36px\);/.test(titleBlock) && /letter-spacing: 0\.08em;/.test(titleBlock));
+check('entry: a 52 px hairline at 1 px and .35 opacity',
+  /width: 52px;/.test(hairlineBlock) && /height: 1px;/.test(hairlineBlock) && /opacity: 0\.35;/.test(hairlineBlock));
+check('entry: the subtitle is Manrope 400 at 11-14 px',
+  /font-family: var\(--sans\);/.test(subtitleBlock) && /font-weight: 400;/.test(subtitleBlock) &&
+  /font-size: clamp\(11px, 3vw, 14px\);/.test(subtitleBlock));
+check('entry: the enter control is centred at 80%',
+  /top: 80%;/.test(enterBlock) && /left: 50%;/.test(enterBlock) &&
+  /transform: translate\(-50%, -50%\);/.test(enterBlock));
+check('entry: the enter control has no border, background or shadow',
+  /border: 0;/.test(enterBlock) && /background: none;/.test(enterBlock) &&
+  /box-shadow: none;/.test(enterBlock) && !/border-radius: 999px/.test(enterBlock));
+check('entry: the enter control is at least 48 px tall', /min-height: var\(--tap\);/.test(enterBlock));
+check('entry: the logo symbol is 64-100 px tall',
+  /min-height: clamp\(64px, 18vw, 100px\);/.test(markBlock));
+check('entry: the enter label is Manrope 400 at 12 px',
+  /font-family: var\(--sans\);/.test((styleSource.match(/\n\.entry-enter-label \{([\s\S]*?)\n\}/) || [])[1] || '') &&
+  /font-size: 12px;/.test((styleSource.match(/\n\.entry-enter-label \{([\s\S]*?)\n\}/) || [])[1] || ''));
+check('entry: the presence footer is visually hidden but stays in the DOM',
+  /clip: rect\(0 0 0 0\);/.test(footerBlock) && /width: 1px;/.test(footerBlock) &&
+  /<p class="entry-footer" id="entryFooter">/.test(indexHtml));
 check('entry: the enter control is a real button in the entrance',
   /<button class="entry-enter" id="enterBtn"/.test(indexHtml));
+check('entry: the bilingual subtitle is wired through I18N',
+  /id="entrySubtitle"/.test(indexHtml) && /el\.entrySubtitle = byId\('entrySubtitle'\)/.test(appSource) &&
+  /el\.entrySubtitle\.textContent = pack\.subtitle/.test(appSource) &&
+  /subtitle: 'A journey back to yourself'/.test(appSource) &&
+  /subtitle: 'Путешествие к себе'/.test(appSource));
 check('entry: the keyboard enters with Enter and Space',
   /on\(el\.enterBtn, 'keydown'/.test(appSource) && /'Enter'/.test(appSource) && /'Spacebar'/.test(appSource));
 check('entry: the entrance previews the first clip without a third video',
@@ -1730,7 +1773,7 @@ async function auditEntrance() {
 
   h.player.onReady(state.session.clips[0]);
   check('entrance: a ready first frame marks the entrance',
-    state.firstFrameReady === true && h.document.body.classList.contains('is-first-frame'));
+    state.firstFrameReady === true && state.previewing === true);
 
   await h.enter();
   check('entrance: a click enters the session on scene 1',

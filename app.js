@@ -85,7 +85,7 @@
   var I18N = {
     en: {
       brand: 'YOURSANCTUARY',
-      subtitle: 'A JOURNEY BACK TO YOURSELF',
+      subtitle: 'A journey back to yourself',
       prompt: 'TOUCH TO ENTER THE SANCTUARY',
       enter: 'ENTER',
       enterLabel: 'Enter the sanctuary',
@@ -139,7 +139,7 @@
     },
     ru: {
       brand: 'YOURSANCTUARY',
-      subtitle: 'ПУТЕШЕСТВИЕ ОБРАТНО К СЕБЕ',
+      subtitle: 'Путешествие к себе',
       prompt: 'КОСНИТЕСЬ, ЧТОБЫ ВОЙТИ',
       enter: 'ВОЙТИ',
       enterLabel: 'Войти в пространство',
@@ -363,6 +363,7 @@
       });
     }
     if (el.entryTitle) el.entryTitle.textContent = pack.brand;
+    if (el.entrySubtitle) el.entrySubtitle.textContent = pack.subtitle;
     if (el.enterBtnLabel) el.enterBtnLabel.textContent = pack.enter || 'ENTER';
     if (el.enterBtn) el.enterBtn.setAttribute('aria-label', pack.enterLabel || pack.portalLabel);
     if (el.iosSheetStep) el.iosSheetStep.textContent = pack.iosFullscreenHint;
@@ -2308,7 +2309,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=65').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=66').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -2328,6 +2329,7 @@
     el.entry = byId('entry');
     el.entryHead = byId('entryHead');
     el.entryTitle = byId('entryTitle');
+    el.entrySubtitle = byId('entrySubtitle');
     el.entryFooter = byId('entryFooter');
     el.entryNote = byId('entryNote');
     el.enterBtn = byId('enterBtn');
