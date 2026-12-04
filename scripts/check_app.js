@@ -480,6 +480,15 @@ SHELL.forEach((entry) => {
   check('shell file exists: ' + file, exists(file));
 });
 const shellFiles = new Set(SHELL.map((entry) => entry.replace(/^\.\//, '').replace(/\?.*$/, '')));
+const manifest = JSON.parse(read('manifest.json'));
+check('manifest: the app opens fullscreen in portrait with a relative start URL',
+  manifest.display === 'fullscreen' &&
+  Array.isArray(manifest.display_override) && manifest.display_override[0] === 'fullscreen' &&
+  manifest.orientation === 'portrait' &&
+  manifest.start_url === './?app=1' && manifest.scope === './');
+check('manifest: both ordinary and maskable icons are present and exist',
+  Array.isArray(manifest.icons) && manifest.icons.length >= 3 &&
+  manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, ''))));
 ['index.html', 'style.css', 'app.js', 'player.js', 'mist.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json', 'assets/entry-bay.jpg', 'assets/entry-bay-4k.webp'].forEach((file) => {
   check('shell covers ' + file, shellFiles.has(file));
 });
@@ -2783,8 +2792,8 @@ async function onlineAudit() {
     PROD_AUDIO_THEMES.length === 8, String(PROD_AUDIO_THEMES.length * 2));
   const jobs = [];
   PROD02.forEach((clip) => {
-    jobs.push({ url: clip.url720, size: clip.size720, label: '720 ' + clip.sourceId });
-    jobs.push({ url: clip.url1080, size: clip.size, label: '1080 ' + clip.sourceId });
+    jobs.push({ url: clip.url720, size: clip.size720, range: true, label: '720 ' + clip.sourceId });
+    jobs.push({ url: clip.url1080, size: clip.size, range: true, label: '1080 ' + clip.sourceId });
   });
   PROD_AUDIO_THEMES.forEach((name) => {
     ['webm', 'm4a'].forEach((ext) => {
