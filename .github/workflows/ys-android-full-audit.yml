@@ -2,7 +2,7 @@ name: YS Android - full application audit
 on:
   push:
     branches: [android/ys-android-00]
-    paths: ['android-app/**','android-prototype/src/**','.github/workflows/ys-android-apk.yml']
+    paths: ['android-app/**','android-prototype/src/**','.github/workflows/ys-android-apk.yml','.github/workflows/ys-android-full-audit.yml']
 permissions:
   contents: read
   actions: read
@@ -18,9 +18,15 @@ jobs:
         run: |
           set -euo pipefail
           repo="$GITHUB_REPOSITORY"
+          target="$GITHUB_SHA"
+          # An audit-only correction has no new APK; verify the parent build instead.
+          files="$(gh api "repos/$repo/commits/$target" --jq '[.files[].filename] | join(" ")')"
+          if test "$files" = ".github/workflows/ys-android-full-audit.yml"; then
+            target="$(gh api "repos/$repo/commits/$target" --jq '.parents[0].sha')"
+          fi
           run=""
           for i in $(seq 1 150); do
-            run="$(gh run list -R "$repo" --workflow ys-android-apk.yml --commit "$GITHUB_SHA" --json databaseId --jq '.[0].databaseId // empty')"
+            run="$(gh run list -R "$repo" --workflow ys-android-apk.yml --commit "$target" --json databaseId --jq '.[0].databaseId // empty')"
             if test -n "$run"; then
               status="$(gh run view "$run" -R "$repo" --json status --jq .status)"
               if test "$status" = completed; then break; fi
@@ -29,7 +35,7 @@ jobs:
           done
           test -n "$run"
           test "$(gh run view "$run" -R "$repo" --json conclusion --jq .conclusion)" = success
-          test "$(gh run view "$run" -R "$repo" --json headSha --jq .headSha)" = "$GITHUB_SHA"
+          test "$(gh run view "$run" -R "$repo" --json headSha --jq .headSha)" = "$target"
           mkdir -p "$RUNNER_TEMP/ys-apk"
           gh run download "$run" -R "$repo" -n YOURSANCTUARY-internal-debug -D "$RUNNER_TEMP/ys-apk"
           cd "$RUNNER_TEMP/ys-apk"
@@ -145,9 +151,6 @@ jobs:
           click_label "Подборка: 90 страниц"
           click_label "Отмена"
           echo "SOURCE_PERMISSION_DIALOG_PASS"
-          click_label "Импорт каталога"
-          "$adb" shell input keyevent 4
-          sleep 2
           click_label "Контрольный тест плеера"
           wait_log 'STABLE token=[0-9]+ index=0 '
           echo "FIRST_CLIP_DECODED_PASS"
@@ -204,5 +207,24 @@ jobs:
             "$adb" logcat -d -b crash
             exit 1
           fi
+          echo "CORE_APP_SMOKE_PASS"
+          # System document picker is separate from the app. Exercise at the end
+          # so an Android Files ANR cannot hide player/lifecycle evidence.
+          click_label "Импорт каталога"
+          sleep 12
+          "$adb" shell uiautomator dump /sdcard/ys-ui.xml >/dev/null || true
+          "$adb" exec-out cat /sdcard/ys-ui.xml > "$RUNNER_TEMP/ys-ui.xml"
+          if grep -q "isn't responding" "$RUNNER_TEMP/ys-ui.xml"; then
+            echo "IMPORT_SYSTEM_PICKER_ANR"
+            cat "$RUNNER_TEMP/ys-ui.xml"
+            exit 1
+          fi
+          "$adb" shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | tee "$RUNNER_TEMP/ys-picker.log"
+          grep -Ei 'documentsui|documentpicker' "$RUNNER_TEMP/ys-picker.log"
+          "$adb" shell input keyevent 4
+          click_label "Авторы и лицензии"
+          click_label "Закрыть"
+          echo "IMPORT_CANCEL_PASS"
+          assert_no_crash
           echo "FULL_APP_SMOKE_PASS"
 
