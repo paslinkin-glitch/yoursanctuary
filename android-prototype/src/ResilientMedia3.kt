@@ -7,6 +7,12 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.SurfaceView
+import android.view.TextureView
+import android.view.View
+import androidx.media3.common.VideoSize
+import androidx.media3.common.Tracks
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -28,7 +34,7 @@ import ys.prototype.ResiliencePolicy.Phase
 @UnstableApi
 class ResilientMedia3(
     context: Context,
-    private val view: SurfaceView,
+    private val view: View,
     private val clips: List<ResiliencePolicy.Clip>,
     private val loop: Boolean = false,
     private val resolvePage: ((String) -> String)? = null,
@@ -184,15 +190,43 @@ class ResilientMedia3(
                 val type = raw.substringBefore(';').trim().lowercase()
                 type == "video/mp4" || type == "video/webm" || type == "application/octet-stream"
             }
-        val p = ExoPlayer.Builder(app).setLoadControl(load).setMediaSourceFactory(DefaultMediaSourceFactory(httpFactory)).build()
+        val renderers=DefaultRenderersFactory(app).setEnableDecoderFallback(true)
+        val sourceFactory=DefaultMediaSourceFactory(httpFactory)
+            .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(0))
+        val p = ExoPlayer.Builder(app,renderers).setLoadControl(load).setMediaSourceFactory(sourceFactory).build()
         if (loop) p.repeatMode = Player.REPEAT_MODE_ONE
         player = p
         loadedIndex = c.index
         attemptCount++
         p.videoScalingMode = androidx.media3.common.C.VIDEO_SCALING_MODE_SCALE_TO_FIT
-        p.setVideoSurfaceView(view)
+        when(view){
+            is TextureView -> p.setVideoTextureView(view)
+            is SurfaceView -> p.setVideoSurfaceView(view)
+            else -> error("unsupported_video_view")
+        }
         p.volume = 0f
         p.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(state:Int){
+                if(!current(c.token,p))return
+                log("PLAYER_STATE token="+c.token+" state="+when(state){
+                    Player.STATE_IDLE->"IDLE"
+                    Player.STATE_BUFFERING->"BUFFERING"
+                    Player.STATE_READY->"READY"
+                    Player.STATE_ENDED->"ENDED"
+                    else->state.toString()
+                }+" buffered_ms="+p.bufferedPosition)
+            }
+            override fun onTracksChanged(tracks:Tracks){
+                if(!current(c.token,p))return
+                val video=tracks.groups.filter{it.type==androidx.media3.common.C.TRACK_TYPE_VIDEO}
+                log("VIDEO_TRACKS token="+c.token+" count="+video.size+" selected="+video.any{it.isSelected})
+                if(tracks.groups.isNotEmpty() && video.isEmpty()){
+                    handler.post{if(current(c.token,p))apply(policy.error(c.token,Failure.UNSUPPORTED,online()))}
+                }
+            }
+            override fun onVideoSizeChanged(size:VideoSize){
+                if(current(c.token,p))log("VIDEO_SIZE token="+c.token+" "+size.width+"x"+size.height)
+            }
             override fun onPlayerError(error: PlaybackException) {
                 if (!current(c.token,p)) return
                 val http = generateSequence<Throwable>(error) { it.cause }.filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode
@@ -228,6 +262,7 @@ class ResilientMedia3(
         attemptStartMs = if (resumeIndex == c.index) resumeMs else 0L
         val mime = clips[c.index].mimeType ?: if (android.net.Uri.parse(playbackUrl).path?.endsWith(".webm",ignoreCase=true)==true) "video/webm" else "video/mp4"
         val item = MediaItem.Builder().setMediaId(c.token.toString()).setUri(playbackUrl).setMimeType(mime).build()
+        log("PREPARE token="+c.token+" index="+c.index+" host="+android.net.Uri.parse(playbackUrl).host+" mime="+mime)
         p.setMediaItem(item, attemptStartMs)
         p.prepare()
         p.play()

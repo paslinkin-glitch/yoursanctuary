@@ -4,8 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
-import android.view.SurfaceHolder
-import android.view.SurfaceView
+import android.view.TextureView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
@@ -202,7 +201,7 @@ class MainActivity : ComponentActivity() {
         val pager=rememberPagerState{scenes.size+1}
         val scope=rememberCoroutineScope()
         val context=androidx.compose.ui.platform.LocalContext.current
-        val surface=remember{SurfaceView(context)}
+        val surface=remember{TextureView(context)}
         var surfaceReady by remember{mutableStateOf(false)}
         var surfaceTimeout by remember{mutableStateOf(false)}
         var surfaceEpoch by remember{mutableIntStateOf(0)}
@@ -214,33 +213,36 @@ class MainActivity : ComponentActivity() {
         var requested by remember{mutableIntStateOf(-1)}
         var stopReason by remember{mutableStateOf("")}
         val play=active && pager.settledPage<scenes.size
-        DisposableEffect(surfaceInstance){
-            val surface=surfaceInstance
-            val cb=object:SurfaceHolder.Callback{
-                override fun surfaceCreated(h:SurfaceHolder){Log.i("YS_APP","SURFACE_CREATED");surfaceReady=true;surfaceTimeout=false}
-                override fun surfaceChanged(h:SurfaceHolder,f:Int,w:Int,height:Int){}
-                override fun surfaceDestroyed(h:SurfaceHolder){Log.i("YS_APP","SURFACE_DESTROYED");surfaceReady=false}
-            }
-            surface.holder.addCallback(cb)
-            if(surface.holder.surface.isValid)surfaceReady=true
-            onDispose{surface.holder.removeCallback(cb);surfaceReady=false}
-        }
-        LaunchedEffect(surfaceInstance,surfaceReady,play){
-            if(play && !surfaceReady){
-                surfaceTimeout=false
-                delay(5000)
-                if(surfaceInstance.holder.surface.isValid){surfaceReady=true}else{surfaceTimeout=true;Log.w("YS_APP","SURFACE_TIMEOUT")}
+        // Media3 owns TextureView's SurfaceTextureListener. Do not replace it.
+        LaunchedEffect(surfaceInstance,play){
+            surfaceReady=false
+            surfaceTimeout=false
+            var waited=0
+            while(play){
+                val available=surfaceInstance.isAvailable
+                if(available!=surfaceReady){
+                    surfaceReady=available
+                    Log.i("YS_APP",if(available)"TEXTURE_READY" else "TEXTURE_LOST")
+                }
+                if(available){waited=0;surfaceTimeout=false}
+                else if(!surfaceTimeout){
+                    waited+=100
+                    if(waited>=5000){surfaceTimeout=true;Log.w("YS_APP","TEXTURE_TIMEOUT")}
+                }
+                delay(100)
             }
         }
         var lastEvent by remember{mutableStateOf("")}
+        var diagnostics by remember{mutableStateOf(listOf<String>())}
         var startupTimedOut by remember{mutableStateOf(false)}
         var lastSelectedToken by remember{mutableLongStateOf(0L)}
         DisposableEffect(surfaceInstance,surfaceTimeout,play,scenes){
             if(play && !surfaceTimeout){
                 val e=ResilientMedia3(context,surfaceInstance,scenes.map{ResiliencePolicy.Clip(it.id,listOf(it.url),it.mime)},loop=true,resolvePage=if(pageMode)PageVideoResolver::resolve else null,allowPortraitPreview=BuildConfig.DEBUG && pageMode){line->
                     Log.i("YS_APP",line)
+                    if(BuildConfig.DEBUG)diagnostics=(diagnostics+line).takeLast(30)
                     if(line.startsWith("STOP "))stopReason=line
-                    if(line.startsWith("PREVIEW_ONLY") || line.startsWith("PLAYER_INIT_ERROR") || line.startsWith("PAGE_RESOLVE") || line.startsWith("PLAYER_ERROR") || line.startsWith("DIMENSIONS_") || line.startsWith("WAIT_NETWORK") || line.startsWith("LOAD ") || line.startsWith("FRAME ") || line.startsWith("STABLE ") || line.startsWith("STOP "))lastEvent=line
+                    if(line.startsWith("PREPARE") || line.startsWith("PLAYER_STATE") || line.startsWith("VIDEO_TRACKS") || line.startsWith("VIDEO_SIZE") || line.startsWith("FIRST_FRAME_TIMEOUT") || line.startsWith("NETWORK_PROFILE") || line.startsWith("PREVIEW_ONLY") || line.startsWith("PLAYER_INIT_ERROR") || line.startsWith("PAGE_RESOLVE") || line.startsWith("PLAYER_ERROR") || line.startsWith("DIMENSIONS_") || line.startsWith("WAIT_NETWORK") || line.startsWith("LOAD ") || line.startsWith("FRAME ") || line.startsWith("STABLE ") || line.startsWith("STOP "))lastEvent=line
                 }
                 engine=e
                 startupTimedOut=false
@@ -318,7 +320,7 @@ class MainActivity : ComponentActivity() {
                                 when{
                                     surfaceTimeout -> Column(horizontalAlignment=Alignment.CenterHorizontally){
                                         Text("Не удалось открыть видеоповерхность",color=Muted)
-                                        TextButton(onClick={surfaceReady=false;surfaceTimeout=false;surfaceInstance=SurfaceView(context);surfaceEpoch++}){Text("Повторить",color=Moss)}
+                                        TextButton(onClick={surfaceReady=false;surfaceTimeout=false;surfaceInstance=TextureView(context);surfaceEpoch++}){Text("Повторить",color=Moss)}
                                     }
                                     startupTimedOut && phase!=ResiliencePolicy.Phase.PLAYING && phase!=ResiliencePolicy.Phase.STOPPED && phase!=ResiliencePolicy.Phase.OFFLINE -> Column(horizontalAlignment=Alignment.CenterHorizontally){
                                         Text("Видео не загрузилось вовремя",color=Muted)
@@ -333,7 +335,14 @@ class MainActivity : ComponentActivity() {
                                 }
                                 if(BuildConfig.DEBUG){
                                     Box(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(bottom=48.dp,start=16.dp,end=16.dp)){
-                                        Text("Сцена "+(page+1)+"/"+scenes.size+" · "+scenes[page].id+" · "+(if(pageMode)Uri.parse(scenes[page].sourcePage).host else "прямая ссылка")+"\n"+(if(!surfaceReady)"Ожидание видеоповерхности" else lastEvent.ifBlank{"Запуск плеера"}),color=Muted,fontSize=10.sp,textAlign=TextAlign.Center,maxLines=3)
+                                        Column(horizontalAlignment=Alignment.CenterHorizontally){
+                                            Text("Сцена "+(page+1)+"/"+scenes.size+" · "+scenes[page].id+" · "+(if(pageMode)Uri.parse(scenes[page].sourcePage).host else "прямая ссылка")+"\n"+(if(!surfaceReady)"Ожидание видеоповерхности" else lastEvent.ifBlank{"Запуск плеера"}),color=Muted,fontSize=10.sp,textAlign=TextAlign.Center,maxLines=3)
+                                            TextButton(onClick={
+                                                val clipboard=context.getSystemService(android.content.ClipboardManager::class.java)
+                                                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("YS diagnostic", "version="+BuildConfig.VERSION_NAME+" scene="+scenes[page].id+" texture="+surfaceReady+"\n"+diagnostics.joinToString("\n")))
+                                                android.widget.Toast.makeText(context,"Диагностика скопирована",android.widget.Toast.LENGTH_SHORT).show()
+                                            }){Text("Копировать диагностику",color=Moss,fontSize=11.sp)}
+                                        }
                                     }
                                 }
 
