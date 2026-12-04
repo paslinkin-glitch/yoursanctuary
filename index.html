@@ -18,23 +18,23 @@
   <meta property="og:description" content="A closed space to slow down and become more aware. Just watch. Free, without registration.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://yoursanctuary.ru/">
-  <meta property="og:image" content="https://yoursanctuary.ru/og-preview.png?v=74">
+  <meta property="og:image" content="https://yoursanctuary.ru/og-preview.png?v=75">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Yoursanctuary — Slow down when your thoughts won’t stop">
   <meta name="twitter:description" content="A closed space to slow down and become more aware. Just watch.">
-  <meta name="twitter:image" content="https://yoursanctuary.ru/og-preview.png?v=74">
+  <meta name="twitter:image" content="https://yoursanctuary.ru/og-preview.png?v=75">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Yoursanctuary","url":"https://yoursanctuary.ru/","applicationCategory":"HealthApplication","operatingSystem":"Any","description":"A quiet vertical video sanctuary with ambient scenes and pure sound, made to slow down when thoughts won't stop."}</script>
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="icon" href="./favicon.ico">
-  <link rel="manifest" href="./manifest.json?v=74">
+  <link rel="manifest" href="./manifest.json?v=75">
   <link rel="preconnect" href="https://s3.twcstorage.ru" crossorigin>
   <link rel="dns-prefetch" href="https://s3.twcstorage.ru">
-  <link rel="preload" as="image" href="./assets/entry-bay-4k.webp?v=74" type="image/webp" media="(min-width: 768px), (min-resolution: 2dppx)" fetchpriority="high">
-  <link rel="preload" as="image" href="./assets/entry-bay.jpg?v=74" media="(max-width: 767.98px) and (max-resolution: 1.99dppx)" fetchpriority="high">
-  <link rel="stylesheet" href="./style.css?v=74">
+  <link rel="preload" as="image" href="./assets/entry-bay-4k.webp?v=75" type="image/webp" media="(min-width: 768px), (min-resolution: 2dppx)" fetchpriority="high">
+  <link rel="preload" as="image" href="./assets/entry-bay.jpg?v=75" media="(max-width: 767.98px) and (max-resolution: 1.99dppx)" fetchpriority="high">
+  <link rel="stylesheet" href="./style.css?v=75">
 </head>
 <body>
   <main class="stage" id="stage" aria-label="Yoursanctuary — a quiet vertical space">
@@ -48,45 +48,13 @@
     <div class="stage-vignette" aria-hidden="true"></div>
     <canvas id="mistCanvas" class="mist-canvas" aria-hidden="true" hidden></canvas>
     <div class="hud" id="hud">
-      <header class="stage-top">
-        <span class="stage-brand">YOURSANCTUARY</span>
-        <div class="stage-meta">
-          <span class="stage-stage" id="stageArchetype">ENTRY</span>
-        </div>
-        <div class="entry-lang" id="lang" role="group" aria-label="Language">
-          <button class="entry-lang-btn is-active" type="button" data-lang="en" aria-pressed="true">EN</button>
-          <span class="entry-lang-sep" aria-hidden="true">/</span>
-          <button class="entry-lang-btn" type="button" data-lang="ru" aria-pressed="false">RU</button>
-        </div>
-      </header>
+      <div class="stage-controls" id="stageControls" role="group" aria-label="Playback controls">
+        <button id="stageExit" type="button">Exit</button>
+        <button id="stageAudioBtn" type="button" aria-pressed="false">Sound</button>
+        <button id="stageHoldHint" type="button" aria-pressed="false">Pause</button>
+      </div>
       <div class="stage-bottom">
-        <div class="stage-caption-row">
-          <p id="caption" class="caption is-visible"><span id="captionText"></span></p>
-          <span id="stageSceneMeta" class="stage-scene-meta">SCENE 01 • ACT I</span>
-        </div>
-        <div class="stage-progress" id="stageProgress" aria-hidden="true"></div>
-        <div class="stage-bottom-bar">
-          <button class="stage-audio" id="stageAudioBtn" type="button" aria-label="Mute or unmute ambient sound" aria-pressed="false">
-            <span class="stage-audio-label" id="stageAudioLabel">AUDIO • VELVET TWILIGHT DRONE</span>
-            <span class="eq-bars" aria-hidden="true">
-              <span class="eq-bar"></span>
-              <span class="eq-bar"></span>
-              <span class="eq-bar"></span>
-              <span class="eq-bar"></span>
-            </span>
-          </button>
-          <span class="stage-counter" id="stageCounter" aria-hidden="true"><span class="stage-counter-current" id="stageCounterCurrent">01</span><span class="stage-counter-total" id="stageCounterTotal"> / 60</span></span>
-          <button class="stage-hold-hint" id="stageHoldHint" type="button" aria-label="Pause" aria-pressed="false">HOLD TO PAUSE</button>
-          <span class="stage-reticle" id="stageReticle" aria-hidden="true">
-            <svg viewBox="0 0 32 36" aria-hidden="true" focusable="false">
-              <g class="reticle-ring">
-                <circle class="reticle-circle" cx="16" cy="18" r="12.5" />
-                <circle class="reticle-north" cx="16" cy="5.5" r="1.15" />
-              </g>
-              <line class="reticle-axis" x1="16" y1="2" x2="16" y2="34" />
-            </svg>
-          </span>
-        </div>
+        <p id="caption" class="caption"><span id="captionText"></span></p>
       </div>
     </div>
     <div class="mother-threshold" id="motherThreshold" aria-live="polite"></div>
@@ -116,26 +84,17 @@
 
   <section class="finale" id="finale" aria-label="The session is complete" hidden>
     <div class="finale-inner">
-      <header class="finale-head">
-        <p class="finale-brand">YOURSANCTUARY</p>
-        <p class="finale-cycle" id="finaleCycle">ACT II COMPLETED · 60 OF 60</p>
-      </header>
-      <h2 class="finale-title" id="finaleTitle">THE JOURNEY IS COMPLETE</h2>
-      <button class="finale-paper-card" id="cardButton" type="button" aria-label="Open the session card">
-        <span class="finale-card-archive" id="finaleArchive">ARCHIVE NO. 060</span>
-        <canvas id="cardCanvas" width="640" height="704" aria-hidden="true"></canvas>
-        <span class="finale-card-cycle" id="finaleCardCycle">ACT II · SCENE 60</span>
-        <span class="finale-card-title" id="finaleCardTitle">SEAGULLS CARRY THE SKY HOME</span>
-        <span class="finale-card-stamp" id="finaleCardStamp">06:14 AM · COMPLETED</span>
-      </button>
-      <p class="finale-echo" id="finaleEcho">“Your journey had its own steady rhythm, unhurried and clear.”</p>
+      <p class="finale-brand">YOURSANCTUARY</p>
+      <h2 class="finale-title" id="finaleTitle">The journey is complete.</h2>
+      <p class="finale-echo" id="finaleEcho">The quiet stays with you.</p>
       <div class="finale-door-block" id="finaleDoorBlock">
         <p class="finale-door-label" id="finaleDoorLabel">THE SANCTUARY WILL OPEN AGAIN IN</p>
         <p class="finale-timer" id="finaleTimer">02:00:00</p>
       </div>
       <div class="finale-actions">
+        <button class="finale-gift" id="cardButton" type="button">Save this moment</button>
         <button class="finale-gift" id="giftBtn" type="button">Give silence</button>
-        <button class="finale-restart" id="restartBtn" type="button" hidden>Enter again</button>
+        <button class="finale-gift" id="finaleHome" type="button">Home</button>
         <p class="finale-note" id="finaleNote"></p>
       </div>
     </div>
@@ -148,7 +107,8 @@
     </div>
   </section>
 
-  <div class="lightbox" id="lightbox" hidden>
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Session card" hidden>
+    <canvas id="cardCanvas" width="640" height="704" hidden></canvas>
     <button class="lightbox-close" id="lightboxClose" type="button" aria-label="Close">×</button>
     <img class="lightbox-image" id="lightboxImage" alt="Your session card">
     <div class="lightbox-actions">
@@ -157,12 +117,12 @@
     </div>
   </div>
 
-  <script src="./videos-data.js?v=74" defer></script>
-  <script src="./videos-pexels.js?v=74" defer></script>
-  <script src="./videos-unified.js?v=74" defer></script>
-  <script src="./player.js?v=74" defer></script>
-  <script src="./mist.js?v=74" defer></script>
-  <script src="./audio.js?v=74" defer></script>
-  <script src="./app.js?v=74" defer></script>
+  <script src="./videos-data.js?v=75" defer></script>
+  <script src="./videos-pexels.js?v=75" defer></script>
+  <script src="./videos-unified.js?v=75" defer></script>
+  <script src="./player.js?v=75" defer></script>
+  <script src="./mist.js?v=75" defer></script>
+  <script src="./audio.js?v=75" defer></script>
+  <script src="./app.js?v=75" defer></script>
 </body>
 </html>

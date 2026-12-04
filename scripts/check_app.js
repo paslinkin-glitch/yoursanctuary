@@ -1732,12 +1732,34 @@ async function auditStoryboard() {
   try {
     await h.enter();
     const state = h.state();
-    check('storyboard: entry uses 20 clips, 20 ticks and a separate lock',
-      state.inside && state.session.clips.length === 20 &&
-      state.mistIndex === 4 && h.element('stageProgress').children.length === 20);
+    check('storyboard: entry uses 20 clips and a separate lock',
+      state.inside && state.session.clips.length === 20 && state.mistIndex === 4);
     check('storyboard: the sound preference is preserved',
       !state.muted && !h.storage.has('sanctuary.muted') && !h.storage.has('sanctuary.story.muted'));
     if (!state.session) return;
+
+    const controls = h.element('stageControls');
+    const playerStage = h.element('stage');
+    const controlsShown = () => controls.classList.contains('is-visible');
+    const tapPoint = { pointerId: 1, button: 0, clientX: 10, clientY: 100 };
+    check('zero UI: control panel starts hidden and old HUD is absent',
+      !controlsShown() && !h.document.getElementById('stageCounter') &&
+      !h.document.getElementById('stageProgress'));
+    playerStage.fire('pointerdown', tapPoint);
+    playerStage.fire('pointermove', { ...tapPoint, clientY: 250 });
+    playerStage.fire('pointerup', { ...tapPoint, clientY: 250 });
+    check('zero UI: a drag does not show controls', !controlsShown());
+    playerStage.fire('pointerdown', tapPoint);
+    playerStage.fire('pointerup', tapPoint);
+    check('zero UI: a tap opens controls on the same scene', controlsShown() && state.index === 0);
+    h.element('stageHoldHint').fire('click');
+    check('zero UI: pause keeps the controls available', state.paused && controlsShown());
+    h.element('stageHoldHint').fire('click');
+    h.element('stageExit').fire('click');
+    check('zero UI: leaving early returns home without a preview lock',
+      !state.inside && !state.finaleOpen && !controlsShown() &&
+      !h.element('entry').hidden && !h.storage.has('sanctuary.story.door.until'));
+    await h.enter();
 
     h.app().showFrame(8, { skipMist: true });
     h.app().showFrame(9, { skipMist: true });
@@ -1842,6 +1864,15 @@ async function auditStoryboard() {
     check('storyboard: its finale writes only the preview lock',
       state.finaleOpen && h.storage.has('sanctuary.story.door.until') &&
       Number(h.storage.get(lock)) > Date.now());
+    h.element('cardButton').fire('click');
+    check('zero UI: the final card opens as a separate dialog',
+      !h.element('lightbox').hidden && h.element('finale').inert &&
+      h.element('lightboxImage').src.startsWith('data:image/png'));
+    h.element('lightboxClose').fire('click');
+    h.element('finaleHome').fire('click');
+    check('zero UI: home closes the finale and preserves the completed-session lock',
+      h.element('finale').hidden && !h.element('entry').hidden && !h.element('entryLock').hidden &&
+      h.storage.has('sanctuary.story.door.until'));
   } finally {
     h.cleanup();
   }

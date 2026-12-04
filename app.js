@@ -35,7 +35,6 @@
     19: { ru: 'Волна уже близко.', en: 'The wave is close now.' },
     20: { ru: 'Вода идёт дальше.', en: 'The water keeps going.' }
   };
-  var ACT_SCENES = STORY_PREVIEW ? STORY_TOTAL : 30;
   var MIST_INDEX = STORY_PREVIEW ? 4 : 29;
 
   var STORY_TRANSITIONS = {
@@ -112,38 +111,14 @@
       enterLabel: 'Enter the sanctuary',
       portalLabel: 'Touch to enter the sanctuary',
       presence: 'IN SILENCE NOW',
-      stageAudio: 'AUDIO • NOCTURNE DREAM',
-      stageAudioOff: 'AUDIO • SILENCED',
       stageAudioAria: 'Mute or unmute ambient sound',
-      stageHold: 'HOLD TO PAUSE',
-      stagePaused: 'PAUSED • RESUME',
+      stageHold: 'Pause', stagePaused: 'Resume', sound: 'Sound',
+      playbackControls: 'Playback controls', exitStage: 'Exit', home: 'Home', back: 'Back',
+      journeyComplete: 'The journey is complete.', journeyEcho: 'The quiet stays with you.',
+      saveMoment: 'Save this moment',
       motherThreshold: 'No path, no bounds. Only the depths.',
-      scene: 'SCENE',
-      act: 'ACT',
-      archetypes: {
-        entry: 'ENTRY',
-        shadow: 'SHADOW',
-        abyss: 'ABYSS',
-        threshold: 'THRESHOLD',
-        awakening: 'AWAKENING',
-        integration: 'INTEGRATION',
-        path: 'PATH',
-        horizon: 'HORIZON'
-      },
-      finaleCycle: 'ACT II COMPLETED · 60 OF 60',
-      finaleTitle: 'THE JOURNEY IS COMPLETE',
-      finaleArchive: 'ARCHIVE NO.',
-      finaleCardCycle: 'ACT II · SCENE 60',
-      finaleCardTitle: 'SEAGULLS CARRY THE SKY HOME',
-      finaleCompleted: 'COMPLETED',
-      finaleEcho: {
-        held: '“You ceased resisting the current — and the depths received you.”',
-        quick: '“You moved like wind over water, touching only the peaks of stillness.”',
-        even: '“Your journey had its own steady rhythm, unhurried and clear.”'
-      },
       doorLabel: 'THE SANCTUARY WILL OPEN AGAIN IN',
       gift: 'Give silence',
-      restart: 'Enter again',
       giftLine: 'Someone passed you 3 minutes of silence.',
       giftNote: 'The door is open. The gift is already yours.',
       openNow: 'The door is open.',
@@ -162,38 +137,14 @@
       enterLabel: 'Войти в пространство',
       portalLabel: 'Коснитесь, чтобы войти в пространство',
       presence: 'СЕЙЧАС В ТИШИНЕ',
-      stageAudio: 'ЗВУК • СУМЕРЕЧНЫЙ ДРИМ',
-      stageAudioOff: 'ЗВУК • ОТКЛЮЧЁН',
       stageAudioAria: 'Выключить или включить звук',
-      stageHold: 'УДЕРЖИВАЙТЕ ДЛЯ ПАУЗЫ',
-      stagePaused: 'ПАУЗА • ПРОДОЛЖИТЬ',
+      stageHold: 'Пауза', stagePaused: 'Продолжить', sound: 'Звук',
+      playbackControls: 'Управление воспроизведением', exitStage: 'Выход', home: 'На главный экран', back: 'Назад',
+      journeyComplete: 'Путь завершён.', journeyEcho: 'Тишина остаётся с тобой.',
+      saveMoment: 'Сохранить мгновение',
       motherThreshold: 'Там нет ни пути, ни границ. Только глубина.',
-      scene: 'СЦЕНА',
-      act: 'АКТ',
-      archetypes: {
-        entry: 'ВХОД',
-        shadow: 'ТЕНЬ',
-        abyss: 'БЕЗДНА',
-        threshold: 'ПОРОГ',
-        awakening: 'ПРОБУЖДЕНИЕ',
-        integration: 'ИНТЕГРАЦИЯ',
-        path: 'ПУТЬ',
-        horizon: 'ГОРИЗОНТ'
-      },
-      finaleCycle: 'АКТ II ЗАВЕРШЁН · 60 ИЗ 60',
-      finaleTitle: 'ПУТЬ ЗАВЕРШЁН',
-      finaleArchive: 'АРХИВ №',
-      finaleCardCycle: 'АКТ II · СЦЕНА 60',
-      finaleCardTitle: 'ЧАЙКИ УНОСЯТ НЕБО ДОМОЙ',
-      finaleCompleted: 'ЗАВЕРШЕНО',
-      finaleEcho: {
-        held: '«Ты перестал сопротивляться течению — и глубина приняла тебя.»',
-        quick: '«Ты шёл как ветер над водой, касаясь лишь вершин тишины.»',
-        even: '«У твоего пути был свой ровный ритм — неторопливый и ясный.»'
-      },
       doorLabel: 'САНКТУАРИЙ ОТКРОЕТСЯ СНОВА ЧЕРЕЗ',
       gift: 'Подарить тишину',
-      restart: 'Войти снова',
       giftLine: 'Тебе передали 3 минуты тишины.',
       giftNote: 'Дверь открыта. Подарок уже твой.',
       openNow: 'Дверь открыта.',
@@ -238,45 +189,6 @@
     { ru: 'Остановись, мгновенье! Ты прекрасно!', en: 'Stay awhile, moment! You are so fair!', stages: ['path', 'calm'], sounds: ['space'] },
     { ru: 'Недостижимое здесь обретает плоть.', en: 'The unattainable here turns into deed.', stages: ['path'], sounds: ['road'] }
   ];
-
-  var STAGE_AUDIO_COPY = {
-    shadow: {
-      en: 'AUDIO • FOREST WIND',
-      ru: 'ЗВУК • ЛЕСНОЙ ВЕТЕР'
-    },
-    fog: {
-      en: 'AUDIO • FOREST WIND',
-      ru: 'ЗВУК • ЛЕСНОЙ ВЕТЕР'
-    },
-    rain: {
-      en: 'AUDIO • FOREST WIND',
-      ru: 'ЗВУК • ЛЕСНОЙ ВЕТЕР'
-    },
-    trickster_abyss: {
-      en: 'AUDIO • DEEP WATER',
-      ru: 'ЗВУК • ГЛУБОКАЯ ВОДА'
-    },
-    water: {
-      en: 'AUDIO • DEEP WATER',
-      ru: 'ЗВУК • ГЛУБОКАЯ ВОДА'
-    },
-    calm: {
-      en: 'AUDIO • CALM STREAM',
-      ru: 'ЗВУК • ТИХАЯ ВОДА'
-    },
-    path: {
-      en: 'AUDIO • OPEN SHORE',
-      ru: 'ЗВУК • ОТКРЫТЫЙ БЕРЕГ'
-    },
-    road: {
-      en: 'AUDIO • OPEN SHORE',
-      ru: 'ЗВУК • ОТКРЫТЫЙ БЕРЕГ'
-    },
-    space: {
-      en: 'AUDIO • OPEN SHORE',
-      ru: 'ЗВУК • ОТКРЫТЫЙ БЕРЕГ'
-    }
-  };
 
   var STAGE_PHASE = {
     entry: 'shadow',
@@ -359,22 +271,14 @@
     return /^ru(?:-|$)/i.test(navigator.language || '') ? 'ru' : 'en';
   }
 
-  function applyLanguage(lang, persist) {
+  function applyLanguage(lang) {
     state.lang = lang === 'ru' ? 'ru' : 'en';
     document.documentElement.lang = state.lang;
-    if (persist) storageSet(LANG_KEY, state.lang);
     renderLanguage();
   }
 
   function renderLanguage() {
     var pack = I18N[state.lang] || I18N.en;
-    if (el.lang) {
-      Array.prototype.forEach.call(el.lang.querySelectorAll('[data-lang]'), function (node) {
-        var active = node.getAttribute('data-lang') === state.lang;
-        node.classList.toggle('is-active', active);
-        node.setAttribute('aria-pressed', active ? 'true' : 'false');
-      });
-    }
     if (el.entryTitle) el.entryTitle.textContent = pack.brand;
     if (el.enterBtnLabel) el.enterBtnLabel.textContent = pack.enter || 'ENTER';
     if (el.enterBtn) el.enterBtn.setAttribute('aria-label', pack.enterLabel || pack.portalLabel);
@@ -384,22 +288,21 @@
     }
     applyMutedState();
     applyPausedState();
-    if (el.finaleCycle) el.finaleCycle.textContent = pack.finaleCycle;
-    if (el.finaleTitle) el.finaleTitle.textContent = pack.finaleTitle;
-    if (el.finaleArchive) el.finaleArchive.textContent = archiveLabel();
-    if (el.finaleCardCycle) el.finaleCardCycle.textContent = pack.finaleCardCycle;
-    if (el.finaleCardTitle) el.finaleCardTitle.textContent = pack.finaleCardTitle;
-    if (el.finaleCardStamp) el.finaleCardStamp.textContent = completionStamp();
-    if (el.finaleEcho) el.finaleEcho.textContent = finaleEchoText();
+    if (el.finaleTitle) el.finaleTitle.textContent = pack.journeyComplete;
+    if (el.stageExit) el.stageExit.textContent = pack.exitStage;
+    if (el.stageControls) el.stageControls.setAttribute('aria-label', pack.playbackControls);
+    if (el.finaleHome) el.finaleHome.textContent = pack.home;
+    if (el.lightbox) el.lightbox.setAttribute('aria-label', pack.cardOpen);
+    if (el.lightboxClose) el.lightboxClose.setAttribute('aria-label', pack.back);
+    if (el.finaleEcho) el.finaleEcho.textContent = pack.journeyEcho;
     if (el.finaleDoorLabel) el.finaleDoorLabel.textContent = pack.doorLabel;
     if (el.finaleFeedbackText) el.finaleFeedbackText.textContent = pack.feedbackPrompt;
     if (el.motherThreshold && el.motherThreshold.classList.contains('is-visible')) {
       el.motherThreshold.textContent = pack.motherThreshold;
     }
     if (el.giftBtn) el.giftBtn.textContent = pack.gift;
-    if (el.restartBtn) el.restartBtn.textContent = pack.restart;
     if (el.lightboxGift) el.lightboxGift.textContent = pack.gift;
-    if (el.cardButton) el.cardButton.setAttribute('aria-label', pack.cardOpen);
+    if (el.cardButton) el.cardButton.textContent = pack.saveMoment;
     if (el.lightboxSave) el.lightboxSave.textContent = pack.save;
     if (el.finaleNote) {
       if (state.finaleNoteKey) el.finaleNote.textContent = t(state.finaleNoteKey);
@@ -407,68 +310,11 @@
     if (el.lockKicker) el.lockKicker.textContent = pack.lockKicker;
     if (el.lockHint) el.lockHint.textContent = pack.lockHint;
     if (state.session && !state.finaleOpen && !state.storyActive) updateCaption(state.session.clips[state.index]);
-    var clip = state.session && state.session.clips[state.index];
-    updateStageHud(state.index, clip || null);
     renderEntryFooter();
     updateLockText();
-    drawArtifactCard();
   }
 
   /* --------------------------------------------------------------- session */
-
-  function sceneTotal() {
-    var clips = state.session && state.session.clips ? state.session.clips : null;
-    if (clips && clips.length) return clips.length;
-    var list = STORY_PREVIEW ? window.VIDEOS_STORYBOARD : window.VIDEOS_UNIFIED;
-    return list && list.length ? list.length : (STORY_PREVIEW ? STORY_TOTAL : TOTAL);
-  }
-
-  function pad2(value) {
-    var number = Math.max(0, Number(value) || 0);
-    return (number < 10 ? '0' : '') + number;
-  }
-
-  function pad3(value) {
-    var number = Math.max(0, Math.round(Number(value) || 0));
-    return ('00' + number).slice(-3);
-  }
-
-  function buildStageProgress() {
-    if (!el.stageProgress) return;
-    if (el.stageProgress.children.length === ACT_SCENES) return;
-    el.stageProgress.innerHTML = '';
-    for (var i = 0; i < ACT_SCENES; i += 1) {
-      var tick = document.createElement('span');
-      tick.className = 'stage-progress-tick';
-      el.stageProgress.appendChild(tick);
-    }
-  }
-
-  function updateStageHud(index, clip) {
-    var pack = I18N[state.lang] || I18N.en;
-    var total = sceneTotal();
-    buildStageProgress();
-    var current = clamp(Number(index) || 0, 0, total - 1);
-    if (el.stageCounterCurrent) el.stageCounterCurrent.textContent = pad2(current + 1);
-    if (el.stageCounterTotal) el.stageCounterTotal.textContent = ' / ' + pad2(total);
-    var stage = clip && clip.stage ? clip.stage : 'entry';
-    if (el.stageArchetype) {
-      el.stageArchetype.textContent = (pack.archetypes && pack.archetypes[stage]) || '';
-    }
-    var act = current < ACT_SCENES ? 1 : 2;
-    var inAct = current - (act === 1 ? 0 : ACT_SCENES);
-    if (el.stageSceneMeta) {
-      el.stageSceneMeta.textContent = pack.scene + ' ' + pad2(current + 1) + ' • '
-        + pack.act + ' ' + (act === 1 ? 'I' : 'II');
-    }
-    if (el.stageProgress) {
-      var ticks = el.stageProgress.children;
-      var active = Math.floor(inAct * ticks.length / ACT_SCENES);
-      for (var i = 0; i < ticks.length; i += 1) {
-        ticks[i].classList.toggle('is-on', i <= active);
-      }
-    }
-  }
 
   function currentClip() {
     if (!state.session || !state.session.clips) return null;
@@ -485,47 +331,12 @@
     return Boolean(clip && DEEP_STAGES[clip.stage]);
   }
 
-  function audioPhase() {
-    var id = '';
-    try {
-      if (window.SanctuaryAudio && typeof window.SanctuaryAudio.current === 'function') {
-        id = String(window.SanctuaryAudio.current() || '');
-      }
-    } catch (_) {}
-    if (id === 'part1') return 'shadow';
-    if (id === 'part2') return 'trickster_abyss';
-    if (id === 'part3') return 'trickster_abyss';
-    if (id === 'part4') return 'calm';
-    if (id === 'part5') return 'path';
-    return '';
-  }
-
-  function stageAudioText(clip) {
-    var pack = I18N[state.lang] || I18N.en;
-    if (state.muted) return pack.stageAudioOff;
-    if (STORY_PREVIEW) {
-      if (state.index === MIST_INDEX) return state.lang === 'ru' ? 'ПАУЗА В МУЗЫКЕ' : 'MUSIC PAUSE';
-      return state.lang === 'ru' ? 'МУЗЫКА' : 'MUSIC';
-    }
-    var category = clip && clip.soundCategory ? String(clip.soundCategory) : '';
-    var stage = clip && clip.stage ? String(clip.stage) : '';
-    var phase = stagePhase(stage) || audioPhase();
-    var copy = STAGE_AUDIO_COPY[phase] || STAGE_AUDIO_COPY[category] || STAGE_AUDIO_COPY[stage];
-    if (copy) return copy[state.lang] || copy.en;
-    return pack.stageAudio;
-  }
-
-  function updateStageAudio(clip) {
-    if (!el.stageAudioLabel) return;
-    el.stageAudioLabel.textContent = stageAudioText(clip || currentClip());
-  }
-
   function applyMutedState() {
     var pack = I18N[state.lang] || I18N.en;
-    updateStageAudio(currentClip());
     if (el.stageAudioBtn) {
       el.stageAudioBtn.classList.toggle('is-muted', state.muted);
-      el.stageAudioBtn.setAttribute('aria-pressed', state.muted ? 'true' : 'false');
+      el.stageAudioBtn.textContent = pack.sound;
+      el.stageAudioBtn.setAttribute('aria-pressed', state.muted ? 'false' : 'true');
       el.stageAudioBtn.setAttribute('aria-label', pack.stageAudioAria);
     }
   }
@@ -585,6 +396,7 @@
       }
     }
     applyPausedState();
+    showStageControls();
   }
 
   function toggleStagePause() {
@@ -805,6 +617,7 @@
   }
 
   function startSession() {
+    hideStageControls();
     var clips = state.session && state.session.clips ? state.session.clips : buildSession();
     if (!clips.length) return false;
     clearFrameTimers();
@@ -826,7 +639,6 @@
     state.quickSwipes = 0;
     state.swipeTimes = [];
     state.completedAt = null;
-    state.kind = 'even';
     state.sessionHash = 0;
     state.frameStartedAt = nowMs();
     state.paused = false;
@@ -1176,9 +988,7 @@
     state.prickTimer = 0;
     state.mistStartTimer = 0;
     state.mistPending = mistNow;
-    state.audioPending = state.muted ? null : {
-      scene: index + 1
-    };
+    state.audioPending = state.muted ? null : { scene: index + 1 };
     if (STORY_PREVIEW) {
       hideCaption();
       stopRainGlass();
@@ -1199,8 +1009,6 @@
     } else if (!STORY_PREVIEW) {
       updateCaption(clip, index);
     }
-    updateStageHud(index, clip);
-    updateStageAudio(clip);
     if (!STORY_PREVIEW && previousIndex === MIST_INDEX && index === MIST_INDEX + 1) showMotherThreshold();
 
     track('frame', { index: index + 1, scene: clip.id, stage: clip.stage });
@@ -1406,7 +1214,104 @@
 
   /* ------------------------------------------------------------- gestures */
 
+  var stageControlsTimer = 0;
+
+  function hideStageControls() {
+    window.clearTimeout(stageControlsTimer);
+    stageControlsTimer = 0;
+    if (el.stageControls) el.stageControls.classList.remove('is-visible');
+  }
+
+  function showStageControls() {
+    if (!state.inside || state.finaleOpen || !el.stageControls) return;
+    window.clearTimeout(stageControlsTimer);
+    el.stageControls.classList.add('is-visible');
+    stageControlsTimer = window.setTimeout(function () {
+      stageControlsTimer = 0;
+      if (!state.paused && !el.stageControls.contains(document.activeElement)) hideStageControls();
+    }, 3000);
+  }
+
+  function returnToEntrance() {
+    hideStageControls();
+    endHold(false);
+    clearFrameTimers();
+    cancelMistAdvance();
+    stopRainGlass();
+    hideMotherThreshold();
+    hideFinaleFeedback();
+    closeLightbox();
+    window.clearTimeout(state.entryTimer);
+    state.entryTimer = 0;
+    state.inside = false;
+    state.finaleOpen = false;
+    state.paused = false;
+    state.pointer = null;
+    state.session = null;
+    state.index = 0;
+    state.storyActive = false;
+    state.mistPending = false;
+    state.audioPending = null;
+    state.pendingFrameError = null;
+    applyPausedState();
+    if (window.SanctuaryMist && window.SanctuaryMist.isActive()) window.SanctuaryMist.stop();
+    if (window.SanctuaryAudio) window.SanctuaryAudio.stop(0);
+    window.SanctuaryPlayer.pause();
+    el.stage.classList.remove('is-story-active', 'is-deep-shadow');
+    document.body.classList.remove('is-inside');
+    el.finale.hidden = true;
+    el.entry.hidden = false;
+    el.entry.classList.remove('is-leaving');
+    if (state.locked) {
+      lockEntry();
+    } else {
+      startPresence();
+      prepareEntrance();
+      if (el.enterBtn && el.enterBtn.focus) el.enterBtn.focus();
+    }
+    if (fullscreenElement()) {
+      var exitFullscreen = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exitFullscreen) {
+        try {
+          var result = exitFullscreen.call(document);
+          if (result && result.catch) result.catch(noop);
+        } catch (_) {}
+      }
+    }
+    maybeReloadForUpdate();
+  }
+
+  function bindStageControls() {
+    var tap = null;
+    on(el.stage, 'pointerdown', function (event) {
+      if (!state.inside || state.finaleOpen || event.isPrimary === false ||
+          event.button !== 0 || (event.target && event.target.closest && event.target.closest('button, a'))) return;
+      tap = { id: event.pointerId, x: event.clientX, y: event.clientY, at: nowMs(),
+        index: state.index, drops: rainGlass && rainGlass.remaining };
+    }, true);
+    on(el.stage, 'pointermove', function (event) {
+      if (tap && tap.id === event.pointerId &&
+          Math.hypot(event.clientX - tap.x, event.clientY - tap.y) > 8) tap = null;
+    }, true);
+    on(el.stage, 'pointerup', function (event) {
+      if (!tap || tap.id !== event.pointerId) return;
+      var start = tap;
+      tap = null;
+      if (start.index !== state.index || nowMs() - start.at > 300 ||
+          Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8 ||
+          start.drops !== (rainGlass && rainGlass.remaining)) return;
+      showStageControls();
+    }, true);
+    on(el.stage, 'pointercancel', function () { tap = null; }, true);
+    on(el.stage, 'pointerleave', function () { tap = null; });
+    on(el.stageControls, 'focusin', showStageControls);
+    on(el.stageControls, 'focusout', showStageControls);
+    on(el.stageExit, 'click', returnToEntrance);
+    on(el.finaleHome, 'click', returnToEntrance);
+  }
+
   function bindGestures() {
+    bindStageControls();
     on(el.entry, 'touchstart', function (event) {
       if (!event.touches || !event.touches.length) return;
       state.pointer = { x: event.touches[0].clientX, y: event.touches[0].clientY, at: nowMs() };
@@ -1594,10 +1499,6 @@
       });
     }
 
-    on(el.restartBtn, 'click', function () {
-      restartSession();
-    });
-
     on(el.finaleTimer, 'dblclick', unlockDoor);
     on(el.lockTime, 'dblclick', unlockDoor);
 
@@ -1641,7 +1542,10 @@
       if (event.key === 'Enter' && !state.inside && !state.locked && el.entry && !el.entry.hidden) enter();
       if (event.key === 'ArrowDown' && state.inside && !state.finaleOpen && !state.paused) nextFrame();
       if (event.key === 'ArrowUp' && state.inside && !state.finaleOpen && !state.paused) previousFrame();
-      if (event.key === 'Escape') closeLightbox();
+      if (event.key === 'Escape') {
+        if (el.lightbox && !el.lightbox.hidden) closeLightbox();
+        else if (state.inside) showStageControls();
+      }
     });
 
   }
@@ -1695,7 +1599,6 @@
       window.SanctuaryPlayer.setRate(0.45);
       if (window.SanctuaryAudio && window.SanctuaryAudio.setHold) window.SanctuaryAudio.setHold(true);
       if (el.stage) el.stage.classList.add('is-holding');
-      if (el.stageReticle) el.stageReticle.classList.add('is-holding');
       pulse(5);
       track('hold_start', { frame: state.index + 1 });
     }, HOLD_DELAY_MS);
@@ -1710,7 +1613,6 @@
     window.SanctuaryPlayer.setRate(1);
     if (window.SanctuaryAudio && window.SanctuaryAudio.setHold) window.SanctuaryAudio.setHold(false);
     if (el.stage) el.stage.classList.remove('is-holding');
-    if (el.stageReticle) el.stageReticle.classList.remove('is-holding');
     if (record && duration >= 1000) {
       state.holds += 1;
       track('hold', { frame: state.index + 1, ms: duration });
@@ -1720,18 +1622,6 @@
 
   /* ---------------------------------------------------------------- finale */
 
-  function finaleEchoText() {
-    var pack = I18N[state.lang] || I18N.en;
-    var echoes = pack.finaleEcho || I18N.en.finaleEcho;
-    return echoes[state.kind] || echoes.even || '';
-  }
-
-  function rhythmCode(kind) {
-    if (kind === 'held') return 'H';
-    if (kind === 'quick') return 'Q';
-    return 'E';
-  }
-
   function computeSessionHash(kind, average, dwell) {
     var total = dwell.reduce(function (a, b) {
       return a + Math.max(0, Number(b) || 0);
@@ -1740,16 +1630,6 @@
     var rhythm = kind === 'held' ? 3 : (kind === 'quick' ? 2 : 1);
     var mixed = (stamp ^ Math.round(total) ^ Math.round(average * 31) ^ (rhythm * 2654435761)) >>> 0;
     return (mixed * 1664525 + 1013904223) >>> 0;
-  }
-
-  function archiveNumber() {
-    var number = state.sessionHash ? (state.sessionHash % 900) + 100 : 142;
-    return rhythmCode(state.kind) + '-' + number;
-  }
-
-  function archiveLabel() {
-    var pack = I18N[state.lang] || I18N.en;
-    return String(pack.finaleArchive || '').trim() + ' ' + pad3(sceneTotal()) + ' · ' + archiveNumber();
   }
 
   function seededRandom(seed) {
@@ -1770,8 +1650,9 @@
     var kind = 'even';
     if (state.holds >= 2 || average > 6500) kind = 'held';
     else if (state.quickSwipes >= 2 || average < 2400) kind = 'quick';
-    state.kind = kind;
     state.completedAt = new Date();
+    state.cardUrl = '';
+    hideStageControls();
     state.sessionHash = computeSessionHash(kind, average, dwell);
     state.inside = false;
     state.finaleOpen = true;
@@ -1819,18 +1700,6 @@
     if (el.finaleNote) el.finaleNote.textContent = state.finaleNoteKey ? t(state.finaleNoteKey) : '';
   }
 
-  function completionStamp() {
-    var date = state.completedAt instanceof Date ? state.completedAt : new Date();
-    var minutes = pad(date.getMinutes());
-    if (state.lang === 'ru') {
-      return pad(date.getHours()) + ':' + minutes + ' · ' + t('finaleCompleted');
-    }
-    var suffix = date.getHours() >= 12 ? 'PM' : 'AM';
-    var hour = date.getHours() % 12;
-    if (hour === 0) hour = 12;
-    return pad(hour) + ':' + minutes + ' ' + suffix + ' · ' + t('finaleCompleted');
-  }
-
   function showFinaleFeedback() {
     if (!el.finaleFeedback) return;
     el.finaleFeedback.classList.add('is-visible');
@@ -1861,8 +1730,8 @@
       state.lockTimer = 0;
     }
     if (el.finaleDoorBlock) el.finaleDoorBlock.hidden = !state.locked;
-    if (el.restartBtn) el.restartBtn.hidden = state.locked;
     setFinaleNote(state.gift ? 'giftNote' : '');
+    if (el.cardButton && el.cardButton.focus) el.cardButton.focus();
   }
 
   function startLockTicker() {
@@ -1898,12 +1767,10 @@
       }
       if (el.finaleTimer) el.finaleTimer.textContent = formatClock(remaining);
       if (el.lockTime) el.lockTime.textContent = formatClock(remaining);
-      if (el.restartBtn) el.restartBtn.hidden = true;
-      if (el.finaleDoorBlock) el.finaleDoorBlock.hidden = false;
+        if (el.finaleDoorBlock) el.finaleDoorBlock.hidden = false;
     } else {
       if (el.finaleTimer) el.finaleTimer.textContent = '00:00:00';
-      if (el.restartBtn) el.restartBtn.hidden = false;
-      if (el.finaleDoorBlock) el.finaleDoorBlock.hidden = true;
+        if (el.finaleDoorBlock) el.finaleDoorBlock.hidden = true;
     }
   }
 
@@ -1929,7 +1796,6 @@
     state.lockUntil = 0;
     if (el.entryLock) el.entryLock.hidden = true;
     if (el.entryHead) el.entryHead.hidden = false;
-    if (el.restartBtn) el.restartBtn.hidden = false;
     if (el.finaleDoorBlock) el.finaleDoorBlock.hidden = true;
     if (el.finaleTimer) el.finaleTimer.textContent = '00:00:00';
     if (state.finaleOpen) {
@@ -1937,7 +1803,7 @@
       state.inside = false;
       hideFinaleFeedback();
       if (el.finale) el.finale.hidden = true;
-      if (el.lightbox) el.lightbox.hidden = true;
+      closeLightbox();
       document.body.classList.remove('is-inside');
       if (el.entry) {
         el.entry.hidden = false;
@@ -1965,65 +1831,6 @@
     state.lockTimer = window.setInterval(function () {
       updateLockText();
     }, 1000);
-  }
-
-  function restartSession() {
-    if (state.locked) return;
-    window.clearInterval(state.lockTimer);
-    state.lockTimer = 0;
-    endHold(false);
-    clearFrameTimers();
-    cancelMistAdvance();
-    window.clearTimeout(state.entryTimer);
-    state.entryTimer = 0;
-    if (window.SanctuaryMist && window.SanctuaryMist.isActive()) window.SanctuaryMist.stop();
-    hideFinaleFeedback();
-    if (el.finale) el.finale.hidden = true;
-    if (el.lightbox) el.lightbox.hidden = true;
-    state.finaleOpen = false;
-    state.locked = false;
-    state.lockUntil = 0;
-    state.index = 0;
-    state.inside = true;
-    document.body.classList.add('is-inside');
-    state.dwell = [];
-    state.holds = 0;
-    state.quickSwipes = 0;
-    state.mistDone = false;
-    state.storyActive = false;
-    state.mistPending = false;
-    state.frameReady = false;
-    state.pendingFrameError = null;
-    state.completedAt = null;
-    state.kind = 'even';
-    state.sessionHash = 0;
-    state.swipeTimes = [];
-    state.pointer = null;
-    state.held = false;
-    state.lastWheel = 0;
-    state.audioTimer = 0;
-    state.warmTimer = 0;
-    state.prickTimer = 0;
-    state.audioPending = null;
-    state.paused = false;
-    applyPausedState();
-    hideMotherThreshold();
-    if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding', 'is-story-active');
-    stopPresence();
-    var clips = buildSession();
-    if (!clips.length) return;
-    state.session = { clips: clips };
-    state.frameStartedAt = nowMs();
-    applyDepth(1);
-    window.SanctuaryPlayer.init();
-    window.SanctuaryPlayer.warm(clips[0]);
-    if (window.SanctuaryAudio) {
-      window.SanctuaryAudio.unlock();
-      if (window.SanctuaryAudio.setPaused) window.SanctuaryAudio.setPaused(false);
-      window.SanctuaryAudio.warm(1);
-    }
-    showFrame(0, { fadeMs: 520 });
-    track('session_restart', {});
   }
 
   /* ------------------------------------------------------------------ card */
@@ -2216,10 +2023,15 @@
       el.lightboxSave.download = 'yoursanctuary-horizon-060.png';
     }
     el.lightbox.hidden = false;
+    if (el.finale) el.finale.inert = true;
+    if (el.lightboxClose && el.lightboxClose.focus) el.lightboxClose.focus();
   }
 
   function closeLightbox() {
-    if (el.lightbox) el.lightbox.hidden = true;
+    if (!el.lightbox || el.lightbox.hidden) return;
+    el.lightbox.hidden = true;
+    if (el.finale) el.finale.inert = false;
+    if (el.cardButton && el.cardButton.focus) el.cardButton.focus();
   }
 
   function giftUrl() {
@@ -2304,7 +2116,6 @@
     state.index = 0;
     state.frameReady = false;
     state.firstFrameReady = false;
-    updateStageHud(0, clips[0]);
     return previewFirstFrame();
   }
 
@@ -2358,13 +2169,6 @@
       enter();
     });
 
-    on(el.lang, 'click', function (event) {
-      var button = event.target.closest ? event.target.closest('[data-lang]') : null;
-      if (!button) return;
-      var lang = button.getAttribute('data-lang');
-      applyLanguage(lang, true);
-      track('language', { lang: state.lang });
-    });
   }
 
   /* -------------------------------------------------------------- analytics */
@@ -2421,7 +2225,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=74').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=75').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -2445,27 +2249,17 @@
     el.entryNote = byId('entryNote');
     el.enterBtn = byId('enterBtn');
     el.enterBtnLabel = byId('enterBtnLabel');
-    el.lang = byId('lang');
-    el.stageCounterCurrent = byId('stageCounterCurrent');
-    el.stageCounterTotal = byId('stageCounterTotal');
-    el.stageArchetype = byId('stageArchetype');
-    el.stageSceneMeta = byId('stageSceneMeta');
-    el.stageProgress = byId('stageProgress');
+    el.stageControls = byId('stageControls');
+    el.stageExit = byId('stageExit');
+    el.finaleHome = byId('finaleHome');
     el.stageAudioBtn = byId('stageAudioBtn');
     el.rainGlass = byId('rainGlass');
-    el.stageAudioLabel = byId('stageAudioLabel');
     el.stageHoldHint = byId('stageHoldHint');
-    el.stageReticle = byId('stageReticle');
     el.motherThreshold = byId('motherThreshold');
     el.caption = byId('caption');
     el.captionText = byId('captionText');
     el.finale = byId('finale');
-    el.finaleCycle = byId('finaleCycle');
     el.finaleTitle = byId('finaleTitle');
-    el.finaleArchive = byId('finaleArchive');
-    el.finaleCardCycle = byId('finaleCardCycle');
-    el.finaleCardTitle = byId('finaleCardTitle');
-    el.finaleCardStamp = byId('finaleCardStamp');
     el.finaleEcho = byId('finaleEcho');
     el.finaleDoorBlock = byId('finaleDoorBlock');
     el.finaleDoorLabel = byId('finaleDoorLabel');
@@ -2478,7 +2272,6 @@
     el.cardButton = byId('cardButton');
     el.cardCanvas = byId('cardCanvas');
     el.giftBtn = byId('giftBtn');
-    el.restartBtn = byId('restartBtn');
     el.lightbox = byId('lightbox');
     el.lightboxImage = byId('lightboxImage');
     el.lightboxSave = byId('lightboxSave');
@@ -2510,7 +2303,7 @@
       state.lockUntil = 0;
     }
 
-    applyLanguage(readLanguage(), false);
+    applyLanguage(readLanguage());
 
     state.lockUntil = readLock();
     if (!state.gift && state.lockUntil > nowMs()) {
@@ -2526,9 +2319,6 @@
     window.SanctuaryPlayer.onError = handleFrameError;
     if (window.SanctuaryAudio) {
       if (window.SanctuaryAudio.setMuted) window.SanctuaryAudio.setMuted(state.muted);
-      window.SanctuaryAudio.onChange = function () {
-        updateStageAudio(currentClip());
-      };
     }
     window.SanctuaryMist.init({});
     bindEntry();
@@ -2537,7 +2327,6 @@
     attachAnalytics();
     attachServiceWorker();
 
-    buildStageProgress();
     renderLanguage();
     startPresence();
     on(document, 'visibilitychange', function () {
