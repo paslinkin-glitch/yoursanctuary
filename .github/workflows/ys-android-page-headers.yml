@@ -62,7 +62,17 @@ jobs:
                                   h=urllib.request.Request(u,method='HEAD',headers={'User-Agent':'YOURSANCTUARY-metadata-check/0.1 (https://yoursanctuary.ru/)'})
                                   with opener.open(h,timeout=15) as hr:
                                       print(name,'MEDIA_HEAD',hr.status,'TYPE',hr.headers.get('Content-Type'),'BYTES',hr.headers.get('Content-Length'),'RANGES',hr.headers.get('Accept-Ranges'))
-                              except urllib.error.HTTPError as e:print(name,'MEDIA_HEAD_HTTP',e.code,'STOP')
+                              except urllib.error.HTTPError as e:
+                                  location=e.headers.get('Location','')
+                                  dest=urllib.parse.urlsplit(urllib.parse.urljoin(u,location))
+                                  print(name,'MEDIA_HEAD_HTTP',e.code,'REDIRECT_HOST',dest.hostname if location else None)
+                                  if e.code in (301,302,303,307,308) and location and dest.scheme=='https' and dest.hostname in allowed[name] and not dest.username and not dest.password and not dest.fragment and dest.port is None:
+                                      try:
+                                          h2=urllib.request.Request(dest.geturl(),method='HEAD',headers={'User-Agent':'YOURSANCTUARY-metadata-check/0.1 (https://yoursanctuary.ru/)'})
+                                          with opener.open(h2,timeout=15) as hr:
+                                              print(name,'REDIRECT_MEDIA_HEAD',hr.status,'TYPE',hr.headers.get('Content-Type'),'BYTES',hr.headers.get('Content-Length'),'RANGES',hr.headers.get('Accept-Ranges'))
+                                      except urllib.error.HTTPError as ex:print(name,'REDIRECT_HTTP',ex.code,'STOP')
+                                  else:print(name,'STOP_NO_UNVERIFIED_REDIRECT')
                               except Exception as e:print(name,'MEDIA_HEAD_ERROR',type(e).__name__)
               except urllib.error.HTTPError as e:print(name,'HTTP',e.code,'STOP')
               except Exception as e:print(name,type(e).__name__)
