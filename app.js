@@ -3,7 +3,8 @@
   'use strict';
 
   var LOCK_MS = 2 * 60 * 60 * 1000;
-  var LOCK_KEY = 'sanctuary.door.until';
+  var LOCK_KEY = 'sanctuary.fate.door.until';
+  var LEGACY_LOCK_KEY = 'sanctuary.door.until';
   var LANG_KEY = 'sanctuary.lang';
   var MUTE_KEY = 'sanctuary.muted';
   var HOLD_DELAY_MS = 250;
@@ -21,12 +22,22 @@
   var TOTAL = 20;
   var ACT_SCENES = 20;
   var MIST_INDEX = 4;
+  var FATE_TOTAL = 60;
+  var FATE_BOUNDARY = 29;
+  var FATE_SECOND = 30;
+  var FATE_CIRCLE = 30;
+  var FATE_CLEAR_PAUSE = 1800;
+  var FATE_REPEAT_FADE_MS = 320;
+  var FATE_FADE_MS = 950;
+  var FATE_IDLE_MS = 32000;
   var PROD_ROUTE = Boolean(window.VIDEOS_PROD_02 && window.VIDEOS_PROD_02.length);
 
   var el = {};
   var state = {
     lang: 'en',
     gift: false,
+    route: 'journey',
+    lastAction: 'journey',
     locked: false,
     lockUntil: 0,
     inside: false,
@@ -78,7 +89,27 @@
     mistRemaining: 0,
     prickTimer: 0,
     swUpdatePending: false,
-    swReloading: false
+    swReloading: false,
+    idleTimer: 0,
+    fate: {
+      order: [],
+      available: true,
+      missing: 0,
+      maxSeen: 0,
+      whisperShown: false,
+      whisperPending: false,
+      whisperTimer: 0,
+      boundaryOpened: false,
+      idleTimer: 0,
+      idlePaused: false,
+      idleRemaining: 0,
+      idleDueAt: 0,
+      seed: 0,
+      number: '',
+      response: '',
+      kind: 'even',
+      cardTimer: 0
+    }
   };
 
   var I18N = {
@@ -87,7 +118,21 @@
       subtitle: 'A journey back to yourself',
       prompt: 'TOUCH TO ENTER THE SANCTUARY',
       enter: 'ENTER',
-      enterLabel: 'Enter the sanctuary',
+      enterLabel: 'Begin the journey',
+      journeyAction: 'Begin the journey',
+      fateAction: 'Leave it to fate',
+      entryGroup: 'Choose a route',
+      fateWhisper: 'The first circle is complete. Now the dream sinks deeper.',
+      fateFinaleKicker: 'THE SECOND CIRCLE IS COMPLETE · 60 OF 60',
+      fateTitle: 'THE FATE IS COMPLETE',
+      fateSave: 'Save the card',
+      fateLockKicker: 'The space is resting',
+      fateLockHint: 'It will open by itself. Or swipe right to open now.',
+      fateResponses: {
+        held: '“You slowed down long enough for the deep to answer.”',
+        quick: '“You moved like wind over water, and the dream still found you.”',
+        even: '“Your own quiet rhythm carried you through both circles.”'
+      },
       portalLabel: 'Touch to enter the sanctuary',
       presence: 'IN SILENCE NOW',
       stageAudio: 'AUDIO • NOCTURNE DREAM',
@@ -127,7 +172,7 @@
       giftLine: 'Someone passed you 3 minutes of silence.',
       giftNote: 'The door is open. The gift is already yours.',
       openNow: 'The door is open.',
-      entryError: 'The first scene did not load. Tap the compass to try again.',
+      entryError: 'The first scene did not load. Choose a route to try again.',
       sceneError: 'This scene did not load. Try again or skip it.',
       retry: 'Try again',
       skip: 'Skip scene',
@@ -145,7 +190,21 @@
       subtitle: 'Путешествие к себе',
       prompt: 'КОСНИТЕСЬ, ЧТОБЫ ВОЙТИ',
       enter: 'ВОЙТИ',
-      enterLabel: 'Войти в пространство',
+      enterLabel: 'Отправиться в путешествие',
+      journeyAction: 'Отправиться в путешествие',
+      fateAction: 'Довериться судьбе',
+      entryGroup: 'Выберите маршрут',
+      fateWhisper: 'Первый круг завершён. Теперь сон опускается глубже.',
+      fateFinaleKicker: 'ВТОРОЙ КРУГ ЗАВЕРШЁН · 60 ИЗ 60',
+      fateTitle: 'СУДЬБА ЗАВЕРШЕНА',
+      fateSave: 'Сохранить карточку',
+      fateLockKicker: 'Пространство отдыхает',
+      fateLockHint: 'Оно откроется само. Или свайпните вправо, чтобы открыть сейчас.',
+      fateResponses: {
+        held: '«Ты замедлился настолько, что глубина ответила.»',
+        quick: '«Ты шёл как ветер над водой, и сон всё равно нашёл тебя.»',
+        even: '«Твой ровный тихий ритм провёл тебя через оба круга.»'
+      },
       portalLabel: 'Коснитесь, чтобы войти в пространство',
       presence: 'СЕЙЧАС В ТИШИНЕ',
       stageAudio: 'ЗВУК • СУМЕРЕЧНЫЙ ДРИМ',
@@ -185,7 +244,7 @@
       giftLine: 'Тебе передали 3 минуты тишины.',
       giftNote: 'Дверь открыта. Подарок уже твой.',
       openNow: 'Дверь открыта.',
-      entryError: 'Первая сцена не загрузилась. Коснитесь компаса, чтобы попробовать снова.',
+      entryError: 'Первая сцена не загрузилась. Выберите маршрут, чтобы попробовать снова.',
       sceneError: 'Сцена не загрузилась. Повторите или пропустите её.',
       retry: 'Повторить',
       skip: 'Пропустить',
@@ -371,9 +430,22 @@
     }
     if (el.entryTitle) el.entryTitle.textContent = pack.brand;
     if (el.entrySubtitle) el.entrySubtitle.textContent = pack.subtitle;
-    if (el.entryCompass) el.entryCompass.setAttribute('aria-label', pack.enterLabel || pack.portalLabel);
+    if (el.entryActions) el.entryActions.setAttribute('aria-label', pack.entryGroup || 'Choose a route');
+    if (el.journeyLabel) el.journeyLabel.textContent = pack.journeyAction || pack.enterLabel;
+    if (el.fateLabel) el.fateLabel.textContent = pack.fateAction || 'Leave it to fate';
+    if (el.entryCompass) el.entryCompass.setAttribute('aria-label', pack.journeyAction || pack.enterLabel);
+    if (el.fateBtn) el.fateBtn.setAttribute('aria-label', pack.fateAction || 'Leave it to fate');
     if (el.iosSheetStep) el.iosSheetStep.textContent = pack.iosFullscreenHint;
     if (el.entryNote) renderEntryNote();
+    if (el.fateWhisper) el.fateWhisper.textContent = pack.fateWhisper || '';
+    if (el.fateLockKicker) el.fateLockKicker.textContent = pack.fateLockKicker || '';
+    if (el.fateLockHint) el.fateLockHint.textContent = pack.fateLockHint || '';
+    if (el.fateFinaleKicker) el.fateFinaleKicker.textContent = pack.fateFinaleKicker || '';
+    if (el.fateSaveBtn) el.fateSaveBtn.textContent = pack.fateSave || 'Save the card';
+    if (el.fateReturnBtn) el.fateReturnBtn.textContent = pack.restart || 'Return';
+    if (el.fateFinaleLockLabel) el.fateFinaleLockLabel.textContent = pack.fateLockKicker || '';
+    if (el.fateFinaleLockHint) el.fateFinaleLockHint.textContent = pack.fateLockHint || '';
+    renderFateLock();
     applyMutedState();
     applyPausedState();
     if (el.restartBtn) el.restartBtn.textContent = state.lang === 'ru' ? 'Вернуться' : 'Return';
@@ -388,6 +460,12 @@
     var clip = state.session && state.session.clips[state.index];
     updateStageHud(state.index, clip || null);
     renderEntryFooter();
+    if (state.finaleOpen && state.route === 'fate' && el.fateFinalePhrase) {
+      state.fate.response = fateResponse(state.fate.kind);
+      el.fateFinalePhrase.textContent = state.fate.response;
+      if (el.fateCardNumber) el.fateCardNumber.textContent = '№ ' + state.fate.number;
+      drawFateCard(state.fate.kind);
+    }
     updateLockText();
   }
 
@@ -408,16 +486,27 @@
     return list && list.length ? list.length : TOTAL;
   }
 
+  function routeCircle() {
+    return state.route === 'fate' ? FATE_CIRCLE : ACT_SCENES;
+  }
+
   function pad2(value) {
     var number = Math.max(0, Number(value) || 0);
     return (number < 10 ? '0' : '') + number;
   }
 
+  function pad3(value) {
+    var number = Math.max(0, Math.round(Number(value) || 0));
+    return (number < 10 ? '00' : (number < 100 ? '0' : '')) + number;
+  }
+
   function buildStageProgress() {
     if (!el.stageProgress) return;
-    if (el.stageProgress.children.length === ACT_SCENES) return;
+    var total = Math.max(1, sceneTotal());
+    if (el.stageProgress.children.length === total) return;
     el.stageProgress.innerHTML = '';
-    for (var i = 0; i < ACT_SCENES; i += 1) {
+    el.stageProgress.style.gridTemplateColumns = 'repeat(' + total + ', minmax(0, 1fr))';
+    for (var i = 0; i < total; i += 1) {
       var tick = document.createElement('span');
       tick.className = 'stage-progress-tick';
       el.stageProgress.appendChild(tick);
@@ -435,15 +524,16 @@
     if (el.stageArchetype) {
       el.stageArchetype.textContent = (pack.archetypes && pack.archetypes[stage]) || '';
     }
-    var act = current < ACT_SCENES ? 1 : 2;
-    var inAct = current - (act === 1 ? 0 : ACT_SCENES);
+    var circle = routeCircle();
+    var act = current < circle ? 1 : 2;
+    var inAct = current - (act === 1 ? 0 : circle);
     if (el.stageSceneMeta) {
       el.stageSceneMeta.textContent = pack.scene + ' ' + pad2(current + 1) + ' • '
         + pack.act + ' ' + (act === 1 ? 'I' : 'II');
     }
     if (el.stageProgress) {
       var ticks = el.stageProgress.children;
-      var active = Math.floor(inAct * ticks.length / ACT_SCENES);
+      var active = Math.floor(inAct * ticks.length / circle);
       for (var i = 0; i < ticks.length; i += 1) {
         ticks[i].classList.toggle('is-on', i <= active);
       }
@@ -694,6 +784,47 @@
     state.mistRemaining = 0;
   }
 
+  function clearFateIdle() {
+    window.clearTimeout(state.fate.idleTimer);
+    state.fate.idleTimer = 0;
+    state.fate.idleRemaining = 0;
+    state.fate.idleDueAt = 0;
+  }
+
+  function pauseFateIdle() {
+    if (state.route !== 'fate') return;
+    if (!state.fate.idleTimer) return;
+    state.fate.idleRemaining = Math.max(0, state.fate.idleDueAt - nowMs());
+    window.clearTimeout(state.fate.idleTimer);
+    state.fate.idleTimer = 0;
+    state.fate.idlePaused = true;
+  }
+
+  function startFateIdle(delay) {
+    if (state.route !== 'fate') return;
+    clearFateIdle();
+    if (!state.inside || state.finaleOpen || state.storyActive || state.paused) return;
+    var wait = Math.max(0, Number(delay) || FATE_IDLE_MS);
+    state.fate.idlePaused = false;
+    state.fate.idleRemaining = wait;
+    state.fate.idleDueAt = nowMs() + wait;
+    state.fate.idleTimer = window.setTimeout(function () {
+      state.fate.idleTimer = 0;
+      state.fate.idleRemaining = 0;
+      state.fate.idleDueAt = 0;
+      if (state.route !== 'fate' || !state.inside || state.finaleOpen || state.storyActive) return;
+      track('fate_idle', { frame: state.index + 1 });
+    }, wait);
+  }
+
+  function resumeFateIdle() {
+    if (state.route !== 'fate') return;
+    if (!state.fate.idlePaused && !state.fate.idleRemaining) return;
+    var wait = state.fate.idleRemaining || FATE_IDLE_MS;
+    state.fate.idlePaused = false;
+    startFateIdle(wait);
+  }
+
   function pauseMistAdvance() {
     if (!state.mistTimer || !state.mistWait) return;
     state.mistRemaining = Math.max(0, state.mistDueAt - nowMs());
@@ -723,7 +854,8 @@
       if (!state.session || state.index !== state.mistIndex) return;
       state.storyActive = false;
       if (el.stage) el.stage.classList.remove('is-story-active');
-      nextFrame({ fadeMs: 950 });
+      nextFrame({ fadeMs: state.route === 'fate' ? FATE_FADE_MS : 950 });
+      resumeFateIdle();
     }, wait);
   }
 
@@ -739,6 +871,7 @@
     state.audioTimer = 0;
     state.warmTimer = 0;
     pauseMistAdvance();
+    pauseFateIdle();
     stopPresence();
   }
 
@@ -756,6 +889,7 @@
       }
     }
     resumeMistAdvance();
+    resumeFateIdle();
     maybeStartMist();
     if (!state.inside && !state.finaleOpen) startPresence();
     maybeReloadForUpdate();
@@ -771,7 +905,150 @@
 
   /* --------------------------------------------------------------- session */
 
-  function buildSession() {
+  function shuffle(list) {
+    var copy = list.slice();
+    for (var i = copy.length - 1; i > 0; i -= 1) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var swap = copy[i];
+      copy[i] = copy[j];
+      copy[j] = swap;
+    }
+    return copy;
+  }
+
+  function copyClip(clip) {
+    var copy = {};
+    for (var key in clip) {
+      if (Object.prototype.hasOwnProperty.call(clip, key)) copy[key] = clip[key];
+    }
+    return copy;
+  }
+
+  function fateSourceKey(clip) {
+    var page = String(clip.sourcePage || '');
+    var host = /pexels/i.test(page) ? 'pexels' : (/pixabay/i.test(page) ? 'pixabay' : 'local');
+    var match = /(?:id-|video\/)(\d+)/.exec(page);
+    var id = match ? match[1] : String(clip.sourceId || clip.id || '');
+    return host + ':' + id;
+  }
+
+  function gatherFatePool() {
+    var source = window.VIDEOS_UNIFIED;
+    if (!source || !source.length) {
+      source = [];
+      var first = window.VIDEOS_DATA || [];
+      var second = window.VIDEOS_PEXELS || window.VIDEOS_PEXELS_DATA || [];
+      for (var a = 0; a < first.length; a += 1) source.push(first[a]);
+      for (var b = 0; b < second.length; b += 1) source.push(second[b]);
+    }
+    var seen = {};
+    var pool = [];
+    for (var i = 0; i < source.length; i += 1) {
+      var clip = source[i];
+      if (!clip || !(clip.url720 || clip.url1080 || clip.url)) continue;
+      var key = fateSourceKey(clip);
+      if (!key || seen[key]) continue;
+      seen[key] = true;
+      pool.push(clip);
+    }
+    return pool;
+  }
+
+  function fateKind(clip) {
+    var category = String(clip && clip.soundCategory ? clip.soundCategory : '');
+    if (category === 'water') return 'water';
+    if (category === 'road') return 'road';
+    if (category === 'space') return 'space';
+    return 'fog';
+  }
+
+  function fateBoundaryClip(pool) {
+    var forest = [];
+    var fog = [];
+    for (var i = 0; i < pool.length; i += 1) {
+      var clip = pool[i];
+      var category = String(clip.soundCategory || '');
+      if (category !== 'fog' && category !== 'rain') continue;
+      var text = String(clip.title || '') + ' ' + String(clip.caption_en || '');
+      if (/forest|wood|tree|spruce|pine|branch|canopy|grove|thicket/i.test(text)) forest.push(clip);
+      else fog.push(clip);
+    }
+    var pick = forest.length ? forest[Math.floor(Math.random() * forest.length)] : fog[0];
+    if (pick) return pick;
+    for (var j = 0; j < pool.length; j += 1) {
+      if (fateKind(pool[j]) === 'fog') return pool[j];
+    }
+    return pool[0] || null;
+  }
+
+  function takeKind(list, kind, count) {
+    var taken = [];
+    for (var i = 0; i < list.length && taken.length < count; i += 1) {
+      if (fateKind(list[i]) === kind) {
+        taken.push(list.splice(i, 1)[0]);
+        i -= 1;
+      }
+    }
+    return taken;
+  }
+
+  function byFateKinds(list, order) {
+    var out = [];
+    for (var i = 0; i < order.length; i += 1) {
+      for (var j = 0; j < list.length; j += 1) {
+        if (fateKind(list[j]) === order[i]) out.push(list[j]);
+      }
+    }
+    return out;
+  }
+
+  function buildFateSession() {
+    var pool = gatherFatePool();
+    if (pool.length < FATE_TOTAL) {
+      state.fate.available = false;
+      state.fate.missing = FATE_TOTAL - pool.length;
+      return [];
+    }
+    state.fate.available = true;
+    state.fate.missing = 0;
+    var boundary = fateBoundaryClip(pool);
+    if (!boundary) return [];
+    var working = [];
+    for (var i = 0; i < pool.length; i += 1) {
+      if (pool[i] !== boundary) working.push(pool[i]);
+    }
+    var fog = shuffle(working.filter(function (clip) { return fateKind(clip) === 'fog'; }));
+    var water = shuffle(working.filter(function (clip) { return fateKind(clip) === 'water'; }));
+    var space = shuffle(working.filter(function (clip) { return fateKind(clip) === 'space'; }));
+    var road = shuffle(working.filter(function (clip) { return fateKind(clip) === 'road'; }));
+    var first = [];
+    first = first.concat(takeKind(fog, 'fog', 11));
+    first = first.concat(takeKind(water, 'water', 12));
+    first = first.concat(takeKind(space, 'space', 3));
+    first = first.concat(takeKind(road, 'road', 3));
+    if (first.length < FATE_BOUNDARY) {
+      var spare = shuffle(fog.concat(water, space, road));
+      for (var s = 0; s < spare.length && first.length < FATE_BOUNDARY; s += 1) {
+        if (first.indexOf(spare[s]) === -1) first.push(spare[s]);
+      }
+    }
+    first = first.slice(0, FATE_BOUNDARY);
+    first.push(boundary);
+    var remaining = working.filter(function (clip) { return first.indexOf(clip) === -1; });
+    var second = byFateKinds(shuffle(remaining), ['water', 'fog', 'space', 'road']);
+    if (second.length > FATE_TOTAL - FATE_CIRCLE) second = second.slice(0, FATE_TOTAL - FATE_CIRCLE);
+    var result = first.concat(second);
+    var clips = [];
+    for (var k = 0; k < result.length; k += 1) clips.push(copyClip(result[k]));
+    state.mistIndex = FATE_BOUNDARY;
+    state.fate.maxSeen = 0;
+    return clips;
+  }
+
+  function buildSession(route) {
+    var name = route === 'fate' ? 'fate' : 'journey';
+    state.route = name;
+    if (name === 'fate') return buildFateSession();
     var list = window.VIDEOS_PROD_02;
     if (!list || !list.length) return [];
     var clips = [];
@@ -784,15 +1061,21 @@
     return clips;
   }
 
-  function startSession() {
-    var clips = state.session && state.session.clips ? state.session.clips : buildSession();
+  function startSession(route) {
+    var name = route === 'fate' ? 'fate' : 'journey';
+    var clips = state.session && state.session.route === name && state.session.clips && state.session.clips.length
+      ? state.session.clips
+      : buildSession(name);
     if (!clips.length) return false;
+    state.route = name;
+    state.lastAction = name;
+    state.mistIndex = name === 'fate' ? FATE_BOUNDARY : (clips.length > MIST_INDEX ? MIST_INDEX : -1);
     clearFrameTimers();
     cancelMistAdvance();
     window.clearTimeout(state.entryTimer);
     state.entryTimer = 0;
     state.previewing = false;
-    state.session = { clips: clips };
+    state.session = { route: name, clips: clips };
     state.index = 0;
     state.mistDone = false;
     state.storyActive = false;
@@ -814,6 +1097,22 @@
     state.pointer = null;
     state.held = false;
     state.lastWheel = 0;
+    state.fate.maxSeen = 0;
+    state.fate.whisperShown = false;
+    state.fate.whisperPending = false;
+    state.fate.boundaryOpened = false;
+    state.fate.idlePaused = false;
+    state.fate.idleRemaining = 0;
+    state.fate.idleDueAt = 0;
+    state.fate.seed = Math.floor(Math.random() * 900) + 100;
+    state.fate.number = 'F-' + pad3(state.fate.seed) + '-' + pad2(new Date().getDate());
+    state.fate.response = '';
+    state.fate.kind = 'even';
+    window.clearTimeout(state.fate.whisperTimer);
+    window.clearTimeout(state.fate.idleTimer);
+    state.fate.whisperTimer = 0;
+    state.fate.idleTimer = 0;
+    hideFateWhisper();
     applyPausedState();
     hideSceneError();
     renderEntryNote();
@@ -827,7 +1126,7 @@
     state.entryAudioDue = false;
     if (el.entry) el.entry.classList.remove('is-leaving');
     updateEntryControlVisibility();
-    if (PROD_ROUTE && el.stage) el.stage.classList.add('is-zero-ui');
+    if ((PROD_ROUTE || state.route === 'fate') && el.stage) el.stage.classList.add('is-zero-ui');
     window.SanctuaryPlayer.init();
     window.SanctuaryPlayer.warm(clips[0]);
     if (window.SanctuaryAudio) {
@@ -836,7 +1135,8 @@
       window.SanctuaryAudio.warm(1);
     }
     showFrame(0, { fadeMs: 1, silent: true });
-    track('session_start', { scenes: clips.length });
+    if (state.route === 'fate') startFateIdle(FATE_IDLE_MS);
+    track('session_start', { scenes: clips.length, route: state.route });
     return true;
   }
 
@@ -1080,7 +1380,12 @@
     updateStageHud(index, clip);
     updateStageAudio(clip);
 
-    track('frame', { index: index + 1, scene: clip.id, stage: clip.stage });
+    if (state.route === 'fate' && index === FATE_SECOND && state.fate.whisperPending && !state.fate.whisperShown) {
+      state.fate.whisperPending = false;
+      scheduleFateWhisper(420);
+    }
+
+    track('frame', { index: index + 1, scene: clip.id, stage: clip.stage, route: state.route });
   }
 
   function depthFor(index, total) {
@@ -1098,6 +1403,45 @@
     if (window.SanctuaryAudio && window.SanctuaryAudio.setDepth) window.SanctuaryAudio.setDepth(nextDepth);
   }
 
+  function averageDwell() {
+    var dwell = state.dwell || [];
+    if (dwell.length < 3) return 0;
+    var total = 0;
+    for (var i = 0; i < dwell.length; i += 1) total += dwell[i];
+    return total / dwell.length;
+  }
+
+  function adaptFateNext(nextIndex) {
+    if (state.route !== 'fate' || !state.session) return;
+    var clips = state.session.clips;
+    if (nextIndex <= state.fate.maxSeen) return;
+    if (nextIndex === FATE_BOUNDARY || nextIndex === FATE_SECOND) return;
+    if (nextIndex >= clips.length) return;
+    var average = averageDwell();
+    var want = '';
+    if (state.holds >= 2 || average > 6500) want = 'calm';
+    else if (state.quickSwipes >= 2 || (average && average < 2400)) want = 'intense';
+    if (!want) return;
+    var currentKind = fateKind(clips[nextIndex]);
+    if (want === 'calm' && (currentKind === 'fog' || currentKind === 'space')) return;
+    if (want === 'intense' && currentKind === 'water') return;
+    var start = nextIndex < FATE_CIRCLE ? 0 : FATE_CIRCLE;
+    var end = nextIndex < FATE_CIRCLE ? FATE_BOUNDARY : clips.length;
+    for (var j = end - 1; j > nextIndex; j -= 1) {
+      if (j === FATE_BOUNDARY || j === FATE_SECOND) continue;
+      if (j < start) continue;
+      var kind = fateKind(clips[j]);
+      var hit = want === 'calm'
+        ? (kind === 'fog' || kind === 'space')
+        : (kind === 'water');
+      if (!hit) continue;
+      var swap = clips[nextIndex];
+      clips[nextIndex] = clips[j];
+      clips[j] = swap;
+      return;
+    }
+  }
+
   function nextFrame(options) {
     if (state.paused || state.entryPending || state.errorOpen) return;
     if (state.storyActive) return;
@@ -1107,11 +1451,18 @@
       return;
     }
     var nextIndex = state.index + 1;
+    if (state.route === 'fate') {
+      adaptFateNext(nextIndex);
+      state.fate.maxSeen = Math.max(state.fate.maxSeen, nextIndex);
+    }
     var nextOptions = {};
     if (options) {
       for (var key in options) {
         if (Object.prototype.hasOwnProperty.call(options, key)) nextOptions[key] = options[key];
       }
+    }
+    if (state.route === 'fate' && state.index === FATE_BOUNDARY && nextIndex === FATE_SECOND && state.mistDone) {
+      nextOptions.fadeMs = FATE_REPEAT_FADE_MS;
     }
     if (!nextOptions.fadeMs) {
       var nextClip = state.session.clips[nextIndex] || null;
@@ -1181,10 +1532,48 @@
     if (el.caption) el.caption.classList.remove('is-visible');
   }
 
+  function scheduleFateWhisper(delay) {
+    if (state.fate.whisperShown || state.route !== 'fate') return;
+    window.clearTimeout(state.fate.whisperTimer);
+    state.fate.whisperTimer = window.setTimeout(function () {
+      state.fate.whisperTimer = 0;
+      showFateWhisper();
+    }, Math.max(0, Number(delay) || 0));
+  }
+
+  function showFateWhisper() {
+    if (!el.fateWhisper || state.fate.whisperShown || state.route !== 'fate') return;
+    var pack = I18N[state.lang] || I18N.en;
+    state.fate.whisperShown = true;
+    el.fateWhisper.textContent = pack.fateWhisper || '';
+    el.fateWhisper.hidden = false;
+    void el.fateWhisper.offsetWidth;
+    el.fateWhisper.classList.add('is-visible');
+    window.clearTimeout(state.fate.whisperTimer);
+    state.fate.whisperTimer = window.setTimeout(function () {
+      state.fate.whisperTimer = 0;
+      hideFateWhisper();
+    }, 6200);
+    track('fate_circle_whisper', {});
+  }
+
+  function hideFateWhisper() {
+    window.clearTimeout(state.fate.whisperTimer);
+    state.fate.whisperTimer = 0;
+    if (!el.fateWhisper) return;
+    el.fateWhisper.classList.remove('is-visible');
+    el.fateWhisper.hidden = true;
+  }
+
   /* ------------------------------------------------------------------ mist */
 
   function startMist() {
     state.storyActive = true;
+    if (state.route === 'fate') {
+      pauseFateIdle();
+      window.clearTimeout(state.prickTimer);
+      state.prickTimer = 0;
+    }
     if (el.stage) el.stage.classList.add('is-story-active');
     if (!window.SanctuaryMist) {
       state.storyActive = false;
@@ -1205,12 +1594,19 @@
       onCleared: function () {
         state.mistDone = true;
         window.SanctuaryMist.dissolve(850);
-        scheduleMistAdvance(850 + 1800);
-        track('mist_cleared', { frame: state.index + 1 });
+        if (state.route === 'fate') {
+          state.fate.boundaryOpened = true;
+          state.fate.whisperPending = true;
+          state.fate.maxSeen = Math.max(state.fate.maxSeen, FATE_SECOND);
+        }
+        if (state.route === 'fate') scheduleMistAdvance(850 + FATE_CLEAR_PAUSE);
+        else scheduleMistAdvance(850 + 1800);
+        track('mist_cleared', { frame: state.index + 1, route: state.route });
       },
       onStop: function () {
         state.storyActive = false;
         if (el.stage) el.stage.classList.remove('is-story-active');
+        resumeFateIdle();
       }
     });
     if (started === false) {
@@ -1228,6 +1624,7 @@
   /* ---------------------------------------------------------------- pulses */
 
   function noteSwipe() {
+    if (state.storyActive || mistActive()) return;
     var time = nowMs();
     state.swipeTimes.push(time);
     while (state.swipeTimes.length && time - state.swipeTimes[0] > 1500) state.swipeTimes.shift();
@@ -1260,7 +1657,7 @@
 
   function bindGestures() {
     on(el.entry, 'touchstart', function (event) {
-      if (PROD_ROUTE && (!state.locked || !el.entryLock || el.entryLock.hidden)) return;
+      if (!state.locked) return;
       if (!event.touches || !event.touches.length) return;
       state.pointer = { x: event.touches[0].clientX, y: event.touches[0].clientY, at: nowMs() };
     }, { passive: true });
@@ -1437,6 +1834,8 @@
     }
 
     on(el.restartBtn, 'click', returnToEntry);
+    on(el.fateReturnBtn, 'click', returnToEntry);
+    on(el.fateSaveBtn, 'click', downloadFateCard);
 
     if (el.exitBtn) {
       on(el.exitBtn, 'touchstart', function (event) {
@@ -1473,6 +1872,30 @@
 
     on(el.lockTime, 'dblclick', unlockDoor);
 
+    var fatePointer = null;
+    on(el.fateFinale, 'touchstart', function (event) {
+      if (!event.touches || !event.touches.length) return;
+      fatePointer = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+    }, { passive: true });
+    on(el.fateFinale, 'touchend', function (event) {
+      if (!fatePointer || !event.changedTouches || !event.changedTouches.length) return;
+      var dx = event.changedTouches[0].clientX - fatePointer.x;
+      var dy = event.changedTouches[0].clientY - fatePointer.y;
+      fatePointer = null;
+      if (state.locked && dx > 80 && Math.abs(dx) > Math.abs(dy)) unlockDoor();
+    }, { passive: true });
+    on(el.fateFinale, 'mousedown', function (event) {
+      fatePointer = { x: event.clientX, y: event.clientY };
+    });
+    on(el.fateFinale, 'mouseup', function (event) {
+      if (!fatePointer) return;
+      var dx = event.clientX - fatePointer.x;
+      var dy = event.clientY - fatePointer.y;
+      fatePointer = null;
+      if (state.locked && dx > 80 && Math.abs(dx) > Math.abs(dy)) unlockDoor();
+    });
+    on(el.fateFinaleTimer, 'dblclick', unlockDoor);
+
     var lastDoorTap = 0;
     function doorDoubleTap() {
       var time = nowMs();
@@ -1484,6 +1907,8 @@
       }
     }
     on(el.lockTime, 'touchend', doorDoubleTap, { passive: true });
+    on(el.fateLockTime, 'dblclick', unlockDoor);
+    on(el.fateLockTime, 'touchend', doorDoubleTap, { passive: true });
 
     on(document, 'keydown', function (event) {
       if (event.key === 'Escape') {
@@ -1494,7 +1919,10 @@
         }
         return;
       }
-      if (event.key === 'Enter' && !state.inside && !state.locked && el.entry && !el.entry.hidden) enter();
+      if (event.key === 'Enter' && !state.inside && el.entry && !el.entry.hidden) {
+        var enterTag = event.target && event.target.tagName ? String(event.target.tagName).toUpperCase() : '';
+        if (enterTag !== 'BUTTON') enter('journey');
+      }
       if (event.key === 'ArrowDown' && state.inside && !state.finaleOpen && !state.paused && !state.errorOpen) nextFrame();
       if (event.key === 'ArrowUp' && state.inside && !state.finaleOpen && !state.paused && !state.errorOpen) previousFrame();
       if (state.inside && !state.finaleOpen && !state.errorOpen) {
@@ -1588,26 +2016,40 @@
     state.pendingFrameError = null;
     state.mistPending = false;
     state.depth = 1;
+    clearFateIdle();
+    hideFateWhisper();
     if (window.SanctuaryMist && window.SanctuaryMist.isActive()) window.SanctuaryMist.stop();
 
-    if (!state.gift) {
-      var until = readLock();
-      if (!until || until <= nowMs()) {
-        state.lockUntil = nowMs() + LOCK_MS;
-        storageSet(LOCK_KEY, String(state.lockUntil));
+    if (state.route === 'fate') {
+      state.fate.kind = kind;
+      state.fate.response = fateResponse(kind);
+      if (!state.gift) {
+        var until = readLock();
+        if (!until || until <= nowMs()) {
+          state.lockUntil = nowMs() + LOCK_MS;
+          storageSet(LOCK_KEY, String(state.lockUntil));
+        } else {
+          state.lockUntil = until;
+        }
+        state.locked = true;
       } else {
-        state.lockUntil = until;
+        state.locked = false;
+        state.lockUntil = 0;
+        storageRemove(LOCK_KEY);
       }
-      state.locked = true;
-    } else {
-      state.locked = false;
-      storageRemove(LOCK_KEY);
     }
 
     if (!silent) {
-      openFinale();
+      if (state.route === 'fate') openFateFinale(kind);
+      else openFinale();
       cyclePulse();
     }
+  }
+
+  function fateResponse(kind) {
+    var pack = I18N[state.lang] || I18N.en;
+    var responses = pack.fateResponses || I18N.en.fateResponses;
+    return responses[kind] || responses.even;
   }
 
   function openFinale() {
@@ -1616,16 +2058,116 @@
       window.SanctuaryPlayer.freezeForFinale();
     } catch (_) {}
     stopPresence();
+    if (el.fateFinale) el.fateFinale.hidden = true;
+    document.body.classList.remove('is-fate-finale');
     el.finale.hidden = false;
     document.body.classList.add('is-finale-open');
     renderLanguage();
     updateLockText();
-    if (state.locked) {
-      startLockTicker();
-    } else {
+    window.clearInterval(state.lockTimer);
+    state.lockTimer = 0;
+  }
+
+  function wrapCanvasText(ctx, text, maxWidth) {
+    var words = String(text || '').split(/\s+/);
+    var lines = [];
+    var line = '';
+    for (var i = 0; i < words.length; i += 1) {
+      var probe = line ? line + ' ' + words[i] : words[i];
+      if (ctx.measureText(probe).width > maxWidth && line) {
+        lines.push(line);
+        line = words[i];
+      } else {
+        line = probe;
+      }
+    }
+    if (line) lines.push(line);
+    return lines;
+  }
+
+  function drawFateCard(kind) {
+    if (!el.fateCard || !el.fateCard.getContext) return;
+    var canvas = el.fateCard;
+    var ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    var width = canvas.width;
+    var height = canvas.height;
+    var pack = I18N[state.lang] || I18N.en;
+    ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = '#F5F5F0';
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = 'rgba(214,199,178,0.42)';
+    ctx.fillRect(64, 64, width - 128, 1);
+    ctx.fillStyle = '#2A2C28';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = '500 30px "Cormorant Garamond", Georgia, serif';
+    ctx.fillText('YOURSANCTUARY', width / 2, 126);
+    ctx.font = '400 17px "Manrope", sans-serif';
+    ctx.fillStyle = '#5B5C56';
+    ctx.fillText(pack.fateFinaleKicker || 'THE SECOND CIRCLE IS COMPLETE · 60 OF 60', width / 2, 168);
+    ctx.fillStyle = '#2A2C28';
+    ctx.font = '500 58px "Cormorant Garamond", Georgia, serif';
+    ctx.fillText('№ ' + state.fate.number, width / 2, 300);
+    ctx.fillStyle = '#5B5C56';
+    ctx.font = 'italic 400 30px "Cormorant Garamond", Georgia, serif';
+    var phrase = state.fate.response || fateResponse(kind || 'even');
+    var lines = wrapCanvasText(ctx, phrase, width - 140);
+    var startY = 420;
+    for (var i = 0; i < lines.length; i += 1) {
+      ctx.fillText(lines[i], width / 2, startY + i * 42);
+    }
+    ctx.strokeStyle = 'rgba(42,44,40,0.24)';
+    ctx.beginPath();
+    ctx.moveTo(width / 2 - 36, 620);
+    ctx.lineTo(width / 2 + 36, 620);
+    ctx.stroke();
+    ctx.fillStyle = '#5B5C56';
+    ctx.font = '400 16px "Manrope", sans-serif';
+    ctx.fillText('60 SCENES · TWO CIRCLES', width / 2, 670);
+    ctx.fillText(new Date().toLocaleDateString(state.lang === 'ru' ? 'ru-RU' : 'en-GB'), width / 2, 702);
+    ctx.fillStyle = 'rgba(214,199,178,0.42)';
+    ctx.fillRect(64, height - 72, width - 128, 1);
+  }
+
+  function openFateFinale(kind) {
+    if (!el.fateFinale) return;
+    try {
+      window.SanctuaryPlayer.freezeForFinale();
+    } catch (_) {}
+    stopPresence();
+    if (el.finale) el.finale.hidden = true;
+    el.fateFinale.hidden = false;
+    document.body.classList.add('is-finale-open', 'is-fate-finale');
+    state.finaleOpen = true;
+    renderLanguage();
+    if (el.fateCardNumber) el.fateCardNumber.textContent = '№ ' + state.fate.number;
+    if (el.fateFinalePhrase) el.fateFinalePhrase.textContent = state.fate.response;
+    if (el.fateFinaleKicker) el.fateFinaleKicker.textContent = (I18N[state.lang] || I18N.en).fateFinaleKicker;
+    drawFateCard(kind);
+    renderFateLock();
+    updateLockText();
+    if (state.locked) startLockTicker();
+    else {
       window.clearInterval(state.lockTimer);
       state.lockTimer = 0;
     }
+    if (el.fateReturnBtn) {
+      try { el.fateReturnBtn.focus({ preventScroll: true }); } catch (_) {}
+    }
+  }
+
+  function downloadFateCard() {
+    if (!el.fateCard || !el.fateCard.toDataURL) return;
+    try {
+      var link = document.createElement('a');
+      link.href = el.fateCard.toDataURL('image/png');
+      link.download = 'yoursanctuary-fate-' + String(state.fate.number || '060').replace(/[^A-Za-z0-9-]/g, '') + '.png';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      track('fate_card_save', { number: state.fate.number });
+    } catch (_) {}
   }
 
   function returnToEntry() {
@@ -1639,8 +2181,11 @@
     state.errorOpen = false;
     state.errorClip = null;
     hideSceneError();
+    clearFateIdle();
+    hideFateWhisper();
     if (el.finale) el.finale.hidden = true;
-    document.body.classList.remove('is-finale-open');
+    if (el.fateFinale) el.fateFinale.hidden = true;
+    document.body.classList.remove('is-finale-open', 'is-fate-finale');
     document.body.classList.remove('is-inside');
     if (el.entry) {
       el.entry.hidden = false;
@@ -1659,8 +2204,9 @@
   }
 
   function focusEntry() {
-    if (!el.entryCompass || typeof el.entryCompass.focus !== 'function') return;
-    try { el.entryCompass.focus({ preventScroll: true }); } catch (_) {}
+    var target = state.lastAction === 'fate' && el.fateBtn ? el.fateBtn : el.entryCompass;
+    if (!target || typeof target.focus !== 'function' || target.hidden) return;
+    try { target.focus({ preventScroll: true }); } catch (_) {}
   }
 
   function pushHistory() {
@@ -1698,12 +2244,15 @@
     state.session = null;
     state.index = 0;
     state.depth = 1;
+    clearFateIdle();
+    hideFateWhisper();
     window.clearTimeout(state.entryTimer);
     state.entryTimer = 0;
     window.SanctuaryPlayer.pause();
     if (window.SanctuaryAudio) window.SanctuaryAudio.stop(1.2);
     if (el.finale) el.finale.hidden = true;
-    document.body.classList.remove('is-finale-open');
+    if (el.fateFinale) el.fateFinale.hidden = true;
+    document.body.classList.remove('is-finale-open', 'is-fate-finale');
     document.body.classList.remove('is-inside');
     if (el.entry) {
       el.entry.hidden = false;
@@ -1755,6 +2304,8 @@
         return;
       }
       if (el.lockTime) el.lockTime.textContent = formatClock(remaining);
+      if (el.fateLockTime) el.fateLockTime.textContent = formatClock(remaining);
+      if (el.fateFinaleTimer) el.fateFinaleTimer.textContent = formatClock(remaining);
     }
   }
 
@@ -1784,7 +2335,8 @@
       state.finaleOpen = false;
       state.inside = false;
       if (el.finale) el.finale.hidden = true;
-      document.body.classList.remove('is-finale-open');
+      if (el.fateFinale) el.fateFinale.hidden = true;
+      document.body.classList.remove('is-finale-open', 'is-fate-finale');
       document.body.classList.remove('is-inside');
       if (el.entry) {
         el.entry.hidden = false;
@@ -1798,15 +2350,17 @@
     startPresence();
     renderLanguage();
     prepareEntrance();
+    focusEntry();
     maybeReloadForUpdate();
     track('door_open', {});
   }
 
   function lockEntry() {
     if (!state.locked) return;
-    if (el.entryHead) el.entryHead.hidden = true;
+    if (el.entryHead) el.entryHead.hidden = false;
     if (el.iosSheet) el.iosSheet.hidden = true;
-    if (el.entryLock) el.entryLock.hidden = false;
+    if (el.entryLock) el.entryLock.hidden = true;
+    renderFateLock();
     updateLockText();
     window.clearInterval(state.lockTimer);
     state.lockTimer = window.setInterval(function () {
@@ -1851,16 +2405,39 @@
   }
 
   function renderEntryLabel() {
-    if (!el.entryCompass) return;
-    el.entryCompass.setAttribute('aria-label', t('enterLabel'));
+    var pack = I18N[state.lang] || I18N.en;
+    if (el.entryCompass) el.entryCompass.setAttribute('aria-label', pack.journeyAction || pack.enterLabel);
+    if (el.fateBtn) el.fateBtn.setAttribute('aria-label', pack.fateAction || 'Leave it to fate');
+    if (el.journeyLabel) el.journeyLabel.textContent = pack.journeyAction || pack.enterLabel;
+    if (el.fateLabel) el.fateLabel.textContent = pack.fateAction || 'Leave it to fate';
+  }
+
+  function renderFateLock() {
+    var visible = Boolean(state.locked && state.lockUntil > nowMs());
+    if (el.fateLock) el.fateLock.hidden = !visible;
+    if (el.fateBtn) {
+      el.fateBtn.classList.toggle('is-locked', visible);
+      el.fateBtn.setAttribute('aria-disabled', visible ? 'true' : 'false');
+    }
+    if (el.fateFinaleLock) el.fateFinaleLock.hidden = !(visible && state.finaleOpen);
+    if (visible) updateLockText();
   }
 
   function updateEntryControlVisibility() {
     if (!el.entryCompass) return;
     var show = (!state.inside || state.entryPending || state.entryTimer) && !state.finaleOpen;
+    if (el.entryActions) el.entryActions.hidden = !show;
+    if (el.fateLock) el.fateLock.hidden = !(show && state.locked);
     el.entryCompass.hidden = !show;
     el.entryCompass.disabled = state.entryPending;
+    if (el.fateBtn) {
+      el.fateBtn.hidden = !show;
+      el.fateBtn.disabled = state.entryPending;
+      el.fateBtn.classList.toggle('is-locked', Boolean(state.locked));
+      el.fateBtn.setAttribute('aria-disabled', state.locked ? 'true' : 'false');
+    }
     renderEntryLabel();
+    renderFateLock();
   }
 
   function handleFullscreenChange() {
@@ -1873,25 +2450,38 @@
       if (event.preventDefault) event.preventDefault();
     }
     if (state.inside) return;
+    if (el.iosSheet) el.iosSheet.hidden = true;
+    window.SanctuaryAudio.unlock();
+    requestFullscreen();
+    enter('journey');
+  }
+
+  function enterFromFate(event) {
+    if (event) {
+      if (event.stopPropagation) event.stopPropagation();
+      if (event.preventDefault) event.preventDefault();
+    }
+    if (state.inside) return;
     if (state.locked) {
-      lockEntry();
+      renderFateLock();
       return;
     }
     if (el.iosSheet) el.iosSheet.hidden = true;
     window.SanctuaryAudio.unlock();
     requestFullscreen();
-    enter();
+    enter('fate');
   }
 
   function bindCompass() {
     updateEntryControlVisibility();
     on(el.entryCompass, 'click', enterFromCompass);
+    on(el.fateBtn, 'click', enterFromFate);
     on(document, 'fullscreenchange', handleFullscreenChange);
     on(document, 'webkitfullscreenchange', handleFullscreenChange);
   }
 
   function previewFirstFrame() {
-    if (state.locked || state.inside) return false;
+    if (state.inside) return false;
     var clips = state.session && state.session.clips ? state.session.clips : null;
     if (!clips || !clips.length) return false;
     var player = window.SanctuaryPlayer;
@@ -1906,33 +2496,44 @@
   }
 
   function prepareEntrance() {
-    if (state.locked || state.inside) return false;
-    var clips = buildSession();
+    if (state.inside) return false;
+    var clips = buildSession('journey');
     if (!clips.length) return false;
-    state.session = { clips: clips };
+    state.route = 'journey';
+    state.session = { route: 'journey', clips: clips };
     state.index = 0;
+    state.mistIndex = clips.length > MIST_INDEX ? MIST_INDEX : -1;
     state.frameReady = false;
     state.firstFrameReady = false;
     updateStageHud(0, clips[0]);
     return previewFirstFrame();
   }
 
-  function enter() {
-    if (state.locked || state.inside) return;
+  function enter(route) {
+    var name = route === 'fate' ? 'fate' : 'journey';
+    if (state.inside) return;
+    if (name === 'fate' && state.locked) {
+      renderFateLock();
+      return;
+    }
+    state.lastAction = name;
     window.SanctuaryAudio.unlock();
     if (el.iosSheet) el.iosSheet.hidden = true;
-    if (!startSession()) {
-      // No catalog: keep the entrance usable instead of a black screen.
+    if (!startSession(name)) {
+      // Keep the entrance usable instead of a black screen.
       state.inside = false;
       state.previewing = false;
       state.entryError = true;
+      state.route = state.session && state.session.route ? state.session.route : 'journey';
       renderEntryNote();
+      renderFateLock();
       if (el.entry) el.entry.hidden = false;
       updateEntryControlVisibility();
+      focusEntry();
       return;
     }
     pulse(4);
-    track('enter', {});
+    track('enter', { route: name });
   }
 
   function primeEntryAudio() {
@@ -2013,7 +2614,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=77').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=78').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -2039,6 +2640,26 @@
     el.iosSheet = byId('iosSheet');
     el.iosSheetStep = byId('iosSheetStep');
     el.entryCompass = byId('installBtn');
+    el.entryActions = byId('entryActions');
+    el.journeyLabel = byId('journeyLabel');
+    el.fateBtn = byId('fateBtn');
+    el.fateLabel = byId('fateLabel');
+    el.fateLock = byId('fateLock');
+    el.fateLockTime = byId('fateLockTime');
+    el.fateLockKicker = byId('fateLockKicker');
+    el.fateLockHint = byId('fateLockHint');
+    el.fateWhisper = byId('fateWhisper');
+    el.fateFinale = byId('fateFinale');
+    el.fateFinaleKicker = byId('fateFinaleKicker');
+    el.fateCard = byId('fateCard');
+    el.fateCardNumber = byId('fateCardNumber');
+    el.fateFinalePhrase = byId('fateFinalePhrase');
+    el.fateSaveBtn = byId('fateSaveBtn');
+    el.fateReturnBtn = byId('fateReturnBtn');
+    el.fateFinaleLock = byId('fateFinaleLock');
+    el.fateFinaleTimer = byId('fateFinaleTimer');
+    el.fateFinaleLockLabel = byId('fateFinaleLockLabel');
+    el.fateFinaleLockHint = byId('fateFinaleLockHint');
     el.lang = byId('lang');
     el.stageCounterCurrent = byId('stageCounterCurrent');
     el.stageCounterTotal = byId('stageCounterTotal');
@@ -2077,6 +2698,7 @@
     cacheElements();
     state.gift = readGift();
     state.muted = storageGet(MUTE_KEY) === '1';
+    storageRemove(LEGACY_LOCK_KEY);
     if (state.gift) {
       storageRemove(LOCK_KEY);
       state.locked = false;

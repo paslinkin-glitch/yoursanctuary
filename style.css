@@ -438,6 +438,61 @@ body:not(.is-inside) .hud {
   outline-offset: 2px;
 }
 
+.stage-exit.route-exit {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  right: max(8px, env(safe-area-inset-right, 0px));
+  z-index: 6;
+  opacity: 0.52;
+  color: rgba(245, 245, 240, 0.9);
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.stage-exit.route-exit:hover,
+.stage-exit.route-exit:focus-visible {
+  opacity: 1;
+}
+
+body:not(.is-inside) .route-exit,
+body.is-finale-open .route-exit {
+  display: none;
+}
+
+.stage.is-story-active .stage-exit.route-exit {
+  opacity: 0.78;
+}
+
+.fate-whisper {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 17%);
+  z-index: 7;
+  width: min(86%, 440px);
+  margin: 0;
+  color: var(--silk);
+  font-family: var(--serif);
+  font-style: normal;
+  font-weight: 400;
+  font-size: clamp(18px, 4.8vw, 24px);
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  text-align: center;
+  text-wrap: balance;
+  opacity: 0;
+  transform: translate(-50%, 6px);
+  text-shadow: 0 1px 2px rgba(22, 23, 21, 0.62), 0 2px 24px rgba(22, 23, 21, 0.72);
+  pointer-events: none;
+  transition: opacity 900ms var(--ease), transform 900ms var(--ease);
+}
+
+.fate-whisper.is-visible {
+  opacity: 0.94;
+  transform: translate(-50%, 0);
+}
+
 .stage-bottom-bar {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -788,7 +843,7 @@ body:not(.is-inside) .hud {
   inset: 0;
   z-index: 0;
   background-color: var(--void);
-  background-image: url("./assets/entry-bay.jpg?v=77");
+  background-image: url("./assets/entry-bay.jpg?v=78");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -798,12 +853,12 @@ body:not(.is-inside) .hud {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=77") 1x,
-      url("./assets/entry-bay.jpg?v=77") 1x
+      url("./assets/entry-bay-4k.webp?v=78") 1x,
+      url("./assets/entry-bay.jpg?v=78") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=77") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=77") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=78") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=78") type("image/jpeg")
     );
   }
 }
@@ -967,28 +1022,49 @@ body:not(.is-inside) .hud {
 
 .entry-portal {
   position: absolute;
-  top: min(80%, calc(100% - 100px));
+  top: min(78%, calc(100% - 148px));
   left: 50%;
   z-index: 2;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: clamp(8px, 1.6dvh, 14px);
+  width: min(100%, 420px);
   transform: translate(-50%, -50%);
+  text-align: center;
   pointer-events: none;
 }
 
-.entry-compass {
-  position: relative;
-  display: block;
-  width: clamp(48px, 14vw, 64px);
-  height: clamp(48px, 14vw, 64px);
+.entry-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0px, 0.8dvh, 6px);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  pointer-events: auto;
+}
+
+.entry-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: var(--tap);
   min-height: var(--tap);
   margin: 0;
-  padding: 0;
+  padding: 6px 10px;
   color: #F1EDE3;
+  font-family: var(--serif);
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: 0.015em;
+  line-height: 1.2;
+  text-align: center;
+  text-transform: none;
   border: 0;
-  border-radius: 50%;
   background: none;
   box-shadow: none;
   cursor: pointer;
@@ -999,50 +1075,81 @@ body:not(.is-inside) .hud {
   -webkit-tap-highlight-color: transparent;
   -webkit-user-select: none;
   user-select: none;
-  transition: transform 200ms var(--ease);
+  transition: opacity 220ms var(--ease), transform 220ms var(--ease), color 220ms ease-out;
 }
 
-.entry-compass:active {
-  transform: scale(0.95);
-}
-
-.entry-compass:focus-visible {
-  outline: 1px solid rgba(241, 237, 227, 0.55);
-  outline-offset: 8px;
-}
-
-.compass-ring {
-  position: absolute;
-  inset: 20%;
+.entry-action-text {
   display: block;
-  border: 1px solid currentColor;
-  border-radius: 50%;
+  white-space: nowrap;
+}
+
+.entry-action-primary {
+  color: #F5F5F0;
+  font-size: clamp(18px, 5.2vw, 24px);
+  opacity: 0.98;
+}
+
+.entry-action-secondary {
+  color: rgba(245, 245, 240, 0.74);
+  font-size: clamp(15px, 4.4vw, 20px);
+  opacity: 0.86;
+}
+
+.entry-action:hover,
+.entry-action:focus-visible {
+  color: #F5F5F0;
+  opacity: 1;
+}
+
+.entry-action:active {
+  transform: scale(0.985);
   opacity: 0.72;
-  pointer-events: none;
-  animation: compassBreathe 6s ease-in-out infinite;
 }
 
-.compass-needle {
-  position: absolute;
-  width: 19%;
-  height: 48%;
-  top: 26%;
-  left: 40.5%;
-  background: linear-gradient(135deg, currentColor 0 49%, rgba(241, 237, 227, 0.45) 50% 100%);
-  clip-path: polygon(50% 0, 100% 62%, 50% 100%, 0 62%);
-  transform: rotate(18deg);
-  pointer-events: none;
-  animation: compassSway 6s ease-in-out infinite;
+.entry-action:focus-visible {
+  outline: 1px solid rgba(245, 245, 240, 0.62);
+  outline-offset: 6px;
 }
 
-@keyframes compassSway {
-  0%, 100% { transform: rotate(15deg); }
-  50% { transform: rotate(21deg); }
+.entry-action.is-locked {
+  opacity: 0.44;
 }
 
-@keyframes compassBreathe {
-  0%, 100% { opacity: 0.63; }
-  50% { opacity: 0.88; }
+.entry-fate-lock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  color: rgba(245, 245, 240, 0.62);
+  font-family: var(--sans);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  line-height: 1.5;
+  text-align: center;
+  pointer-events: auto;
+}
+
+.entry-fate-lock p {
+  margin: 0;
+}
+
+.entry-fate-lock-kicker {
+  text-transform: uppercase;
+}
+
+.entry-fate-lock-time {
+  color: rgba(245, 245, 240, 0.86);
+  font-size: 13px;
+  letter-spacing: 0.16em;
+  font-variant-numeric: tabular-nums;
+}
+
+.entry-fate-lock-hint {
+  color: rgba(245, 245, 240, 0.48);
+  letter-spacing: 0.04em;
 }
 
 .entry-footer {
@@ -1270,6 +1377,179 @@ body:not(.is-inside) .hud {
   opacity: 1;
 }
 
+/* ------------------------------------------------------------ fate finale */
+
+.fate-finale {
+  position: fixed;
+  inset: 0;
+  z-index: 41;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  color: var(--silk);
+  background: var(--void);
+}
+
+.fate-finale:not([hidden]) {
+  animation: finaleArrive 850ms var(--ease) both;
+}
+
+.fate-finale-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 1.8dvh, 18px);
+  width: min(calc(100vw - (2 * var(--gutter))), 30rem);
+  min-height: 100svh;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding:
+    max(var(--gutter), calc(env(safe-area-inset-top, 0px) + var(--gutter)))
+    max(0px, env(safe-area-inset-right, 0px))
+    max(var(--gutter), calc(env(safe-area-inset-bottom, 0px) + var(--gutter)))
+    max(0px, env(safe-area-inset-left, 0px));
+  text-align: center;
+}
+
+.fate-finale-brand {
+  margin: 0;
+  color: var(--silk);
+  font-family: var(--serif);
+  font-size: clamp(14px, 3.8vw, 18px);
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.fate-finale-kicker {
+  margin: 0;
+  color: var(--silk-faint);
+  font-family: var(--sans);
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
+.fate-card-frame {
+  width: min(66vw, 288px);
+  margin: clamp(2px, 1dvh, 10px) 0 0;
+  border: 1px solid rgba(241, 237, 227, 0.12);
+  background: #F5F5F0;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.35);
+}
+
+.fate-card {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 5;
+}
+
+.fate-card-number {
+  margin: 0;
+  color: var(--champagne);
+  font-family: var(--sans);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.fate-finale-phrase {
+  max-width: 32ch;
+  margin: 0;
+  color: var(--silk);
+  font-family: var(--serif);
+  font-size: clamp(18px, 4.8vw, 23px);
+  font-weight: 400;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+.fate-finale-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 18px;
+  margin-top: 2px;
+}
+
+.fate-finale-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap);
+  min-width: var(--tap);
+  padding: 0 4px;
+  border-bottom: 1px solid var(--hairline);
+  color: var(--champagne);
+  font-family: var(--sans);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.09em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  opacity: 0.8;
+  transition: color 200ms ease-out, border-color 200ms ease-out, opacity 200ms ease-out;
+}
+
+.fate-finale-btn:hover,
+.fate-finale-btn:focus-visible {
+  color: var(--silk);
+  border-bottom-color: var(--control-active-line);
+  opacity: 1;
+}
+
+.fate-finale-btn:focus-visible {
+  outline: 1px solid var(--control-active-line);
+  outline-offset: 4px;
+}
+
+.fate-finale-lock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  color: var(--silk-faint);
+  font-family: var(--sans);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
+.fate-finale-lock p {
+  margin: 0;
+}
+
+.fate-finale-timer {
+  color: var(--silk);
+  font-size: 16px;
+  letter-spacing: 0.18em;
+  font-variant-numeric: tabular-nums;
+}
+
+.fate-finale-lock-hint {
+  max-width: 30ch;
+  color: rgba(245, 245, 240, 0.52);
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+
+@media (max-height: 700px) {
+  .fate-card-frame {
+    width: min(54vw, 224px);
+  }
+}
+
 /* Short viewports keep their air: only the outer rhythm tightens. */
 @media (max-height: 700px) {
   .finale-inner {
@@ -1341,19 +1621,9 @@ body:not(.is-inside) .hud {
   .entry-bg,
   .entry-bg::after,
   .eq-bar,
-  .compass-ring,
-  .compass-needle,
   .stage-vignette,
   .entry-footer-count.is-live {
     animation: none !important;
-  }
-
-  .compass-ring {
-    opacity: 0.7;
-  }
-
-  .compass-needle {
-    transform: translate(-50%, -100%) rotate(0deg);
   }
 
   .stage.is-holding .stage-videos {

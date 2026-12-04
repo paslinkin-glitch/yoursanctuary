@@ -538,6 +538,22 @@ check('door: #entryLockTime stays the closed-door countdown',
   indexHtml.indexOf('id="entryLockTime"') !== -1 &&
   /el\.lockTime = byId\('entryLockTime'\)/.test(appSource) &&
   /el\.lockTime\.textContent = formatClock\(remaining\)/.test(appSource));
+check('fate: the fate door uses its own storage key',
+  /var LOCK_KEY = 'sanctuary\.fate\.door\.until';/.test(appSource) &&
+  /var LEGACY_LOCK_KEY = 'sanctuary\.door\.until';/.test(appSource) &&
+  /storageRemove\(LEGACY_LOCK_KEY\)/.test(appSource));
+check('fate: the adaptive order only touches unseen scenes',
+  /function adaptFateNext/.test(appSource) &&
+  /nextIndex <= state\.fate\.maxSeen/.test(appSource) &&
+  /state\.fate\.maxSeen = Math\.max\(state\.fate\.maxSeen, nextIndex\)/.test(appSource));
+check('fate: two circles, a fixed scene 30 and a 320 ms repeat',
+  /var FATE_CIRCLE = 30;/.test(appSource) &&
+  /var FATE_BOUNDARY = 29;/.test(appSource) &&
+  /var FATE_SECOND = 30;/.test(appSource) &&
+  /var FATE_REPEAT_FADE_MS = 320;/.test(appSource));
+check('fate: the fate finale is a separate screen from the journey finale',
+  /id="finale"/.test(indexHtml) && /id="fateFinale"/.test(indexHtml) &&
+  /function openFateFinale/.test(appSource) && /function openFinale/.test(appSource));
 check('door: the two-hour lock and re-entry logic are preserved',
   /var LOCK_MS = 2 \* 60 \* 60 \* 1000;/.test(appSource) &&
   /state\.lockUntil = nowMs\(\) \+ LOCK_MS;/.test(appSource) &&
@@ -582,10 +598,10 @@ const titleBlock = (styleSource.match(/\n\.entry-title \{([\s\S]*?)\n\}/) || [])
 const hairlineBlock = (styleSource.match(/\n\.entry-hairline \{([\s\S]*?)\n\}/) || [])[1] || '';
 const subtitleBlock = (styleSource.match(/\n\.entry-subtitle \{([\s\S]*?)\n\}/) || [])[1] || '';
 const portalBlock = (styleSource.match(/\n\.entry-portal \{([\s\S]*?)\n\}/) || [])[1] || '';
-const compassBlock = (styleSource.match(/\n\.entry-compass \{([\s\S]*?)\n\}/) || [])[1] || '';
+const compassBlock = (styleSource.match(/\n\.entry-action \{([\s\S]*?)\n\}/) || [])[1] || '';
 const ringBlock = (styleSource.match(/\n\.compass-ring \{([\s\S]*?)\n\}/) || [])[1] || '';
 const needleBlock = (styleSource.match(/\n\.compass-needle \{([\s\S]*?)\n\}/) || [])[1] || '';
-const compassHtml = (indexHtml.match(/<button class="entry-compass"[\s\S]*?<\/button>/) || [''])[0];
+const compassHtml = (indexHtml.match(/<button class="entry-compass[^"]*"[\s\S]*?<\/button>/) || [''])[0];
 const footerBlock = (styleSource.match(/\n\.entry-footer \{([\s\S]*?)\n\}/) || [])[1] || '';
 const bgBlock = (styleSource.match(/\n\.entry-bg \{([\s\S]*?)\n\}/) || [])[1] || '';
 check('entry: the entrance dissolves over 760 ms', /transition: opacity 760ms/.test(entryBlock));
@@ -609,42 +625,47 @@ check('entry: a 52 px hairline at 1 px and .35 opacity',
 check('entry: the subtitle is Manrope 400 at 11-14 px',
   /font-family: var\(--sans\);/.test(subtitleBlock) && /font-weight: 400;/.test(subtitleBlock) &&
   /font-size: clamp\(11px, 3vw, 14px\);/.test(subtitleBlock));
-check('entry: the portal centres the compass at 80%',
-  /top: min\(80%, calc\(100% - 100px\)\);/.test(portalBlock) && /left: 50%;/.test(portalBlock) &&
+check('entry: the portal centres the two text actions in the lower third',
+  /top: min\(78%, calc\(100% - 148px\)\);/.test(portalBlock) && /left: 50%;/.test(portalBlock) &&
   /transform: translate\(-50%, -50%\);/.test(portalBlock));
-check('entry: the compass is the only entry button and shows no label',
-  /id="installBtn"/.test(compassHtml) && !/aria-pressed/.test(compassHtml) &&
-  !/id="enterBtn"/.test(indexHtml) && !/entry-enter/.test(indexHtml) &&
-  !/entry-enter/.test(styleSource) && !/>ENTER</.test(compassHtml) && !/>ВОЙТИ</.test(compassHtml));
+check('entry: both actions are plain text buttons without the compass mark',
+  /id="installBtn"/.test(compassHtml) && /id="fateBtn"/.test(indexHtml) &&
+  !/compass-ring|compass-needle/.test(indexHtml) &&
+  !/aria-pressed/.test(compassHtml) && !/id="enterBtn"/.test(indexHtml) &&
+  !/>ENTER</.test(compassHtml) && !/>ВОЙТИ</.test(compassHtml));
 check('entry: the duplicate lower wordmark is gone',
   !/<span class="entry-mark"/.test(indexHtml) && !/\n\.entry-mark \{/.test(styleSource));
-check('entry: the compass is clamp(48px, 14vw, 64px) with a 48 px target',
-  /width: clamp\(48px, 14vw, 64px\);/.test(compassBlock) &&
-  /height: clamp\(48px, 14vw, 64px\);/.test(compassBlock) &&
-  /min-width: var\(--tap\);/.test(compassBlock) && /min-height: var\(--tap\);/.test(compassBlock));
-check('entry: the mark has a single ring and a filled compass needle',
-  (compassHtml.match(/compass-ring compass-ring-/g) || []).length === 1 &&
-  /border: 1px solid currentColor;/.test(ringBlock) &&
-  /clip-path: polygon\(/.test(needleBlock));
-check('entry: the compass retains gentle ring and needle animation',
-  /compassBreathe 6s ease-in-out infinite/.test(ringBlock) &&
-  /compassSway 6s ease-in-out infinite/.test(needleBlock));
-check('entry: a press scales the compass to 0.95 over 200 ms',
-  /\.entry-compass:active \{[\s\S]*?transform: scale\(0\.95\);/.test(styleSource) &&
-  /transition: transform 200ms/.test(compassBlock));
-check('entry: reduced motion stops the continuous compass animation',
-  /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.compass-ring,[\s\S]*?\.compass-needle,[\s\S]*?animation: none !important/.test(styleSource));
-check('entry: the compass has an accessible entry name',
-  /aria-label="Enter the sanctuary"/.test(compassHtml) &&
-  /setAttribute\('aria-label', t\('enterLabel'\)\)/.test(appSource));
-check('entry: the compass requests fullscreen and then enters',
+check('entry: the primary action is larger and lighter than the secondary one',
+  /\.entry-action-primary \{[\s\S]*?font-size: clamp\(18px, 5\.2vw, 24px\);/.test(styleSource) &&
+  /\.entry-action-secondary \{[\s\S]*?font-size: clamp\(15px, 4\.4vw, 20px\);/.test(styleSource) &&
+  /\.entry-action-primary \{[\s\S]*?color: #F5F5F0;/.test(styleSource) &&
+  /\.entry-action-secondary \{[\s\S]*?color: rgba\(245, 245, 240, 0\.74\);/.test(styleSource));
+check('entry: both actions keep a 48 px touch target and no plate',
+  /\.entry-action \{[\s\S]*?min-width: var\(--tap\);/.test(styleSource) &&
+  /\.entry-action \{[\s\S]*?min-height: var\(--tap\);/.test(styleSource) &&
+  /\.entry-action \{[\s\S]*?background: none;/.test(styleSource) &&
+  /\.entry-action \{[\s\S]*?border: 0;/.test(styleSource));
+check('entry: the compass mark is gone from the stylesheet',
+  !/compass-ring|compass-needle|compassBreathe|compassSway/.test(styleSource));
+check('entry: a press gives a soft scale and opacity response',
+  /\.entry-action:active \{[\s\S]*?transform: scale\(0\.985\);/.test(styleSource) &&
+  /transition: opacity 220ms var\(--ease\), transform 220ms var\(--ease\)/.test(compassBlock));
+check('entry: the keyboard focus ring is visible on both actions',
+  /\.entry-action:focus-visible \{[\s\S]*?outline: 1px solid rgba\(245, 245, 240, 0\.62\);/.test(styleSource));
+check('entry: both actions carry bilingual accessible names',
+  /aria-label="Begin the journey"/.test(compassHtml) &&
+  /aria-label="Leave it to fate"/.test(indexHtml) &&
+  /setAttribute\('aria-label', pack\.journeyAction \|\| pack\.enterLabel\)/.test(appSource));
+check('entry: the journey action requests fullscreen and then enters',
   /on\(el\.entryCompass, 'click', enterFromCompass\)/.test(appSource) &&
   /requestFullscreen\(\);/.test((appSource.match(/function enterFromCompass\(event\) \{([\s\S]*?)\n  \}/) || [])[1] || '') &&
-  /enter\(\);/.test((appSource.match(/function enterFromCompass\(event\) \{([\s\S]*?)\n  \}/) || [])[1] || ''));
-check('entry: a locked session blocks the compass before fullscreen',
-  /if \(state\.locked\)/.test((appSource.match(/function enterFromCompass\(event\) \{([\s\S]*?)\n  \}/) || [])[1] || '') &&
-  (appSource.match(/function enterFromCompass\(event\) \{([\s\S]*?)\n  \}/) || [''])[1].indexOf('state.locked') <
-    (appSource.match(/function enterFromCompass\(event\) \{([\s\S]*?)\n  \}/) || [''])[1].indexOf('requestFullscreen'));
+  /enter\('journey'\)/.test((appSource.match(/function enterFromCompass\(event\) \{([\s\S]*?)\n  \}/) || [])[1] || ''));
+check('entry: the fate action is blocked before fullscreen while the door rests',
+  /if \(state\.locked\)/.test((appSource.match(/function enterFromFate\(event\) \{([\s\S]*?)\n  \}/) || [])[1] || '') &&
+  (appSource.match(/function enterFromFate\(event\) \{([\s\S]*?)\n  \}/) || [''])[1].indexOf('state.locked') <
+    (appSource.match(/function enterFromFate\(event\) \{([\s\S]*?)\n  \}/) || [''])[1].indexOf('requestFullscreen'));
+check('entry: the journey action stays available while the fate door rests',
+  !/state\.locked/.test((appSource.match(/function enterFromCompass\(event\) \{([\s\S]*?)\n  \}/) || [])[1] || ''));
 check('entry: no Fullscreen API still reaches enter()',
   !/supportsFullscreen/.test((appSource.match(/function enterFromCompass\(event\) \{([\s\S]*?)\n  \}/) || [])[1] || ''));
 check('entry: the presence footer is visually hidden but stays in the DOM',
@@ -2019,49 +2040,65 @@ async function auditEntrance() {
   muted.cleanup();
 
   const until = Date.now() + 3600000;
-  const locked = createAppHarness({ storage: { 'sanctuary.door.until': String(until) }, fullscreen: true });
-  check('door: a closed door keeps the entrance locked',
-    locked.state().locked === true && locked.element('entryLock').hidden === false &&
-    locked.showCalls.length === 0);
-  check('door: #entryLockTime counts down while the door is closed',
-    /^\d{2}:\d{2}:\d{2}$/.test(locked.element('entryLockTime').textContent),
-    locked.element('entryLockTime').textContent);
-  locked.element('installBtn').fire('click');
+  const locked = createAppHarness({
+    storage: { 'sanctuary.fate.door.until': String(until) },
+    fullscreen: true
+  });
+  check('door: a resting fate door is visible without closing the entrance',
+    locked.state().locked === true && locked.element('fateLock').hidden === false &&
+    locked.element('entryHead').hidden === false && locked.element('installBtn').hidden === false);
+  check('door: #fateLockTime counts down while the fate door is closed',
+    /^\d{2}:\d{2}:\d{2}$/.test(locked.element('fateLockTime').textContent),
+    locked.element('fateLockTime').textContent);
+  locked.element('fateBtn').fire('click');
   await locked.wait(20);
-  check('door: the compass does nothing while the door is closed',
+  check('door: the fate action does nothing while its door is closed',
     locked.state().inside === false && locked.state().locked === true &&
     locked.fullscreen().requests === 0);
-  const door = locked.element('entry');
+  locked.element('installBtn').fire('click');
+  await locked.wait(20);
+  check('door: the journey action still opens while the fate door rests',
+    locked.state().inside === true && locked.fullscreen().requests === 1);
+  locked.cleanup();
+
+  const swipe = createAppHarness({
+    storage: { 'sanctuary.fate.door.until': String(until) },
+    fullscreen: true
+  });
+  const door = swipe.element('entry');
   door.fire('touchstart', { touches: [{ clientX: 100, clientY: 400 }] });
   door.fire('touchend', { changedTouches: [{ clientX: 220, clientY: 400 }] });
-  await locked.wait(20);
-  check('door: a horizontal swipe opens the door and previews the first frame',
-    locked.state().locked === false && locked.element('entryLock').hidden === true &&
-    locked.showCalls.length >= 1);
-  locked.cleanup();
+  await swipe.wait(20);
+  check('door: a horizontal swipe opens the fate door and keeps the entrance previewed',
+    swipe.state().locked === false && swipe.element('fateLock').hidden === true &&
+    swipe.showCalls.length >= 1);
+  swipe.cleanup();
 
   const lang = createAppHarness();
   lang.app().applyLanguage('ru', false);
   check('language: Russian entry copy replaces the English pack',
     lang.element('entryTitle').textContent === 'YOURSANCTUARY' &&
     lang.element('entrySubtitle').textContent === 'Путешествие к себе');
-  check('language: the compass aria-label follows the Russian pack',
-    lang.element('installBtn').getAttribute('aria-label') === 'Войти в пространство');
+  check('language: the journey aria-label follows the Russian pack',
+    lang.element('installBtn').getAttribute('aria-label') === 'Отправиться в путешествие');
+  check('language: the fate aria-label follows the Russian pack',
+    lang.element('fateBtn').getAttribute('aria-label') === 'Довериться судьбе');
   lang.app().applyLanguage('en', false);
   check('language: English returns for every entry control',
     lang.element('entrySubtitle').textContent === 'A journey back to yourself' &&
-    lang.element('installBtn').getAttribute('aria-label') === 'Enter the sanctuary');
+    lang.element('installBtn').getAttribute('aria-label') === 'Begin the journey' &&
+    lang.element('fateBtn').getAttribute('aria-label') === 'Leave it to fate');
   lang.cleanup();
 
   const full = createAppHarness({ fullscreen: true });
   const compass = full.element('installBtn');
   compass.fire('click');
   await full.wait(10);
-  check('compass: one press requests fullscreen and enters the session',
+  check('journey action: one press requests fullscreen and enters the session',
     full.fullscreen().requests === 1 && full.state().inside === true &&
     full.document.fullscreenElement === full.document.documentElement);
-  check('compass: the visible label is gone but the aria name remains',
-    compass.getAttribute('aria-label') === 'Enter the sanctuary' &&
+  check('journey action: the visible label is a text action with an aria name',
+    compass.getAttribute('aria-label') === 'Begin the journey' &&
     compass.getAttribute('aria-pressed') === null);
   full.cleanup();
 
@@ -3975,8 +4012,9 @@ async function auditRouteSegments() {
   check('route: Return restores the entrance and focuses the compass',
     state.finaleOpen === false && !h.element('entry').hidden &&
     h.focused().indexOf(h.element('installBtn')) !== -1);
-  check('route: Return keeps the closed door for a later explicit entry',
-    state.locked === true && h.element('entryLock').hidden === true);
+  check('route: Return keeps the journey entrance open without the fate door lock',
+    state.locked === false && h.element('entryLock').hidden === true &&
+    !h.storage.has('sanctuary.fate.door.until'));
   h.cleanup();
 
   const last = createAppHarness();
@@ -3996,6 +4034,145 @@ async function auditRouteSegments() {
     lastState.locked === false && lastState.completed === false &&
     !last.storage.has('sanctuary.door.until') && !last.element('entry').hidden);
   last.cleanup();
+}
+
+async function auditFateRoute() {
+  const h = createAppHarness({ fullscreen: true });
+  const state = h.state();
+  h.element('fateBtn').fire('click');
+  await h.wait(30);
+  const clips = state.session && state.session.clips ? state.session.clips : [];
+  check('fate: the fate action starts its own sixty-scene session',
+    state.route === 'fate' && state.session.route === 'fate' &&
+    clips.length === 60 && state.mistIndex === 29,
+    [state.route, clips.length, state.mistIndex].join(' / '));
+
+  const sourceKeys = clips.map((clip) => String(clip.sourcePage || clip.sourceId || clip.id));
+  check('fate: sixty original source ids are unique',
+    sourceKeys.length === 60 && new Set(sourceKeys).size === 60,
+    String(new Set(sourceKeys).size));
+  const firstCircle = clips.slice(0, 30).map((clip) => String(clip.sourcePage || clip.sourceId || clip.id));
+  const secondCircle = clips.slice(30).map((clip) => String(clip.sourcePage || clip.sourceId || clip.id));
+  check('fate: the second circle never repeats a first-circle source',
+    secondCircle.every((key) => firstCircle.indexOf(key) === -1));
+  const boundary = clips[29];
+  check('fate: scene 30 is a forest or fog source',
+    Boolean(boundary) && (boundary.soundCategory === 'fog' || boundary.soundCategory === 'rain'));
+
+  const first = clips[0];
+  h.player.onReady(first);
+  await h.wait(820);
+  check('fate: the home dissolves after the first ready frame', h.element('entry').hidden === true);
+
+  h.app().showFrame(28);
+  h.app().nextFrame();
+  await h.wait(20);
+  check('fate: scene 30 waits for its fog frame',
+    state.index === 29 && state.mistPending === true && state.storyActive === false);
+  h.player.onReady(clips[29]);
+  await h.wait(30);
+  check('fate: the fog opens once scene 30 is ready',
+    h.mistState.startCalls === 1 && state.storyActive === true);
+  check('fate: the fog start pauses the fate idle timer',
+    state.fate.idlePaused === true && !state.fate.idleTimer);
+
+  const options = h.mistState.lastOptions;
+  options.onCleared();
+  await h.wait(3300);
+  check('fate: clearing the fog opens scene 31 after the calm pause', state.index === 30);
+  check('fate: the first-circle phrase appears exactly once',
+    state.fate.whisperShown === true && h.element('fateWhisper').hidden === false);
+  check('fate: the clear resumes the fate idle timer',
+    state.fate.idlePaused === false && Boolean(state.fate.idleTimer));
+
+  h.app().previousFrame();
+  check('fate: 31 back to 30 does not restart the fog',
+    state.index === 29 && state.mistDone === true && h.mistState.startCalls === 1);
+  const nextThirtyOne = state.session.clips[30];
+  h.app().nextFrame();
+  check('fate: the repeated 30 to 31 transition returns the same scene',
+    state.index === 30 && h.lastShow().clip === nextThirtyOne);
+  check('fate: the repeated 30 to 31 transition uses 320 ms',
+    h.lastShow().options && h.lastShow().options.fadeMs === 320,
+    String(h.lastShow().options && h.lastShow().options.fadeMs));
+  check('fate: the phrase is never shown twice', state.fate.whisperShown === true);
+
+  const order = state.session.clips.map((clip) => clip.id);
+  h.app().showFrame(40);
+  h.app().previousFrame();
+  h.app().nextFrame();
+  check('fate: a shown order stays stable across back and forward',
+    state.index === 40 && state.session.clips.map((clip) => clip.id).join('|') === order.join('|'));
+
+  h.app().showFrame(59);
+  h.app().endSession();
+  check('fate: the finale restores the personal phrase and the four-by-five card',
+    state.finaleOpen === true && h.element('fateFinale').hidden === false &&
+    h.element('fateFinalePhrase').textContent.length > 0 &&
+    h.element('fateCardNumber').textContent.indexOf('F-') !== -1);
+  check('fate: the two-hour door is written only for the fate route',
+    state.locked === true && h.storage.has('sanctuary.fate.door.until') &&
+    !h.storage.has('sanctuary.door.until'));
+
+  h.element('fateReturnBtn').fire('click');
+  await h.wait(20);
+  check('fate: returning shows the home with the fate door resting',
+    !h.element('entry').hidden && h.state().locked === true &&
+    h.element('fateLock').hidden === false && h.element('installBtn').hidden === false);
+  check('fate: returning focuses the action that opened the session',
+    h.focused().indexOf(h.element('fateBtn')) !== -1);
+  h.element('fateBtn').fire('click');
+  await h.wait(20);
+  check('fate: the resting door blocks a second fate session',
+    h.state().inside === false);
+  h.element('installBtn').fire('click');
+  await h.wait(30);
+  check('fate: the journey action still opens after a completed fate session',
+    h.state().inside === true && h.state().route === 'journey' &&
+    h.state().session.clips.length === 20);
+  h.cleanup();
+
+  const failed = createAppHarness({ manualEntryReady: true });
+  failed.element('fateBtn').fire('click');
+  await failed.wait(20);
+  const failedClip = failed.state().session.clips[0];
+  failed.player.onError(failedClip);
+  await failed.wait(20);
+  check('fate: a failed first frame leaves the home available for another try',
+    failed.state().inside === false && !failed.element('entry').hidden &&
+    !failed.element('installBtn').disabled && !failed.element('fateBtn').disabled &&
+    failed.audioCalls.length === 0);
+  failed.cleanup();
+
+  const fogExit = createAppHarness();
+  fogExit.element('fateBtn').fire('click');
+  await fogExit.wait(20);
+  fogExit.app().showFrame(29);
+  await fogExit.wait(20);
+  fogExit.player.onReady(fogExit.state().session.clips[29]);
+  await fogExit.wait(30);
+  check('fate: the exit action is live while the fog is clearing',
+    fogExit.state().storyActive === true && fogExit.mistState.startCalls === 1);
+  fogExit.element('exitBtn').fire('click');
+  await fogExit.wait(20);
+  check('fate: exiting during the fog stops the fog, the timers and the session',
+    fogExit.state().inside === false && fogExit.state().storyActive === false &&
+    fogExit.mistState.active === false && !fogExit.element('entry').hidden);
+  fogExit.cleanup();
+
+  const back = createAppHarness();
+  back.element('fateBtn').fire('click');
+  await back.wait(20);
+  back.back();
+  await back.wait(20);
+  check('fate: the system Back leaves the fate session and shows the home',
+    back.state().inside === false && !back.element('entry').hidden);
+  back.cleanup();
+
+  check('fate: the saved card is a four-by-five canvas with a session number',
+    /id="fateCard" width="640" height="800"/.test(indexHtml) &&
+    /\.fate-card \{[\s\S]*?aspect-ratio: 4 \/ 5;/.test(styleSource) &&
+    /fateCardNumber/.test(indexHtml) && /fateCardNumber/.test(appSource));
 }
 
 async function auditExitPaths() {
@@ -4416,16 +4593,16 @@ async function auditServiceWorker() {
   const full = createServiceWorkerHarness();
   await full.install();
   check('sw: a complete shell caches every file and skips waiting',
-    full.skipped() === 1 && full.cached('sanctuary-shell-v77') === SHELL.length,
-    full.skipped() + ' / ' + full.cached('sanctuary-shell-v77') + ' / ' + SHELL.length);
+    full.skipped() === 1 && full.cached('sanctuary-shell-v78') === SHELL.length,
+    full.skipped() + ' / ' + full.cached('sanctuary-shell-v78') + ' / ' + SHELL.length);
 
   const upgrade = createServiceWorkerHarness();
   upgrade.seed('sanctuary-shell-v76', [['./index.html?v=76', upgrade.response(200)]]);
-  upgrade.seed('sanctuary-shell-v77', [['./index.html?v=77', upgrade.response(200)]]);
+  upgrade.seed('sanctuary-shell-v78', [['./index.html?v=78', upgrade.response(200)]]);
   await upgrade.activate();
   check('sw: activation removes the old shell cache and claims the client',
     upgrade.cached('sanctuary-shell-v76') === 0 &&
-    upgrade.cached('sanctuary-shell-v77') === 1 && upgrade.claimed() === 1,
+    upgrade.cached('sanctuary-shell-v78') === 1 && upgrade.claimed() === 1,
     String(upgrade.cached('sanctuary-shell-v76')) + ' / ' + String(upgrade.claimed()));
 
   const broken = createServiceWorkerHarness({
@@ -4443,7 +4620,7 @@ async function auditServiceWorker() {
 
   const bypass = createServiceWorkerHarness();
   const rangeEvent = bypass.request({
-    url: 'https://yoursanctuary.example/app.js?v=77',
+    url: 'https://yoursanctuary.example/app.js?v=78',
     range: 'bytes=0-1',
     destination: 'script'
   });
@@ -4467,7 +4644,7 @@ async function auditServiceWorker() {
       }
     }
   });
-  fiveHundred.seed('sanctuary-shell-v77', [['./index.html?v=77', fiveHundred.response(200)]]);
+  fiveHundred.seed('sanctuary-shell-v78', [['./index.html?v=78', fiveHundred.response(200)]]);
   const fiveEvent = fiveHundred.request({
     url: 'https://yoursanctuary.example/?app=1',
     mode: 'navigate',
@@ -4495,7 +4672,7 @@ async function auditServiceWorker() {
     instantTimeout: true,
     routes: { 'https://yoursanctuary.example/?app=4': { pending: true } }
   });
-  timed.seed('sanctuary-shell-v77', [['./index.html?v=77', timed.response(200)]]);
+  timed.seed('sanctuary-shell-v78', [['./index.html?v=78', timed.response(200)]]);
   const timedEvent = timed.request({
     url: 'https://yoursanctuary.example/?app=4',
     mode: 'navigate',
@@ -4533,6 +4710,7 @@ async function auditServiceWorker() {
   await auditFirstFrameContinuity();
   await auditPauseError();
   await auditProductionWalk();
+  await auditFateRoute();
   await auditRouteSegments();
   await auditExitPaths();
   await auditEntranceRetry();
