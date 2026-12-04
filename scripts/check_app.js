@@ -1410,7 +1410,7 @@ function createAppHarness(options) {
     'toggleMute: toggleMute, nextFrame: nextFrame, previousFrame: previousFrame, ' +
     'enter: enter, startSession: startSession, prepareEntrance: prepareEntrance, ' +
     'previewFirstFrame: previewFirstFrame, ' +
-    'suspendRuntime: suspendRuntime };\n})();'
+    'suspendRuntime: suspendRuntime, rainGlass: function () { return rainGlass; } };\n})();'
   );
   vm.createContext(sandbox);
   vm.runInContext(source, sandbox, { filename: 'app.js' });
@@ -1850,7 +1850,18 @@ async function auditStoryboard() {
     stage.fire('touchstart', { touches: [drops[0]] });
     stage.fire('touchmove', { touches: [drops[1]] });
     check('storyboard: one continuous gesture collects both touched drops', count().endsWith('2/8'));
+    const merged = h.app().rainGlass().merge;
+    check('storyboard: successive droplets merge into one larger drop at the touch position',
+      merged && merged.radius > 14 && Math.abs(merged.x - 0.66) < 0.001);
+    const raised = point(0.69, 0.15);
+    stage.fire('touchmove', { touches: [raised] });
+    const trail = h.app().rainGlass().trails.at(-1);
+    check('storyboard: the merged drop follows an upward gesture and leaves a trail',
+      Math.abs(merged.y - 0.15) < 0.001 && trail && trail.toY < trail.y);
+
     stage.fire('touchcancel');
+    check('storyboard: release retains the wet trail and detaches the merged drop',
+      h.app().rainGlass().released === merged && !h.app().rainGlass().merge && h.app().rainGlass().trails.length > 0);
     h.player.onReady(clips[12]);
     check('storyboard: cancellation and duplicate readiness preserve collected drops', count().endsWith('2/8'));
     await h.wait(1150);

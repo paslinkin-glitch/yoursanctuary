@@ -517,7 +517,7 @@
     lastY = point.y;
     hasPoint = true;
     growRadius = brushRadius();
-    wipe(lastX, lastY, growRadius);
+    wipe(lastX, lastY, growRadius * 0.82);
     startGrowing();
     if (canvas.setPointerCapture) {
       try { canvas.setPointerCapture(event.pointerId); } catch (_) {}

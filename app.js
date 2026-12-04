@@ -795,13 +795,18 @@
     return rainGlass && (rainGlass.remaining > 0 || rainGlass.contact);
   }
 
-  function collectGlassDrop(drop, dx, dy) {
-    if (drop.collected) return;
-    drop.collected = nowMs();
-    drop.angle = dx || dy ? Math.atan2(dy, dx) - Math.PI / 2 : 0;
+  function collectGlassDrop(drop) {
+    if (drop.collected) return false;
+    drop.collected = true;
     rainGlass.remaining -= 1;
-    rainGlass.lastCollected = drop.collected;
+    rainGlass.lastCollected = nowMs();
     return true;
+  }
+
+  function addGlassTrail(x, y, toX, toY, radius) {
+    var trails = rainGlass.trails;
+    if (trails.length >= 72) trails.shift();
+    trails.push({ x: x, y: y, toX: toX, toY: toY, radius: radius, at: nowMs() });
   }
 
   function showRainGlassProgress() {
@@ -829,6 +834,7 @@
     var dy = y - start.y;
     var lengthSquared = dx * dx + dy * dy;
     rainGlass.contact = { x: x, y: y };
+    var merge = rainGlass.merge;
     var remaining = rainGlass.remaining;
     rainGlass.targets.forEach(function (drop) {
       var relativeX = drop.x * bounds.width - start.x;
@@ -836,11 +842,29 @@
       var fraction = lengthSquared
         ? Math.max(0, Math.min(1, (relativeX * dx + relativeY * dy) / lengthSquared))
         : 0;
-      if (Math.hypot(relativeX - fraction * dx, relativeY - fraction * dy) <= drop.radius + 19) {
-        collectGlassDrop(drop, dx, dy);
+      if (Math.hypot(relativeX - fraction * dx, relativeY - fraction * dy) > drop.radius + 19 ||
+          !collectGlassDrop(drop)) return;
+      if (!merge) {
+        merge = { x: drop.x, y: drop.y, radius: 0, angle: 0 };
+        rainGlass.merge = merge;
       }
+      // Preserve the visible area as droplets join, with a limit for readability.
+      merge.radius = Math.min(25, Math.hypot(merge.radius, drop.radius));
     });
+    if (merge && bounds.width && bounds.height) {
+      var nextX = x / bounds.width;
+      var nextY = y / bounds.height;
+      var movedX = (nextX - merge.x) * bounds.width;
+      var movedY = (nextY - merge.y) * bounds.height;
+      if (Math.hypot(movedX, movedY) >= 3) {
+        addGlassTrail(merge.x, merge.y, nextX, nextY, merge.radius);
+        merge.angle = Math.atan2(movedY, movedX) - Math.PI / 2;
+      }
+      merge.x = nextX;
+      merge.y = nextY;
+    }
     if (rainGlass.remaining !== remaining) showRainGlassProgress();
+    else if (merge && rainGlass.repaint) rainGlass.repaint();
   }
 
   function beginRainGlassGesture(point) {
@@ -852,7 +876,15 @@
   function finishRainGlassGesture(point) {
     if (!rainGlass || !rainGlass.contact) return false;
     traceRainGlass(point);
-    if (rainGlass) rainGlass.contact = null;
+    if (rainGlass) {
+      rainGlass.contact = null;
+      if (rainGlass.merge) {
+        rainGlass.merge.releasedAt = nowMs();
+        rainGlass.released = rainGlass.merge;
+        rainGlass.merge = null;
+      }
+      if (rainGlass.repaint) rainGlass.repaint();
+    }
     return true;
   }
 
@@ -874,7 +906,7 @@
     var context;
     try { context = canvas.getContext('2d'); } catch (_) { return; }
     if (!context) return;
-    var drops = Array.from({ length: 66 }, function (_, index) {
+    var drops = Array.from({ length: 48 }, function (_, index) {
       return {
         x: Math.random(),
         y: Math.random(),
@@ -893,10 +925,40 @@
       { x: 0.91, y: 0.50, radius: 12 }
     ];
     var reduced = prefersReducedMotion();
-    targets.forEach(function (drop) { drop.target = true; });
+    var sprite = document.createElement('canvas');
+    sprite.width = sprite.height = 72;
+    var ink = sprite.getContext('2d');
+    if (!ink) return;
+    ink.translate(36, 36);
+    ink.beginPath();
+    ink.moveTo(0, -25);
+    ink.bezierCurveTo(10, -26, 22, -14, 25, 1);
+    ink.bezierCurveTo(30, 15, 16, 26, 0, 26);
+    ink.bezierCurveTo(-16, 27, -28, 18, -26, 3);
+    ink.bezierCurveTo(-25, -11, -13, -23, 0, -25);
+    var lens = ink.createLinearGradient(-13, -25, 10, 25);
+    lens.addColorStop(0, 'rgba(111, 151, 138, 0.35)');
+    lens.addColorStop(0.33, 'rgba(35, 82, 69, 0.18)');
+    lens.addColorStop(0.57, 'rgba(206, 237, 220, 0.07)');
+    lens.addColorStop(0.86, 'rgba(220, 242, 232, 0.36)');
+    lens.addColorStop(1, 'rgba(92, 139, 121, 0.25)');
+    ink.fillStyle = lens;
+    ink.fill();
+    ink.beginPath();
+    ink.moveTo(-20, -6);
+    ink.quadraticCurveTo(-17, -17, -8, -19);
+    ink.strokeStyle = 'rgba(240, 253, 246, 0.79)';
+    ink.lineWidth = 2.4;
+    ink.lineCap = 'round';
+    ink.stroke();
+    ink.beginPath();
+    ink.moveTo(7, 21);
+    ink.quadraticCurveTo(17, 20, 21, 14);
+    ink.strokeStyle = 'rgba(210, 248, 228, 0.63)';
+    ink.lineWidth = 1.7;
+    ink.stroke();
     rainGlass = { clip: clip, targets: targets, remaining: targets.length, contact: null,
-      lastCollected: nowMs(), progressVisible: false };
-    drops = drops.concat(targets);
+      lastCollected: nowMs(), progressVisible: false, merge: null, released: null, trails: [] };
     var lastDraw = 0;
     canvas.hidden = false;
 
@@ -935,79 +997,74 @@
       var idle = time - rainGlass.lastCollected - 3200;
       var hint = !reduced && idle >= 0 && idle < 850
         ? targets.find(function (drop) { return !drop.collected; }) : null;
-      var video = window.SanctuaryPlayer.active();
-      var videoScale = video && video.readyState >= 2 && video.videoWidth && video.videoHeight
-        ? Math.max(width / video.videoWidth, height / video.videoHeight) : 0;
-      var cropX = videoScale ? (video.videoWidth * videoScale - width) / 2 : 0;
-      var cropY = videoScale ? (video.videoHeight * videoScale - height) / 2 : 0;
+      function paintDrop(x, y, radius, stretch) {
+        var edge = radius * 1.38;
+        var height = edge * stretch;
+        context.drawImage(sprite, x - edge, y - height, edge * 2, height * 2);
+      }
+
+      function paintTrail(x, y, toX, toY, radius, alpha) {
+        context.globalAlpha = alpha;
+        context.lineWidth = radius;
+        context.beginPath();
+        context.moveTo(x, y);
+        context.lineTo(toX, toY);
+        context.stroke();
+      }
+
+      context.lineCap = 'round';
+      context.strokeStyle = 'rgba(204, 239, 225, 0.47)';
+      for (var i = rainGlass.trails.length - 1; i >= 0; i -= 1) {
+        var trail = rainGlass.trails[i];
+        var age = time - trail.at;
+        if (age >= 1700) {
+          rainGlass.trails.splice(i, 1);
+          continue;
+        }
+        paintTrail(trail.x * width, trail.y * height, trail.toX * width, trail.toY * height,
+          1 + trail.radius * 0.12, 0.59 * (1 - age / 1700));
+      }
       drops.forEach(function (drop) {
-        var age = drop.collected ? time - drop.collected : 0;
-        if (drop.collected && (reduced || age >= 620)) return;
+        var x = drop.x * width;
         if (!reduced && drop.speed) {
           drop.y += drop.speed * step / height;
-          if (drop.y > 1.03) drop.y = -0.03;
+          if (drop.y > 1.04) drop.y = -0.035;
+          var bottom = drop.y * height;
+          paintTrail(x, bottom - drop.radius * 5, x, bottom - drop.radius * 0.7,
+            Math.max(0.65, drop.radius * 0.34), 0.49);
         }
-        var x = drop.x * width;
-        var y = drop.y * height;
-        var r = drop.radius;
-        var stretch = drop.speed ? 1.55 : 1.0;
-        context.save();
-        context.translate(x, y);
-        if (drop.collected) {
-          context.rotate(drop.angle);
-          context.globalAlpha = 1 - age / 620;
-          context.beginPath();
-          context.moveTo(0, -r * 0.5);
-          context.quadraticCurveTo(-r * 0.14, r * 0.7, r * 0.12, r * 2.9);
-          context.strokeStyle = 'rgba(218, 242, 234, 0.49)';
-          context.lineWidth = 1.1;
-          context.stroke();
-          context.translate(0, r * Math.min(2.3, age / 110));
-          stretch = 1.15 + Math.min(0.7, age / 280);
-          if (age > 230) {
-            context.restore();
-            return;
-          }
+        context.globalAlpha = 0.52;
+        paintDrop(x, drop.y * height, drop.radius, drop.speed ? 1.34 : 1);
+      });
+      targets.forEach(function (drop) {
+        if (drop.collected) return;
+        context.globalAlpha = 1;
+        paintDrop(drop.x * width, drop.y * height, drop.radius, 1);
+        if (drop === hint) {
+          context.globalAlpha = 0.5 * Math.sin(Math.PI * idle / 850);
+          paintDrop(drop.x * width, drop.y * height, drop.radius, 1);
         }
-        context.scale(0.84, stretch);
-        context.beginPath();
-        context.moveTo(0, -r);
-        context.bezierCurveTo(r * 0.7, -r * 0.86, r * 1.14, -r * 0.02, r, r * 0.45);
-        context.bezierCurveTo(r * 0.65, r * 1.12, -r * 0.68, r * 1.14, -r, r * 0.32);
-        context.bezierCurveTo(-r * 1.03, -r * 0.28, -r * 0.55, -r * 0.91, 0, -r);
-        context.closePath();
-        if (drop.target && !drop.collected && videoScale) {
-          var sample = r * 0.82 / videoScale;
-          var sourceX = clamp((x + cropX) / videoScale - sample, 0, Math.max(0, video.videoWidth - 2 * sample));
-          var sourceY = clamp((y + cropY) / videoScale - sample, 0, Math.max(0, video.videoHeight - 2 * sample));
+      });
+      var merged = rainGlass.merge || rainGlass.released;
+      if (merged) {
+        var elapsed = merged.releasedAt ? time - merged.releasedAt : 0;
+        if (elapsed >= 450 || (reduced && merged.releasedAt)) {
+          rainGlass.released = null;
+        } else {
+          context.globalAlpha = 1 - elapsed / 450;
           context.save();
-          context.clip();
-          try {
-            context.drawImage(video, sourceX, sourceY, 2 * sample, 2 * sample, -r, -r, 2 * r, 2 * r);
-          } catch (_) {}
+          context.translate(merged.x * width, merged.y * height);
+          context.rotate(reduced ? 0 : merged.angle);
+          var glide = elapsed * 0.085;
+          if (glide > 2) {
+            paintTrail(0, 0, 0, glide, 1 + merged.radius * 0.12, 0.42 * (1 - elapsed / 450));
+            context.globalAlpha = 1 - elapsed / 450;
+          }
+          paintDrop(0, glide, merged.radius, reduced ? 1 : 1.3);
           context.restore();
         }
-        if (drop.target) {
-          context.strokeStyle = 'rgba(5, 16, 14, 0.68)';
-          context.lineWidth = 1.45;
-          context.stroke();
-        }
-        var lens = context.createLinearGradient(0, -r, 0, r);
-        lens.addColorStop(0, 'rgba(15, 21, 20, 0.60)');
-        lens.addColorStop(0.48, 'rgba(15, 21, 20, 0.04)');
-        lens.addColorStop(0.78, 'rgba(217, 232, 229, 0.32)');
-        lens.addColorStop(1, 'rgba(19, 24, 23, 0.42)');
-        context.fillStyle = lens;
-        context.fill();
-        context.beginPath();
-        context.moveTo(-r * 0.54, r * 0.47);
-        context.quadraticCurveTo(-r * 0.10, r * 0.83, r * 0.38, r * 0.53);
-        var highlight = drop === hint ? 0.84 + 0.16 * Math.sin(Math.PI * idle / 850) : 0.84;
-        context.strokeStyle = 'rgba(233, 246, 241, ' + (drop.target ? highlight : 0.52) + ')';
-        context.lineWidth = drop === hint ? 1.5 + Math.sin(Math.PI * idle / 850) : Math.max(0.45, r * 0.1);
-        context.stroke();
-        context.restore();
-      });
+      }
+      context.globalAlpha = 1;
     }
 
     if (reduced) {
@@ -2308,7 +2365,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=78').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=79').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
