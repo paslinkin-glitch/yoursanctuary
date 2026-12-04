@@ -3430,7 +3430,8 @@ async function auditEpisodeContinuity() {
   await position.wait(1);
   check('episode 5 → 6: the same source keeps sounding', position.findPart('the-long-dark')[0] === longDark);
   check('episode 5 → 6: the source is not restarted', longDark.started === startedAt);
-  check('episode 5 → 6: the position keeps moving', position.audio.position() >= before,
+  check('episode 5 → 6: the position keeps moving', position.audio.position() >= before &&
+    position.audio.position() - before < 0.1,
     String(before) + ' → ' + String(position.audio.position()));
   check('episode 5 → 6: no fade is scheduled inside the episode',
     position.gainForPart(9).gain.events.length === darkEvents);
@@ -3534,7 +3535,7 @@ async function auditProductionBoundaries() {
   check('boundary 5 → 6: The Long Dark keeps the same source',
     h.findPart('the-long-dark')[0] === dark && h.findPart('the-long-dark').length === 1);
   check('boundary 5 → 6: The Long Dark keeps its position',
-    h.audio.position() >= darkBefore && dark.started > 0,
+    h.audio.position() >= darkBefore && h.audio.position() - darkBefore < 0.1 && dark.started > 0,
     String(darkBefore) + ' → ' + String(h.audio.position()));
   check('boundary 5 → 6: no fade or re-attack inside the episode',
     darkGain.gain.events.length === darkEvents);
