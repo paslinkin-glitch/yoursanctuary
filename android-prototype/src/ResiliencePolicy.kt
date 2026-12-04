@@ -1,0 +1,59 @@
+package ys.prototype
+
+// Pure state machine. A Media3 adapter must execute commands on the main looper.
+// Only independently approved URLs can be supplied; never synthesize fallback URLs.
+class ResiliencePolicy(private val clips: List<Clip>, private val skipLimit: Int = 3) {
+    data class Clip(val id: String, val verifiedUrls: List<String>)
+    enum class Failure { TRANSIENT, UNAVAILABLE, UNSUPPORTED, ACCESS_DENIED }
+    enum class Phase { IDLE, LOADING, PLAYING, OFFLINE, STOPPED }
+    sealed interface Command {
+        data class Load(val token: Long, val index: Int, val url: String, val delayMs: Long, val deadlineMs: Long = 12000) : Command
+        data class WaitNetwork(val token: Long, val index: Int) : Command
+        data class Stop(val token: Long, val reason: String) : Command
+        object Ignore : Command
+    }
+    var phase = Phase.IDLE; private set
+    var token = 0L; private set
+    var index = -1; private set
+    private var quality = 0
+    private var retries = 0
+    private var consecutive = 0
+    init { require(skipLimit > 0); require(clips.all { it.verifiedUrls.isNotEmpty() && it.verifiedUrls.all { u -> u.startsWith("https://") } }) }
+    fun select(i: Int, online: Boolean): Command {
+        consecutive = 0; retries = 0; quality = 0
+        if (i !in clips.indices) return stop("end_of_catalog")
+        index = i
+        return if (online) load() else waitNetwork()
+    }
+    private fun load(delay: Long = 0): Command {
+        phase = Phase.LOADING
+        return Command.Load(++token, index, clips[index].verifiedUrls[quality], delay)
+    }
+    private fun waitNetwork(): Command { phase = Phase.OFFLINE; return Command.WaitNetwork(++token, index) }
+    private fun stop(reason: String): Command { phase = Phase.STOPPED; return Command.Stop(++token, reason) }
+    fun isCurrent(t: Long): Boolean = t == token && phase != Phase.STOPPED
+    fun firstFrame(t: Long): Command {
+        if (t != token || phase != Phase.LOADING) return Command.Ignore
+        phase = Phase.PLAYING
+        return Command.Ignore
+    }
+    fun stablePlayback(t: Long) { if (t == token && phase == Phase.PLAYING) consecutive = 0 }
+    fun networkAvailable(t: Long): Command = if (t == token && phase == Phase.OFFLINE) load() else Command.Ignore
+    fun error(t: Long, failure: Failure, online: Boolean): Command {
+        if (t != token || (phase != Phase.LOADING && phase != Phase.PLAYING)) return Command.Ignore
+        // Do not route around 403/429 or other access restrictions.
+        if (failure == Failure.ACCESS_DENIED) return stop("source_access_restricted")
+        if (!online) return waitNetwork()
+        if (failure == Failure.TRANSIENT && retries < 1) { retries++; return load(750) }
+        if ((failure == Failure.TRANSIENT || failure == Failure.UNSUPPORTED) && quality + 1 < clips[index].verifiedUrls.size) {
+            quality++; retries = 0; return load()
+        }
+        consecutive++
+        if (consecutive >= skipLimit) return stop("consecutive_failures")
+        if (index + 1 !in clips.indices) return stop("end_of_catalog")
+        index++; quality = 0; retries = 0
+        return load()
+    }
+    fun timeout(t: Long, online: Boolean): Command = if (phase == Phase.LOADING) error(t, Failure.TRANSIENT, online) else Command.Ignore
+    fun close(): Command = stop("closed")
+}
