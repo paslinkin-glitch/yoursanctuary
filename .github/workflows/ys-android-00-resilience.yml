@@ -1,0 +1,23 @@
+name: YS Android 00 - deterministic resilience tests
+on:
+  push:
+    branches: [android/ys-android-00]
+    paths:
+      - android-prototype/src/ResiliencePolicy.kt
+      - android-prototype/test/ResiliencePolicyTest.kt
+      - .github/workflows/ys-android-00-resilience.yml
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Compile and run deterministic Kotlin tests
+        shell: bash
+        run: |
+          command -v kotlinc
+          kotlinc android-prototype/src/ResiliencePolicy.kt android-prototype/test/ResiliencePolicyTest.kt -include-runtime -d "$RUNNER_TEMP/ys-resilience.jar"
+          java -jar "$RUNNER_TEMP/ys-resilience.jar" | tee "$RUNNER_TEMP/ys-resilience.log"
+          grep -Fx 'YS_RESILIENCE_PASS 17/17' "$RUNNER_TEMP/ys-resilience.log"
