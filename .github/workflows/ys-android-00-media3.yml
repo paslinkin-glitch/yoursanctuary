@@ -7,7 +7,7 @@ permissions: {}
 jobs:
   smoke:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 18
     steps:
       - name: Check KVM and SDK
         shell: bash
@@ -143,7 +143,7 @@ jobs:
                           handler.postDelayed({ if (!done) next() }, 700)
                       }
                   })
-                  p.setMediaItem(MediaItem.fromUri("https://www.pexels.com/download/video/" + id + "/"))
+                  p.setMediaItem(MediaItem.Builder().setUri("https://www.pexels.com/download/video/" + id + "/").setMimeType("video/mp4").build())
                   begin = SystemClock.elapsedRealtime()
                   p.prepare()
                   p.play()
@@ -171,16 +171,38 @@ jobs:
           IMAGE="system-images;android-35;google_apis;x86_64"
           "$SDKMANAGER" "emulator" "$IMAGE"
           "$SDK/emulator/emulator" -accel-check
-          echo no | "$AVDMANAGER" create avd -n ys-audit -k "$IMAGE" --force
-          "$SDK/emulator/emulator" -avd ys-audit -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect -accel on > "$RUNNER_TEMP/ys-emulator.log" 2>&1 &
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/ys-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | "$AVDMANAGER" create avd -n ys-audit -k "$IMAGE" --device pixel_2 --force
+          "$SDK/emulator/emulator" -version
+          "$SDK/emulator/emulator" -list-avds
           adb="$SDK/platform-tools/adb"
-          trap '"$adb" emu kill >/dev/null 2>&1 || true' EXIT
-          timeout 120 "$adb" wait-for-device
-          for i in $(seq 1 90); do
-            if test "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" = 1; then break; fi
+          "$adb" start-server
+          log="$RUNNER_TEMP/ys-emulator.log"
+          "$SDK/emulator/emulator" -avd ys-audit -port 5554 -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader -feature -Vulkan -camera-back none -camera-front none -cores 2 -memory 2048 -accel on -verbose > "$log" 2>&1 &
+          emupid=$!
+          cleanup() {
+            rc=$?
+            trap - EXIT
+            if test "$rc" != 0; then
+              echo "EMULATOR_DIAGNOSTICS exit=$rc"
+              "$adb" devices -l || true
+              tail -n 160 "$log" || true
+              "$adb" -s emulator-5554 logcat -d -t 120 -s AndroidRuntime:E MediaCodec:E ExoPlayerImplInternal:E YS_PROBE:V '*:S' || true
+            fi
+            "$adb" -s emulator-5554 emu kill >/dev/null 2>&1 || true
+            kill "$emupid" 2>/dev/null || true
+            exit "$rc"
+          }
+          trap cleanup EXIT
+          ready=0
+          for i in $(seq 1 120); do
+            if ! kill -0 "$emupid" 2>/dev/null; then echo "EMULATOR_EXITED_BEFORE_BOOT"; exit 1; fi
+            if test "$(timeout 5 "$adb" -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1; then ready=1; break; fi
             sleep 2
           done
-          test "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" = 1
+          test "$ready" = 1 || { echo "EMULATOR_BOOT_TIMEOUT"; exit 1; }
+          echo "EMULATOR_BOOT=PASS"
           "$adb" shell input keyevent 82
           "$adb" install "$RUNNER_TEMP/ys-media3/app/build/outputs/apk/debug/app-debug.apk"
           "$adb" logcat -c
