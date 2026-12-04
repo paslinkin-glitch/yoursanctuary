@@ -1,0 +1,58 @@
+name: YS Android 00 - Wikimedia discovery feasibility
+on:
+  push:
+    branches: [android/ys-android-00]
+    paths: [.github/workflows/ys-android-00-commons.yml]
+permissions: {}
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Test anonymous public metadata API
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, time, urllib.request, urllib.parse, urllib.error
+          from html import unescape
+          UA="YOURSANCTUARY-Audit/1.0 (https://github.com/paslinkin-glitch/yoursanctuary/issues)"
+          terms=["forest","waterfall","ocean","mountain"]
+          result=[]
+          for term in terms:
+              params=dict(action="query",generator="search",gsrnamespace=6,gsrlimit=20,
+                          gsrsearch=term+" filetype:video filew:>=1080 fileh:>=1920",
+                          prop="imageinfo",iiprop="url|size|mime|extmetadata",
+                          iiextmetadatafilter="LicenseShortName|LicenseUrl|Artist|Credit|AttributionRequired",
+                          format="json",formatversion=2,maxlag=5)
+              req=urllib.request.Request("https://commons.wikimedia.org/w/api.php?"+urllib.parse.urlencode(params),headers={"User-Agent":UA})
+              try:
+                  with urllib.request.urlopen(req,timeout=12) as r:
+                      raw=r.read(2097153)
+                      if len(raw)>2097152: raise ValueError("metadata limit exceeded")
+                  data=json.loads(raw)
+                  if "error" in data: raise ValueError(str(data["error"].get("code")))
+                  pages=data.get("query",{}).get("pages",[])
+                  row={"term":term,"status":"PASS_API","returned":len(pages),"has_continuation":"continue" in data,"matches":[],"portrait_dimensions":0}
+                  for p in pages:
+                      info=(p.get("imageinfo") or [{}])[0]
+                      wh=(info.get("width"),info.get("height"))
+                      if wh not in [(1080,1920),(2160,3840)]:continue
+                      row["portrait_dimensions"]+=1
+                      d=info.get("duration")
+                      if not isinstance(d,(float,int)) or not 8<=d<=30:continue
+                      ext=info.get("extmetadata",{})
+                      license=ext.get("LicenseShortName",{}).get("value","")
+                      url=info.get("url","")
+                      if urllib.parse.urlsplit(url).hostname!="upload.wikimedia.org":continue
+                      row["matches"].append({"title":p.get("title"),"width":wh[0],"height":wh[1],"duration_s":d,
+                          "mime":info.get("mime"),"license":license,"license_url":ext.get("LicenseUrl",{}).get("value"),
+                          "artist_present":bool(ext.get("Artist",{}).get("value")),"source_page":info.get("descriptionurl"),
+                          "direct_url":url,"art_review":"UNVERIFIED","rights_review":"UNVERIFIED"})
+                  result.append(row)
+              except (OSError,ValueError) as ex:
+                  result.append({"term":term,"status":"UNVERIFIED","error":type(ex).__name__,"http":getattr(ex,"code",None)})
+                  if getattr(ex,"code",None) in (403,429,503):break
+              time.sleep(1)
+          print("YS_COMMONS_RESULTS="+json.dumps(result,ensure_ascii=False))
+          if not any(r["status"]=="PASS_API" for r in result):raise SystemExit("API feasibility not established")
+          PY
