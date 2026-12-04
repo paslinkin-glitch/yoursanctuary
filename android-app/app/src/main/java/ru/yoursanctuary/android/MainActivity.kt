@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -55,6 +56,7 @@ class MainActivity : ComponentActivity() {
     private var foreground by mutableStateOf(false)
     private var imported by mutableStateOf<List<Scene>?>(null)
     private var importStatus by mutableStateOf("")
+    private var resolvedCoverr by mutableStateOf<List<Scene>?>(null)
     private val importer = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (BuildConfig.DEBUG && uri != null) {
             val result = runCatching {
@@ -88,6 +90,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val loaded = runCatching { Catalog.load(this) }
         val bundled = loaded.getOrElse { emptyList() }
+        val sourceCandidates=runCatching{SourceCatalog.load(this)}.getOrElse{emptyList()}
         if (BuildConfig.DEBUG) runCatching {
             val file=java.io.File(filesDir,"internal-catalog.json")
             if(file.exists() && file.length()<=1024*1024) Catalog.parse(file.readText(),true).takeIf{it.isNotEmpty()}?.let{imported=it}
@@ -97,7 +100,8 @@ class MainActivity : ComponentActivity() {
                 var inJourney by rememberSaveable { mutableStateOf(false) }
                 var seed by rememberSaveable { mutableLongStateOf(0L) }
                 var credits by rememberSaveable { mutableStateOf(false) }
-                val catalog=imported ?: bundled
+                var sourceDialog by remember { mutableStateOf(false) }
+                val catalog=resolvedCoverr ?: imported ?: bundled
                 var fullTest by rememberSaveable { mutableStateOf(false) }
                 val journey = remember(seed,catalog,fullTest) { if (BuildConfig.DEBUG && fullTest) catalog.sortedBy{it.stage.ordinal} else Journey.create(catalog,seed) }
                 BackHandler(inJourney){inJourney=false}
@@ -107,15 +111,20 @@ class MainActivity : ComponentActivity() {
                     } else Home(catalog.isNotEmpty(),loaded.isFailure && imported==null,
                         {fullTest=false;seed=System.nanoTime();inJourney=true},{credits=true},catalog.size,
                         {importer.launch(arrayOf("application/json","text/plain","application/octet-stream"))},
-                        {fullTest=true;seed=System.nanoTime();inJourney=true})
+                        {fullTest=true;seed=System.nanoTime();inJourney=true},
+                        {sourceDialog=true})
                     if(credits) Credits(catalog){credits=false}
+                    if(BuildConfig.DEBUG && sourceDialog) CoverrDialog(sourceCandidates,{sourceDialog=false}){r->
+                        if(r.scenes.isNotEmpty()) resolvedCoverr=r.scenes
+                        importStatus="Coverr: "+r.scenes.size+" / "+r.requested+" кандидатов"+(r.stop?.let{" · "+it}?:"")
+                    }
                 }
             }
         }
     }
 
     @Composable
-    private fun Home(ready:Boolean,failed:Boolean,start:()->Unit,credits:()->Unit,count:Int,onImport:()->Unit,testAll:()->Unit){
+    private fun Home(ready:Boolean,failed:Boolean,start:()->Unit,credits:()->Unit,count:Int,onImport:()->Unit,testAll:()->Unit,openSources:()->Unit){
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp)){
             Text("YOURSANCTUARY",Modifier.align(Alignment.TopCenter).padding(top=20.dp),color=Muted,fontSize=11.sp,letterSpacing=3.sp)
             Column(Modifier.align(Alignment.Center),horizontalAlignment=Alignment.CenterHorizontally){
@@ -134,12 +143,44 @@ class MainActivity : ComponentActivity() {
                 if(BuildConfig.DEBUG) {
                     Text("Тестовый каталог · "+count+" видео",color=Muted,fontSize=11.sp)
                     if(importStatus.isNotBlank()) Text(importStatus,color=Muted,fontSize=11.sp,textAlign=TextAlign.Center)
+                    TextButton(onClick=openSources){Text("Подборка: подключить Coverr",color=Moss,fontSize=12.sp)}
                     TextButton(onClick=onImport){Text("Импорт каталога",color=Moss,fontSize=12.sp)}
                     TextButton(onClick=testAll,enabled=ready){Text("Проверить все видео",color=Moss,fontSize=12.sp)}
                 }
                 TextButton(onClick=credits){Text("Авторы и лицензии",color=Muted,fontSize=12.sp)}
             }
         }
+    }
+
+    @Composable
+    private fun CoverrDialog(candidates:List<SourceCandidate>,close:()->Unit,onResult:(CoverrResult)->Unit){
+        var key by remember{mutableStateOf("")}
+        var permitted by remember{mutableStateOf(false)}
+        var busy by remember{mutableStateOf(false)}
+        val scope=rememberCoroutineScope()
+        AlertDialog(onDismissRequest={if(!busy)close()},title={Text("Подключить подборку")},text={
+            Column(Modifier.verticalScroll(rememberScrollState())){
+                Text("Coverr: "+candidates.count{it.source=="Coverr"}+" · Mixkit: "+candidates.count{it.source=="Mixkit"})
+                Text("Получение только разрешённых API-ссылок Coverr. Mixkit — через импорт подтверждённых прямых URL. Ключ и ссылки API не сохраняются на диске.")
+                OutlinedTextField(value=key,onValueChange={key=it},label={Text("API-ключ Coverr")},singleLine=true,
+                    enabled=!busy,visualTransformation=PasswordVisualTransformation())
+                Row(verticalAlignment=Alignment.CenterVertically){
+                    Checkbox(checked=permitted,onCheckedChange={permitted=it},enabled=!busy)
+                    Text("У меня есть разрешение на этот внутренний тест.")
+                }
+                if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+        },confirmButton={
+            TextButton(enabled=!busy&&permitted&&key.isNotBlank(),onClick={
+                busy=true
+                val apiKey=key.trim();key=""
+                scope.launch{
+                    val result=runCatching{SourceCatalog.resolve(apiKey,candidates)}
+                        .getOrElse{CoverrResult(emptyList(),candidates.count{it.source=="Coverr"},candidates.count{it.source=="Coverr"},"Ошибка API")}
+                    onResult(result);busy=false;close()
+                }
+            }){Text("Подключить")}
+        },dismissButton={TextButton(enabled=!busy,onClick=close){Text("Отмена")}})
     }
 
     @Composable
