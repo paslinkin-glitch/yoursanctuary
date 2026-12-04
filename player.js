@@ -4,6 +4,11 @@
 
   var FADE_MS = 320;
   var READY_TIMEOUT_MS = 550;
+  var START_WAIT_MS = 1400;
+  var START_EXTEND_MS = 1400;
+  var MAX_WAIT_EXTENDS = 2;
+  var PROGRESS_STALL_MS = 650;
+  var MAX_720_RELOADS = 2;
   var WARM_DELAY_MS = 360;
   var LOOP_EDGE = 0.65;
   var LOOP_START = 0.04;
@@ -19,6 +24,7 @@
   var nextSrc = '';
   var currentClip = null;
   var nextClip = null;
+  var lastPromotedClipId = '';
   var pending = null;
   var pendingSrc = '';
   var activeFade = FADE_MS;
@@ -39,6 +45,7 @@
   var stallAt = 0;
   var stallRescue = false;
   var stallPending = null;
+  var stallRetries = 0;
   var suspended = { hidden: false, blur: false, pagehide: false };
 
   function isSuspended() {
@@ -81,7 +88,6 @@
     duration: duration,
     level: level,
     pickUrl: pickUrl,
-    nextReady: nextReady,
     snapshot: snapshot
   };
   window.SanctuaryPlayer = api;
@@ -171,7 +177,6 @@
     if (!video.classList.contains('is-current')) return;
     if (document.hidden || isSuspended() || manualPaused || frozen) return;
     if (video.paused || !currentClip || !currentSrc) return;
-    if (!fallbackUrl(currentClip, currentSrc)) return;
     if (stallTimer && stallSeq === showSeq && stallSrc === currentSrc) return;
     clearStallWatch();
     stallSeq = showSeq;
@@ -194,17 +199,30 @@
     if (video.readyState >= 3 && video.currentTime > at + 0.05) return;
     var clip = currentClip;
     var fallback = fallbackUrl(clip, src);
+    var target = fallback || (stallRetries < MAX_720_RELOADS ? src : '');
     var spare = next && next !== video ? next : null;
-    if (!fallback || !spare) return;
+    if (!target) {
+      if (typeof api.onError === 'function') {
+        try { api.onError(clip); } catch (_) {}
+      }
+      return;
+    }
+    if (!spare) return;
     stallRescue = true;
+    if (!fallback) stallRetries += 1;
     clearStallWatch();
-    rememberLightStream();
+    if (fallback) rememberLightStream();
     window.clearTimeout(warmTimer);
-    nextSrc = fallback;
+    nextSrc = target;
     spare.classList.remove('is-outgoing');
     spare.classList.remove('is-current');
     prepare(spare);
-    spare.setAttribute('src', fallback);
+    resetProgress(spare);
+    try {
+      spare.removeAttribute('src');
+      spare.load();
+    } catch (_) {}
+    spare.setAttribute('src', target);
     try { spare.load(); } catch (_) {}
     play(spare);
     whenReady(spare, READY_TIMEOUT_MS * 2).then(function (ready) {
@@ -218,11 +236,11 @@
         return;
       }
       if (manualPaused || document.hidden || isSuspended()) {
-        stallPending = { video: video, spare: spare, seq: seq, src: src, fallback: fallback, at: at };
+        stallPending = { video: video, spare: spare, seq: seq, src: src, fallback: target, at: at };
         return;
       }
       nextSrc = '';
-      currentSrc = fallback;
+      currentSrc = target;
       current = spare;
       next = video;
       try { spare.currentTime = Math.max(0.04, Number(video.currentTime) || at); } catch (_) {}
@@ -267,6 +285,7 @@
 
   function level() {
     if (currentSrc && currentClip && currentSrc === currentClip.url4k) return '2160';
+    if (currentSrc && currentClip && currentSrc === currentClip.url720) return '720';
     return /\/mp4-720(?:-[a-z0-9]+)?\//.test(currentSrc) ? '720' : '1080';
   }
 
@@ -286,8 +305,31 @@
     if (document.hidden || isSuspended()) return;
     prepare(video);
     video.playbackRate = playbackRate;
-    var started = video.play();
-    if (started && typeof started.catch === 'function') started.catch(function () {});
+    var started = null;
+    try {
+      started = video.play();
+    } catch (error) {
+      onPlayBlocked(video, error);
+      return;
+    }
+    if (started && typeof started.catch === 'function') {
+      started.catch(function (error) {
+        onPlayBlocked(video, error);
+      });
+    }
+  }
+
+  function onPlayBlocked(video, error) {
+    var name = error && error.name ? String(error.name) : '';
+    if (name !== 'NotAllowedError' && name !== 'SecurityError') return;
+    if (video !== current && video !== pending) return;
+    if (pending === video) {
+      failPending(showSeq, pendingSrc);
+      return;
+    }
+    if (typeof api.onError === 'function' && currentClip) {
+      try { api.onError(currentClip); } catch (_) {}
+    }
   }
 
   function whenReady(video, timeout) {
@@ -327,6 +369,7 @@
     var autoplay = !opts || opts.autoplay !== false;
     if (video.getAttribute('src') !== src) {
       video.classList.remove('is-current');
+      resetProgress(video);
       video.setAttribute('src', src);
       try {
         video.load();
@@ -334,6 +377,93 @@
     }
     if (autoplay) play(video);
     return whenReady(video, READY_TIMEOUT_MS);
+  }
+
+  function bufferedEnd(video) {
+    try {
+      if (video && video.buffered && video.buffered.length > 0) {
+        return Number(video.buffered.end(video.buffered.length - 1)) || 0;
+      }
+    } catch (_) {}
+    return 0;
+  }
+
+  function resetProgress(video) {
+    if (!video) return;
+    video.__bufferedEnd = 0;
+    video.__progressAt = 0;
+  }
+
+  function progressState(video) {
+    var now = Date.now();
+    var end = bufferedEnd(video);
+    var lastEnd = Number(video.__bufferedEnd) || 0;
+    if (end > lastEnd + 0.001) {
+      video.__bufferedEnd = end;
+      video.__progressAt = now;
+    }
+    var lastAt = Number(video.__progressAt) || 0;
+    return {
+      buffered: end,
+      since: lastAt ? now - lastAt : Infinity,
+      moving: Boolean(lastAt) && now - lastAt < PROGRESS_STALL_MS
+    };
+  }
+
+  function whenPlayable(video, timeout) {
+    if (!video) return Promise.resolve(false);
+    if (video.readyState >= 2) return Promise.resolve(true);
+    return new Promise(function (resolve) {
+      var settled = false;
+      var timer = 0;
+      var poll = 0;
+      function finish(value) {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        window.clearTimeout(poll);
+        video.removeEventListener('loadeddata', onReady);
+        video.removeEventListener('canplay', onReady);
+        video.removeEventListener('progress', onProgress);
+        video.removeEventListener('error', onError);
+        resolve(value);
+      }
+      function onReady() {
+        if (video.readyState >= 2) finish(true);
+      }
+      function onProgress() {
+        progressState(video);
+      }
+      function onError() {
+        finish(false);
+      }
+      function check() {
+        poll = 0;
+        if (settled) return;
+        if (video.readyState >= 2) {
+          finish(true);
+          return;
+        }
+        if (video.error) {
+          finish(false);
+          return;
+        }
+        poll = window.setTimeout(check, 140);
+      }
+      video.addEventListener('loadeddata', onReady);
+      video.addEventListener('canplay', onReady);
+      video.addEventListener('progress', onProgress);
+      video.addEventListener('error', onError);
+      timer = window.setTimeout(function () {
+        finish(video.readyState >= 2);
+      }, Math.max(0, numberOr(timeout, START_WAIT_MS)));
+      check();
+    });
+  }
+
+  function numberOr(value, fallback) {
+    var number = Number(value);
+    return isFinite(number) && number > 0 ? number : fallback;
   }
 
   function visibleOther(target) {
@@ -367,6 +497,8 @@
       var index = handedOff.indexOf(timer);
       if (index !== -1) handedOff.splice(index, 1);
       if (video.classList.contains('is-current')) return;
+      if (pending === video) return;
+      if (next === video && nextSrc && video.getAttribute('src') === nextSrc) return;
       video.classList.remove('is-outgoing');
       try { video.pause(); } catch (_) {}
     }, Math.max(0, delay));
@@ -422,8 +554,7 @@
       restartSameSlot(video);
       return;
     }
-    var secondSrc = second.getAttribute('src') || '';
-    if (secondSrc && secondSrc !== src && nextSrc === secondSrc) {
+    if (nextClip && sourceFor(nextClip) !== src) {
       loopInFlight = false;
       restartSameSlot(video);
       return;
@@ -503,51 +634,64 @@
     }
   }
 
-  function switchToFallback(video, seq, src, fade) {
-    var fallback = fallbackUrl(currentClip, src);
-    if (!fallback) return false;
-    rememberLightStream();
-    pendingSrc = fallback;
-    nextSrc = fallback;
-    try {
-      video.setAttribute('src', fallback);
-      video.load();
-    } catch (_) {}
-    play(video);
-    whenReady(video, READY_TIMEOUT_MS * 2).then(function (ready) {
-      if (seq !== showSeq || pending !== video || pendingSrc !== fallback) return;
-      if (ready) {
-        promote(video, seq, fallback, fade);
-        return;
-      }
-      failPending(seq, fallback);
-    });
-    return true;
-  }
-
-  function retryLoad(video, seq, src, fade, secondTry) {
+  function attemptLoad(video, seq, src, fade, phase, tries) {
     if (seq !== showSeq || pending !== video || pendingSrc !== src) return;
-    if (!video) {
-      failPending(seq, src);
-      return;
-    }
-    if (video.readyState >= 2) {
-      promote(video, seq, src, fade);
-      return;
-    }
-    if (video.error || secondTry) {
-      if (switchToFallback(video, seq, src, fade)) return;
-      failPending(seq, src);
-      return;
-    }
-    whenReady(video, READY_TIMEOUT_MS * 2).then(function (ready) {
+    whenPlayable(video, tries === 0 ? START_WAIT_MS : START_EXTEND_MS).then(function (ready) {
       if (seq !== showSeq || pending !== video || pendingSrc !== src) return;
       if (ready) {
         promote(video, seq, src, fade);
         return;
       }
-      retryLoad(video, seq, src, fade, true);
+      var progress = progressState(video);
+      if (progress.moving && tries < MAX_WAIT_EXTENDS) {
+        attemptLoad(video, seq, src, fade, phase, tries + 1);
+        return;
+      }
+      var fallback = phase === 'primary' ? fallbackUrl(currentClip, src) : '';
+      if (fallback) {
+        loadFallback(video, seq, fallback, fade);
+        return;
+      }
+      if (stallRetries < MAX_720_RELOADS) {
+        stallRetries += 1;
+        forceReload(video, src);
+        attemptLoad(video, seq, src, fade, 'retry', 0);
+        return;
+      }
+      failPending(seq, src);
     });
+  }
+
+  function forceReload(video, src) {
+    if (!video) return;
+    resetProgress(video);
+    try { video.pause(); } catch (_) {}
+    try {
+      video.removeAttribute('src');
+      video.load();
+    } catch (_) {}
+    try {
+      video.setAttribute('src', src);
+      video.load();
+    } catch (_) {}
+    play(video);
+  }
+
+  function loadFallback(video, seq, url, fade) {
+    if (seq !== showSeq || pending !== video) return;
+    rememberLightStream();
+    pendingSrc = url;
+    nextSrc = url;
+    resetProgress(video);
+    try {
+      video.pause();
+    } catch (_) {}
+    try {
+      video.setAttribute('src', url);
+      video.load();
+    } catch (_) {}
+    play(video);
+    attemptLoad(video, seq, url, fade, 'fallback', 0);
   }
 
   function promote(incoming, seq, src, fade) {
@@ -560,6 +704,10 @@
     next = outgoing;
     currentSrc = src;
     nextSrc = '';
+    if (currentClip && lastPromotedClipId !== currentClip.id) {
+      try { if (incoming.currentTime > 0.05) incoming.currentTime = 0; } catch (_) {}
+      lastPromotedClipId = currentClip.id;
+    }
     handOver(current, visible, fade);
     play(current);
     notifyStart();
@@ -609,18 +757,22 @@
       if (video === current) clearStallWatch();
     });
 
+    video.addEventListener('ended', function () {
+      if (video !== current || !currentClip || currentClip.id !== 'p02-01') return;
+      try {
+        video.pause();
+        if (video.duration > 0) video.currentTime = Math.max(0, video.duration - 0.05);
+      } catch (_) {}
+    });
+
     video.addEventListener('timeupdate', function () {
       if (video === current && stallTimer && video.currentTime > stallAt + 0.2) clearStallWatch();
-      if (video !== current || !currentClip || frozen || loopInFlight) return;
+      if (video !== current || !currentClip || pending || frozen || loopInFlight) return;
       var total = video.duration;
       if (!isFinite(total) || total <= 0) return;
       if (video.currentTime < total - LOOP_EDGE) return;
+      if (currentClip.id === 'p02-01') return;
       loopInFlight = true;
-      if (pending) {
-        restartSameSlot(video);
-        loopInFlight = false;
-        return;
-      }
       loopIntoSecondSlot(video);
     });
   }
@@ -670,6 +822,7 @@
     clearStallWatch();
     stallRescue = false;
     stallPending = null;
+    stallRetries = 0;
     frozen = false;
     manualPaused = false;
     var fade = opts && Number(opts.fadeMs);
@@ -681,6 +834,26 @@
     var seq = ++showSeq;
     currentClip = clip;
     nextClip = following && following !== clip ? following : null;
+
+    if (opts && opts.retry) {
+      var spare = next && next !== current ? next : current;
+      pending = spare;
+      pendingSrc = src;
+      nextSrc = src;
+      spare.classList.remove('is-current', 'is-outgoing');
+      resetProgress(spare);
+      try {
+        spare.removeAttribute('src');
+        spare.load();
+      } catch (_) {}
+      try {
+        spare.setAttribute('src', src);
+        spare.load();
+      } catch (_) {}
+      play(spare);
+      attemptLoad(spare, seq, src, fade, 'primary', 0);
+      return true;
+    }
 
     if (currentSrc === src && current.getAttribute('src') === src) {
       if (current.readyState >= 2) {
@@ -694,14 +867,7 @@
       } else {
         pending = current;
         pendingSrc = src;
-        whenReady(current, READY_TIMEOUT_MS).then(function (ready) {
-          if (seq !== showSeq || pending !== current || pendingSrc !== src) return;
-          if (ready) {
-            promote(current, seq, src, fade);
-            return;
-          }
-          retryLoad(current, seq, src, fade);
-        });
+        attemptLoad(current, seq, src, fade, 'primary', 0);
       }
       return true;
     }
@@ -712,14 +878,7 @@
       if (next.readyState >= 2) {
         promote(next, seq, src, fade);
       } else {
-        whenReady(next, READY_TIMEOUT_MS).then(function (ready) {
-          if (seq !== showSeq || pending !== next || pendingSrc !== src) return;
-          if (ready) {
-            promote(next, seq, src, fade);
-            return;
-          }
-          retryLoad(next, seq, src, fade);
-        });
+        attemptLoad(next, seq, src, fade, 'primary', 0);
       }
       return true;
     }
@@ -732,14 +891,9 @@
       incoming.classList.remove('is-outgoing');
     }
     incoming.classList.remove('is-current');
-    loadInto(incoming, clip, { autoplay: true }).then(function (ready) {
-      if (seq !== showSeq || pending !== incoming || pendingSrc !== src) return;
-      if (ready) {
-        promote(incoming, seq, src, fade);
-        return;
-      }
-      retryLoad(incoming, seq, src, fade);
-    });
+    resetProgress(incoming);
+    loadInto(incoming, clip, { autoplay: true });
+    attemptLoad(incoming, seq, src, fade, 'primary', 0);
     return true;
   }
 
@@ -796,16 +950,6 @@
 
   function active() {
     return current;
-  }
-
-  function nextReady(clip) {
-    if (!initiated || !next || !clip) return null;
-    if (!nextClip || nextClip !== clip) return null;
-    var src = sourceFor(clip);
-    if (!src || nextSrc !== src) return null;
-    if (next.getAttribute('src') !== src) return null;
-    if (next.readyState < 2) return null;
-    return next;
   }
 
   function duration() {

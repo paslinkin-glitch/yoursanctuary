@@ -394,3 +394,25 @@ python video_pipeline.py --mode smoke --source wikimedia --dry-run --no-upload
 
 **Где проверить, что всё работает?** `mode = smoke` в Actions: по одному ролику
 с каждого автоматического источника, полный цикл до сохранения файлов включительно.
+
+## Music
+
+Every production episode runs one continuous Scott Buckley composition. Each
+theme is a shortened and faded excerpt prepared for web playback, encoded as
+WebM/Opus with an M4A/AAC fallback:
+
+| Scenes | Composition |
+| --- | --- |
+| 01–02 | Aurora |
+| 03–04 | Life in Motion |
+| 05–06 | The Long Dark |
+| 07–09 | A Kind of Hope |
+| 10–13 | I Walk With Ghosts |
+| 14–16 | Undertow |
+| 17–19 | Never Dying |
+| 20 | The Distant Sun |
+
+All eight compositions are by Scott Buckley, licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The source library is
+[scottbuckley.com.au/library](https://www.scottbuckley.com.au/library/); the
+opening theme is [Aurora](https://www.scottbuckley.com.au/library/aurora/).

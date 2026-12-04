@@ -4,10 +4,18 @@
 
   var SCORE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-score-v1/';
   var PROD_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-prod-02/audio/';
+  var PROD_INTRO_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-review-v75/audio/';
   var AMBIENCE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-session-v2/';
   var PROD_ROUTE = true;
+  var SCORE_LOOP_START = 1;
+  var SCORE_LOOP_TAIL = 1.2;
+  var SCORE_LOOP_BLEND = 0.03;
   var WEBM_TYPE = 'audio/webm; codecs="opus"';
-  var MUSIC_GAIN = 0.68;
+  /* Two sources overlap during a crossfade, the incoming source starts at zero
+     and one ambience layer adds to the bus. Keeping the master at 0.30 leaves
+     every realistic three-voice overlap below full scale: 0.30 × 3 + 0.30 ×
+     0.15 = 0.945. */
+  var MUSIC_GAIN = 0.30;
   var HOLD_LEVEL = 0.45;
   var IN_FADE = 1.25;
   var OUT_FADE = 0.9;
@@ -29,7 +37,7 @@
     5: { file: 'part5-return', level: 0.95, loop: true },
     6: { file: 'the-distant-sun', level: 1, loop: true },
     7: { file: 'undertow', level: 1, loop: true },
-    8: { file: 'in-this-moment', level: 1, loop: true },
+    8: { file: 'aurora', level: 1, loop: true },
     9: { file: 'the-long-dark', level: 1, loop: true },
     10: { file: 'i-walk-with-ghosts', level: 1, loop: true },
     11: { file: 'a-kind-of-hope', level: 1, loop: true },
@@ -45,8 +53,8 @@
     9, 9,
     11, 11, 11,
     10, 10, 10, 10,
-    13, 13, 13,
     7, 7, 7,
+    13, 13, 13,
     6
   ];
   var STORY_LEVEL = { 7: 0.91, 9: 0.88, 13: 0.83 };
@@ -88,6 +96,7 @@
   var highpass = null;
   var toneFilter = null;
   var active = null;
+  var outgoingProduction = null;
   var activePart = 0;
   var activeScene = 0;
   var pendingScene = 0;
@@ -187,8 +196,12 @@
     if (!param || !ctx) return;
     var now = ctx.currentTime;
     try {
-      param.cancelScheduledValues(now);
-      param.setValueAtTime(Number(param.value) || 0, now);
+      if (typeof param.cancelAndHoldAtTime === 'function') {
+        param.cancelAndHoldAtTime(now);
+      } else {
+        param.cancelScheduledValues(now);
+        param.setValueAtTime(Number(param.value) || 0, now);
+      }
       param.linearRampToValueAtTime(value, now + Math.max(0.02, seconds));
     } catch (_) {
       param.value = value;
@@ -215,7 +228,7 @@
     var Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return null;
     try {
-      ctx = new Ctx({ latencyHint: 'interactive' });
+      ctx = new Ctx({ latencyHint: 'playback' });
     } catch (_) {
       try {
         ctx = new Ctx();
@@ -266,6 +279,7 @@
       if (!has(buffers, key)) continue;
       var number = Number(key);
       if (number === keep || number === activePart || number === warmPart) continue;
+      if (active && active.part === number) continue;
       if (number === lastPart || number === retainPart || number === 3) continue;
       delete buffers[number];
     }
@@ -277,7 +291,7 @@
     if (loads[part]) return loads[part];
     var useWebm = preferredFormat === 'webm';
     var url = PROD_ROUTE && part >= 6
-      ? PROD_ROOT + (useWebm ? 'webm/' : 'm4a/') + fileFor(part) + '.' + (useWebm ? 'webm' : 'm4a')
+      ? (part === 8 ? PROD_INTRO_ROOT : PROD_ROOT) + (useWebm ? 'webm/' : 'm4a/') + fileFor(part) + '.' + (useWebm ? 'webm' : 'm4a')
       : SCORE_ROOT + fileFor(part) + '.' + (useWebm ? 'webm' : 'm4a');
     var request;
     try {
@@ -290,7 +304,9 @@
       return response.arrayBuffer();
     }).then(decode).then(function (buffer) {
       if (!buffer || !buffer.duration) throw new Error('score decode');
+      if (PROD_ROUTE) smoothScoreLoop(buffer);
       buffers[part] = buffer;
+      delete loads[part];
       evict(part);
       return buffer;
     }).catch(function (error) {
@@ -307,15 +323,31 @@
     return loads[part];
   }
 
-  function ensureSource(part, offset) {
+  function smoothScoreLoop(buffer) {
+    if (buffer.duration < 5 || !buffer.sampleRate || typeof buffer.getChannelData !== 'function') return;
+    var start = Math.round(SCORE_LOOP_START * buffer.sampleRate);
+    var end = buffer.length - Math.round(SCORE_LOOP_TAIL * buffer.sampleRate);
+    var blend = Math.round(SCORE_LOOP_BLEND * buffer.sampleRate);
+    if (blend < 2 || start < blend || end <= start + blend || end > buffer.length) return;
+    for (var channel = 0; channel < buffer.numberOfChannels; channel += 1) {
+      var samples = buffer.getChannelData(channel);
+      for (var step = 0; step < blend; step += 1) {
+        var ratio = step / (blend - 1);
+        var tail = end - blend + step;
+        samples[tail] = samples[tail] * (1 - ratio) + samples[start - blend + step] * ratio;
+      }
+    }
+  }
+
+  function ensureSource(part, offset, fadeIn) {
     if (!ctx || !buffers[part] || muted || stopped) return null;
     var buffer = buffers[part];
     var source = ctx.createBufferSource();
     source.buffer = buffer;
     source.loop = PROD_ROUTE || Boolean(PARTS[part].loop);
     if (PROD_ROUTE && buffer.duration >= 5) {
-      source.loopStart = 1;
-      source.loopEnd = buffer.duration - 1.2;
+      source.loopStart = SCORE_LOOP_START;
+      source.loopEnd = buffer.duration - SCORE_LOOP_TAIL;
     }
     var gain = ctx.createGain();
     gain.gain.value = 0;
@@ -328,11 +360,12 @@
     try {
       source.start(when, startAt);
     } catch (_) {
+      try { source.disconnect(); gain.disconnect(); } catch (_) {}
       return null;
     }
     try {
       gain.gain.setValueAtTime(0, when);
-      gain.gain.linearRampToValueAtTime(partTarget(part), when + (PROD_ROUTE ? 0.7 : IN_FADE));
+      gain.gain.linearRampToValueAtTime(partTarget(part), when + (fadeIn || (PROD_ROUTE ? 0.7 : IN_FADE)));
     } catch (_) {
       gain.gain.value = partTarget(part);
     }
@@ -344,6 +377,8 @@
       offset: startAt
     };
     source.onended = function () {
+      if (outgoingProduction === record) outgoingProduction = null;
+      try { source.disconnect(); gain.disconnect(); } catch (_) {}
       if (active === record) {
         active.source = null;
         active.gain = null;
@@ -356,27 +391,42 @@
 
   function stopActive(seconds) {
     var record = active;
-    if (!record) return;
     active = null;
+    fadeRecord(record, seconds);
+    if (outgoingProduction) fadeRecord(outgoingProduction, Math.min(seconds || PAUSE_FADE, PAUSE_FADE));
+  }
+
+  function fadeRecord(record, seconds) {
+    if (!record || !record.source) return;
+    window.clearTimeout(record.stopTimer);
     var fade = Math.max(0.02, Number(seconds) || OUT_FADE);
     var now = ctx ? ctx.currentTime : 0;
     if (record.gain) {
       try {
-        record.gain.gain.cancelScheduledValues(now);
-        record.gain.gain.setValueAtTime(Number(record.gain.gain.value) || 0, now);
+        if (typeof record.gain.gain.cancelAndHoldAtTime === 'function') {
+          record.gain.gain.cancelAndHoldAtTime(now);
+        } else {
+          var level = Number(record.gain.gain.value) || 0;
+          record.gain.gain.cancelScheduledValues(now);
+          record.gain.gain.setValueAtTime(level, now);
+        }
         record.gain.gain.linearRampToValueAtTime(0, now + fade);
       } catch (_) {}
     }
     if (record.source) {
-      window.setTimeout(function () {
-        try { record.source.stop(); } catch (_) {}
-      }, fade * 1000 + 80);
+      try {
+        record.source.stop(now + fade + 0.02);
+      } catch (_) {
+        record.stopTimer = window.setTimeout(function () {
+          try { record.source.stop(); } catch (_) {}
+        }, fade * 1000 + 80);
+      }
     }
   }
 
   function position() {
-    if (!active || !active.source || !buffers[active.part] || !ctx) return positionAtPause;
-    var duration = Number(buffers[active.part].duration) || 0;
+    if (!active || !active.source || !active.source.buffer || !ctx) return positionAtPause;
+    var duration = Number(active.source.buffer.duration) || 0;
     if (!(duration > 0)) return positionAtPause;
     var elapsed = Math.max(0, ctx.currentTime - active.startedAt);
     var loopEnd = active.source.loopEnd;
@@ -430,14 +480,32 @@
     }
 
     var my = ++token;
+    var enteringMist = PROD_ROUTE && part === 9 && active && active.part === 12;
+    var enteringStorm = PROD_ROUTE && part === 13 && active && active.part === 7;
     if (activePart && activePart !== part) lastPart = activePart;
     pendingScene = 0;
     activePart = part;
     activeScene = scene;
-    var fade = PROD_ROUTE ? 0.7 : OUT_FADE;
+    var fade = enteringStorm ? 2 : (enteringMist ? 1.2 : (PROD_ROUTE ? 0.95 : OUT_FADE));
+    if (PROD_ROUTE && part === 8 && !active) fade = 1.4;
+    function commitTransition() {
+      var previous = active;
+      if (!ensureSource(part, offset || 0, fade)) {
+        activePart = previous && previous.source ? previous.part : 0;
+        fireChange();
+        return false;
+      }
+      if (previous && previous.source) {
+        if (PROD_ROUTE) {
+          if (outgoingProduction) fadeRecord(outgoingProduction, 0.35);
+          outgoingProduction = previous;
+        }
+        fadeRecord(previous, fade);
+      }
+      return true;
+    }
     if (buffers[part]) {
-      stopActive(fade);
-      ensureSource(part, offset || 0);
+      commitTransition();
       fireChange();
       return true;
     }
@@ -447,9 +515,7 @@
        superseded download can never start on its own. */
     loadPart(part).then(function () {
       if (my !== token || activePart !== part || muted || stopped || uiPaused || hidden()) return;
-      stopActive(fade);
-      ensureSource(part, offset || 0);
-      fireChange();
+      if (commitTransition()) fireChange();
     }).catch(function () {
       if (my !== token || activePart !== part) return;
       activePart = active && active.source ? active.part : 0;
@@ -829,10 +895,10 @@
     return true;
   }
 
-  function onVisibility() {
+  function onVisibility(event) {
     if (!ctx) return;
-    if (hidden()) {
-      if (uiPaused || stopped || muted || !activeScene) return;
+    if (hidden() || (event && event.type === 'pagehide')) {
+      if (hiddenPause || uiPaused || stopped || muted || !activeScene) return;
       hiddenPause = true;
       pausedPart = active && active.source ? active.part : 0;
       positionAtPause = position();
@@ -874,5 +940,9 @@
 
   if (typeof document !== 'undefined' && document.addEventListener) {
     document.addEventListener('visibilitychange', onVisibility);
+  }
+  if (window.addEventListener) {
+    window.addEventListener('pagehide', onVisibility);
+    window.addEventListener('pageshow', onVisibility);
   }
 })();

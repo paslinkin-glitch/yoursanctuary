@@ -9,6 +9,7 @@
   var HOLD_DELAY_MS = 250;
   var SWIPE_MIN = 42;
   var ENTRY_SWIPE = -45;
+  var ENTRY_DISSOLVE_MS = 760;
   var PRESENCE_MIN = 940;
   var PRESENCE_MAX = 1780;
   var PRESENCE_DELTAS = [-3, -2, -1, 1, 2, 3, 4];
@@ -16,14 +17,11 @@
   var PRESENCE_MAX_DELAY = 11000;
   var FAST_FRAME_MS = 1800;
   var DEEP_FADE_MS = 920;
-  var THRESHOLD_MS = 2400;
+  var FINAL_FADE_MS = 2.4;
   var TOTAL = 20;
   var ACT_SCENES = 20;
   var MIST_INDEX = 4;
-  var RAIN_INDEX = -1;
-  var DROP_INDEX = 12;
   var PROD_ROUTE = Boolean(window.VIDEOS_PROD_02 && window.VIDEOS_PROD_02.length);
-  var RAIN_CUT_MS = 1;
 
   var el = {};
   var state = {
@@ -42,38 +40,38 @@
     frameReady: false,
     previewing: false,
     firstFrameReady: false,
-    rainActive: false,
+    entryError: false,
+    errorOpen: false,
+    errorClip: null,
+    completed: false,
+    historyPushed: false,
     mistStartTimer: 0,
     holdStart: 0,
     holdTimer: 0,
     held: false,
     pointer: null,
+    lastStageTouch: -Infinity,
     swipeTimes: [],
-    sessionHash: 0,
     lastWheel: 0,
     audioTimer: 0,
     warmTimer: 0,
-    finalePointer: null,
     frameStartedAt: 0,
     dwell: [],
     holds: 0,
     quickSwipes: 0,
-    kind: 'even',
-    completedAt: null,
     muted: false,
     paused: false,
     audioPending: null,
     pendingFrameError: null,
-    cardUrl: '',
     lockTimer: 0,
     depth: 1,
     lastCyclePulse: 0,
-    finaleNoteKey: '',
     presence: 0,
     presenceTimer: 0,
     presenceFadeTimer: 0,
-    thresholdTimer: 0,
     entryTimer: 0,
+    entryPending: false,
+    entryAudioDue: false,
     mistTimer: 0,
     mistWait: false,
     mistDueAt: 0,
@@ -97,7 +95,6 @@
       stageAudioAria: 'Mute or unmute ambient sound',
       stageHold: 'HOLD TO PAUSE',
       stagePaused: 'PAUSED • RESUME',
-      motherThreshold: 'No path, no bounds. Only the depths.',
       fullscreen: 'FULL SCREEN',
       fullscreenExit: 'EXIT FULL SCREEN',
       fullscreenAria: 'Enter or leave full screen',
@@ -130,6 +127,12 @@
       giftLine: 'Someone passed you 3 minutes of silence.',
       giftNote: 'The door is open. The gift is already yours.',
       openNow: 'The door is open.',
+      entryError: 'The first scene did not load. Tap the compass to try again.',
+      sceneError: 'This scene did not load. Try again or skip it.',
+      retry: 'Try again',
+      skip: 'Skip scene',
+      exit: 'Exit',
+      exitAria: 'Exit the session',
       cardOpen: 'Open the session card',
       save: 'Save the card',
       lockKicker: 'The space is resting',
@@ -150,7 +153,6 @@
       stageAudioAria: 'Выключить или включить звук',
       stageHold: 'УДЕРЖИВАЙТЕ ДЛЯ ПАУЗЫ',
       stagePaused: 'ПАУЗА • ПРОДОЛЖИТЬ',
-      motherThreshold: 'Там нет ни пути, ни границ. Только глубина.',
       fullscreen: 'ПОЛНЫЙ ЭКРАН',
       fullscreenExit: 'ВЫЙТИ ИЗ ПОЛНОГО ЭКРАНА',
       fullscreenAria: 'Открыть или закрыть полноэкранный режим',
@@ -183,6 +185,12 @@
       giftLine: 'Тебе передали 3 минуты тишины.',
       giftNote: 'Дверь открыта. Подарок уже твой.',
       openNow: 'Дверь открыта.',
+      entryError: 'Первая сцена не загрузилась. Коснитесь компаса, чтобы попробовать снова.',
+      sceneError: 'Сцена не загрузилась. Повторите или пропустите её.',
+      retry: 'Повторить',
+      skip: 'Пропустить',
+      exit: 'Выход',
+      exitAria: 'Выйти из сессии',
       cardOpen: 'Открыть карточку сессии',
       save: 'Сохранить карточку',
       lockKicker: 'Пространство отдыхает',
@@ -365,32 +373,15 @@
     if (el.entrySubtitle) el.entrySubtitle.textContent = pack.subtitle;
     if (el.entryCompass) el.entryCompass.setAttribute('aria-label', pack.enterLabel || pack.portalLabel);
     if (el.iosSheetStep) el.iosSheetStep.textContent = pack.iosFullscreenHint;
-    if (el.entryNote) {
-      el.entryNote.textContent = state.gift ? pack.giftLine : '';
-      el.entryNote.hidden = !state.gift;
-    }
+    if (el.entryNote) renderEntryNote();
     applyMutedState();
     applyPausedState();
-    if (el.finaleCycle) el.finaleCycle.textContent = pack.finaleCycle;
-    if (el.finaleTitle) el.finaleTitle.textContent = pack.finaleTitle;
-    if (el.finaleArchive) el.finaleArchive.textContent = archiveLabel();
-    if (el.finaleCardCycle) el.finaleCardCycle.textContent = pack.finaleCardCycle;
-    if (el.finaleCardTitle) el.finaleCardTitle.textContent = pack.finaleCardTitle;
-    if (el.finaleCardStamp) el.finaleCardStamp.textContent = completionStamp();
-    if (el.finaleEcho) el.finaleEcho.textContent = finaleEchoText();
-    if (el.finaleFeedbackText) el.finaleFeedbackText.textContent = pack.feedbackPrompt;
-    if (el.motherThreshold && el.motherThreshold.classList.contains('is-visible')) {
-      el.motherThreshold.textContent = pack.motherThreshold;
-    }
-    if (el.giftBtn) el.giftBtn.textContent = pack.gift;
-    if (el.restartBtn) el.restartBtn.textContent = pack.restart;
-    if (el.lightboxGift) el.lightboxGift.textContent = pack.gift;
-    if (el.cardButton) el.cardButton.setAttribute('aria-label', pack.cardOpen);
-    if (el.lightboxSave) el.lightboxSave.textContent = pack.save;
+    if (el.restartBtn) el.restartBtn.textContent = state.lang === 'ru' ? 'Вернуться' : 'Return';
+    if (el.exitBtn) el.exitBtn.setAttribute('aria-label', pack.exitAria);
+    if (el.sceneErrorText) el.sceneErrorText.textContent = pack.sceneError;
+    if (el.sceneRetryBtn) el.sceneRetryBtn.textContent = pack.retry;
+    if (el.sceneSkipBtn) el.sceneSkipBtn.textContent = pack.skip;
     renderEntryLabel();
-    if (el.finaleNote) {
-      if (state.finaleNoteKey) el.finaleNote.textContent = t(state.finaleNoteKey);
-    }
     if (el.lockKicker) el.lockKicker.textContent = pack.lockKicker;
     if (el.lockHint) el.lockHint.textContent = pack.lockHint;
     if (state.session && !state.finaleOpen && !state.storyActive) updateCaption(state.session.clips[state.index]);
@@ -398,7 +389,14 @@
     updateStageHud(state.index, clip || null);
     renderEntryFooter();
     updateLockText();
-    drawArtifactCard();
+  }
+
+  function renderEntryNote() {
+    if (!el.entryNote) return;
+    var pack = I18N[state.lang] || I18N.en;
+    var text = state.entryError ? pack.entryError : (state.gift ? pack.giftLine : '');
+    el.entryNote.textContent = text;
+    el.entryNote.hidden = !text;
   }
 
   /* --------------------------------------------------------------- session */
@@ -413,11 +411,6 @@
   function pad2(value) {
     var number = Math.max(0, Number(value) || 0);
     return (number < 10 ? '0' : '') + number;
-  }
-
-  function pad3(value) {
-    var number = Math.max(0, Math.round(Number(value) || 0));
-    return ('00' + number).slice(-3);
   }
 
   function buildStageProgress() {
@@ -525,6 +518,10 @@
   }
 
   function setPaused(value, options) {
+    if (state.errorOpen) {
+      applyPausedState();
+      return;
+    }
     var next = Boolean(value);
     var opts = options || {};
     if (state.paused === next) {
@@ -726,7 +723,6 @@
       if (!state.session || state.index !== state.mistIndex) return;
       state.storyActive = false;
       if (el.stage) el.stage.classList.remove('is-story-active');
-      cyclePulse();
       nextFrame({ fadeMs: 950 });
     }, wait);
   }
@@ -748,7 +744,8 @@
 
   function resumeRuntime() {
     if (document.hidden) return;
-    if (state.inside && !state.finaleOpen && !state.paused && !state.muted) {
+    revealEntryOnFirstFrame();
+    if (state.inside && !state.finaleOpen && !state.paused && !state.muted && !state.entryPending) {
       if (state.audioPending) {
         startPendingAudio();
       } else {
@@ -760,7 +757,6 @@
     }
     resumeMistAdvance();
     maybeStartMist();
-    if (state.inside) syncRain();
     if (!state.inside && !state.finaleOpen) startPresence();
     maybeReloadForUpdate();
   }
@@ -793,8 +789,6 @@
     if (!clips.length) return false;
     clearFrameTimers();
     cancelMistAdvance();
-    stopRain();
-    stopDrops();
     window.clearTimeout(state.entryTimer);
     state.entryTimer = 0;
     state.previewing = false;
@@ -805,35 +799,35 @@
     state.mistPending = false;
     state.frameReady = false;
     state.pendingFrameError = null;
+    state.entryError = false;
+    state.errorOpen = false;
+    state.errorClip = null;
+    state.completed = false;
     state.inside = true;
     state.finaleOpen = false;
     state.dwell = [];
     state.holds = 0;
     state.quickSwipes = 0;
     state.swipeTimes = [];
-    state.completedAt = null;
-    state.kind = 'even';
-    state.sessionHash = 0;
     state.frameStartedAt = nowMs();
     state.paused = false;
     state.pointer = null;
     state.held = false;
     state.lastWheel = 0;
     applyPausedState();
-    hideMotherThreshold();
+    hideSceneError();
+    renderEntryNote();
     if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding', 'is-story-active');
     stopPresence();
+    pushHistory();
 
     document.body.classList.remove('is-first-frame');
     document.body.classList.add('is-inside');
+    state.entryPending = Boolean(el.entry && !el.entry.hidden);
+    state.entryAudioDue = false;
+    if (el.entry) el.entry.classList.remove('is-leaving');
     updateEntryControlVisibility();
-    if (el.entry) {
-      el.entry.classList.add('is-leaving');
-      state.entryTimer = window.setTimeout(function () {
-        state.entryTimer = 0;
-        if (el.entry && state.inside) el.entry.hidden = true;
-      }, 260);
-    }
+    if (PROD_ROUTE && el.stage) el.stage.classList.add('is-zero-ui');
     window.SanctuaryPlayer.init();
     window.SanctuaryPlayer.warm(clips[0]);
     if (window.SanctuaryAudio) {
@@ -841,9 +835,25 @@
       if (window.SanctuaryAudio.setPaused) window.SanctuaryAudio.setPaused(false);
       window.SanctuaryAudio.warm(1);
     }
-    showFrame(0, { fadeMs: 520, silent: true });
+    showFrame(0, { fadeMs: 1, silent: true });
     track('session_start', { scenes: clips.length });
     return true;
+  }
+
+  function revealEntryOnFirstFrame() {
+    if (!state.entryPending || !state.frameReady || !state.inside || document.hidden) return;
+    state.entryPending = false;
+    el.entry.classList.add('is-leaving');
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    state.entryTimer = window.setTimeout(function () {
+      state.entryTimer = 0;
+      if (state.inside) el.entry.hidden = true;
+      updateEntryControlVisibility();
+    }, reduce ? 0 : ENTRY_DISSOLVE_MS + 25);
+    if (state.entryAudioDue) {
+      state.entryAudioDue = false;
+      startPendingAudio(currentClip());
+    }
   }
 
   function startPendingAudio(clip) {
@@ -853,6 +863,10 @@
     if (clip && clip !== currentClip()) return;
     var task = state.audioPending;
     if (!task) return;
+    if (state.entryPending) {
+      state.entryAudioDue = true;
+      return;
+    }
     state.audioPending = null;
     if (state.muted) return;
     if (window.SanctuaryAudio) window.SanctuaryAudio.play(task.scene);
@@ -875,10 +889,16 @@
     if (!state.inside) {
       if (!state.previewing) return;
       state.firstFrameReady = true;
+      window.SanctuaryPlayer.pause();
+      var preview = window.SanctuaryPlayer.active();
+      if (preview && preview.currentTime > 0) {
+        try { preview.currentTime = 0; } catch (_) {}
+      }
       return;
     }
     state.frameReady = true;
-    if (state.index === RAIN_INDEX) revealRain();
+    revealEntryOnFirstFrame();
+    if (PROD_ROUTE && state.index === MIST_INDEX) startPendingAudio(clip);
     if (!state.mistPending || state.mistDone) return;
     window.clearTimeout(state.mistStartTimer);
     state.mistStartTimer = window.setTimeout(function () {
@@ -905,8 +925,20 @@
   }
 
   function handleFrameError(clip) {
-    if (!state.inside || state.finaleOpen) return;
+    if (state.finaleOpen) return;
+    if (!state.inside) {
+      if (!state.previewing) return;
+      state.previewing = false;
+      state.firstFrameReady = false;
+      state.entryError = true;
+      renderEntryNote();
+      updateEntryControlVisibility();
+      focusEntry();
+      dropHistory();
+      return;
+    }
     if (!clip || clip !== currentClip()) return;
+    if (state.errorOpen) return;
     if (state.paused) {
       state.pendingFrameError = clip;
       return;
@@ -916,11 +948,76 @@
     state.audioPending = null;
     state.mistPending = false;
     track('frame_error', { index: state.index + 1, scene: clip && clip.id });
-    if (!state.session || state.index >= state.session.clips.length - 1) {
-      endSession();
+    if (state.entryPending) {
+      state.entryPending = false;
+      state.entryAudioDue = false;
+      state.inside = false;
+      state.previewing = false;
+      state.entryError = true;
+      state.frameReady = false;
+      document.body.classList.remove('is-inside');
+      window.SanctuaryPlayer.pause();
+      updateEntryControlVisibility();
+      renderEntryNote();
+      startPresence();
+      focusEntry();
+      dropHistory();
       return;
     }
-    showFrame(state.index + 1, { fadeMs: 220 });
+    showSceneError(clip);
+  }
+
+  function showSceneError(clip) {
+    if (!state.session || state.finaleOpen) return;
+    state.errorOpen = true;
+    state.errorClip = clip || currentClip();
+    state.frameReady = false;
+    state.audioPending = null;
+    state.mistPending = false;
+    state.storyActive = false;
+    if (window.SanctuaryMist && window.SanctuaryMist.isActive()) window.SanctuaryMist.stop();
+    if (el.stage) {
+      el.stage.classList.remove('is-story-active', 'is-controls-visible');
+      el.stage.classList.add('is-error');
+    }
+    if (el.sceneError) el.sceneError.hidden = false;
+    if (el.sceneErrorText) {
+      var pack = I18N[state.lang] || I18N.en;
+      el.sceneErrorText.textContent = pack.sceneError;
+    }
+    if (el.sceneRetryBtn) {
+      el.sceneRetryBtn.textContent = t('retry');
+      try { el.sceneRetryBtn.focus({ preventScroll: true }); } catch (_) {}
+    }
+    if (el.sceneSkipBtn) el.sceneSkipBtn.textContent = t('skip');
+    track('scene_error_shown', { index: state.index + 1 });
+  }
+
+  function hideSceneError() {
+    if (!state.errorOpen && (!el.sceneError || el.sceneError.hidden)) return;
+    state.errorOpen = false;
+    state.errorClip = null;
+    if (el.sceneError) el.sceneError.hidden = true;
+    if (el.stage) el.stage.classList.remove('is-error');
+  }
+
+  function retryScene() {
+    if (!state.errorOpen || !state.session) return;
+    hideSceneError();
+    showFrame(state.index, { fadeMs: 320, retry: true });
+    track('scene_retry', { index: state.index + 1 });
+  }
+
+  function skipScene() {
+    if (!state.errorOpen || !state.session) return;
+    var last = state.session.clips.length - 1;
+    hideSceneError();
+    if (state.index >= last) {
+      abortSession('scene-skip');
+      return;
+    }
+    showFrame(state.index + 1, { fadeMs: 220, skipMist: state.mistDone });
+    track('scene_skip', { index: state.index });
   }
 
   function showFrame(index, options) {
@@ -929,13 +1026,12 @@
     if (state.held) endHold(false);
     var clips = state.session.clips;
     if (index < 0 || index >= clips.length) return;
-    stopRain();
+    hideSceneError();
     if (window.SanctuaryMist && index !== state.mistIndex &&
       typeof window.SanctuaryMist.isActive === 'function' && window.SanctuaryMist.isActive()) {
       window.SanctuaryMist.stop();
     }
     if (state.mistWait && index !== state.mistIndex) cancelMistAdvance();
-    var previousIndex = state.index;
     if (state.index !== index && state.inside) {
       state.dwell.push(Math.max(0, nowMs() - state.frameStartedAt));
       state.frameStartedAt = nowMs();
@@ -949,7 +1045,8 @@
       el.stage.classList.toggle('is-deep-shadow', isDeepShadowFrame(clip));
     }
     var following = clips[index + 1] || null;
-    var fadeMs = opts.fadeMs || 320;
+    var fadeMs = opts.fadeMs || (PROD_ROUTE && index === clips.length - 1 ? 900 : 320);
+    if (el.stage) el.stage.classList.remove('is-controls-visible');
     var mistNow = index === state.mistIndex && !state.mistDone && !opts.skipMist;
 
     window.clearTimeout(state.audioTimer);
@@ -964,10 +1061,7 @@
     state.audioPending = state.muted ? null : {
       scene: index + 1
     };
-    window.SanctuaryPlayer.show(clip, following, { fadeMs: fadeMs });
-    if (index === DROP_INDEX) startDrops();
-    else stopDrops();
-    if (index === RAIN_INDEX) startRain();
+    window.SanctuaryPlayer.show(clip, following, { fadeMs: fadeMs, retry: Boolean(opts.retry) });
     if (window.SanctuaryAudio && window.SanctuaryAudio.unlock) window.SanctuaryAudio.unlock();
     state.warmTimer = window.setTimeout(function () {
       state.warmTimer = 0;
@@ -985,7 +1079,6 @@
     }
     updateStageHud(index, clip);
     updateStageAudio(clip);
-    if (previousIndex === MIST_INDEX && index === MIST_INDEX + 1) showMotherThreshold();
 
     track('frame', { index: index + 1, scene: clip.id, stage: clip.stage });
   }
@@ -1006,9 +1099,8 @@
   }
 
   function nextFrame(options) {
-    if (state.paused) return;
+    if (state.paused || state.entryPending || state.errorOpen) return;
     if (state.storyActive) return;
-    if (state.drops && state.drops.remaining > 0) return;
     if (!state.session) return;
     if (state.index >= state.session.clips.length - 1) {
       endSession();
@@ -1024,27 +1116,21 @@
     if (!nextOptions.fadeMs) {
       var nextClip = state.session.clips[nextIndex] || null;
       var quick = state.frameStartedAt > 0 && nowMs() - state.frameStartedAt < FAST_FRAME_MS;
-      if (state.index === RAIN_INDEX && nextIndex === RAIN_INDEX + 1) nextOptions.fadeMs = RAIN_CUT_MS;
+      if (PROD_ROUTE && nextIndex === state.session.clips.length - 1) nextOptions.fadeMs = 900;
       else if (quick && isViscousFrame(nextClip)) nextOptions.fadeMs = DEEP_FADE_MS;
     }
     showFrame(nextIndex, nextOptions);
   }
 
   function previousFrame() {
-    if (state.paused) return;
+    if (state.paused || state.entryPending || state.errorOpen) return;
     if (state.storyActive) return;
-    if (state.drops && state.drops.remaining > 0) return;
     if (!state.session) return;
     if (state.index <= 0) return;
     showFrame(state.index - 1, { skipMist: state.mistDone, fadeMs: 320 });
   }
 
   function captionForClip(clip, index, lang) {
-    if (state.drops && state.drops.remaining > 0) {
-      var gathered = state.drops.targets.length - state.drops.remaining;
-      if (gathered) return gathered + '/' + state.drops.targets.length;
-      return lang === 'ru' ? 'Собери капли движением по стеклу' : 'Brush the glass to gather the drops';
-    }
     if (clip && (clip.caption_en || clip.caption_ru)) {
       if (lang === 'ru') return clip.caption_ru || clip.caption_en || '';
       return clip.caption_en || clip.caption_ru || '';
@@ -1093,233 +1179,6 @@
 
   function hideCaption() {
     if (el.caption) el.caption.classList.remove('is-visible');
-  }
-
-  function showMotherThreshold() {
-    if (!el.motherThreshold) return;
-    var pack = I18N[state.lang] || I18N.en;
-    window.clearTimeout(state.thresholdTimer);
-    el.motherThreshold.textContent = pack.motherThreshold || I18N.en.motherThreshold;
-    el.motherThreshold.classList.remove('is-visible');
-    void el.motherThreshold.offsetWidth;
-    el.motherThreshold.classList.add('is-visible');
-    state.thresholdTimer = window.setTimeout(function () {
-      state.thresholdTimer = 0;
-      if (el.motherThreshold) el.motherThreshold.classList.remove('is-visible');
-    }, THRESHOLD_MS);
-  }
-
-  function hideMotherThreshold() {
-    window.clearTimeout(state.thresholdTimer);
-    state.thresholdTimer = 0;
-    if (el.motherThreshold) el.motherThreshold.classList.remove('is-visible');
-  }
-
-  /* ------------------------------------------------------------------ rain */
-
-  function stopRain() {
-    state.rainActive = false;
-    if (!window.SanctuaryRain) return;
-    if (typeof window.SanctuaryRain.isActive === 'function' && window.SanctuaryRain.isActive()) {
-      window.SanctuaryRain.stop();
-    }
-  }
-
-  function startRain() {
-    state.rainActive = false;
-    if (!window.SanctuaryRain || state.index !== RAIN_INDEX) return false;
-    var started = window.SanctuaryRain.start({
-      source: rainSource,
-      onGesturePrime: function () {
-        if (window.SanctuaryAudio) window.SanctuaryAudio.unlock();
-      },
-      onStart: function () {
-        state.rainActive = true;
-        track('rain_start', { frame: state.index + 1 });
-      }
-    });
-    if (started === false) return false;
-    state.rainActive = true;
-    return true;
-  }
-
-  function rainFollowing() {
-    return state.session && state.session.clips ? state.session.clips[state.index + 1] || null : null;
-  }
-
-  function rainSource() {
-    var following = rainFollowing();
-    if (!following || !window.SanctuaryPlayer || typeof window.SanctuaryPlayer.nextReady !== 'function') return null;
-    return window.SanctuaryPlayer.nextReady(following) || null;
-  }
-
-  function revealRain() {
-    if (!state.inside || state.finaleOpen || state.index !== RAIN_INDEX) return false;
-    if (!state.rainActive || !window.SanctuaryRain || typeof window.SanctuaryRain.reveal !== 'function') return false;
-    return window.SanctuaryRain.reveal() !== false;
-  }
-
-  function syncRain() {
-    if (!state.inside || state.finaleOpen || state.index !== RAIN_INDEX) {
-      if (state.rainActive) stopRain();
-      return false;
-    }
-    if (!state.rainActive) startRain();
-    if (state.frameReady) revealRain();
-    return state.rainActive;
-  }
-
-  function rainTap(x, y) {
-    if (!window.SanctuaryRain || state.index !== RAIN_INDEX) return false;
-    if (typeof window.SanctuaryRain.isActive === 'function' && !window.SanctuaryRain.isActive()) return false;
-    window.SanctuaryRain.tap(x, y, rainSource());
-    return true;
-  }
-
-  /* ----------------------------------------------------------------- drops */
-
-  var DROP_SPOTS = [
-    [0.28, 0.24], [0.68, 0.20], [0.38, 0.44],
-    [0.72, 0.50], [0.26, 0.68], [0.62, 0.76]
-  ];
-
-  function dropContext() {
-    if (!el.drops || !el.drops.getContext) return null;
-    var ctx = el.drops.getContext('2d');
-    if (!ctx) return null;
-    var rect = el.drops.getBoundingClientRect ? el.drops.getBoundingClientRect() : null;
-    var width = Math.max(1, Math.round((rect && rect.width) || window.innerWidth || 1));
-    var height = Math.max(1, Math.round((rect && rect.height) || window.innerHeight || 1));
-    var ratio = Math.min(2, Math.max(1, Number(window.devicePixelRatio) || 1));
-    var pixelWidth = Math.round(width * ratio);
-    var pixelHeight = Math.round(height * ratio);
-    if (el.drops.width !== pixelWidth) el.drops.width = pixelWidth;
-    if (el.drops.height !== pixelHeight) el.drops.height = pixelHeight;
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    return { ctx: ctx, width: width, height: height };
-  }
-
-  function drawDrops() {
-    var frame = dropContext();
-    if (!frame || !state.drops) return;
-    var ctx = frame.ctx;
-    ctx.clearRect(0, 0, frame.width, frame.height);
-    state.drops.targets.forEach(function (drop) {
-      if (drop.collected) {
-        ctx.beginPath();
-        ctx.arc(drop.x, drop.y, drop.r * 0.55, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(235, 244, 250, 0.16)';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-        return;
-      }
-      var shade = ctx.createRadialGradient(
-        drop.x - drop.r * 0.34, drop.y - drop.r * 0.38, 1,
-        drop.x, drop.y, drop.r
-      );
-      shade.addColorStop(0, 'rgba(255, 255, 255, 0.46)');
-      shade.addColorStop(0.42, 'rgba(206, 224, 238, 0.20)');
-      shade.addColorStop(0.82, 'rgba(96, 116, 132, 0.22)');
-      shade.addColorStop(1, 'rgba(8, 12, 18, 0.46)');
-      ctx.beginPath();
-      ctx.arc(drop.x, drop.y, drop.r, 0, Math.PI * 2);
-      ctx.fillStyle = shade;
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(drop.x, drop.y, drop.r, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.30)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.ellipse(
-        drop.x - drop.r * 0.30, drop.y - drop.r * 0.34,
-        Math.max(1, drop.r * 0.16), Math.max(1, drop.r * 0.24),
-        -0.5, 0, Math.PI * 2
-      );
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.58)';
-      ctx.fill();
-    });
-  }
-
-  function startDrops() {
-    stopDrops();
-    if (!PROD_ROUTE || state.index !== DROP_INDEX || !el.drops) return;
-    el.drops.hidden = false;
-    el.drops.classList.add('is-active');
-    el.drops.classList.remove('is-complete');
-    el.drops.setAttribute('aria-hidden', 'false');
-    var frame = dropContext();
-    if (!frame) {
-      stopDrops();
-      return;
-    }
-    var targets = DROP_SPOTS.map(function (spot, index) {
-      return {
-        x: spot[0] * frame.width,
-        y: spot[1] * frame.height,
-        r: 24 + (index % 3) * 3,
-        collected: false
-      };
-    });
-    state.drops = {
-      targets: targets,
-      remaining: targets.length,
-      dragging: false,
-      active: true,
-      hideTimer: 0
-    };
-    drawDrops();
-  }
-
-  function stopDrops() {
-    if (state.drops) {
-      window.clearTimeout(state.drops.hideTimer);
-      state.drops.active = false;
-      state.drops = null;
-    }
-    if (!el.drops) return;
-    el.drops.classList.remove('is-active', 'is-complete');
-    el.drops.hidden = true;
-    el.drops.setAttribute('aria-hidden', 'true');
-  }
-
-  function collectDropsAt(x, y) {
-    if (!state.drops || !state.drops.active || state.drops.remaining <= 0) return;
-    var hit = false;
-    state.drops.targets.forEach(function (drop) {
-      if (drop.collected) return;
-      var dx = x - drop.x;
-      var dy = y - drop.y;
-      if (dx * dx + dy * dy > Math.max(36, drop.r * 1.7) * Math.max(36, drop.r * 1.7)) return;
-      drop.collected = true;
-      state.drops.remaining -= 1;
-      hit = true;
-    });
-    if (!hit) return;
-    pulse(5);
-    drawDrops();
-    updateCaption(currentClip(), state.index);
-    if (state.drops.remaining <= 0) {
-      el.drops.classList.remove('is-active');
-      el.drops.classList.add('is-complete');
-      window.clearTimeout(state.drops.hideTimer);
-      state.drops.hideTimer = window.setTimeout(function () {
-        if (!state.drops || state.drops.remaining > 0) return;
-        el.drops.classList.remove('is-complete');
-        el.drops.hidden = true;
-        el.drops.setAttribute('aria-hidden', 'true');
-      }, 900);
-      track('drops_cleared', { frame: state.index + 1 });
-    }
-  }
-
-  function dropsPoint(event) {
-    if (!el.drops || !el.drops.getBoundingClientRect) return null;
-    var rect = el.drops.getBoundingClientRect();
-    var source = event;
-    if (event.touches && event.touches.length) source = event.touches[0];
-    if (!source || typeof source.clientX !== 'number') return null;
-    return { x: source.clientX - rect.left, y: source.clientY - rect.top };
   }
 
   /* ------------------------------------------------------------------ mist */
@@ -1401,6 +1260,7 @@
 
   function bindGestures() {
     on(el.entry, 'touchstart', function (event) {
+      if (PROD_ROUTE && (!state.locked || !el.entryLock || el.entryLock.hidden)) return;
       if (!event.touches || !event.touches.length) return;
       state.pointer = { x: event.touches[0].clientX, y: event.touches[0].clientY, at: nowMs() };
     }, { passive: true });
@@ -1423,6 +1283,7 @@
     }, { passive: true });
 
     on(el.entry, 'mousedown', function (event) {
+      if (PROD_ROUTE) return;
       state.pointer = null;
       if (state.locked || state.inside) return;
       if (event.target && event.target.closest && event.target.closest('button')) return;
@@ -1436,68 +1297,42 @@
       if (dy < ENTRY_SWIPE && dt < 900) enter();
     });
 
-    if (el.drops) {
-      on(el.drops, 'pointerdown', function (event) {
-        if (!state.drops || state.drops.remaining <= 0) return;
-        event.preventDefault();
-        event.stopPropagation();
-        state.drops.dragging = true;
-        try { el.drops.setPointerCapture(event.pointerId); } catch (_) {}
-        var point = dropsPoint(event);
-        if (point) collectDropsAt(point.x, point.y);
-      });
-      on(el.drops, 'pointermove', function (event) {
-        if (!state.drops || !state.drops.dragging || state.drops.remaining <= 0) return;
-        event.preventDefault();
-        var point = dropsPoint(event);
-        if (point) collectDropsAt(point.x, point.y);
-      });
-      on(el.drops, 'pointerup', function () {
-        if (state.drops) state.drops.dragging = false;
-      });
-      on(el.drops, 'pointercancel', function () {
-        if (state.drops) state.drops.dragging = false;
-      });
-      on(el.drops, 'touchstart', function (event) {
-        if (!state.drops || state.drops.remaining <= 0) return;
-        event.preventDefault();
-        event.stopPropagation();
-        state.drops.dragging = true;
-        var point = dropsPoint(event);
-        if (point) collectDropsAt(point.x, point.y);
-      }, { passive: false });
-      on(el.drops, 'touchmove', function (event) {
-        if (!state.drops || !state.drops.dragging || state.drops.remaining <= 0) return;
-        event.preventDefault();
-        event.stopPropagation();
-        var point = dropsPoint(event);
-        if (point) collectDropsAt(point.x, point.y);
-      }, { passive: false });
-      on(el.drops, 'touchend', function () {
-        if (state.drops) state.drops.dragging = false;
-      }, { passive: true });
-    }
-
     on(el.stage, 'touchstart', function (event) {
-      if (!state.inside || state.finaleOpen || state.paused || state.storyActive || mistActive()) return;
-      if (state.drops && state.drops.remaining > 0) return;
-      if (!event.touches || !event.touches.length) return;
+      state.lastStageTouch = nowMs();
+      if (!state.inside || state.finaleOpen || state.storyActive || mistActive()) return;
+      if (!event.touches || event.touches.length !== 1) {
+        state.pointer = null;
+        endHold(false);
+        return;
+      }
       var touch = event.touches[0];
-      state.pointer = { x: touch.clientX, y: touch.clientY, at: nowMs(), moved: false };
+      state.pointer = { x: touch.clientX, y: touch.clientY, at: nowMs(), moved: false, id: touch.identifier };
       beginHold();
     }, { passive: true });
 
     on(el.stage, 'touchmove', function (event) {
       if (!state.pointer || !event.touches || !event.touches.length) return;
       var touch = event.touches[0];
+      if (event.touches.length !== 1 || touch.identifier !== state.pointer.id) {
+        state.pointer = null;
+        endHold(false);
+        return;
+      }
       if (Math.abs(touch.clientY - state.pointer.y) > 8 || Math.abs(touch.clientX - state.pointer.x) > 8) {
         state.pointer.moved = true;
         endHold(false);
       }
     }, { passive: true });
 
+    on(el.stage, 'touchcancel', function () {
+      state.pointer = null;
+      state.lastStageTouch = nowMs();
+      endHold(false);
+    }, { passive: true });
+
     on(el.stage, 'touchend', function (event) {
-      if (!state.inside || state.finaleOpen || state.paused) return;
+      state.lastStageTouch = nowMs();
+      if (!state.inside || state.finaleOpen) return;
       if (state.storyActive || mistActive()) {
         state.pointer = null;
         return;
@@ -1507,14 +1342,14 @@
       var start = state.pointer;
       state.pointer = null;
       var held = endHold(true);
-      if (!end) return;
+      if (!end || end.identifier !== start.id) return;
       var dy = end.clientY - start.y;
       var dx = end.clientX - start.x;
       var dt = nowMs() - start.at;
       if (held) {
         return;
       }
-      if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > SWIPE_MIN && dt < 1200) {
+      if (!state.paused && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > SWIPE_MIN && dt < 1200) {
         if (dy < 0) {
           noteSwipe();
           nextFrame();
@@ -1524,13 +1359,13 @@
         return;
       }
       if (!start.moved && Math.abs(dx) <= SWIPE_MIN && Math.abs(dy) <= SWIPE_MIN) {
-        rainTap(end.clientX, end.clientY);
+        if (PROD_ROUTE) el.stage.classList.toggle('is-controls-visible');
       }
     }, { passive: true });
 
     on(el.stage, 'mousedown', function (event) {
-      if (!state.inside || state.finaleOpen || state.paused || state.storyActive) return;
-      if (state.drops && state.drops.remaining > 0) return;
+      if (nowMs() - state.lastStageTouch < 750) return;
+      if (!state.inside || state.finaleOpen || state.storyActive) return;
       state.pointer = { x: event.clientX, y: event.clientY, at: nowMs(), moved: false };
       beginHold();
     });
@@ -1544,14 +1379,14 @@
     });
 
     on(el.stage, 'mouseup', function (event) {
-      if (!state.inside || state.finaleOpen || state.paused || !state.pointer) return;
+      if (!state.inside || state.finaleOpen || !state.pointer) return;
       var start = state.pointer;
       state.pointer = null;
       var held = endHold(true);
       var dy = event.clientY - start.y;
       var dx = event.clientX - start.x;
       if (held) return;
-      if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > SWIPE_MIN) {
+      if (!state.paused && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > SWIPE_MIN) {
         if (dy < 0) {
           noteSwipe();
           nextFrame();
@@ -1561,7 +1396,7 @@
         return;
       }
       if (!start.moved && Math.abs(dx) <= SWIPE_MIN && Math.abs(dy) <= SWIPE_MIN) {
-        rainTap(event.clientX, event.clientY);
+        if (PROD_ROUTE) el.stage.classList.toggle('is-controls-visible');
       }
     });
 
@@ -1574,15 +1409,6 @@
       if (delta > 0) nextFrame();
       else previousFrame();
     }, { passive: true });
-
-    on(el.cardButton, 'click', openLightbox);
-    on(el.lightboxClose, 'click', closeLightbox);
-    on(el.lightbox, 'click', function (event) {
-      if (event.target === el.lightbox) closeLightbox();
-    });
-
-    on(el.giftBtn, 'click', giveGift);
-    on(el.lightboxGift, 'click', giveGift);
 
     if (el.stageAudioBtn) {
       on(el.stageAudioBtn, 'touchstart', function (event) {
@@ -1610,9 +1436,40 @@
       });
     }
 
-    on(el.restartBtn, 'click', function () {
-      restartSession();
-    });
+    on(el.restartBtn, 'click', returnToEntry);
+
+    if (el.exitBtn) {
+      on(el.exitBtn, 'touchstart', function (event) {
+        if (event.stopPropagation) event.stopPropagation();
+      }, { passive: true });
+      on(el.exitBtn, 'mousedown', function (event) {
+        if (event.stopPropagation) event.stopPropagation();
+      });
+      on(el.exitBtn, 'click', function (event) {
+        if (event.stopPropagation) event.stopPropagation();
+        abortSession('exit');
+      });
+    }
+
+    if (el.sceneRetryBtn) {
+      on(el.sceneRetryBtn, 'touchstart', function (event) {
+        if (event.stopPropagation) event.stopPropagation();
+      }, { passive: true });
+      on(el.sceneRetryBtn, 'click', function (event) {
+        if (event.stopPropagation) event.stopPropagation();
+        retryScene();
+      });
+    }
+
+    if (el.sceneSkipBtn) {
+      on(el.sceneSkipBtn, 'touchstart', function (event) {
+        if (event.stopPropagation) event.stopPropagation();
+      }, { passive: true });
+      on(el.sceneSkipBtn, 'click', function (event) {
+        if (event.stopPropagation) event.stopPropagation();
+        skipScene();
+      });
+    }
 
     on(el.lockTime, 'dblclick', unlockDoor);
 
@@ -1628,63 +1485,39 @@
     }
     on(el.lockTime, 'touchend', doorDoubleTap, { passive: true });
 
-    on(el.finale, 'touchstart', function (event) {
-      if (!event.touches || !event.touches.length) return;
-      state.finalePointer = { x: event.touches[0].clientX, y: event.touches[0].clientY, at: nowMs() };
-    }, { passive: true });
-
-    on(el.finale, 'touchend', function (event) {
-      if (!state.finalePointer || !state.locked) return;
-      var end = event.changedTouches && event.changedTouches[0];
-      if (!end) return;
-      if (end.clientX - state.finalePointer.x > 80) unlockDoor();
-      state.finalePointer = null;
-    }, { passive: true });
-
     on(document, 'keydown', function (event) {
-      if (event.key === 'Enter' && !state.inside && !state.locked && el.entry && !el.entry.hidden) enter();
-      if (event.key === 'ArrowDown' && state.inside && !state.finaleOpen && !state.paused) nextFrame();
-      if (event.key === 'ArrowUp' && state.inside && !state.finaleOpen && !state.paused) previousFrame();
-      if (event.key === 'Escape') closeLightbox();
-    });
-
-  }
-
-  function bindFinale() {
-    var start = null;
-
-    on(el.finale, 'touchstart', function (event) {
-      if (!event.touches || !event.touches.length) return;
-      start = { x: event.touches[0].clientX, y: event.touches[0].clientY };
-    }, { passive: true });
-
-    on(el.finale, 'touchend', function (event) {
-      if (!start) return;
-      var origin = start;
-      start = null;
-      var end = event.changedTouches && event.changedTouches[0];
-      if (!end) return;
-      var dx = end.clientX - origin.x;
-      var dy = end.clientY - origin.y;
-      if (dy < -42 && Math.abs(dy) > Math.abs(dx) * 1.2) {
-        showFinaleFeedback();
+      if (event.key === 'Escape') {
+        if (state.finaleOpen) {
+          returnToEntry();
+        } else if (state.inside) {
+          abortSession('escape');
+        }
         return;
       }
-      if (dy > 48) hideFinaleFeedback();
-    }, { passive: true });
-
-    on(el.finale, 'wheel', function (event) {
-      if (event.deltaY > 18) showFinaleFeedback();
-    }, { passive: true });
-
-    on(el.finaleFeedbackClose, 'click', function (event) {
-      if (event.stopPropagation) event.stopPropagation();
-      hideFinaleFeedback();
+      if (event.key === 'Enter' && !state.inside && !state.locked && el.entry && !el.entry.hidden) enter();
+      if (event.key === 'ArrowDown' && state.inside && !state.finaleOpen && !state.paused && !state.errorOpen) nextFrame();
+      if (event.key === 'ArrowUp' && state.inside && !state.finaleOpen && !state.paused && !state.errorOpen) previousFrame();
+      if (state.inside && !state.finaleOpen && !state.errorOpen) {
+        if (event.key === 'm' || event.key === 'M') toggleMute();
+        if (event.key === ' ' || event.key === 'p' || event.key === 'P') {
+          var tag = event.target && event.target.tagName ? String(event.target.tagName).toUpperCase() : '';
+          if (tag !== 'BUTTON') {
+            if (event.preventDefault) event.preventDefault();
+            toggleStagePause();
+          }
+        }
+      }
     });
 
-    on(el.finaleFeedbackLink, 'click', function () {
-      track('feedback_tg', { lang: state.lang });
+    on(window, 'popstate', function () {
+      state.historyPushed = false;
+      if (state.finaleOpen) {
+        returnToEntry();
+        return;
+      }
+      if (state.inside) abortSession('back');
     });
+
   }
 
   function beginHold() {
@@ -1724,46 +1557,6 @@
 
   /* ---------------------------------------------------------------- finale */
 
-  function finaleEchoText() {
-    var pack = I18N[state.lang] || I18N.en;
-    var echoes = pack.finaleEcho || I18N.en.finaleEcho;
-    return echoes[state.kind] || echoes.even || '';
-  }
-
-  function rhythmCode(kind) {
-    if (kind === 'held') return 'H';
-    if (kind === 'quick') return 'Q';
-    return 'E';
-  }
-
-  function computeSessionHash(kind, average, dwell) {
-    var total = dwell.reduce(function (a, b) {
-      return a + Math.max(0, Number(b) || 0);
-    }, 0);
-    var stamp = state.completedAt instanceof Date ? state.completedAt.getTime() : nowMs();
-    var rhythm = kind === 'held' ? 3 : (kind === 'quick' ? 2 : 1);
-    var mixed = (stamp ^ Math.round(total) ^ Math.round(average * 31) ^ (rhythm * 2654435761)) >>> 0;
-    return (mixed * 1664525 + 1013904223) >>> 0;
-  }
-
-  function archiveNumber() {
-    var number = state.sessionHash ? (state.sessionHash % 900) + 100 : 142;
-    return rhythmCode(state.kind) + '-' + number;
-  }
-
-  function archiveLabel() {
-    var pack = I18N[state.lang] || I18N.en;
-    return String(pack.finaleArchive || '').trim() + ' ' + pad3(sceneTotal()) + ' · ' + archiveNumber();
-  }
-
-  function seededRandom(seed) {
-    var value = (Number(seed) >>> 0) || 1;
-    return function () {
-      value = (value * 1664525 + 1013904223) >>> 0;
-      return value / 4294967296;
-    };
-  }
-
   function endSession(silent) {
     if (!state.session || state.finaleOpen) return;
     endHold(false);
@@ -1774,23 +1567,21 @@
     var kind = 'even';
     if (state.holds >= 2 || average > 6500) kind = 'held';
     else if (state.quickSwipes >= 2 || average < 2400) kind = 'quick';
-    state.kind = kind;
-    state.completedAt = new Date();
-    state.sessionHash = computeSessionHash(kind, average, dwell);
     state.inside = false;
     state.finaleOpen = true;
     state.paused = false;
     applyPausedState();
-    hideMotherThreshold();
     if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding', 'is-story-active');
     stopPresence();
 
     window.SanctuaryPlayer.pause();
-    if (window.SanctuaryAudio) window.SanctuaryAudio.stop(PROD_ROUTE ? 0.7 : 4.5);
+    if (window.SanctuaryAudio) window.SanctuaryAudio.stop(PROD_ROUTE ? FINAL_FADE_MS : 4.5);
     clearFrameTimers();
     cancelMistAdvance();
-    stopRain();
-    stopDrops();
+    hideSceneError();
+    state.errorOpen = false;
+    state.errorClip = null;
+    state.completed = true;
     window.clearTimeout(state.entryTimer);
     state.entryTimer = 0;
     state.audioPending = null;
@@ -1816,37 +1607,7 @@
     if (!silent) {
       openFinale();
       cyclePulse();
-      track('session_end', { seconds: Math.round(dwell.reduce(function (a, b) { return a + b; }, 0) / 1000), kind: kind });
     }
-  }
-
-  function setFinaleNote(key) {
-    state.finaleNoteKey = key || '';
-    if (el.finaleNote) el.finaleNote.textContent = state.finaleNoteKey ? t(state.finaleNoteKey) : '';
-  }
-
-  function completionStamp() {
-    var date = state.completedAt instanceof Date ? state.completedAt : new Date();
-    var minutes = pad(date.getMinutes());
-    if (state.lang === 'ru') {
-      return pad(date.getHours()) + ':' + minutes + ' · ' + t('finaleCompleted');
-    }
-    var suffix = date.getHours() >= 12 ? 'PM' : 'AM';
-    var hour = date.getHours() % 12;
-    if (hour === 0) hour = 12;
-    return pad(hour) + ':' + minutes + ' ' + suffix + ' · ' + t('finaleCompleted');
-  }
-
-  function showFinaleFeedback() {
-    if (!el.finaleFeedback) return;
-    el.finaleFeedback.classList.add('is-visible');
-    el.finaleFeedback.setAttribute('aria-hidden', 'false');
-  }
-
-  function hideFinaleFeedback() {
-    if (!el.finaleFeedback) return;
-    el.finaleFeedback.classList.remove('is-visible');
-    el.finaleFeedback.setAttribute('aria-hidden', 'true');
   }
 
   function openFinale() {
@@ -1855,8 +1616,8 @@
       window.SanctuaryPlayer.freezeForFinale();
     } catch (_) {}
     stopPresence();
-    hideFinaleFeedback();
     el.finale.hidden = false;
+    document.body.classList.add('is-finale-open');
     renderLanguage();
     updateLockText();
     if (state.locked) {
@@ -1865,8 +1626,101 @@
       window.clearInterval(state.lockTimer);
       state.lockTimer = 0;
     }
-    if (el.restartBtn) el.restartBtn.hidden = state.locked;
-    setFinaleNote(state.gift ? 'giftNote' : '');
+  }
+
+  function returnToEntry() {
+    if (!state.finaleOpen) return;
+    state.finaleOpen = false;
+    state.entryPending = false;
+    state.entryAudioDue = false;
+    state.entryError = false;
+    state.session = null;
+    state.index = 0;
+    state.errorOpen = false;
+    state.errorClip = null;
+    hideSceneError();
+    if (el.finale) el.finale.hidden = true;
+    document.body.classList.remove('is-finale-open');
+    document.body.classList.remove('is-inside');
+    if (el.entry) {
+      el.entry.hidden = false;
+      el.entry.classList.remove('is-leaving');
+    }
+    if (el.entryHead) el.entryHead.hidden = false;
+    if (el.entryLock) el.entryLock.hidden = true;
+    if (el.stage) el.stage.classList.remove('is-controls-visible', 'is-error');
+    updateEntryControlVisibility();
+    startPresence();
+    renderLanguage();
+    prepareEntrance();
+    dropHistory();
+    focusEntry();
+    maybeReloadForUpdate();
+  }
+
+  function focusEntry() {
+    if (!el.entryCompass || typeof el.entryCompass.focus !== 'function') return;
+    try { el.entryCompass.focus({ preventScroll: true }); } catch (_) {}
+  }
+
+  function pushHistory() {
+    if (state.historyPushed) return;
+    try {
+      if (!window.history || typeof window.history.pushState !== 'function') return;
+      window.history.pushState({ sanctuary: true }, '');
+      state.historyPushed = true;
+    } catch (_) {}
+  }
+
+  function dropHistory() {
+    if (!state.historyPushed) return;
+    state.historyPushed = false;
+    try {
+      if (window.history && typeof window.history.back === 'function') window.history.back();
+    } catch (_) {}
+  }
+
+  function abortSession(reason) {
+    if (!state.inside && !state.finaleOpen) return;
+    endHold(false);
+    state.pointer = null;
+    clearFrameTimers();
+    cancelMistAdvance();
+    if (window.SanctuaryMist && window.SanctuaryMist.isActive()) window.SanctuaryMist.stop();
+    hideSceneError();
+    state.inside = false;
+    state.finaleOpen = false;
+    state.paused = false;
+    state.storyActive = false;
+    state.mistPending = false;
+    state.entryPending = false;
+    state.entryAudioDue = false;
+    state.session = null;
+    state.index = 0;
+    state.depth = 1;
+    window.clearTimeout(state.entryTimer);
+    state.entryTimer = 0;
+    window.SanctuaryPlayer.pause();
+    if (window.SanctuaryAudio) window.SanctuaryAudio.stop(1.2);
+    if (el.finale) el.finale.hidden = true;
+    document.body.classList.remove('is-finale-open');
+    document.body.classList.remove('is-inside');
+    if (el.entry) {
+      el.entry.hidden = false;
+      el.entry.classList.remove('is-leaving');
+    }
+    if (el.entryHead) el.entryHead.hidden = false;
+    if (el.entryLock) el.entryLock.hidden = true;
+    if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding', 'is-story-active', 'is-controls-visible', 'is-error');
+    applyPausedState();
+    updateEntryControlVisibility();
+    startPresence();
+    renderLanguage();
+    prepareEntrance();
+    dropHistory();
+    focusEntry();
+    maybeReloadForUpdate();
+    track('session_exit', { reason: String(reason || 'exit') });
   }
 
   function startLockTicker() {
@@ -1901,9 +1755,6 @@
         return;
       }
       if (el.lockTime) el.lockTime.textContent = formatClock(remaining);
-      if (el.restartBtn) el.restartBtn.hidden = true;
-    } else {
-      if (el.restartBtn) el.restartBtn.hidden = false;
     }
   }
 
@@ -1921,24 +1772,19 @@
     state.index = 0;
     state.storyActive = false;
     state.mistPending = false;
-    hideMotherThreshold();
     if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding', 'is-story-active');
     if (window.SanctuaryMist && window.SanctuaryMist.isActive()) window.SanctuaryMist.stop();
-    stopRain();
-    stopDrops();
     if (window.SanctuaryAudio) window.SanctuaryAudio.stop(0.7);
     storageRemove(LOCK_KEY);
     state.locked = false;
     state.lockUntil = 0;
     if (el.entryLock) el.entryLock.hidden = true;
     if (el.entryHead) el.entryHead.hidden = false;
-    if (el.restartBtn) el.restartBtn.hidden = false;
     if (state.finaleOpen) {
       state.finaleOpen = false;
       state.inside = false;
-      hideFinaleFeedback();
       if (el.finale) el.finale.hidden = true;
-      if (el.lightbox) el.lightbox.hidden = true;
+      document.body.classList.remove('is-finale-open');
       document.body.classList.remove('is-inside');
       if (el.entry) {
         el.entry.hidden = false;
@@ -1950,7 +1796,6 @@
     applyPausedState();
     updateEntryControlVisibility();
     startPresence();
-    setFinaleNote('openNow');
     renderLanguage();
     prepareEntrance();
     maybeReloadForUpdate();
@@ -1969,308 +1814,28 @@
     }, 1000);
   }
 
-  function restartSession() {
-    if (state.locked) return;
-    window.clearInterval(state.lockTimer);
-    state.lockTimer = 0;
-    endHold(false);
-    clearFrameTimers();
-    cancelMistAdvance();
-    window.clearTimeout(state.entryTimer);
-    state.entryTimer = 0;
-    if (window.SanctuaryMist && window.SanctuaryMist.isActive()) window.SanctuaryMist.stop();
-    stopRain();
-    stopDrops();
-    hideFinaleFeedback();
-    if (el.finale) el.finale.hidden = true;
-    if (el.lightbox) el.lightbox.hidden = true;
-    state.finaleOpen = false;
-    state.locked = false;
-    state.lockUntil = 0;
-    state.index = 0;
-    state.inside = true;
-    document.body.classList.add('is-inside');
-    state.dwell = [];
-    state.holds = 0;
-    state.quickSwipes = 0;
-    state.mistDone = false;
-    state.storyActive = false;
-    state.mistPending = false;
-    state.frameReady = false;
-    state.pendingFrameError = null;
-    state.completedAt = null;
-    state.kind = 'even';
-    state.sessionHash = 0;
-    state.swipeTimes = [];
-    state.pointer = null;
-    state.held = false;
-    state.lastWheel = 0;
-    state.audioTimer = 0;
-    state.warmTimer = 0;
-    state.prickTimer = 0;
-    state.audioPending = null;
-    state.paused = false;
-    applyPausedState();
-    hideMotherThreshold();
-    if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding', 'is-story-active');
-    stopPresence();
-    var clips = buildSession();
-    if (!clips.length) return;
-    state.session = { clips: clips };
-    state.frameStartedAt = nowMs();
-    applyDepth(1);
-    window.SanctuaryPlayer.init();
-    window.SanctuaryPlayer.warm(clips[0]);
-    if (window.SanctuaryAudio) {
-      window.SanctuaryAudio.unlock();
-      if (window.SanctuaryAudio.setPaused) window.SanctuaryAudio.setPaused(false);
-      window.SanctuaryAudio.warm(1);
-    }
-    showFrame(0, { fadeMs: 520 });
-    track('session_restart', {});
-  }
-
-  /* ------------------------------------------------------------------ card */
-
-  function drawCardFir(ctx, cx, baseY, height, halfWidth, colour, alpha) {
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = colour;
-    ctx.fillRect(cx - halfWidth * 0.06, baseY - height * 0.15, halfWidth * 0.12, height * 0.15);
-    var layers = 7;
-    for (var i = 0; i < layers; i += 1) {
-      var t = i / (layers - 1);
-      var layerBase = baseY - height * (0.10 + 0.82 * t);
-      var layerHalf = halfWidth * (0.18 + 0.82 * t);
-      var top = layerBase - height * 0.34;
-      ctx.beginPath();
-      ctx.moveTo(cx, top);
-      ctx.lineTo(cx - layerHalf, layerBase);
-      ctx.lineTo(cx + layerHalf, layerBase);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  function cardFog(ctx, cx, cy, rx, ry, alpha) {
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.scale(1, ry / rx);
-    var haze = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
-    haze.addColorStop(0, 'rgba(249,247,240,' + alpha.toFixed(3) + ')');
-    haze.addColorStop(0.58, 'rgba(249,247,240,' + (alpha * 0.52).toFixed(3) + ')');
-    haze.addColorStop(1, 'rgba(249,247,240,0)');
-    ctx.fillStyle = haze;
-    ctx.beginPath();
-    ctx.arc(0, 0, rx, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  function drawArtifactCard() {
-    var canvas = el.cardCanvas;
-    if (!canvas || !state.session) return;
-    var w = canvas.width || 640;
-    var h = canvas.height || 704;
-    var ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    var random = seededRandom(state.sessionHash);
-    var horizon = Math.round(h * (0.54 + random() * 0.04));
-    var glintX = w * clamp(0.64 + (random() - 0.5) * 0.14, 0.54, 0.76);
-    var glintHalf = w * (0.15 + random() * 0.06);
-
-    function jitter(base, amount) {
-      return base + (random() - 0.5) * amount;
-    }
-
-    function farFir(baseX, baseHeight, baseHalf, alpha) {
-      drawCardFir(
-        ctx,
-        w * clamp(jitter(baseX, 0.05), 0.04, 0.96),
-        horizon + h * 0.002,
-        h * Math.max(0.045, jitter(baseHeight, 0.026)),
-        w * Math.max(0.024, jitter(baseHalf, 0.012)),
-        '#AFB8AC',
-        alpha
-      );
-    }
-
-    function nearFir(baseX, baseHeight, baseHalf, alpha) {
-      drawCardFir(
-        ctx,
-        w * clamp(jitter(baseX, 0.045), 0.28, 0.88),
-        horizon + h * 0.004,
-        h * Math.max(0.085, jitter(baseHeight, 0.04)),
-        w * Math.max(0.036, jitter(baseHalf, 0.014)),
-        '#8D9B8E',
-        alpha
-      );
-    }
-
-    function fogBand(baseX, baseY, baseRx, baseRy, alpha) {
-      cardFog(
-        ctx,
-        w * clamp(jitter(baseX, 0.06), 0.12, 0.88),
-        horizon + h * jitter(baseY, 0.012),
-        w * Math.max(0.18, jitter(baseRx, 0.06)),
-        h * Math.max(0.010, jitter(baseRy, 0.010)),
-        alpha
-      );
-    }
-
-    var sky = ctx.createLinearGradient(0, 0, 0, horizon);
-    sky.addColorStop(0, '#F4F0E7');
-    sky.addColorStop(0.62, '#ECE7DC');
-    sky.addColorStop(1, '#E2DCCF');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, w, horizon);
-
-    var glow = ctx.createRadialGradient(glintX, h * 0.37, 0, glintX, h * 0.37, w * 0.56);
-    glow.addColorStop(0, 'rgba(255,247,228,0.82)');
-    glow.addColorStop(0.46, 'rgba(255,243,219,0.3)');
-    glow.addColorStop(1, 'rgba(255,241,217,0)');
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, w, h);
-
-    var water = ctx.createLinearGradient(0, horizon, 0, h);
-    water.addColorStop(0, '#D5D8CD');
-    water.addColorStop(0.34, '#DDDED4');
-    water.addColorStop(1, '#EAE6DE');
-    ctx.fillStyle = water;
-    ctx.fillRect(0, horizon, w, h - horizon);
-
-    ctx.beginPath();
-    ctx.moveTo(0, horizon - h * 0.006);
-    for (var x = 0; x <= w; x += 18) {
-      var norm = x / w;
-      var ridgeY = horizon - h * (0.008 + 0.016 * Math.abs(Math.sin(norm * 8.2 + 0.7)));
-      ctx.lineTo(x, ridgeY);
-    }
-    ctx.lineTo(w, horizon + 2);
-    ctx.lineTo(0, horizon + 2);
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(154,165,154,0.32)';
-    ctx.fill();
-
-    farFir(0.10, 0.075, 0.040, 0.5);
-    farFir(0.18, 0.096, 0.048, 0.47);
-    farFir(0.27, 0.068, 0.036, 0.42);
-    farFir(0.82, 0.082, 0.042, 0.45);
-    farFir(0.91, 0.094, 0.046, 0.42);
-
-    fogBand(0.36, -0.006, 0.44, 0.028, 0.5);
-    fogBand(0.72, -0.002, 0.40, 0.026, 0.44);
-
-    var reflectionX = w * clamp(jitter(0.655, 0.05), 0.56, 0.76);
-    ctx.save();
-    ctx.translate(reflectionX, horizon + h * 0.012);
-    ctx.scale(1, -1);
-    drawCardFir(ctx, 0, 0, h * Math.max(0.18, jitter(0.25, 0.04)),
-      w * Math.max(0.045, jitter(0.064, 0.012)), '#5F6D64', 0.18);
-    ctx.restore();
-
-    var sunPath = ctx.createLinearGradient(glintX - glintHalf, 0, glintX + glintHalf, 0);
-    sunPath.addColorStop(0, 'rgba(255,247,226,0)');
-    sunPath.addColorStop(0.5, 'rgba(255,247,226,0.34)');
-    sunPath.addColorStop(1, 'rgba(255,247,226,0)');
-    ctx.fillStyle = sunPath;
-    ctx.fillRect(glintX - glintHalf, horizon, glintHalf * 2, h - horizon);
-
-    for (var r = 0; r < 18; r += 1) {
-      var ratio = r / 17;
-      var lineY = horizon + h * (0.018 + ratio * 0.32);
-      var lineHalf = w * (0.10 + ratio * 0.28);
-      ctx.beginPath();
-      ctx.strokeStyle = 'rgba(255,255,250,' + (0.18 - ratio * 0.08).toFixed(3) + ')';
-      ctx.lineWidth = r < 9 ? 1.4 : 1;
-      ctx.moveTo(glintX - lineHalf, lineY);
-      ctx.lineTo(glintX + lineHalf, lineY);
-      ctx.stroke();
-    }
-
-    nearFir(0.37, 0.132, 0.058, 0.62);
-    nearFir(0.48, 0.170, 0.068, 0.58);
-    nearFir(0.56, 0.122, 0.054, 0.5);
-    nearFir(0.77, 0.112, 0.050, 0.5);
-
-    fogBand(0.50, 0.014, 0.52, 0.022, 0.36);
-
-    var mainX = clamp(jitter(0.655, 0.05), 0.56, 0.76);
-    drawCardFir(ctx, w * mainX, horizon + h * 0.016,
-      h * Math.max(0.20, jitter(0.295, 0.045)),
-      w * Math.max(0.055, jitter(0.079, 0.014)), '#5F6D64', 0.88);
-    drawCardFir(ctx, w * clamp(mainX - jitter(0.050, 0.02), 0.48, 0.68),
-      horizon + h * 0.014,
-      h * Math.max(0.15, jitter(0.205, 0.035)),
-      w * Math.max(0.040, jitter(0.055, 0.010)), '#5F6D64', 0.7);
-
-    fogBand(0.22, 0.055, 0.32, 0.018, 0.24);
-    fogBand(0.80, 0.075, 0.30, 0.016, 0.2);
-
-    state.cardUrl = canvas.toDataURL('image/png');
-  }
-
-  function openLightbox() {
-    if (!state.cardUrl) drawArtifactCard();
-    if (!state.cardUrl || !el.lightbox) return;
-    if (el.lightboxImage) el.lightboxImage.src = state.cardUrl;
-    if (el.lightboxSave) {
-      el.lightboxSave.href = state.cardUrl;
-      el.lightboxSave.download = 'yoursanctuary-horizon-060.png';
-    }
-    el.lightbox.hidden = false;
-  }
-
-  function closeLightbox() {
-    if (el.lightbox) el.lightbox.hidden = true;
-  }
-
-  function giftUrl() {
-    return location.origin + location.pathname + '?gift=1';
-  }
-
-  function giveGift() {
-    var url = giftUrl();
-    var payload = { title: 'Yoursanctuary', text: t('giftShare'), url: url };
-    if (navigator.share) {
-      navigator.share(payload).catch(noop);
-      return;
-    }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(url).then(function () {
-        state.finaleNoteKey = '';
-        if (el.finaleNote) el.finaleNote.textContent = state.lang === 'ru' ? 'Ссылка скопирована.' : 'The link is copied.';
-      }).catch(noop);
-    }
-    track('gift_share', {});
-  }
-
   /* ------------------------------------------------------------------ entry */
 
   function fullscreenElement() {
     return document.fullscreenElement || document.webkitFullscreenElement || null;
   }
 
-  function fullscreenApi(target) {
-    if (!target) return null;
+  function askFullscreen(target, onReject) {
+    if (!target) return false;
     var names = ['requestFullscreen', 'webkitRequestFullscreen', 'mozRequestFullScreen', 'msRequestFullscreen'];
     for (var i = 0; i < names.length; i += 1) {
-      if (typeof target[names[i]] === 'function') return target[names[i]];
+      if (typeof target[names[i]] !== 'function') continue;
+      try {
+        var result = names[i] === 'requestFullscreen'
+          ? target[names[i]].call(target, { navigationUI: 'hide' })
+          : target[names[i]].call(target);
+        if (result && typeof result.catch === 'function') result.catch(onReject || noop);
+        return true;
+      } catch (_) {
+        return false;
+      }
     }
-    return null;
-  }
-
-  function askFullscreen(target, onReject) {
-    var ask = fullscreenApi(target);
-    if (!ask) return false;
-    try {
-      var result = ask.call(target);
-      if (result && typeof result.catch === 'function') result.catch(onReject || noop);
-      return true;
-    } catch (_) {
-      return false;
-    }
+    return false;
   }
 
   function requestFullscreen() {
@@ -2292,8 +1857,9 @@
 
   function updateEntryControlVisibility() {
     if (!el.entryCompass) return;
-    var show = !state.inside && !state.finaleOpen;
+    var show = (!state.inside || state.entryPending || state.entryTimer) && !state.finaleOpen;
     el.entryCompass.hidden = !show;
+    el.entryCompass.disabled = state.entryPending;
     renderEntryLabel();
   }
 
@@ -2306,7 +1872,11 @@
       if (event.stopPropagation) event.stopPropagation();
       if (event.preventDefault) event.preventDefault();
     }
-    if (state.locked || state.inside) return;
+    if (state.inside) return;
+    if (state.locked) {
+      lockEntry();
+      return;
+    }
     if (el.iosSheet) el.iosSheet.hidden = true;
     window.SanctuaryAudio.unlock();
     requestFullscreen();
@@ -2355,7 +1925,10 @@
       // No catalog: keep the entrance usable instead of a black screen.
       state.inside = false;
       state.previewing = false;
+      state.entryError = true;
+      renderEntryNote();
       if (el.entry) el.entry.hidden = false;
+      updateEntryControlVisibility();
       return;
     }
     pulse(4);
@@ -2440,7 +2013,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=72').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=77').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -2457,7 +2030,6 @@
 
   function cacheElements() {
     el.stage = byId('stage');
-    el.drops = byId('rainGlass');
     el.entry = byId('entry');
     el.entryHead = byId('entryHead');
     el.entryTitle = byId('entryTitle');
@@ -2477,31 +2049,15 @@
     el.stageAudioLabel = byId('stageAudioLabel');
     el.stageHoldHint = byId('stageHoldHint');
     el.stageReticle = byId('stageReticle');
-    el.motherThreshold = byId('motherThreshold');
+    el.exitBtn = byId('exitBtn');
+    el.sceneError = byId('sceneError');
+    el.sceneErrorText = byId('sceneErrorText');
+    el.sceneRetryBtn = byId('sceneRetryBtn');
+    el.sceneSkipBtn = byId('sceneSkipBtn');
     el.caption = byId('caption');
     el.captionText = byId('captionText');
     el.finale = byId('finale');
-    el.finaleCycle = byId('finaleCycle');
-    el.finaleTitle = byId('finaleTitle');
-    el.finaleArchive = byId('finaleArchive');
-    el.finaleCardCycle = byId('finaleCardCycle');
-    el.finaleCardTitle = byId('finaleCardTitle');
-    el.finaleCardStamp = byId('finaleCardStamp');
-    el.finaleEcho = byId('finaleEcho');
-    el.finaleNote = byId('finaleNote');
-    el.finaleFeedback = byId('finaleFeedback');
-    el.finaleFeedbackText = byId('finaleFeedbackText');
-    el.finaleFeedbackLink = byId('finaleFeedbackLink');
-    el.finaleFeedbackClose = byId('finaleFeedbackClose');
-    el.cardButton = byId('cardButton');
-    el.cardCanvas = byId('cardCanvas');
-    el.giftBtn = byId('giftBtn');
     el.restartBtn = byId('restartBtn');
-    el.lightbox = byId('lightbox');
-    el.lightboxImage = byId('lightboxImage');
-    el.lightboxSave = byId('lightboxSave');
-    el.lightboxGift = byId('lightboxGift');
-    el.lightboxClose = byId('lightboxClose');
     el.entryLock = byId('entryLock');
     el.lockTime = byId('entryLockTime');
     el.lockKicker = byId('entryLockKicker');
@@ -2548,10 +2104,8 @@
       };
     }
     window.SanctuaryMist.init({});
-    if (window.SanctuaryRain && typeof window.SanctuaryRain.init === 'function') window.SanctuaryRain.init({});
     bindEntry();
     bindGestures();
-    bindFinale();
     bindCompass();
     attachAnalytics();
     attachServiceWorker();

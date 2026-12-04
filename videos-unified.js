@@ -267,7 +267,7 @@
       url: PROD_ROOT + '1080p/13.mp4', url1080: PROD_ROOT + '1080p/13.mp4', url720: PROD_ROOT + '720p/13.mp4',
       size: 6220070, size720: 2097502, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'awakening', archetype: 'AWAKENING', stageLabel: { en: 'AWAKENING', ru: 'ПРОБУЖДЕНИЕ' }, is_finale: false, is_surreal: false,
-      soundCategory: 'rain', trackId: 'rain-01', caption_en: "beneath the rain, you hear a river", caption_ru: "за шумом дождя слышна река", effect: 'rain-glass'
+      soundCategory: 'rain', trackId: 'rain-01', caption_en: "beneath the rain, you hear a river", caption_ru: "за шумом дождя слышна река"
     },
     {
       id: 'p02-14', order: 14, kind: 'ys-prod-02', sourceId: 'px-05-5873218', sourcePage: 'https://www.pexels.com/video/5873218/',

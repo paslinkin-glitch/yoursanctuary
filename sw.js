@@ -1,25 +1,26 @@
-/* Yoursanctuary — service worker (sanctuary-shell-v72). */
+/* Yoursanctuary — service worker (sanctuary-shell-v77). */
 'use strict';
 
-const VERSION = '72';
+const VERSION = '77';
 const CACHE = 'sanctuary-shell-v' + VERSION;
 const CACHE_PREFIX = 'sanctuary-shell-';
+const NETWORK_TIMEOUT_MS = 4200;
 
-/* Every shell file carries the same version marker as index.html. */
+/* Every shell file carries the same version marker as index.html. The whole
+   list is mandatory: a partial shell must not activate. */
 const SHELL = [
-  './index.html?v=72',
-  './style.css?v=72',
-  './app.js?v=72',
-  './player.js?v=72',
-  './mist.js?v=72',
-  './rain.js?v=72',
-  './audio.js?v=72',
-  './videos-data.js?v=72',
-  './videos-pexels.js?v=72',
-  './videos-unified.js?v=72',
-  './manifest.json?v=72',
-  './assets/entry-bay.jpg?v=72',
-  './assets/entry-bay-4k.webp?v=72',
+  './index.html?v=77',
+  './style.css?v=77',
+  './app.js?v=77',
+  './player.js?v=77',
+  './mist.js?v=77',
+  './audio.js?v=77',
+  './videos-data.js?v=77',
+  './videos-pexels.js?v=77',
+  './videos-unified.js?v=77',
+  './manifest.json?v=77',
+  './assets/entry-bay.jpg?v=77',
+  './assets/entry-bay-4k.webp?v=77',
   './icon-192.png',
   './icon-512.png',
   './icon-512-maskable.png',
@@ -52,7 +53,7 @@ function matchInCurrentCache(request, ignoreSearch) {
 self.addEventListener('install', function (event) {
   event.waitUntil(
     openCache().then(function (cache) {
-      return Promise.allSettled(SHELL.map(function (url) {
+      return Promise.all(SHELL.map(function (url) {
         return fetch(url, { cache: 'reload' }).then(function (response) {
           if (!isCacheable(response)) throw new Error('shell ' + url);
           return cache.put(url, response);
@@ -128,17 +129,42 @@ function cacheFirst(event, request) {
   });
 }
 
+function cachedFallback(request) {
+  return matchInCurrentCache(request, true).then(function (hit) {
+    if (hit) return hit;
+    if (request.mode !== 'navigate') return Response.error();
+    return matchInCurrentCache('./index.html', true).then(function (shell) {
+      return shell || offlineFallback();
+    });
+  });
+}
+
 function networkFirst(event, request) {
-  return fetch(request).then(function (response) {
-    if (isCacheable(response)) event.waitUntil(stash(request, response.clone()));
-    return response;
-  }).catch(function () {
-    return matchInCurrentCache(request, true).then(function (hit) {
-      if (hit) return hit;
-      if (request.mode !== 'navigate') return Response.error();
-      return matchInCurrentCache('./index.html', true).then(function (shell) {
-        return shell || offlineFallback();
-      });
+  return new Promise(function (resolve) {
+    let settled = false;
+    const timer = setTimeout(function () {
+      if (settled) return;
+      settled = true;
+      cachedFallback(request).then(resolve);
+    }, NETWORK_TIMEOUT_MS);
+
+    fetch(request).then(function (response) {
+      if (settled) return;
+      if (response && response.status >= 500) {
+        settled = true;
+        clearTimeout(timer);
+        cachedFallback(request).then(resolve);
+        return;
+      }
+      settled = true;
+      clearTimeout(timer);
+      if (isCacheable(response)) event.waitUntil(stash(request, response.clone()));
+      resolve(response);
+    }).catch(function () {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      cachedFallback(request).then(resolve);
     });
   });
 }
