@@ -118,10 +118,6 @@
       stageHold: 'HOLD TO PAUSE',
       stagePaused: 'PAUSED • RESUME',
       motherThreshold: 'No path, no bounds. Only the depths.',
-      fullscreen: 'FULL SCREEN',
-      fullscreenExit: 'EXIT FULL SCREEN',
-      fullscreenAria: 'Toggle browser full screen',
-      iosFullscreenHint: 'In Safari tap “Aa” in the address bar → “Hide Toolbar”',
       scene: 'SCENE',
       act: 'ACT',
       archetypes: {
@@ -172,10 +168,6 @@
       stageHold: 'УДЕРЖИВАЙТЕ ДЛЯ ПАУЗЫ',
       stagePaused: 'ПАУЗА • ПРОДОЛЖИТЬ',
       motherThreshold: 'Там нет ни пути, ни границ. Только глубина.',
-      fullscreen: 'ПОЛНЫЙ ЭКРАН',
-      fullscreenExit: 'ВЫЙТИ ИЗ ПОЛНОГО ЭКРАНА',
-      fullscreenAria: 'Переключить полноэкранный режим браузера',
-      iosFullscreenHint: 'В Safari нажмите «Aa» в адресной строке → «Скрыть панель инструментов»',
       scene: 'СЦЕНА',
       act: 'АКТ',
       archetypes: {
@@ -364,7 +356,7 @@
   function readLanguage() {
     var saved = storageGet(LANG_KEY);
     if (saved === 'ru' || saved === 'en') return saved;
-    return 'en';
+    return /^ru(?:-|$)/i.test(navigator.language || '') ? 'ru' : 'en';
   }
 
   function applyLanguage(lang, persist) {
@@ -386,7 +378,6 @@
     if (el.entryTitle) el.entryTitle.textContent = pack.brand;
     if (el.enterBtnLabel) el.enterBtnLabel.textContent = pack.enter || 'ENTER';
     if (el.enterBtn) el.enterBtn.setAttribute('aria-label', pack.enterLabel || pack.portalLabel);
-    if (el.iosSheetStep) el.iosSheetStep.textContent = pack.iosFullscreenHint;
     if (el.entryNote) {
       el.entryNote.textContent = state.gift ? pack.giftLine : '';
       el.entryNote.hidden = !state.gift;
@@ -410,7 +401,6 @@
     if (el.lightboxGift) el.lightboxGift.textContent = pack.gift;
     if (el.cardButton) el.cardButton.setAttribute('aria-label', pack.cardOpen);
     if (el.lightboxSave) el.lightboxSave.textContent = pack.save;
-    renderFullscreenLabel();
     if (el.finaleNote) {
       if (state.finaleNoteKey) el.finaleNote.textContent = t(state.finaleNoteKey);
     }
@@ -850,7 +840,6 @@
 
     document.body.classList.remove('is-first-frame');
     document.body.classList.add('is-inside');
-    updateFullscreenVisibility();
     if (el.entry) {
       el.entry.classList.add('is-leaving');
       state.entryTimer = window.setTimeout(function () {
@@ -1842,7 +1831,6 @@
     }
     state.paused = false;
     applyPausedState();
-    updateFullscreenVisibility();
     startPresence();
     setFinaleNote('openNow');
     renderLanguage();
@@ -1855,7 +1843,6 @@
     if (STORY_PREVIEW) stopRainGlass();
     if (!state.locked) return;
     if (el.entryHead) el.entryHead.hidden = true;
-    if (el.iosSheet) el.iosSheet.hidden = true;
     if (el.entryLock) el.entryLock.hidden = false;
     updateLockText();
     window.clearInterval(state.lockTimer);
@@ -2154,14 +2141,6 @@
     return null;
   }
 
-  function supportsFullscreen() {
-    try {
-      return Boolean(fullscreenApi(document.documentElement) || fullscreenApi(document.body));
-    } catch (_) {
-      return false;
-    }
-  }
-
   function askFullscreen(target, onReject) {
     var ask = fullscreenApi(target);
     if (!ask) return false;
@@ -2184,74 +2163,6 @@
       askFullscreen(body);
     };
     if (!askFullscreen(root, fallback)) fallback();
-  }
-
-  function exitFullscreen() {
-    try {
-      var leave = document.exitFullscreen || document.webkitExitFullscreen;
-      if (typeof leave !== 'function') return;
-      var result = leave.call(document);
-      if (result && typeof result.catch === 'function') result.catch(noop);
-    } catch (_) {}
-  }
-
-  function showIosFullscreenHint() {
-    try {
-      window.scrollTo(0, 1);
-    } catch (_) {}
-    if (el.iosSheet) el.iosSheet.hidden = false;
-    track('fullscreen_ios_hint', {});
-  }
-
-  function renderFullscreenLabel() {
-    if (!el.fullscreenBtn) return;
-    var active = Boolean(fullscreenElement());
-    if (el.fullscreenLabel) {
-      el.fullscreenLabel.textContent = active ? t('fullscreenExit') : t('fullscreen');
-    } else {
-      el.fullscreenBtn.textContent = active ? t('fullscreenExit') : t('fullscreen');
-    }
-    el.fullscreenBtn.classList.toggle('is-active', active);
-    el.fullscreenBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
-    el.fullscreenBtn.setAttribute('aria-label', t('fullscreenAria'));
-  }
-
-  function updateFullscreenVisibility() {
-    if (!el.fullscreenBtn) return;
-    var show = !state.inside && !state.finaleOpen;
-    el.fullscreenBtn.hidden = !show;
-    renderFullscreenLabel();
-  }
-
-  function handleFullscreenChange() {
-    if (fullscreenElement() && el.iosSheet) el.iosSheet.hidden = true;
-    renderFullscreenLabel();
-  }
-
-  function toggleFullscreen(event) {
-    if (event) {
-      if (event.stopPropagation) event.stopPropagation();
-      if (event.preventDefault) event.preventDefault();
-    }
-    if (el.iosSheet) el.iosSheet.hidden = true;
-    if (fullscreenElement()) {
-      exitFullscreen();
-      track('fullscreen_exit', {});
-      return;
-    }
-    if (!supportsFullscreen()) {
-      showIosFullscreenHint();
-      return;
-    }
-    requestFullscreen();
-    track('fullscreen_request', {});
-  }
-
-  function bindFullscreen() {
-    updateFullscreenVisibility();
-    on(el.fullscreenBtn, 'click', toggleFullscreen);
-    on(document, 'fullscreenchange', handleFullscreenChange);
-    on(document, 'webkitfullscreenchange', handleFullscreenChange);
   }
 
   function previewFirstFrame() {
@@ -2284,7 +2195,6 @@
   function enter() {
     if (state.locked || state.inside) return;
     window.SanctuaryAudio.unlock();
-    if (el.iosSheet) el.iosSheet.hidden = true;
     if (!startSession()) {
       // No catalog: keep the entrance usable instead of a black screen.
       state.inside = false;
@@ -2292,6 +2202,7 @@
       if (el.entry) el.entry.hidden = false;
       return;
     }
+    requestFullscreen();
     pulse(4);
     track('enter', {});
   }
@@ -2394,7 +2305,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=72').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=73').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -2418,10 +2329,6 @@
     el.entryNote = byId('entryNote');
     el.enterBtn = byId('enterBtn');
     el.enterBtnLabel = byId('enterBtnLabel');
-    el.iosSheet = byId('iosSheet');
-    el.iosSheetStep = byId('iosSheetStep');
-    el.fullscreenBtn = byId('installBtn');
-    el.fullscreenLabel = byId('installLabel');
     el.lang = byId('lang');
     el.stageCounterCurrent = byId('stageCounterCurrent');
     el.stageCounterTotal = byId('stageCounterTotal');
@@ -2511,7 +2418,6 @@
     bindEntry();
     bindGestures();
     bindFinale();
-    bindFullscreen();
     attachAnalytics();
     attachServiceWorker();
 

@@ -714,7 +714,7 @@ body:not(.is-inside) .hud {
   inset: -2%;
   z-index: 0;
   background-color: var(--void);
-  background-image: url("./assets/entry-bay.jpg?v=72");
+  background-image: url("./assets/entry-bay.jpg?v=73");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -728,12 +728,12 @@ body:not(.is-inside) .hud {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=72") 1x,
-      url("./assets/entry-bay.jpg?v=72") 1x
+      url("./assets/entry-bay-4k.webp?v=73") 1x,
+      url("./assets/entry-bay.jpg?v=73") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=72") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=72") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=73") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=73") type("image/jpeg")
     );
   }
 }
@@ -772,10 +772,11 @@ body:not(.is-inside) .hud {
 }
 
 .entry-lang {
-  position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + var(--gutter));
-  right: max(var(--gutter), env(safe-area-inset-right, 0px));
+  position: relative;
   z-index: 3;
+  margin-left: auto;
+  flex-shrink: 0;
+  pointer-events: auto;
   display: flex;
   align-items: center;
   gap: 0;
@@ -901,91 +902,6 @@ body:not(.is-inside) .hud {
   pointer-events: none;
 }
 
-.entry-fullscreen {
-  position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + var(--gutter));
-  left: max(var(--gutter), env(safe-area-inset-left, 0px));
-  z-index: 4;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5em;
-  min-height: var(--tap);
-  margin: 0;
-  padding: 0;
-  color: var(--champagne);
-  font-family: var(--sans);
-  font-weight: 400;
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  line-height: 1;
-  text-align: center;
-  text-indent: 0.06em;
-  text-transform: uppercase;
-  opacity: 1;
-  pointer-events: auto;
-  cursor: pointer;
-  border: 0;
-  background: none;
-  touch-action: manipulation;
-  -webkit-user-select: none;
-  user-select: none;
-  transition: opacity 200ms ease-out, color 200ms ease-out;
-}
-
-.entry-fullscreen:hover,
-.entry-fullscreen:focus-visible {
-  color: var(--silk);
-  opacity: 1;
-}
-
-.entry-fullscreen[aria-pressed="true"] {
-  color: var(--silk);
-  opacity: 1;
-}
-
-.fs-arrow-hint {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0.58;
-  color: var(--champagne);
-  pointer-events: none;
-  animation: fsArrowNudge 2.2s ease-in-out infinite;
-}
-
-.fs-arrow-hint svg {
-  display: block;
-  width: 20px;
-  height: 20px;
-}
-
-.fs-label {
-  text-indent: 0.11em;
-}
-
-#installBtn.is-active .fs-arrow-hint,
-.entry-fullscreen.is-active .fs-arrow-hint {
-  display: none;
-}
-
-@keyframes fsArrowNudge {
-  0%, 100% {
-    transform: translateX(-4px);
-    opacity: 0.35;
-  }
-  50% {
-    transform: translateX(0px);
-    opacity: 0.85;
-  }
-}
-
-@media (display-mode: standalone), (display-mode: fullscreen) {
-  .fs-arrow-hint {
-    display: none;
-  }
-}
-
 .entry-footer {
   position: relative;
   z-index: 2;
@@ -1096,28 +1012,6 @@ body:not(.is-inside) .hud {
   font-style: normal;
   line-height: 1.4;
   text-align: left;
-}
-
-.ios-sheet {
-  width: 100%;
-  max-width: 23rem;
-  margin-top: var(--gap);
-  padding: 12px;
-  border: 1px solid var(--hairline-soft);
-  border-radius: var(--radius-card);
-  background: rgba(22, 23, 21, 0.72);
-  text-align: center;
-}
-
-.ios-sheet-step {
-  margin: 0;
-  color: var(--champagne);
-  font-family: var(--sans);
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 1.4;
-  letter-spacing: 0;
-  text-wrap: balance;
 }
 
 /* ----------------------------------------------------------------- finale */
@@ -1619,7 +1513,6 @@ body:not(.is-inside) .hud {
 
   .entry-bg,
   .eq-bar,
-  .fs-arrow-hint,
   .stage-vignette,
   .mother-threshold,
   .entry-footer-count.is-live {
@@ -1632,11 +1525,6 @@ body:not(.is-inside) .hud {
 
   .stage.is-deep-shadow .stage-vignette {
     opacity: 0.62;
-  }
-
-  .fs-arrow-hint {
-    opacity: 0.58;
-    transform: none;
   }
 
   .mother-threshold.is-visible {

@@ -1220,6 +1220,7 @@ function createAppHarness(options) {
 
   const documentElement = new AppElement('html', '');
   documentElement.lang = 'en';
+  if (opts.requestFullscreen) documentElement.requestFullscreen = opts.requestFullscreen;
   const body = new AppElement('body', '');
   const head = new AppElement('head', '');
 
@@ -1893,6 +1894,20 @@ async function auditEntrance() {
   check('entrance: the score starts with the first visible frame',
     h.audioCalls.length === 1 && h.audioCalls[0] === 1, String(h.audioCalls[0]));
   h.cleanup();
+
+  const entryMarkup = indexHtml.match(/<section class="entry" id="entry"[\s\S]*?<\/section>/);
+  check('entrance: one button on the entry screen',
+    entryMarkup && (entryMarkup[0].match(/<button\b/g) || []).length === 1);
+  let fullscreenRequests = 0;
+  const fullscreen = createAppHarness({ requestFullscreen() {
+    fullscreenRequests += 1;
+    return Promise.reject(new Error('Fullscreen unavailable'));
+  } });
+  fullscreen.element('enterBtn').fire('click');
+  check('entrance: the same click requests fullscreen synchronously', fullscreenRequests === 1);
+  await fullscreen.wait(20);
+  check('entrance: a rejected fullscreen request still opens the session', fullscreen.state().inside);
+  fullscreen.cleanup();
 
   const keys = createAppHarness();
   keys.element('enterBtn').fire('keydown', { key: 'Enter' });
