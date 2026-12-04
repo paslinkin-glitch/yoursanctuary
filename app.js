@@ -99,7 +99,7 @@
       motherThreshold: 'No path, no bounds. Only the depths.',
       fullscreen: 'FULL SCREEN',
       fullscreenExit: 'EXIT FULL SCREEN',
-      fullscreenAria: 'Toggle browser full screen',
+      fullscreenAria: 'Enter or leave full screen',
       iosFullscreenHint: 'In Safari tap “Aa” in the address bar → “Hide Toolbar”',
       scene: 'SCENE',
       act: 'ACT',
@@ -153,7 +153,7 @@
       motherThreshold: 'Там нет ни пути, ни границ. Только глубина.',
       fullscreen: 'ПОЛНЫЙ ЭКРАН',
       fullscreenExit: 'ВЫЙТИ ИЗ ПОЛНОГО ЭКРАНА',
-      fullscreenAria: 'Переключить полноэкранный режим браузера',
+      fullscreenAria: 'Открыть или закрыть полноэкранный режим',
       iosFullscreenHint: 'В Safari нажмите «Aa» в адресной строке → «Скрыть панель инструментов»',
       scene: 'СЦЕНА',
       act: 'АКТ',
@@ -2120,12 +2120,7 @@
 
   function renderFullscreenLabel() {
     if (!el.fullscreenBtn) return;
-    var active = Boolean(fullscreenElement());
-    if (el.fullscreenLabel) {
-      el.fullscreenLabel.textContent = active ? t('fullscreenExit') : t('fullscreen');
-    } else {
-      el.fullscreenBtn.textContent = active ? t('fullscreenExit') : t('fullscreen');
-    }
+    var active = Boolean(fullscreenElement()) || isStandalone();
     el.fullscreenBtn.classList.toggle('is-active', active);
     el.fullscreenBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
     el.fullscreenBtn.setAttribute('aria-label', t('fullscreenAria'));
@@ -2152,6 +2147,10 @@
     if (fullscreenElement()) {
       exitFullscreen();
       track('fullscreen_exit', {});
+      return;
+    }
+    if (isStandalone()) {
+      track('fullscreen_standalone', {});
       return;
     }
     if (!supportsFullscreen()) {
@@ -2309,7 +2308,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=66').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=67').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -2337,7 +2336,6 @@
     el.iosSheet = byId('iosSheet');
     el.iosSheetStep = byId('iosSheetStep');
     el.fullscreenBtn = byId('installBtn');
-    el.fullscreenLabel = byId('installLabel');
     el.lang = byId('lang');
     el.stageCounterCurrent = byId('stageCounterCurrent');
     el.stageCounterTotal = byId('stageCounterTotal');
