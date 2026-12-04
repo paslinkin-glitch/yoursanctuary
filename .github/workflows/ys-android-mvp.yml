@@ -1,0 +1,137 @@
+name: YS Android MVP - build and native UI smoke
+on:
+  push:
+    branches: [android/ys-android-00]
+    paths:
+      - 'android-app/**'
+      - 'android-prototype/src/**'
+      - '.github/workflows/ys-android-mvp.yml'
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check KVM and SDK
+        shell: bash
+        run: |
+          if ! test -c /dev/kvm; then echo 'BLOCKER: /dev/kvm absent'; exit 1; fi
+          sudo setfacl -m "u:$(whoami):rw" /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          test -d "$JAVA_HOME_17_X64"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+      - name: Build native Android MVP
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/ys-wrapper"
+          printf "rootProject.name = 'ys-wrapper'\n" > "$RUNNER_TEMP/ys-wrapper/settings.gradle"
+          gradle -p "$RUNNER_TEMP/ys-wrapper" --no-daemon wrapper --gradle-version 8.10.2
+          "$RUNNER_TEMP/ys-wrapper/gradlew" -p "$GITHUB_WORKSPACE/android-app" --no-daemon :app:assembleDebug
+          test -f android-app/app/build/outputs/apk/debug/app-debug.apk
+          echo "MVP_APK_BUILD_PASS"
+          if "$RUNNER_TEMP/ys-wrapper/gradlew" -p "$GITHUB_WORKSPACE/android-app" --no-daemon :app:verifyReleaseCatalog > "$RUNNER_TEMP/rights.log" 2>&1; then
+            echo "ERROR: unapproved catalogue passed release gate"; exit 1
+          fi
+          grep -F 'Release blocked: require 90 unique, fully approved clips.' "$RUNNER_TEMP/rights.log"
+          echo "RELEASE_GATE_PASS"
+      - name: Boot emulator and verify native MVP journey
+        shell: bash
+        run: |
+          SDK="$ANDROID_HOME"
+          SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          AVDMANAGER="$SDK/cmdline-tools/latest/bin/avdmanager"
+          IMAGE="system-images;android-35;google_apis;x86_64"
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libpulse0 libnss3 libx11-6 libxcomposite1 libxcursor1 libxi6 libxrandr2 libxtst6 libgl1 libegl1 libdbus-1-3 libfontconfig1 libx11-xcb1 libxcb1 libxext6 libxdamage1 libxfixes3 libasound2t64 libxcb-cursor0 libxkbcommon0 libxkbcommon-x11-0
+          "$SDKMANAGER" "emulator" "$IMAGE"
+          qemu="$SDK/emulator/qemu/linux-x86_64/qemu-system-x86_64"
+          # The official emulator launcher sets its own library paths.
+          # Raw qemu ldd without them produces false missing-library reports.
+          LD_LIBRARY_PATH="$SDK/emulator/lib64:$SDK/emulator/lib64/qt/lib:$SDK/emulator/lib64/qt:$SDK/emulator/lib64/libstdc++:$SDK/emulator/lib64/gles_swiftshader" ldd "$qemu" | tee "$RUNNER_TEMP/ys-ldd.log"
+          ldconfig -p | grep 'libpulse.so.0' > /dev/null
+          # Actual launcher exit and boot completion are the acceptance gates.
+          "$SDK/emulator/emulator" -accel-check
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/ys-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | "$AVDMANAGER" create avd -n ys-audit -k "$IMAGE" --device pixel_2 --force
+          "$SDK/emulator/emulator" -version
+          "$SDK/emulator/emulator" -list-avds
+          adb="$SDK/platform-tools/adb"
+          "$adb" start-server
+          log="$RUNNER_TEMP/ys-emulator.log"
+          "$SDK/emulator/emulator" -avd ys-audit -port 5554 -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader -feature -Vulkan -camera-back none -camera-front none -cores 2 -memory 2048 -accel on -verbose > "$log" 2>&1 &
+          emupid=$!
+          cleanup() {
+            rc=$?
+            trap - EXIT
+            if test "$rc" != 0; then
+              echo "EMULATOR_DIAGNOSTICS exit=$rc"
+              "$adb" devices -l || true
+              tail -n 160 "$log" || true
+              "$adb" -s emulator-5554 logcat -d -t 120 -s AndroidRuntime:E MediaCodec:E ExoPlayerImplInternal:E YS_APP:V '*:S' || true
+            fi
+            "$adb" -s emulator-5554 emu kill >/dev/null 2>&1 || true
+            kill "$emupid" 2>/dev/null || true
+            exit "$rc"
+          }
+          trap cleanup EXIT
+          ready=0
+          for i in $(seq 1 120); do
+            if ! kill -0 "$emupid" 2>/dev/null; then echo "EMULATOR_EXITED_BEFORE_BOOT"; exit 1; fi
+            if test "$(timeout 5 "$adb" -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1; then ready=1; break; fi
+            sleep 2
+          done
+          test "$ready" = 1 || { echo "EMULATOR_BOOT_TIMEOUT"; exit 1; }
+          echo "EMULATOR_BOOT=PASS"
+          "$adb" shell input keyevent 82
+          "$adb" install "$GITHUB_WORKSPACE/android-app/app/build/outputs/apk/debug/app-debug.apk"
+          "$adb" logcat -c
+          "$adb" shell am start -W -n ru.yoursanctuary.android.dev/ru.yoursanctuary.android.MainActivity
+          click_label() {
+            target="$1"
+            for i in $(seq 1 15); do
+              "$adb" shell uiautomator dump /sdcard/ys-ui.xml >/dev/null
+              "$adb" exec-out cat /sdcard/ys-ui.xml > "$RUNNER_TEMP/ys-ui.xml"
+              coord="$(python3 - "$target" "$RUNNER_TEMP/ys-ui.xml" <<'PY'
+          import sys, re, xml.etree.ElementTree as ET
+          target, path = sys.argv[1:]
+          for e in ET.parse(path).iter("node"):
+              if target in (e.get("text"), e.get("content-desc")):
+                  x1,y1,x2,y2=map(int,re.findall(r"\d+",e.get("bounds","")))
+                  if x2>x1 and y2>y1:
+                      print((x1+x2)//2,(y1+y2)//2)
+                      break
+          PY
+              )"
+              if test -n "$coord"; then "$adb" shell input tap $coord; echo "UI_CLICK $target"; return 0; fi
+              sleep 1
+            done
+            cat "$RUNNER_TEMP/ys-ui.xml"; return 1
+          }
+          wait_log() {
+            marker="$1"
+            for i in $(seq 1 50); do
+              output="$("$adb" logcat -d -s YS_APP:I '*:S')"
+              if printf '%s\n' "$output" | grep -E "$marker"; then return 0; fi
+              if printf '%s\n' "$output" | grep -q 'STOP reason='; then printf '%s\n' "$output"; return 1; fi
+              sleep 1
+            done
+            printf '%s\n' "$output"; return 1
+          }
+          click_label "Авторы и лицензии"
+          click_label "Закрыть"
+          click_label "Начать путь"
+          wait_log 'STABLE token=[0-9]+ index=0 '
+          "$adb" shell input swipe 540 1450 540 450 450
+          wait_log 'STABLE token=[0-9]+ index=1 '
+          "$adb" shell input swipe 540 1450 540 450 450
+          click_label "Вернуться"
+          click_label "Авторы и лицензии"
+          click_label "Закрыть"
+          "$adb" logcat -d -s YS_APP:I '*:S'
+          echo "MVP_UI_JOURNEY_PASS"
