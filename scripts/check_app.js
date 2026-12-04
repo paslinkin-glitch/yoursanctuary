@@ -3445,6 +3445,58 @@ async function auditEpisodeContinuity() {
   });
 }
 
+async function auditEveryEpisodeBoundary() {
+  const boundaries = [
+    [2, 3],
+    [4, 5],
+    [6, 7],
+    [9, 10],
+    [13, 14],
+    [16, 17],
+    [19, 20]
+  ];
+  for (const [low, high] of boundaries) {
+    for (const [fromScene, toScene] of [[low, high], [high, low]]) {
+      const h = makeAudioHarness({ virtualClock: true });
+      h.audio.unlock();
+      const fromPart = PROD_STORY_PART[fromScene];
+      const toPart = PROD_STORY_PART[toScene];
+      const fromTheme = PROD_PART_FILE[fromPart];
+      const toTheme = PROD_PART_FILE[toPart];
+      h.audio.play(fromScene);
+      await h.wait(1);
+      const old = h.findPart(fromTheme)[0];
+      const oldGain = h.gainForPart(fromPart);
+      const oldEvents = oldGain.gain.events.length;
+      const startedAt = h.context().currentTime;
+      h.audio.play(toScene);
+      await h.wait(1);
+      const next = h.findPart(toTheme)[0];
+      const fade = lastLinearAfter(oldGain.gain.events, oldEvents, 0);
+      const attack = lastLinearTo(h.gainForPart(toPart).gain.events, PROD_PART_LEVEL[toPart]);
+      const label = fromScene + ' → ' + toScene;
+      check('boundary ' + label + ': the episode changes once',
+        h.audio.current() === 'part' + toPart && h.findPart(toTheme).length === 1 &&
+        Boolean(next) && next.offset === 0,
+        h.audio.current() + ' / ' + String(h.findPart(toTheme).length));
+      check('boundary ' + label + ': both themes overlap without silence',
+        old.playing && next.playing && h.active().length >= 2,
+        String(h.active().length));
+      check('boundary ' + label + ': the old theme fades in 0.7 s',
+        Boolean(fade) && Math.abs((fade.at - startedAt) - 0.7) < 0.03,
+        fade ? String(fade.at - startedAt) : 'none');
+      check('boundary ' + label + ': the new theme attacks in 0.7 s',
+        Boolean(attack) && Math.abs((attack.at - (startedAt + 0.03)) - 0.7) < 0.03,
+        attack ? String(attack.at - (startedAt + 0.03)) : 'none');
+      check('boundary ' + label + ': the new theme uses its approved level',
+        Math.abs(h.gainForPart(toPart).gain.value - PROD_PART_LEVEL[toPart]) < 0.001);
+      check('boundary ' + label + ': the master gain is untouched',
+        h.master().gain.events.length === 0);
+      try { h.audio.stop(0.1); } catch (_) {}
+    }
+  }
+}
+
 async function auditProductionBoundaries() {
   const h = makeAudioHarness({ virtualClock: true });
   h.audio.unlock();
@@ -3828,6 +3880,19 @@ async function auditMistAudioDecoupling() {
   check('mist audio: going back never reopens the fog', h.mistState.startCalls === 1);
   check('mist audio: the whole 4 → 5 → 6 → 5 path never changes depth',
     h.depthCalls.length === 0, h.depthCalls.join(','));
+  const beforeStop = {
+    audio: h.audioCalls.length,
+    stop: h.stopCalls.length,
+    pause: h.pauseCalls.length,
+    depth: h.depthCalls.length
+  };
+  h.mistState.lastOptions.onStop();
+  check('mist audio: the end of the gesture releases the stage without touching sound',
+    state.storyActive === false &&
+    h.audioCalls.length === beforeStop.audio &&
+    h.stopCalls.length === beforeStop.stop &&
+    h.pauseCalls.length === beforeStop.pause &&
+    h.depthCalls.length === beforeStop.depth);
   h.cleanup();
 }
 
@@ -3940,6 +4005,7 @@ async function auditEpisodeRouteAtAppLevel() {
   await auditProductionAudio();
   await auditProductionRoute();
   await auditEpisodeContinuity();
+  await auditEveryEpisodeBoundary();
   await auditProductionBoundaries();
   await auditStaleAudioLoads();
   await auditAudioFallback();
