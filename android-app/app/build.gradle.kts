@@ -12,8 +12,8 @@ android {
         applicationId = "ru.yoursanctuary.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.1.5"
+        versionCode = 7
+        versionName = "0.1.6"
     }
     buildTypes { debug { applicationIdSuffix = ".dev"; versionNameSuffix = "-internal" } }
     buildFeatures { compose = true; buildConfig = true }
@@ -48,6 +48,7 @@ val verifyReleaseCatalog by tasks.registering {
                 val uri = URI(entry[key] as String)
                 uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.userInfo == null && uri.fragment == null
             })
+            check(entry["playbackUrl"] != entry["sourcePage"]) { "Release blocked: page is not a media URL." }
             check(entry["width"] == 1080 && entry["height"] == 1920 &&
                 (entry["durationSeconds"] as? Number)?.toDouble()?.let { it in 8.0..30.0 } == true &&
                 entry["mime"] in setOf("video/mp4","video/webm") &&

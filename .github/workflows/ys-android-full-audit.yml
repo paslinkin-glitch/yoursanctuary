@@ -1,0 +1,208 @@
+name: YS Android - full application audit
+on:
+  push:
+    branches: [android/ys-android-00]
+    paths: ['android-app/**','android-prototype/src/**','.github/workflows/ys-android-apk.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Fetch exact APK built for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          run=""
+          for i in $(seq 1 150); do
+            run="$(gh run list -R "$repo" --workflow ys-android-apk.yml --commit "$GITHUB_SHA" --json databaseId --jq '.[0].databaseId // empty')"
+            if test -n "$run"; then
+              status="$(gh run view "$run" -R "$repo" --json status --jq .status)"
+              if test "$status" = completed; then break; fi
+            fi
+            sleep 5
+          done
+          test -n "$run"
+          test "$(gh run view "$run" -R "$repo" --json conclusion --jq .conclusion)" = success
+          test "$(gh run view "$run" -R "$repo" --json headSha --jq .headSha)" = "$GITHUB_SHA"
+          mkdir -p "$RUNNER_TEMP/ys-apk"
+          gh run download "$run" -R "$repo" -n YOURSANCTUARY-internal-debug -D "$RUNNER_TEMP/ys-apk"
+          cd "$RUNNER_TEMP/ys-apk"
+          sha256sum -c SHA256SUMS.txt
+          echo "EXACT_APK_SHA256_PASS"
+      - name: Enable KVM
+        run: |
+          test -c /dev/kvm
+          sudo setfacl -m "u:$(whoami):rw" /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+      - name: Boot emulator and verify native MVP journey
+        shell: bash
+        run: |
+          SDK="$ANDROID_HOME"
+          SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          AVDMANAGER="$SDK/cmdline-tools/latest/bin/avdmanager"
+          IMAGE="system-images;android-35;google_apis;x86_64"
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libpulse0 libnss3 libx11-6 libxcomposite1 libxcursor1 libxi6 libxrandr2 libxtst6 libgl1 libegl1 libdbus-1-3 libfontconfig1 libx11-xcb1 libxcb1 libxext6 libxdamage1 libxfixes3 libasound2t64 libxcb-cursor0 libxkbcommon0 libxkbcommon-x11-0
+          "$SDKMANAGER" "emulator" "$IMAGE"
+          qemu="$SDK/emulator/qemu/linux-x86_64/qemu-system-x86_64"
+          # The official emulator launcher sets its own library paths.
+          # Raw qemu ldd without them produces false missing-library reports.
+          LD_LIBRARY_PATH="$SDK/emulator/lib64:$SDK/emulator/lib64/qt/lib:$SDK/emulator/lib64/qt:$SDK/emulator/lib64/libstdc++:$SDK/emulator/lib64/gles_swiftshader" ldd "$qemu" | tee "$RUNNER_TEMP/ys-ldd.log"
+          ldconfig -p | grep 'libpulse.so.0' > /dev/null
+          # Actual launcher exit and boot completion are the acceptance gates.
+          "$SDK/emulator/emulator" -accel-check
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/ys-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | "$AVDMANAGER" create avd -n ys-audit -k "$IMAGE" --device pixel_2 --force
+          "$SDK/emulator/emulator" -version
+          "$SDK/emulator/emulator" -list-avds
+          adb="$SDK/platform-tools/adb"
+          "$adb" start-server
+          log="$RUNNER_TEMP/ys-emulator.log"
+          "$SDK/emulator/emulator" -avd ys-audit -port 5554 -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader -feature -Vulkan -camera-back none -camera-front none -cores 2 -memory 2048 -accel on -verbose > "$log" 2>&1 &
+          emupid=$!
+          cleanup() {
+            rc=$?
+            trap - EXIT
+            if test "$rc" != 0; then
+              echo "EMULATOR_DIAGNOSTICS exit=$rc"
+              "$adb" devices -l || true
+              tail -n 160 "$log" || true
+              "$adb" -s emulator-5554 logcat -d -t 120 -s AndroidRuntime:E MediaCodec:E ExoPlayerImplInternal:E YS_APP:V '*:S' || true
+            fi
+            "$adb" -s emulator-5554 emu kill >/dev/null 2>&1 || true
+            kill "$emupid" 2>/dev/null || true
+            exit "$rc"
+          }
+          trap cleanup EXIT
+          ready=0
+          for i in $(seq 1 120); do
+            if ! kill -0 "$emupid" 2>/dev/null; then echo "EMULATOR_EXITED_BEFORE_BOOT"; exit 1; fi
+            if test "$(timeout 5 "$adb" -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1; then ready=1; break; fi
+            sleep 2
+          done
+          test "$ready" = 1 || { echo "EMULATOR_BOOT_TIMEOUT"; exit 1; }
+          echo "EMULATOR_BOOT=PASS"
+          "$adb" shell input keyevent 82
+          "$adb" shell wm size 1080x2400
+          "$adb" shell wm density 420
+          "$adb" install "$RUNNER_TEMP/ys-apk/YOURSANCTUARY-internal-debug.apk"
+          "$adb" shell svc wifi enable
+          "$adb" shell svc data enable
+          "$adb" emu network speed full | grep OK
+          "$adb" emu network delay none | grep OK
+          "$adb" shell dumpsys connectivity | grep -E 'Active default network|NetworkAgentInfo' | head -20 || true
+          sleep 8
+          "$adb" logcat -c
+          "$adb" shell am start -W -n ru.yoursanctuary.android.dev/ru.yoursanctuary.android.MainActivity
+          click_label() {
+            target="$1"
+            for i in $(seq 1 15); do
+              "$adb" shell uiautomator dump /sdcard/ys-ui.xml >/dev/null
+              "$adb" exec-out cat /sdcard/ys-ui.xml > "$RUNNER_TEMP/ys-ui.xml"
+              coord="$(ruby -r rexml/document -e '
+                target,path=ARGV
+                doc=REXML::Document.new(File.read(path))
+                REXML::XPath.each(doc,"//node") do |e|
+                  next unless [e.attributes["text"],e.attributes["content-desc"]].include?(target)
+                  x1,y1,x2,y2=e.attributes["bounds"].scan(/\d+/).map(&:to_i)
+                  if x2>x1 && y2>y1
+                    puts "#{(x1+x2)/2} #{(y1+y2)/2}"
+                    break
+                  end
+                end' "$target" "$RUNNER_TEMP/ys-ui.xml")"
+              if test -n "$coord"; then "$adb" shell input tap $coord; echo "UI_CLICK $target"; return 0; fi
+              sleep 1
+            done
+            cat "$RUNNER_TEMP/ys-ui.xml"; return 1
+          }
+          assert_no_crash() {
+            if "$adb" logcat -d -b crash | grep -q 'FATAL EXCEPTION'; then
+              "$adb" logcat -d -b crash
+              exit 1
+            fi
+          }
+          clear_log() { assert_no_crash; "$adb" logcat -c; }
+          wait_log() {
+            marker="$1"
+            for i in $(seq 1 75); do
+              output="$("$adb" logcat -d -s YS_APP:I '*:S')"
+              if printf '%s\n' "$output" | grep -E "$marker"; then return 0; fi
+              if printf '%s\n' "$output" | grep -q 'STOP reason='; then printf '%s\n' "$output"; return 1; fi
+              sleep 1
+            done
+            printf '%s\n' "$output"; return 1
+          }
+          click_label "Авторы и лицензии"
+          click_label "Закрыть"
+          echo "HOME_CREDITS_PASS"
+          click_label "Подборка: 90 страниц"
+          click_label "Отмена"
+          echo "SOURCE_PERMISSION_DIALOG_PASS"
+          click_label "Импорт каталога"
+          "$adb" shell input keyevent 4
+          sleep 2
+          click_label "Контрольный тест плеера"
+          wait_log 'STABLE token=[0-9]+ index=0 '
+          echo "FIRST_CLIP_DECODED_PASS"
+          "$adb" emu network speed 12000 | grep OK
+          "$adb" emu network delay 80 | grep OK
+          "$adb" emu network status
+          "$adb" shell input swipe 540 1850 540 550 450
+          wait_log 'STABLE token=[0-9]+ index=1 '
+          echo "SWIPE_AND_THROTTLED_NETWORK_PASS"
+          clear_log
+          "$adb" shell input swipe 540 550 540 1850 450
+          wait_log 'STABLE token=[0-9]+ index=0 '
+          echo "REVERSE_SWIPE_PASS"
+          clear_log
+          "$adb" shell input swipe 540 1850 540 550 250
+          sleep 0.4
+          "$adb" shell input swipe 540 550 540 1850 250
+          wait_log 'LOAD token=[0-9]+ index=1 '
+          wait_log 'LOAD token=[0-9]+ index=0 '
+          wait_log 'STABLE token=[0-9]+ index=0 '
+          echo "RAPID_SWIPE_LATEST_FRAME_PASS"
+          "$adb" logcat -d -s YS_APP:I '*:S'
+          echo "EXACT_APK_REELS_CONTROL_PASS"
+          click_label "Авторы и лицензии"
+          clear_log
+          click_label "Закрыть"
+          wait_log 'STABLE token=[0-9]+ index=0 '
+          echo "CREDITS_RESUME_PASS"
+          "$adb" shell input keyevent 3
+          sleep 3
+          clear_log
+          "$adb" shell am start -W -n ru.yoursanctuary.android.dev/ru.yoursanctuary.android.MainActivity
+          wait_log 'STABLE token=[0-9]+ index=0 '
+          echo "BACKGROUND_FOREGROUND_PASS"
+          clear_log
+          "$adb" shell svc wifi disable
+          "$adb" shell svc data disable
+          wait_log 'WAIT_NETWORK token=[0-9]+ index=0'
+          "$adb" shell svc wifi enable
+          "$adb" shell svc data enable
+          wait_log 'STABLE token=[0-9]+ index=0 '
+          echo "OFFLINE_RECONNECT_PASS"
+          clear_log
+          click_label "Следующая сцена"
+          wait_log 'STABLE token=[0-9]+ index=1 '
+          click_label "Следующая сцена"
+          click_label "Вернуться"
+          click_label "Контрольный тест плеера"
+          "$adb" shell input keyevent 4
+          click_label "Авторы и лицензии"
+          click_label "Закрыть"
+          echo "END_OF_FEED_AND_BACK_PASS"
+          if "$adb" logcat -d -b crash | grep -q 'FATAL EXCEPTION'; then
+            "$adb" logcat -d -b crash
+            exit 1
+          fi
+          echo "FULL_APP_SMOKE_PASS"
+

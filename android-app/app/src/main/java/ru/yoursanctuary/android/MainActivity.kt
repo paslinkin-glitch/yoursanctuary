@@ -102,27 +102,35 @@ class MainActivity : ComponentActivity() {
                 var seed by rememberSaveable { mutableLongStateOf(0L) }
                 var credits by rememberSaveable { mutableStateOf(false) }
                 var sourceDialog by remember { mutableStateOf(false) }
-                var pageMode by remember { mutableStateOf(false) }
+                var selection by rememberSaveable { mutableStateOf(FeedCatalog.DEFAULT.name) }
                 val pageScenes=remember(sourceCandidates){sourceCandidates.map { c ->
                     Scene(c.id,c.title,c.stage,"Автор на странице источника",c.page,"Внутренний тест · права не подтверждены",
                         if(c.source=="Coverr")"https://coverr.co/license/" else "https://mixkit.co/terms/",c.page,0.0,"video/mp4")
                 }}
-                val catalog=if(pageMode)pageScenes else imported ?: bundled
+                val mode=FeedCatalog.valueOf(selection)
+                val pageMode=mode==FeedCatalog.PAGES && BuildConfig.DEBUG
+                val defaultCatalog=imported ?: bundled
+                val catalog=mode.scenes(bundled,imported,pageScenes)
                 var fullTest by rememberSaveable { mutableStateOf(false) }
                 val journey = remember(seed,catalog,fullTest) { if (BuildConfig.DEBUG && fullTest) catalog.sortedBy{it.stage.ordinal} else Journey.create(catalog,seed) }
-                BackHandler(inJourney){inJourney=false}
+                fun exitJourney(){inJourney=false;selection=FeedCatalog.DEFAULT.name}
+                fun startJourney(next:FeedCatalog,all:Boolean){
+                    selection=next.name;fullTest=all;seed=System.nanoTime();inJourney=true
+                }
+                BackHandler(inJourney && !credits){exitJourney()}
                 Box(Modifier.fillMaxSize().background(Dark)) {
                     if (inJourney && journey.isNotEmpty()) {
-                        Feed(journey,foreground && !credits,{inJourney=false},{credits=true},pageMode)
-                    } else Home(catalog.isNotEmpty(),loaded.isFailure && imported==null,
-                        {if(BuildConfig.DEBUG && !pageMode && imported==null)sourceDialog=true else {fullTest=false;seed=System.nanoTime();inJourney=true}},{credits=true},if(BuildConfig.DEBUG && !pageMode && imported==null)pageScenes.size else catalog.size,
-                        {pageMode=false;importer.launch(arrayOf("application/json","text/plain","application/octet-stream"))},
-                        {if(BuildConfig.DEBUG && !pageMode && imported==null)sourceDialog=true else {fullTest=true;seed=System.nanoTime();inJourney=true}},
+                        Feed(journey,foreground && !credits,{exitJourney()},{credits=true},pageMode)
+                    } else Home(defaultCatalog.isNotEmpty() || (BuildConfig.DEBUG && pageScenes.isNotEmpty()),loaded.isFailure && imported==null,
+                        {if(BuildConfig.DEBUG && imported==null && pageScenes.isNotEmpty())sourceDialog=true else startJourney(FeedCatalog.DEFAULT,false)},
+                        {credits=true},if(BuildConfig.DEBUG && imported==null && pageScenes.isNotEmpty())pageScenes.size else defaultCatalog.size,
+                        {importer.launch(arrayOf("application/json","text/plain","application/octet-stream"))},
+                        {if(BuildConfig.DEBUG && imported==null && pageScenes.isNotEmpty())sourceDialog=true else startJourney(FeedCatalog.DEFAULT,true)},
                         {sourceDialog=true},
-                        {pageMode=false;fullTest=true;seed=System.nanoTime();inJourney=true})
-                    if(credits) Credits(catalog){credits=false}
+                        {startJourney(FeedCatalog.CONTROL,true)},bundled.isNotEmpty(),pageScenes.size)
+                    if(credits) Credits(if(inJourney)catalog else defaultCatalog){credits=false}
                     if(BuildConfig.DEBUG && sourceDialog) PageDialog(sourceCandidates.size,{sourceDialog=false}){
-                        sourceDialog=false;pageMode=true;fullTest=true;seed=System.nanoTime();inJourney=true
+                        sourceDialog=false;startJourney(FeedCatalog.PAGES,true)
                     }
                 }
             }
@@ -130,7 +138,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Home(ready:Boolean,failed:Boolean,start:()->Unit,credits:()->Unit,count:Int,onImport:()->Unit,testAll:()->Unit,openSources:()->Unit,controlTest:()->Unit){
+    private fun Home(ready:Boolean,failed:Boolean,start:()->Unit,credits:()->Unit,count:Int,onImport:()->Unit,testAll:()->Unit,openSources:()->Unit,controlTest:()->Unit,controlReady:Boolean,sourceCount:Int){
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal=24.dp,vertical=12.dp),
             horizontalAlignment=Alignment.CenterHorizontally){
             Text("YOURSANCTUARY",Modifier.padding(top=12.dp,bottom=8.dp),color=Muted,fontSize=11.sp,letterSpacing=3.sp)
@@ -150,8 +158,8 @@ class MainActivity : ComponentActivity() {
             if(BuildConfig.DEBUG){
                 Text("Тестовый каталог · "+count+" записей",color=Muted,fontSize=11.sp)
                 if(importStatus.isNotBlank())Text(importStatus,color=Muted,fontSize=11.sp,textAlign=TextAlign.Center,maxLines=2)
-                TextButton(onClick=openSources){Text("Подборка: 90 страниц",color=Moss,fontSize=12.sp)}
-                TextButton(onClick=controlTest){Text("Контрольный тест плеера",color=Muted,fontSize=11.sp)}
+                TextButton(onClick=openSources,enabled=sourceCount>0){Text("Подборка: "+sourceCount+" страниц",color=Moss,fontSize=12.sp)}
+                TextButton(onClick=controlTest,enabled=controlReady){Text("Контрольный тест плеера",color=Muted,fontSize=11.sp)}
                 Row(horizontalArrangement=Arrangement.Center){
                     TextButton(onClick=onImport){Text("Импорт каталога",color=Moss,fontSize=12.sp)}
                     TextButton(onClick=testAll,enabled=ready){Text("Проверить все видео",color=Moss,fontSize=12.sp)}
@@ -247,6 +255,7 @@ class MainActivity : ComponentActivity() {
                 engine=e
                 startupTimedOut=false
                 stopReason=""
+                lastEvent=""
                 displayed=-1
                 frameSize=VideoSize.UNKNOWN
                 requested=pager.settledPage
@@ -274,6 +283,10 @@ class MainActivity : ComponentActivity() {
             val e=engine?:return@LaunchedEffect
             while(true){
                 phase=e.phase
+                if(lastSelectedToken!=e.token){
+                    lastSelectedToken=e.token
+                    startupTimedOut=false
+                }
                 frameSize=e.frameSize ?: VideoSize.UNKNOWN
                 displayed=if(e.phase==ResiliencePolicy.Phase.PLAYING)e.index else -1
                 // Follow policy skips without reissuing the already active load.
@@ -285,9 +298,9 @@ class MainActivity : ComponentActivity() {
                 delay(100)
             }
         }
-        LaunchedEffect(engine,lastSelectedToken,play){
+        LaunchedEffect(engine,lastSelectedToken,play,phase){
             val e=engine ?: return@LaunchedEffect
-            if(play){
+            if(play && (phase==ResiliencePolicy.Phase.LOADING || phase==ResiliencePolicy.Phase.IDLE)){
                 delay(45000)
                 if(e.phase==ResiliencePolicy.Phase.LOADING || e.phase==ResiliencePolicy.Phase.IDLE){startupTimedOut=true;Log.w("YS_APP","UI_STARTUP_TIMEOUT")}
             }
@@ -324,12 +337,12 @@ class MainActivity : ComponentActivity() {
                                     }
                                     startupTimedOut && phase!=ResiliencePolicy.Phase.PLAYING && phase!=ResiliencePolicy.Phase.STOPPED && phase!=ResiliencePolicy.Phase.OFFLINE -> Column(horizontalAlignment=Alignment.CenterHorizontally){
                                         Text("Видео не загрузилось вовремя",color=Muted)
-                                        TextButton(onClick={startupTimedOut=false;engine?.let{it.select(page);lastSelectedToken=it.token}}){Text("Повторить",color=Moss)}
+                                        TextButton(onClick={startupTimedOut=false;stopReason="";engine?.let{it.select(page);lastSelectedToken=it.token}}){Text("Повторить",color=Moss)}
                                     }
                                     phase==ResiliencePolicy.Phase.OFFLINE -> Text("Нет соединения",color=Muted)
                                     phase==ResiliencePolicy.Phase.STOPPED -> Column(horizontalAlignment=Alignment.CenterHorizontally){
                                         Text(if(stopReason.contains("access_restricted"))"Источник недоступен" else "Не удалось загрузить видео",color=Muted)
-                                        if(!stopReason.contains("access_restricted")) TextButton(onClick={startupTimedOut=false;engine?.let{it.select(page);lastSelectedToken=it.token}}){Text("Повторить",color=Moss)}
+                                        if(!stopReason.contains("access_restricted")) TextButton(onClick={startupTimedOut=false;stopReason="";engine?.let{it.select(page);lastSelectedToken=it.token}}){Text("Повторить",color=Moss)}
                                     }
                                     else -> CircularProgressIndicator(Modifier.size(22.dp),color=Moss,strokeWidth=1.5.dp)
                                 }

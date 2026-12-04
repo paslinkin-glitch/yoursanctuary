@@ -63,3 +63,14 @@ object Journey {
         }
     }
 }
+
+/** Saved independently of the current catalogue so recreation restores the same feed. */
+enum class FeedCatalog {
+    DEFAULT, CONTROL, PAGES;
+    fun scenes(bundled:List<Scene>,imported:List<Scene>?,pages:List<Scene>):List<Scene> =
+        when(this){
+            DEFAULT -> imported ?: bundled
+            CONTROL -> bundled
+            PAGES -> pages
+        }
+}

@@ -37,5 +37,22 @@ class CatalogTest {
         assertEquals(Stage.entries.flatMap{stage->List(5){stage}},route.map{it.stage})
         assertEquals(route,Journey.create(catalog,123))
     }
+    @Test fun controlNeverUsesImportedCatalog(){
+        val bundled=Catalog.parse(json(clip("control")),true)
+        val imported=Catalog.parse(json(clip("imported")),true)
+        assertEquals(bundled,FeedCatalog.CONTROL.scenes(bundled,imported,emptyList()))
+        assertEquals(imported,FeedCatalog.DEFAULT.scenes(bundled,imported,emptyList()))
+    }
+    @Test fun restoredPageModeKeepsPageCatalog(){
+        val bundled=Catalog.parse(json(clip("control")),true)
+        val pages=Catalog.parse(json(clip("page")),true)
+        val restored=FeedCatalog.valueOf(FeedCatalog.PAGES.name)
+        assertEquals(pages,restored.scenes(bundled,null,pages))
+        assertEquals(bundled,FeedCatalog.DEFAULT.scenes(bundled,null,pages))
+    }
+    @Test fun unavailableControlDoesNotFallBackToImported(){
+        val imported=Catalog.parse(json(clip("imported")),true)
+        assertTrue(FeedCatalog.CONTROL.scenes(emptyList(),imported,emptyList()).isEmpty())
+    }
     @Test fun partialCatalogDoesNotInventClips(){val list=Catalog.parse(json(clip("a"),clip("b")),false);assertEquals(2,Journey.create(list,123).size)}
 }
