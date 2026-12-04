@@ -27,7 +27,7 @@ import ys.prototype.ResiliencePolicy.Phase
 class ResilientMedia3(
     context: Context,
     private val view: SurfaceView,
-    clips: List<ResiliencePolicy.Clip>,
+    private val clips: List<ResiliencePolicy.Clip>,
     private val log: (String) -> Unit
 ) {
     private val app = context.applicationContext
@@ -43,11 +43,16 @@ class ResilientMedia3(
     private var offlineSamples = 0
     private var onlineSamples = 0
     private var attemptCount = 0
+    private var resumeIndex = -1
+    private var resumeMs = 0L
+    private var loadedIndex = -1
+    private var attemptStartMs = 0L
     private val tick = object : Runnable {
         override fun run() {
             if (closed) return
             observe()
-            handler.postDelayed(this, 250)
+            handler.removeCallbacks(this)
+            if (!closed) handler.postDelayed(this, 250)
         }
     }
     val phase get() = policy.phase
@@ -55,6 +60,8 @@ class ResilientMedia3(
     val token get() = policy.token
     val stable get() = stableToken == token && phase == Phase.PLAYING
     val attempts get() = attemptCount
+    val positionMs get() = player?.currentPosition ?: resumeMs
+    val seekable get() = player?.isCurrentMediaItemSeekable == true
 
     init { handler.post(tick) }
     fun online(): Boolean {
@@ -65,7 +72,12 @@ class ResilientMedia3(
     }
     fun select(index: Int) {
         check(Looper.myLooper() == Looper.getMainLooper())
-        if (!closed) apply(policy.select(index, online()))
+        if (!closed) {
+            resumeIndex = -1
+            resumeMs = 0L
+            loadedIndex = -1 // explicit selections always begin at the start
+            apply(policy.select(index, online()))
+        }
     }
     private fun releasePlayer() {
         val old = player
@@ -76,7 +88,22 @@ class ResilientMedia3(
         if (closed || command == Command.Ignore) return
         // Cancel every pending load, deadline and poll belonging to the old attempt.
         handler.removeCallbacksAndMessages(null)
+        val nextIndex = when (command) {
+            is Command.Load -> command.index
+            is Command.WaitNetwork -> command.index
+            else -> -1
+        }
+        val old = player
+        if (nextIndex != loadedIndex && nextIndex != resumeIndex) {
+            resumeIndex = -1; resumeMs = 0L
+        }
+        if (nextIndex >= 0 && nextIndex == loadedIndex && old != null && old.isCurrentMediaItemSeekable && firstAt > 0) {
+            resumeIndex = nextIndex
+            resumeMs = old.currentPosition.coerceAtLeast(0L)
+            log("CHECKPOINT index="+resumeIndex+" position_ms="+resumeMs)
+        }
         releasePlayer()
+        loadedIndex = -1
         firstAt = 0
         stableToken = -1
         stallAt = 0
@@ -106,6 +133,7 @@ class ResilientMedia3(
             .setPrioritizeTimeOverSizeThresholds(false).build()
         val p = ExoPlayer.Builder(app).setLoadControl(load).build()
         player = p
+        loadedIndex = c.index
         attemptCount++
         p.setVideoSurfaceView(view)
         p.volume = 0f
@@ -125,7 +153,10 @@ class ResilientMedia3(
             }
             override fun onRenderedFirstFrame() {
                 if (!current(c.token,p) || phase != Phase.LOADING) return
-                if (p.videoSize.width != 1080 || p.videoSize.height != 1920) {
+                val variant = clips[c.index].verifiedUrls.indexOf(c.url)
+                val fullHd = p.videoSize.width == 1080 && p.videoSize.height == 1920
+                val fallbackHd = variant > 0 && p.videoSize.width == 720 && p.videoSize.height == 1280
+                if (!fullHd && !fallbackHd) {
                     log("DIMENSIONS_UNEXPECTED "+p.videoSize.width+"x"+p.videoSize.height)
                     apply(policy.error(c.token,Failure.UNSUPPORTED,online()))
                     return
@@ -133,10 +164,12 @@ class ResilientMedia3(
                 policy.firstFrame(c.token)
                 firstAt = SystemClock.elapsedRealtime()
                 baseline = p.currentPosition
-                log("FRAME token="+c.token+" index="+c.index+" width="+p.videoSize.width+" height="+p.videoSize.height)
+                log("FRAME token="+c.token+" index="+c.index+" width="+p.videoSize.width+" height="+p.videoSize.height+" start_ms="+attemptStartMs+" position_ms="+p.currentPosition)
             }
         })
-        p.setMediaItem(MediaItem.Builder().setMediaId(c.token.toString()).setUri(c.url).setMimeType("video/mp4").build())
+        attemptStartMs = if (resumeIndex == c.index) resumeMs else 0L
+        val item = MediaItem.Builder().setMediaId(c.token.toString()).setUri(c.url).setMimeType("video/mp4").build()
+        p.setMediaItem(item, attemptStartMs)
         p.prepare()
         p.play()
         handler.postDelayed({
