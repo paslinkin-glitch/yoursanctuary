@@ -12,6 +12,8 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import ys.prototype.ResiliencePolicy.Command
@@ -28,6 +30,7 @@ class ResilientMedia3(
     context: Context,
     private val view: SurfaceView,
     private val clips: List<ResiliencePolicy.Clip>,
+    private val loop: Boolean = false,
     private val log: (String) -> Unit
 ) {
     private val app = context.applicationContext
@@ -131,7 +134,9 @@ class ResilientMedia3(
             .setBufferDurationsMs(1500,3500,300,750)
             .setTargetBufferBytes(8*1024*1024)
             .setPrioritizeTimeOverSizeThresholds(false).build()
-        val p = ExoPlayer.Builder(app).setLoadControl(load).build()
+        val httpFactory = DefaultHttpDataSource.Factory().setUserAgent("YOURSANCTUARY-Android/0.1 (https://yoursanctuary.ru/)")
+        val p = ExoPlayer.Builder(app).setLoadControl(load).setMediaSourceFactory(DefaultMediaSourceFactory(httpFactory)).build()
+        if (loop) p.repeatMode = Player.REPEAT_MODE_ONE
         player = p
         loadedIndex = c.index
         attemptCount++
@@ -168,7 +173,8 @@ class ResilientMedia3(
             }
         })
         attemptStartMs = if (resumeIndex == c.index) resumeMs else 0L
-        val item = MediaItem.Builder().setMediaId(c.token.toString()).setUri(c.url).setMimeType("video/mp4").build()
+        val mime = if (android.net.Uri.parse(c.url).path?.endsWith(".webm",ignoreCase=true)==true) "video/webm" else "video/mp4"
+        val item = MediaItem.Builder().setMediaId(c.token.toString()).setUri(c.url).setMimeType(mime).build()
         p.setMediaItem(item, attemptStartMs)
         p.prepare()
         p.play()

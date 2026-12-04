@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "clips": [
+    {
+      "id": "commons-syratu",
+      "title": "Cascade de Syratu",
+      "stage": "ELEMENT",
+      "author": "Arie m den toom",
+      "sourcePage": "https://commons.wikimedia.org/wiki/File:Cascade_de_Syratu.webm",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "verifiedAt": "2026-12-04",
+      "playbackUrl": "https://upload.wikimedia.org/wikipedia/commons/9/94/Cascade_de_Syratu.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+      "mime": "video/webm",
+      "width": 1080,
+      "height": 1920,
+      "durationSeconds": 16.5,
+      "licenseVerified": true,
+      "technicalVerified": false,
+      "artVerified": false,
+      "thirdPartyRightsVerified": false,
+      "distributionVerified": false,
+      "releaseApproved": false,
+      "internalCandidate": true,
+      "approvalReference": "",
+      "audio": "muted"
+    },
+    {
+      "id": "commons-nimrod",
+      "title": "Mt Nimrod Scenic Reserve - Waterfall on Nimrod Stream (video)",
+      "stage": "ELEMENT",
+      "author": "David Nind",
+      "sourcePage": "https://commons.wikimedia.org/wiki/File:Mt_Nimrod_Scenic_Reserve_-_Waterfall_on_Nimrod_Stream_(video).webm",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "verifiedAt": "2026-12-04",
+      "playbackUrl": "https://upload.wikimedia.org/wikipedia/commons/9/9f/Mt_Nimrod_Scenic_Reserve_-_Waterfall_on_Nimrod_Stream_%28video%29.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+      "mime": "video/webm",
+      "width": 1080,
+      "height": 1920,
+      "durationSeconds": 12.06,
+      "licenseVerified": true,
+      "technicalVerified": false,
+      "artVerified": false,
+      "thirdPartyRightsVerified": false,
+      "distributionVerified": false,
+      "releaseApproved": false,
+      "internalCandidate": true,
+      "approvalReference": "",
+      "audio": "muted"
+    }
+  ]
+}
