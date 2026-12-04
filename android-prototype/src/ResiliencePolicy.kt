@@ -74,3 +74,21 @@ data class MobilePlaybackProfile(
             else MobilePlaybackProfile(1500,3500,300,750,8*1024*1024,12000,8000)
     }
 }
+
+
+/** Display the whole portrait frame, preserving its display aspect ratio.
+ * Reduce only to fit the available viewport; never magnify low-res previews.
+ * Unknown dimensions use a provisional 9:16 viewport until the decoder reports its format. */
+object PortraitFrameFit {
+    data class Size(val width:Int,val height:Int)
+    fun fit(viewWidth:Int,viewHeight:Int,videoWidth:Int,videoHeight:Int,pixelRatio:Float=1f):Size {
+        if(viewWidth<=0 || viewHeight<=0)return Size(0,0)
+        val known=videoWidth>0 && videoHeight>0
+        val ratio=if(pixelRatio.isFinite() && pixelRatio>0f)pixelRatio.toDouble() else 1.0
+        val w=if(known)videoWidth.toDouble()*ratio else 9.0
+        val h=if(known)videoHeight.toDouble() else 16.0
+        val factor=minOf(viewWidth/w,viewHeight/h,if(known)1.0 else Double.POSITIVE_INFINITY)
+        return Size(kotlin.math.floor(w*factor).toInt().coerceIn(1,viewWidth),
+            kotlin.math.floor(h*factor).toInt().coerceIn(1,viewHeight))
+    }
+}

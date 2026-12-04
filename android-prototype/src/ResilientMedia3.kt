@@ -70,6 +70,7 @@ class ResilientMedia3(
     val attempts get() = attemptCount
     val positionMs get() = player?.currentPosition ?: resumeMs
     val seekable get() = player?.isCurrentMediaItemSeekable == true
+    val frameSize get() = player?.videoSize
 
     init { handler.post(tick) }
     fun online(): Boolean {
@@ -188,6 +189,7 @@ class ResilientMedia3(
         player = p
         loadedIndex = c.index
         attemptCount++
+        p.videoScalingMode = androidx.media3.common.C.VIDEO_SCALING_MODE_SCALE_TO_FIT
         p.setVideoSurfaceView(view)
         p.volume = 0f
         p.addListener(object : Player.Listener {

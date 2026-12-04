@@ -38,6 +38,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import androidx.media3.common.VideoSize
+import ys.prototype.PortraitFrameFit
 import androidx.media3.common.util.UnstableApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -206,6 +210,7 @@ class MainActivity : ComponentActivity() {
         var engine by remember{mutableStateOf<ResilientMedia3?>(null)}
         var phase by remember{mutableStateOf(ResiliencePolicy.Phase.IDLE)}
         var displayed by remember{mutableIntStateOf(-1)}
+        var frameSize by remember{mutableStateOf(VideoSize.UNKNOWN)}
         var requested by remember{mutableIntStateOf(-1)}
         var stopReason by remember{mutableStateOf("")}
         val play=active && pager.settledPage<scenes.size
@@ -240,6 +245,8 @@ class MainActivity : ComponentActivity() {
                 engine=e
                 startupTimedOut=false
                 stopReason=""
+                displayed=-1
+                frameSize=VideoSize.UNKNOWN
                 requested=pager.settledPage
                 e.select(requested)
                 lastSelectedToken=e.token
@@ -255,6 +262,7 @@ class MainActivity : ComponentActivity() {
                 stopReason=""
                 requested=p
                 displayed=-1
+                frameSize=VideoSize.UNKNOWN
                 e.select(p)
                 lastSelectedToken=e.token
                 phase=e.phase
@@ -264,6 +272,7 @@ class MainActivity : ComponentActivity() {
             val e=engine?:return@LaunchedEffect
             while(true){
                 phase=e.phase
+                frameSize=e.frameSize ?: VideoSize.UNKNOWN
                 displayed=if(e.phase==ResiliencePolicy.Phase.PLAYING)e.index else -1
                 // Follow policy skips without reissuing the already active load.
                 if(e.index in scenes.indices && e.index!=requested &&
@@ -282,7 +291,17 @@ class MainActivity : ComponentActivity() {
             }
         }
         Box(Modifier.fillMaxSize().background(Night)){
-            key(surfaceEpoch){AndroidView(factory={surfaceInstance},modifier=Modifier.fillMaxSize())}
+            key(surfaceEpoch){
+                AndroidView(factory={surfaceInstance},modifier=Modifier.fillMaxSize().layout { measurable,constraints ->
+                    val viewportW=constraints.maxWidth
+                    val viewportH=constraints.maxHeight
+                    val fit=PortraitFrameFit.fit(viewportW,viewportH,frameSize.width,frameSize.height,frameSize.pixelWidthHeightRatio)
+                    val child=measurable.measure(Constraints.fixed(fit.width,fit.height))
+                    layout(viewportW,viewportH){
+                        child.placeRelative((viewportW-fit.width)/2,(viewportH-fit.height)/2)
+                    }
+                })
+            }
             VerticalPager(state=pager,modifier=Modifier.fillMaxSize()){page->
                 if(page==scenes.size){
                     Box(Modifier.fillMaxSize().background(Dark).safeDrawingPadding()){
