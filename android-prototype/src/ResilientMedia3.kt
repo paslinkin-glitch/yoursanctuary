@@ -135,6 +135,10 @@ class ResilientMedia3(
             .setTargetBufferBytes(8*1024*1024)
             .setPrioritizeTimeOverSizeThresholds(false).build()
         val httpFactory = DefaultHttpDataSource.Factory().setUserAgent("YOURSANCTUARY-Android/0.1 (https://yoursanctuary.ru/)")
+            .setContentTypePredicate { raw ->
+                val type = raw.substringBefore(';').trim().lowercase()
+                type == "video/mp4" || type == "video/webm" || type == "application/octet-stream"
+            }
         val p = ExoPlayer.Builder(app).setLoadControl(load).setMediaSourceFactory(DefaultMediaSourceFactory(httpFactory)).build()
         if (loop) p.repeatMode = Player.REPEAT_MODE_ONE
         player = p
@@ -150,6 +154,7 @@ class ResilientMedia3(
                 val failure = when {
                     http == 401 || http == 403 || http == 429 -> Failure.ACCESS_DENIED
                     http == 404 || http == 410 -> Failure.UNAVAILABLE
+                    error.errorCode == PlaybackException.ERROR_CODE_IO_INVALID_HTTP_CONTENT_TYPE -> Failure.UNSUPPORTED
                     error.errorCode in 3000..4999 -> Failure.UNSUPPORTED
                     else -> Failure.TRANSIENT
                 }
@@ -173,7 +178,7 @@ class ResilientMedia3(
             }
         })
         attemptStartMs = if (resumeIndex == c.index) resumeMs else 0L
-        val mime = if (android.net.Uri.parse(c.url).path?.endsWith(".webm",ignoreCase=true)==true) "video/webm" else "video/mp4"
+        val mime = clips[c.index].mimeType ?: if (android.net.Uri.parse(c.url).path?.endsWith(".webm",ignoreCase=true)==true) "video/webm" else "video/mp4"
         val item = MediaItem.Builder().setMediaId(c.token.toString()).setUri(c.url).setMimeType(mime).build()
         p.setMediaItem(item, attemptStartMs)
         p.prepare()

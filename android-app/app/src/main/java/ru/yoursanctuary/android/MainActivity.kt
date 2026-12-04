@@ -8,6 +8,7 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Canvas
@@ -52,25 +53,61 @@ private val Dark = Brush.verticalGradient(listOf(Color(0xFF172A2A),Night,Color(0
 @UnstableApi
 class MainActivity : ComponentActivity() {
     private var foreground by mutableStateOf(false)
+    private var imported by mutableStateOf<List<Scene>?>(null)
+    private var importStatus by mutableStateOf("")
+    private val importer = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (BuildConfig.DEBUG && uri != null) {
+            val result = runCatching {
+                val json = contentResolver.openInputStream(uri)!!.use { input ->
+                    val bytes = input.readBounded(1024*1024+1)
+                    require(bytes.size <= 1024*1024)
+                    String(bytes, Charsets.UTF_8)
+                }
+                val scenes = Catalog.parse(json, true)
+                require(scenes.isNotEmpty() && scenes.size <= 200)
+                val atomic = android.util.AtomicFile(java.io.File(filesDir,"internal-catalog.json"))
+                val out = atomic.startWrite()
+                try { out.write(json.toByteArray(Charsets.UTF_8)); atomic.finishWrite(out) }
+                catch (e: Exception) { atomic.failWrite(out); throw e }
+                scenes
+            }
+            result.onSuccess { imported=it; importStatus="Импортировано: "+it.size+" видео" }
+                .onFailure { importStatus="Нет пригодных записей. Проверьте прямые URL и метаданные." }
+        }
+    }
+    private fun java.io.InputStream.readBounded(limit:Int):ByteArray {
+        val out=java.io.ByteArrayOutputStream()
+        val buffer=ByteArray(8192)
+        while(out.size()<limit){val n=read(buffer,0,minOf(buffer.size,limit-out.size()));if(n<=0)break;out.write(buffer,0,n)}
+        return out.toByteArray()
+    }
     override fun onStart(){super.onStart();foreground=true}
     override fun onStop(){foreground=false;super.onStop()}
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val loaded = runCatching { Catalog.load(this) }
-        val catalog = loaded.getOrElse { emptyList() }
+        val bundled = loaded.getOrElse { emptyList() }
+        if (BuildConfig.DEBUG) runCatching {
+            val file=java.io.File(filesDir,"internal-catalog.json")
+            if(file.exists() && file.length()<=1024*1024) Catalog.parse(file.readText(),true).takeIf{it.isNotEmpty()}?.let{imported=it}
+        }
         setContent {
             MaterialTheme(colorScheme=darkColorScheme(primary=Moss,background=Night,surface=Night,onSurface=Ivory,onBackground=Ivory)) {
                 var inJourney by rememberSaveable { mutableStateOf(false) }
                 var seed by rememberSaveable { mutableLongStateOf(0L) }
                 var credits by rememberSaveable { mutableStateOf(false) }
-                val journey = remember(seed,catalog) { Journey.create(catalog,seed) }
+                val catalog=imported ?: bundled
+                var fullTest by rememberSaveable { mutableStateOf(false) }
+                val journey = remember(seed,catalog,fullTest) { if (BuildConfig.DEBUG && fullTest) catalog.sortedBy{it.stage.ordinal} else Journey.create(catalog,seed) }
                 BackHandler(inJourney){inJourney=false}
                 Box(Modifier.fillMaxSize().background(Dark)) {
                     if (inJourney && journey.isNotEmpty()) {
                         Feed(journey,foreground && !credits,{inJourney=false},{credits=true})
-                    } else Home(catalog.isNotEmpty(),loaded.isFailure,
-                        {seed=System.nanoTime();inJourney=true},{credits=true})
+                    } else Home(catalog.isNotEmpty(),loaded.isFailure && imported==null,
+                        {fullTest=false;seed=System.nanoTime();inJourney=true},{credits=true},catalog.size,
+                        {importer.launch(arrayOf("application/json","text/plain","application/octet-stream"))},
+                        {fullTest=true;seed=System.nanoTime();inJourney=true})
                     if(credits) Credits(catalog){credits=false}
                 }
             }
@@ -78,7 +115,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Home(ready:Boolean,failed:Boolean,start:()->Unit,credits:()->Unit){
+    private fun Home(ready:Boolean,failed:Boolean,start:()->Unit,credits:()->Unit,count:Int,onImport:()->Unit,testAll:()->Unit){
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp)){
             Text("YOURSANCTUARY",Modifier.align(Alignment.TopCenter).padding(top=20.dp),color=Muted,fontSize=11.sp,letterSpacing=3.sp)
             Column(Modifier.align(Alignment.Center),horizontalAlignment=Alignment.CenterHorizontally){
@@ -94,7 +131,12 @@ class MainActivity : ComponentActivity() {
                 if(!ready) Text(if(failed) "Не удалось прочитать каталог" else "Каталог пока недоступен",color=Muted,modifier=Modifier.padding(top=12.dp))
             }
             Column(Modifier.align(Alignment.BottomCenter),horizontalAlignment=Alignment.CenterHorizontally){
-                if(BuildConfig.DEBUG) Text("Внутренняя сборка · тестовый каталог",color=Muted,fontSize=11.sp)
+                if(BuildConfig.DEBUG) {
+                    Text("Тестовый каталог · "+count+" видео",color=Muted,fontSize=11.sp)
+                    if(importStatus.isNotBlank()) Text(importStatus,color=Muted,fontSize=11.sp,textAlign=TextAlign.Center)
+                    TextButton(onClick=onImport){Text("Импорт каталога",color=Moss,fontSize=12.sp)}
+                    TextButton(onClick=testAll,enabled=ready){Text("Проверить все видео",color=Moss,fontSize=12.sp)}
+                }
                 TextButton(onClick=credits){Text("Авторы и лицензии",color=Muted,fontSize=12.sp)}
             }
         }
@@ -145,7 +187,7 @@ class MainActivity : ComponentActivity() {
         }
         DisposableEffect(surfaceReady,play,scenes){
             if(surfaceReady&&play){
-                val e=ResilientMedia3(context,surface,scenes.map{ResiliencePolicy.Clip(it.id,listOf(it.url))},loop=true){line->
+                val e=ResilientMedia3(context,surface,scenes.map{ResiliencePolicy.Clip(it.id,listOf(it.url),it.mime)},loop=true){line->
                     Log.i("YS_APP",line)
                     if(line.startsWith("STOP "))stopReason=line
                 }

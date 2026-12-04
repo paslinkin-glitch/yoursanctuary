@@ -3,7 +3,7 @@ package ys.prototype
 // Pure state machine. A Media3 adapter must execute commands on the main looper.
 // Only independently approved URLs can be supplied; never synthesize fallback URLs.
 class ResiliencePolicy(private val clips: List<Clip>, private val skipLimit: Int = 3) {
-    data class Clip(val id: String, val verifiedUrls: List<String>)
+    data class Clip(val id: String, val verifiedUrls: List<String>, val mimeType: String? = null)
     enum class Failure { TRANSIENT, UNAVAILABLE, UNSUPPORTED, ACCESS_DENIED }
     enum class Phase { IDLE, LOADING, PLAYING, OFFLINE, STOPPED }
     sealed interface Command {

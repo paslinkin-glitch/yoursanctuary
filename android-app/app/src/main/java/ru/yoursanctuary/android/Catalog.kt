@@ -9,7 +9,7 @@ enum class Stage { SHADOW, ELEMENT, STILLNESS, HORIZON }
 data class Scene(
     val id: String, val title: String, val stage: Stage, val author: String,
     val sourcePage: String, val license: String, val licenseUrl: String,
-    val url: String, val duration: Double
+    val url: String, val duration: Double, val mime: String
 )
 object Catalog {
     private val gates = listOf("licenseVerified","technicalVerified","artVerified","thirdPartyRightsVerified","distributionVerified")
@@ -41,10 +41,11 @@ object Catalog {
                 val url = c.getString("playbackUrl")
                 val duration = c.getDouble("durationSeconds")
                 require(https(url) && https(c.getString("sourcePage")) && https(c.getString("licenseUrl")))
+                require(url != c.getString("sourcePage")) { "Source page is not a media URL" }
                 require(c.getInt("width") == 1080 && c.getInt("height") == 1920 && duration in 8.0..30.0)
                 require(c.getString("mime") in setOf("video/mp4","video/webm"))
                 Scene(c.getString("id"),c.getString("title"),Stage.valueOf(c.getString("stage")),c.getString("author"),
-                    c.getString("sourcePage"),c.getString("license"),c.getString("licenseUrl"),url,duration)
+                    c.getString("sourcePage"),c.getString("license"),c.getString("licenseUrl"),url,duration,c.getString("mime"))
             }.getOrNull() ?: return@mapNotNull null
             if (scene.id in ids || scene.url in urls) return@mapNotNull null
             ids.add(scene.id); urls.add(scene.url)

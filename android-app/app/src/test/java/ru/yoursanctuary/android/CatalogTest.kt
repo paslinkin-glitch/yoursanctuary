@@ -22,6 +22,8 @@ class CatalogTest {
     @Test fun releaseRequiresAllGates(){for(g in listOf("licenseVerified","technicalVerified","artVerified","thirdPartyRightsVerified","distributionVerified"))assertTrue(Catalog.parse(json(clip("a").put(g,false)),false).isEmpty())}
     @Test fun releaseRequiresReference(){assertTrue(Catalog.parse(json(clip("a").put("approvalReference","")),false).isEmpty())}
     @Test fun excludesUnsafeUrls(){for(url in listOf("http://example.invalid/a","file:///a","https://user@example.invalid/a","https://example.invalid/a#b"))assertTrue(Catalog.parse(json(clip("a").put("playbackUrl",url)),false).isEmpty())}
+    @Test fun rejectsPageAsPlaybackUrl(){val c=clip("a");c.put("playbackUrl",c.getString("sourcePage"));assertTrue(Catalog.parse(json(c),true).isEmpty())}
+    @Test fun supportsExtensionlessDirectVideoUrl(){val c=clip("a").put("playbackUrl","https://example.invalid/stream/opaque-token");assertEquals("video/mp4",Catalog.parse(json(c),true).single().mime)}
     @Test fun excludesWrongDimensions(){assertTrue(Catalog.parse(json(clip("a").put("width",1920).put("height",1080)),false).isEmpty())}
     @Test fun excludesWrongDuration(){for(d in listOf(7,31))assertTrue(Catalog.parse(json(clip("a").put("durationSeconds",d)),false).isEmpty())}
     @Test fun malformedEntryDoesNotPoisonCatalog(){assertEquals(listOf("b"),Catalog.parse(json(clip("a").put("stage","BAD"),clip("b")),false).map{it.id})}
