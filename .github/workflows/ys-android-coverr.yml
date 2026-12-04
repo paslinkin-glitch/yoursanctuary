@@ -1,0 +1,69 @@
+name: YS Android - Coverr authorized catalog feasibility
+on:
+  push:
+    branches: [android/ys-android-00]
+    paths: [.github/workflows/ys-android-coverr.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check authorized API and workbook candidates
+        env:
+          COVERR_API_KEY: ${{ secrets.COVERR_API_KEY }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os,json,re,urllib.parse,urllib.request,urllib.error,time
+          data=json.load(open("android-app/catalog/candidates-from-xlsx.json"))
+          rows=[c for c in data["clips"] if c["selectedForReview"]]
+          print("SELECTED",len(rows))
+          coverr=[c for c in rows if c["source"]=="Coverr"]
+          print("COVERR_CANDIDATES",len(coverr),"MIXKIT_CANDIDATES",len(rows)-len(coverr))
+          key=os.environ.get("COVERR_API_KEY","")
+          if not key:
+              print("BLOCKER: COVERR_API_KEY not configured")
+              raise SystemExit(2)
+          print("COVERR_API_KEY_PRESENT")
+          # Slug suffix is only a proposed ID, never assume a match or fabricate playback URLs.
+          ids={}
+          for c in coverr:
+              slug=urllib.parse.urlsplit(c["sourcePage"]).path.rsplit("/",1)[-1]
+              m=re.search(r"-([a-zA-Z0-9]{10})$",slug)
+              if m: ids[m.group(1).lower()]=c["id"]
+          ids=list(ids)
+          print("PROPOSED_IDS",len(ids))
+          matched=0; eligible=0
+          for i in range(0,len(ids),10):
+              batch=ids[i:i+10]
+              q=urllib.parse.urlencode({"filter":"id:"+",".join(batch)+",is_premium:false,is_vertical:true,-is_ai_generated:true","page_size":20,"urls":"true"})
+              request=urllib.request.Request("https://api.coverr.co/videos?"+q,headers={"x-api-key":key,"User-Agent":"YOURSANCTUARY-internal/0.1"})
+              try:
+                  with urllib.request.urlopen(request,timeout=15) as response:
+                      if response.status!=200: raise SystemExit("API_HTTP_ERROR")
+                      payload=json.load(response)
+              except urllib.error.HTTPError as ex:
+                  print("API_HTTP_STATUS",ex.code);raise SystemExit(3)
+              except Exception as ex:
+                  print("API_ERROR",type(ex).__name__);raise SystemExit(4)
+              for hit in payload.get("hits",[]):
+                  if str(hit.get("id","")).lower() not in batch: continue
+                  matched+=1
+                  url=(hit.get("urls") or {}).get("mp4")
+                  if not isinstance(url,str): continue
+                  u=urllib.parse.urlsplit(url)
+                  if u.scheme!="https" or u.hostname not in {"storage.coverr.co","cdn.coverr.co"}:continue
+                  if not hit.get("is_vertical") or hit.get("is_premium") is not False or hit.get("is_ai_generated") is not False:continue
+                  if not (8<=float(hit.get("duration") or 0)<=30 and int(hit.get("max_width") or 0)>=1080 and int(hit.get("max_height") or 0)>=1920):continue
+                  # Metadata only: maximum dimensions are not playback rendition verification.
+                  eligible+=1
+              time.sleep(1)
+          print("MATCHED_ID_COUNT",matched,"METADATA_ELIGIBLE_COUNT",eligible)
+          print("NO_PLAYBACK_URLS_EXPORTED; public repository, per-file signed URLs remain private")
+          PY
