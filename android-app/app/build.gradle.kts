@@ -27,20 +27,30 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.media3:media3-exoplayer:1.8.0")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }
 val verifyReleaseCatalog by tasks.registering {
     doLast {
         val data = JsonSlurper().parse(file("src/main/assets/catalog.json")) as Map<*, *>
         val entries = data["clips"] as List<*>
         val approved = entries.filterIsInstance<Map<*, *>>().filter { it["releaseApproved"] == true }
-        check(approved.size >= 90 && (approved.map { it["id"] }.toSet().size == approved.size)) {
+        check(approved.size >= 90 && (approved.map { it["id"] }.toSet().size == approved.size && approved.map { it["playbackUrl"] }.toSet().size == approved.size)) {
             "Release blocked: require 90 unique, fully approved clips."
         }
         for (entry in approved) {
             check(listOf("licenseVerified","technicalVerified","artVerified","thirdPartyRightsVerified","distributionVerified").all { entry[it] == true }) {
                 "Release blocked: unverified catalog entry."
             }
-            check(listOf("author","sourcePage","licenseUrl","verifiedAt","playbackUrl","approvalReference").all { (entry[it] as? String)?.isNotBlank() == true })
+            check(listOf("id","title","author","sourcePage","license","licenseUrl","verifiedAt","playbackUrl","approvalReference").all { (entry[it] as? String)?.isNotBlank() == true })
+            check(listOf("sourcePage","licenseUrl","playbackUrl").all { key ->
+                val uri = java.net.URI(entry[key] as String)
+                uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.userInfo == null && uri.fragment == null
+            })
+            check(entry["width"] == 1080 && entry["height"] == 1920 &&
+                (entry["durationSeconds"] as? Number)?.toDouble()?.let { it in 8.0..30.0 } == true &&
+                entry["mime"] in setOf("video/mp4","video/webm") &&
+                entry["stage"] in setOf("SHADOW","ELEMENT","STILLNESS","HORIZON"))
         }
         check(approved.groupingBy { it["stage"] }.eachCount().let {
             (it["SHADOW"] ?: 0) >= 25 && (it["ELEMENT"] ?: 0) >= 25 &&

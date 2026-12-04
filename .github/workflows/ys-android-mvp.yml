@@ -31,7 +31,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ys-wrapper"
           printf "rootProject.name = 'ys-wrapper'\n" > "$RUNNER_TEMP/ys-wrapper/settings.gradle"
           gradle -p "$RUNNER_TEMP/ys-wrapper" --no-daemon wrapper --gradle-version 8.10.2
-          "$RUNNER_TEMP/ys-wrapper/gradlew" -p "$GITHUB_WORKSPACE/android-app" --no-daemon :app:assembleDebug
+          "$RUNNER_TEMP/ys-wrapper/gradlew" -p "$GITHUB_WORKSPACE/android-app" --no-daemon :app:testDebugUnitTest :app:assembleDebug
           test -f android-app/app/build/outputs/apk/debug/app-debug.apk
           echo "MVP_APK_BUILD_PASS"
           if "$RUNNER_TEMP/ys-wrapper/gradlew" -p "$GITHUB_WORKSPACE/android-app" --no-daemon :app:verifyReleaseCatalog > "$RUNNER_TEMP/rights.log" 2>&1; then
