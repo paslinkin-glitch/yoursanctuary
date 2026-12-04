@@ -1,0 +1,70 @@
+name: YS Android - public page stream headers
+on:
+  push:
+    branches: [android/ys-android-00]
+    paths: [.github/workflows/ys-android-page-headers.yml]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Check public contentUrl HTTP headers for two workbook examples
+        run: |
+          python3 - <<'PY'
+          import urllib.request,urllib.error,urllib.parse,json
+          from html.parser import HTMLParser
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs):return None
+          opener=urllib.request.build_opener(NoRedirect())
+          class Metadata(HTMLParser):
+              def __init__(self):
+                  super().__init__();self.ld=False;self.buf=[];self.objects=[];self.public_video_meta=[]
+              def handle_starttag(self,tag,attrs):
+                  a=dict(attrs)
+                  if tag=='script' and a.get('type')=='application/ld+json':
+                      self.ld=True;self.buf=[]
+                  if tag=='meta' and a.get('property') in ('og:video','og:video:url','og:video:secure_url'):
+                      self.public_video_meta.append(a.get('content',''))
+              def handle_data(self,data):
+                  if self.ld:self.buf.append(data)
+              def handle_endtag(self,tag):
+                  if tag=='script' and self.ld:
+                      self.ld=False
+                      try:self.objects.append(json.loads(''.join(self.buf)))
+                      except ValueError:pass
+          def walk(x):
+              if isinstance(x,dict):
+                  if x.get('@type')=='VideoObject' or isinstance(x.get('@type'),list) and 'VideoObject' in x['@type']:
+                      yield x
+                  for v in x.values():yield from walk(v)
+              elif isinstance(x,list):
+                  for v in x:yield from walk(v)
+          for name,url in [('Coverr','https://coverr.co/videos/misty-mountains-r7zbogkkty'),('Mixkit','https://mixkit.co/free-stock-video/water-drops-falling-on-flowers-100924/')]:
+              try:
+                  req=urllib.request.Request(url,headers={'User-Agent':'YOURSANCTUARY-metadata-check/0.1 (https://yoursanctuary.ru/)','Accept':'text/html'})
+                  with urllib.request.urlopen(req,timeout=20) as r:
+                      data=r.read(2*1024*1024+1)
+                      if len(data)>2*1024*1024:
+                          print(name,'HTML_LIMIT');continue
+                      p=Metadata();p.feed(data.decode('utf-8','replace'))
+                      objs=list(walk(p.objects))
+                      print(name,'HTTP',r.status,'VIDEO_OBJECTS',len(objs),'CONTENT_URLS',sum(bool(o.get('contentUrl')) for o in objs),'EMBED_URLS',sum(bool(o.get('embedUrl')) for o in objs),'OG_VIDEO',len(p.public_video_meta))
+                      for o in objs:
+                          u=o.get('contentUrl')
+                          if isinstance(u,str):
+                              v=urllib.parse.urlsplit(u)
+                              allowed={'Coverr':{'cdn.coverr.co','storage.coverr.co'},'Mixkit':{'assets.mixkit.co'}}
+                              if v.scheme!='https' or v.hostname not in allowed[name] or v.username or v.password or v.fragment or v.port is not None:
+                                  print(name,'UNSUPPORTED_METADATA_URL');continue
+                              try:
+                                  h=urllib.request.Request(u,method='HEAD',headers={'User-Agent':'YOURSANCTUARY-metadata-check/0.1 (https://yoursanctuary.ru/)'})
+                                  with opener.open(h,timeout=15) as hr:
+                                      print(name,'MEDIA_HEAD',hr.status,'TYPE',hr.headers.get('Content-Type'),'BYTES',hr.headers.get('Content-Length'),'RANGES',hr.headers.get('Accept-Ranges'))
+                              except urllib.error.HTTPError as e:print(name,'MEDIA_HEAD_HTTP',e.code,'STOP')
+                              except Exception as e:print(name,'MEDIA_HEAD_ERROR',type(e).__name__)
+              except urllib.error.HTTPError as e:print(name,'HTTP',e.code,'STOP')
+              except Exception as e:print(name,type(e).__name__)
+          print('HEAD_ONLY_NO_VIDEO_BYTES')
+          PY
