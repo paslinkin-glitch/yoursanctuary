@@ -1,0 +1,63 @@
+name: YS Android 00 - bounded transport probe
+on:
+  push:
+    branches:
+      - android/ys-android-00
+    paths:
+      - .github/workflows/ys-android-00-transport.yml
+permissions: {}
+jobs:
+  pixabay-transport:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Probe official Pixabay documentation example
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import re
+          import time
+          import urllib.request
+          import urllib.error
+          from urllib.parse import urlsplit
+
+          URL = "https://cdn.pixabay.com/video/2015/08/08/125-135736646_large.mp4"
+          result = {"source": "Pixabay", "sample": "official documentation example", "sample_url": URL,
+                    "transport": "UNVERIFIED", "production_license": "UNVERIFIED",
+                    "android_playback": "UNVERIFIED", "native_vertical": "NOT_TESTED",
+                    "video_bytes_read": 0}
+          for method in ("HEAD", "GET"):
+              started = time.monotonic()
+              headers = {"User-Agent": "YOURSANCTUARY-Transport-Audit/1.0", "Accept-Encoding": "identity"}
+              if method == "GET":
+                  headers["Range"] = "bytes=0-1023"
+              try:
+                  request = urllib.request.Request(URL, method=method, headers=headers)
+                  with urllib.request.urlopen(request, timeout=10) as response:
+                      record = {"status": response.status, "response_headers_ms": round((time.monotonic()-started)*1000),
+                                "final_host": urlsplit(response.url).hostname,
+                                "content_type": response.headers.get("Content-Type"),
+                                "content_length": response.headers.get("Content-Length"),
+                                "content_range": response.headers.get("Content-Range"),
+                                "accept_ranges": response.headers.get("Accept-Ranges")}
+                      result[method] = record
+                      if method == "GET":
+                          match = re.fullmatch(r"bytes 0-(\\d+)/(\\d+)", record["content_range"] or "")
+                          mime_ok = (record["content_type"] or "").split(";")[0].strip().lower() == "video/mp4"
+                          if response.status == 206 and match and 0 <= int(match[1]) <= 1023 and int(match[2]) > int(match[1]) and mime_ok:
+                              expected = int(match[1]) + 1
+                              data = response.read(expected)
+                              result["video_bytes_read"] = len(data)
+                              if len(data) == expected:
+                                  result["transport"] = "PASS_RANGE"
+                              del data
+                          elif response.status == 200:
+                              result["transport"] = "RANGE_NOT_HONORED"
+                              # Never consume a full-body response.
+              except (OSError, urllib.error.URLError, ValueError) as exc:
+                  result[method] = {"error_type": type(exc).__name__, "http_status": getattr(exc, "code", None)}
+          print(json.dumps(result, indent=2, ensure_ascii=False))
+          if result["transport"] != "PASS_RANGE":
+              raise SystemExit("Transport not verified. Do not treat workflow success as source approval.")
+          PY
