@@ -1680,6 +1680,13 @@ function createAppHarness(options) {
     back() {
       dispatchWindow('popstate');
     },
+    key(key, target) {
+      (documentListeners.keydown || []).slice().forEach((handler) => handler({
+        key: key,
+        target: target || { tagName: 'BODY' },
+        preventDefault() {}
+      }));
+    },
     state: () => sandbox.__app.state,
     app: () => sandbox.__app,
     fullscreen: () => fullscreenState,
@@ -4196,6 +4203,35 @@ async function auditShellHygiene() {
   update.cleanup();
 }
 
+/* ---------------------------------------------------------------- keyboard */
+
+async function auditKeyboard() {
+  const h = createAppHarness();
+  h.key('Enter');
+  await h.wait(20);
+  check('keyboard: Enter opens the session from the entrance',
+    h.state().inside === true && h.state().index === 0);
+  h.player.onReady(h.state().session.clips[0]);
+  await h.wait(20);
+  h.key('ArrowDown');
+  await h.wait(10);
+  check('keyboard: ArrowDown advances one scene', h.state().index === 1, String(h.state().index));
+  h.key('ArrowUp');
+  await h.wait(10);
+  check('keyboard: ArrowUp returns one scene', h.state().index === 0, String(h.state().index));
+  h.key('m');
+  check('keyboard: M reaches the audio mute',
+    h.muteCalls[h.muteCalls.length - 1] === true);
+  h.key(' ');
+  check('keyboard: Space pauses the session',
+    h.pauseCalls[h.pauseCalls.length - 1] === true);
+  h.key('Escape');
+  await h.wait(20);
+  check('keyboard: Escape leaves the session and focuses the entrance',
+    h.state().inside === false && h.focused().indexOf(h.element('installBtn')) !== -1);
+  h.cleanup();
+}
+
 /* --------------------------------------------- service worker (runtime) */
 
 function createServiceWorkerHarness(options) {
@@ -4479,6 +4515,7 @@ async function auditServiceWorker() {
   await auditNetworkResilience();
   await auditShellHygiene();
   await auditServiceWorker();
+  await auditKeyboard();
   const total = passed + failures.length;
   if (failures.length) {
     console.log('FAILED ' + failures.length + ' of ' + total);
