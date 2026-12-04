@@ -1808,6 +1808,11 @@ async function auditStoryboard() {
     const rainGlass = h.element('rainGlass');
     h.app().showFrame(12, { skipMist: true });
     check('storyboard: rain glass remains hidden while the video loads', rainGlass.hidden);
+    fireSwipe(h, 720, 100);
+    fireSwipe(h, 100, 720);
+    h.app().nextFrame();
+    h.app().previousFrame();
+    check('storyboard: pending rain blocks navigation in both directions', state.index === 12);
     h.player.onReady(clips[12]);
     check('storyboard: the dedicated glass overlay appears when video is ready', !rainGlass.hidden);
     const count = () => h.element('captionText').textContent;
@@ -1846,6 +1851,11 @@ async function auditStoryboard() {
     h.player.onError(clips[12]);
     fireSwipe(h, 720, 100);
     check('storyboard: a failed rain video releases the gate', state.index === 13 && rainGlass.hidden);
+    h.app().showFrame(12, { skipMist: true });
+    h.player.onError(clips[12]);
+    fireSwipe(h, 720, 100);
+    check('storyboard: a rain video that fails before readiness releases navigation',
+      state.index === 13 && rainGlass.hidden);
     const getContext = rainGlass.getContext;
     rainGlass.getContext = () => null;
     h.app().showFrame(12, { skipMist: true });
@@ -1855,7 +1865,17 @@ async function auditStoryboard() {
     rainGlass.getContext = getContext;
 
     h.app().showFrame(4);
+    h.app().nextFrame();
+    h.app().previousFrame();
+    fireSwipe(h, 720, 100);
+    check('storyboard: pending fog blocks navigation before readiness', state.index === 4);
+    h.player.onError(clips[4]);
+    h.app().nextFrame();
+    check('storyboard: a failed fog video releases navigation', state.index === 5);
+    h.app().showFrame(4);
     h.player.onReady(state.session.clips[4]);
+    h.app().nextFrame();
+    check('storyboard: fog remains locked between readiness and effect start', state.index === 4);
     await h.wait(20);
     check('storyboard: fog begins when scene 5 is ready', h.mistState.startCalls === 1);
 
@@ -1873,6 +1893,15 @@ async function auditStoryboard() {
     check('zero UI: home closes the finale and preserves the completed-session lock',
       h.element('finale').hidden && !h.element('entry').hidden && !h.element('entryLock').hidden &&
       h.storage.has('sanctuary.story.door.until'));
+    const entrance = h.element('entry');
+    entrance.fire('mousedown', { button: 0, clientX: 100, clientY: 100 });
+    entrance.fire('mouseup', { button: 0, clientX: 40, clientY: 100 });
+    check('storyboard: a left mouse drag keeps the door locked', state.locked);
+    entrance.fire('mousedown', { button: 0, clientX: 100, clientY: 100 });
+    entrance.fire('mouseup', { button: 0, clientX: 230, clientY: 110 });
+    check('storyboard: a right mouse drag unlocks the door just like touch',
+      !state.locked && h.element('entryLock').hidden && !h.storage.has('sanctuary.story.door.until') &&
+      Number(h.storage.get(lock)) > Date.now());
   } finally {
     h.cleanup();
   }
@@ -2002,8 +2031,8 @@ async function auditEntrance() {
 
   const mouse = createAppHarness();
   const mouseEntry = mouse.element('entry');
-  mouseEntry.fire('mousedown', { clientX: 195, clientY: 720 });
-  mouseEntry.fire('mouseup', { clientY: 620 });
+  mouseEntry.fire('mousedown', { button: 0, clientX: 195, clientY: 720 });
+  mouseEntry.fire('mouseup', { button: 0, clientX: 195, clientY: 620 });
   await mouse.wait(20);
   check('entrance: a mouse swipe up enters', mouse.state().inside === true);
   mouse.cleanup();

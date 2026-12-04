@@ -733,7 +733,7 @@
   function handleFrameError(clip) {
     if (!state.inside || state.finaleOpen) return;
     if (!clip || clip !== currentClip()) return;
-    if (rainGlass) {
+    if (rainGlassPending || rainGlass) {
       stopRainGlass();
       updateCaption(clip, state.index);
     }
@@ -784,6 +784,7 @@
     return transition;
   }
 
+  var rainGlassPending = false;
   var rainGlassFrame = 0;
   var rainGlass = null;
 
@@ -838,6 +839,7 @@
   function stopRainGlass() {
     if (rainGlassFrame) window.cancelAnimationFrame(rainGlassFrame);
     rainGlassFrame = 0;
+    rainGlassPending = false;
     rainGlass = null;
     if (el.rainGlass) el.rainGlass.hidden = true;
   }
@@ -992,8 +994,9 @@
     if (STORY_PREVIEW) {
       hideCaption();
       stopRainGlass();
+      rainGlassPending = clip.effect === 'rain-glass';
     }
-    window.SanctuaryPlayer.show(clip, following, playerOptions);
+    var showing = window.SanctuaryPlayer.show(clip, following, playerOptions);
     if (window.SanctuaryAudio && window.SanctuaryAudio.unlock) window.SanctuaryAudio.unlock();
     state.warmTimer = window.setTimeout(function () {
       state.warmTimer = 0;
@@ -1009,6 +1012,7 @@
     } else if (!STORY_PREVIEW) {
       updateCaption(clip, index);
     }
+    if (showing === false) handleFrameError(clip);
     if (!STORY_PREVIEW && previousIndex === MIST_INDEX && index === MIST_INDEX + 1) showMotherThreshold();
 
     track('frame', { index: index + 1, scene: clip.id, stage: clip.stage });
@@ -1029,9 +1033,13 @@
     if (window.SanctuaryAudio && window.SanctuaryAudio.setDepth) window.SanctuaryAudio.setDepth(nextDepth);
   }
 
+  function sceneInteractionLocked() {
+    return state.storyActive || rainGlassLocked() ||
+      (STORY_PREVIEW && (state.mistPending || rainGlassPending));
+  }
+
   function nextFrame(options) {
-    if (state.paused || rainGlassLocked()) return;
-    if (state.storyActive) return;
+    if (state.paused || sceneInteractionLocked()) return;
     if (!state.session) return;
     if (state.index >= state.session.clips.length - 1) {
       endSession();
@@ -1053,8 +1061,7 @@
   }
 
   function previousFrame() {
-    if (state.paused || rainGlassLocked()) return;
-    if (state.storyActive) return;
+    if (state.paused || sceneInteractionLocked()) return;
     if (!state.session) return;
     if (state.index <= 0) return;
     showFrame(state.index - 1, { skipMist: state.mistDone, fadeMs: 320 });
@@ -1312,41 +1319,44 @@
 
   function bindGestures() {
     bindStageControls();
+    var entranceGesture = null;
+    function startEntranceGesture(point) {
+      entranceGesture = { x: point.clientX, y: point.clientY, at: nowMs() };
+    }
+
+    function finishEntranceGesture(point) {
+      var start = entranceGesture;
+      entranceGesture = null;
+      if (!start || !point || state.inside) return;
+      var dx = point.clientX - start.x;
+      var dy = point.clientY - start.y;
+      if (state.locked) {
+        if (dx > 70 && dx > Math.abs(dy)) unlockDoor();
+        return;
+      }
+      if (dy < ENTRY_SWIPE && Math.abs(dy) > Math.abs(dx) && nowMs() - start.at < 900) enter();
+    }
+
     on(el.entry, 'touchstart', function (event) {
-      if (!event.touches || !event.touches.length) return;
-      state.pointer = { x: event.touches[0].clientX, y: event.touches[0].clientY, at: nowMs() };
+      if (event.touches && event.touches.length === 1) startEntranceGesture(event.touches[0]);
+      else entranceGesture = null;
     }, { passive: true });
 
     on(el.entry, 'touchend', function (event) {
-      if (!state.pointer) return;
-      var start = state.pointer;
-      state.pointer = null;
-      var end = event.changedTouches && event.changedTouches[0];
-      if (!end) return;
-      var dy = end.clientY - start.y;
-      var dx = end.clientX - start.x;
-      var dt = nowMs() - start.at;
-      if (state.locked) {
-        if (dx > 70) unlockDoor();
-        return;
-      }
-      if (state.inside) return;
-      if (dy < ENTRY_SWIPE && Math.abs(dy) > Math.abs(dx) && dt < 900) enter();
+      finishEntranceGesture(event.changedTouches && event.changedTouches[0]);
     }, { passive: true });
 
+    on(el.entry, 'touchcancel', function () { entranceGesture = null; }, { passive: true });
+
     on(el.entry, 'mousedown', function (event) {
-      state.pointer = null;
-      if (state.locked || state.inside) return;
-      if (event.target && event.target.closest && event.target.closest('button')) return;
-      state.pointer = { x: event.clientX, y: event.clientY, at: nowMs() };
+      if (event.button !== 0 || state.inside ||
+          (event.target && event.target.closest && event.target.closest('button'))) return;
+      startEntranceGesture(event);
     });
     on(el.entry, 'mouseup', function (event) {
-      if (!state.pointer || state.locked || state.inside) return;
-      var dy = event.clientY - state.pointer.y;
-      var dt = nowMs() - state.pointer.at;
-      state.pointer = null;
-      if (dy < ENTRY_SWIPE && dt < 900) enter();
+      if (event.button === 0) finishEntranceGesture(event);
     });
+    on(el.entry, 'mouseleave', function () { entranceGesture = null; });
 
     on(el.stage, 'touchstart', function (event) {
       if (!state.inside || state.finaleOpen || state.paused || state.storyActive || mistActive()) return;
@@ -1455,7 +1465,7 @@
     });
 
     on(el.stage, 'wheel', function (event) {
-      if (!state.inside || state.finaleOpen || state.paused || state.storyActive || rainGlassLocked()) return;
+      if (!state.inside || state.finaleOpen || state.paused || sceneInteractionLocked()) return;
       var delta = event.deltaY;
       var time = nowMs();
       if (time - state.lastWheel < 700) return;
@@ -2225,7 +2235,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=75').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=76').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
