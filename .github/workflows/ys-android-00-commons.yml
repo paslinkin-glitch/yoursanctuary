@@ -16,11 +16,11 @@ jobs:
           import json, time, urllib.request, urllib.parse, urllib.error
           from html import unescape
           UA="YOURSANCTUARY-Audit/1.0 (https://github.com/paslinkin-glitch/yoursanctuary/issues)"
-          terms=["forest","waterfall","ocean","mountain"]
+          terms=["waterfall","forest","ocean","mountain","waterfall control"]
           result=[]
           for term in terms:
               params=dict(action="query",generator="search",gsrnamespace=6,gsrlimit=20,
-                          gsrsearch=term+" filetype:video filew:>=1080 fileh:>=1920",
+                          gsrsearch=("waterfall filetype:video" if term=="waterfall control" else term+" filetype:video filew:>1079 fileh:>1919"),
                           prop="imageinfo",iiprop="url|size|mime|extmetadata",
                           iiextmetadatafilter="LicenseShortName|LicenseUrl|Artist|Credit|AttributionRequired",
                           format="json",formatversion=2,maxlag=5)
@@ -32,7 +32,7 @@ jobs:
                   data=json.loads(raw)
                   if "error" in data: raise ValueError(str(data["error"].get("code")))
                   pages=data.get("query",{}).get("pages",[])
-                  row={"term":term,"status":"PASS_API","returned":len(pages),"has_continuation":"continue" in data,"matches":[],"portrait_dimensions":0}
+                  row={"term":term,"status":"PASS_API","returned":len(pages),"sample_dimensions":[[x.get("title"), (x.get("imageinfo") or [{}])[0].get("width"), (x.get("imageinfo") or [{}])[0].get("height")] for x in pages[:5]],"has_continuation":"continue" in data,"matches":[],"portrait_dimensions":0}
                   for p in pages:
                       info=(p.get("imageinfo") or [{}])[0]
                       wh=(info.get("width"),info.get("height"))
