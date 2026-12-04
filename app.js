@@ -124,7 +124,6 @@
         quick: '“You moved like wind over water, touching only the peaks of stillness.”',
         even: '“Your journey had its own steady rhythm, unhurried and clear.”'
       },
-      doorLabel: 'THE SANCTUARY WILL OPEN AGAIN IN',
       gift: 'Give silence',
       restart: 'Enter again',
       giftLine: 'Someone passed you 3 minutes of silence.',
@@ -178,7 +177,6 @@
         quick: '«Ты шёл как ветер над водой, касаясь лишь вершин тишины.»',
         even: '«У твоего пути был свой ровный ритм — неторопливый и ясный.»'
       },
-      doorLabel: 'САНКТУАРИЙ ОТКРОЕТСЯ СНОВА ЧЕРЕЗ',
       gift: 'Подарить тишину',
       restart: 'Войти снова',
       giftLine: 'Тебе передали 3 минуты тишины.',
@@ -379,7 +377,6 @@
     if (el.finaleCardTitle) el.finaleCardTitle.textContent = pack.finaleCardTitle;
     if (el.finaleCardStamp) el.finaleCardStamp.textContent = completionStamp();
     if (el.finaleEcho) el.finaleEcho.textContent = finaleEchoText();
-    if (el.finaleDoorLabel) el.finaleDoorLabel.textContent = pack.doorLabel;
     if (el.finaleFeedbackText) el.finaleFeedbackText.textContent = pack.feedbackPrompt;
     if (el.motherThreshold && el.motherThreshold.classList.contains('is-visible')) {
       el.motherThreshold.textContent = pack.motherThreshold;
@@ -1416,7 +1413,6 @@
       restartSession();
     });
 
-    on(el.finaleTimer, 'dblclick', unlockDoor);
     on(el.lockTime, 'dblclick', unlockDoor);
 
     var lastDoorTap = 0;
@@ -1429,7 +1425,6 @@
         lastDoorTap = time;
       }
     }
-    on(el.finaleTimer, 'touchend', doorDoubleTap, { passive: true });
     on(el.lockTime, 'touchend', doorDoubleTap, { passive: true });
 
     on(el.finale, 'touchstart', function (event) {
@@ -1668,7 +1663,6 @@
       window.clearInterval(state.lockTimer);
       state.lockTimer = 0;
     }
-    if (el.finaleDoorBlock) el.finaleDoorBlock.hidden = !state.locked;
     if (el.restartBtn) el.restartBtn.hidden = state.locked;
     setFinaleNote(state.gift ? 'giftNote' : '');
   }
@@ -1704,14 +1698,10 @@
         unlockDoor();
         return;
       }
-      if (el.finaleTimer) el.finaleTimer.textContent = formatClock(remaining);
       if (el.lockTime) el.lockTime.textContent = formatClock(remaining);
       if (el.restartBtn) el.restartBtn.hidden = true;
-      if (el.finaleDoorBlock) el.finaleDoorBlock.hidden = false;
     } else {
-      if (el.finaleTimer) el.finaleTimer.textContent = '00:00:00';
       if (el.restartBtn) el.restartBtn.hidden = false;
-      if (el.finaleDoorBlock) el.finaleDoorBlock.hidden = true;
     }
   }
 
@@ -1739,8 +1729,6 @@
     if (el.entryLock) el.entryLock.hidden = true;
     if (el.entryHead) el.entryHead.hidden = false;
     if (el.restartBtn) el.restartBtn.hidden = false;
-    if (el.finaleDoorBlock) el.finaleDoorBlock.hidden = true;
-    if (el.finaleTimer) el.finaleTimer.textContent = '00:00:00';
     if (state.finaleOpen) {
       state.finaleOpen = false;
       state.inside = false;
@@ -2247,7 +2235,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=68').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=69').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -2294,9 +2282,6 @@
     el.finaleCardTitle = byId('finaleCardTitle');
     el.finaleCardStamp = byId('finaleCardStamp');
     el.finaleEcho = byId('finaleEcho');
-    el.finaleDoorBlock = byId('finaleDoorBlock');
-    el.finaleDoorLabel = byId('finaleDoorLabel');
-    el.finaleTimer = byId('finaleTimer');
     el.finaleNote = byId('finaleNote');
     el.finaleFeedback = byId('finaleFeedback');
     el.finaleFeedbackText = byId('finaleFeedbackText');

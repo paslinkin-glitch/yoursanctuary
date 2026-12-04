@@ -1,25 +1,25 @@
-/* Yoursanctuary — service worker (sanctuary-shell-v68). */
+/* Yoursanctuary — service worker (sanctuary-shell-v69). */
 'use strict';
 
-const VERSION = '68';
+const VERSION = '69';
 const CACHE = 'sanctuary-shell-v' + VERSION;
 const CACHE_PREFIX = 'sanctuary-shell-';
 
 /* Every shell file carries the same version marker as index.html. */
 const SHELL = [
-  './index.html?v=68',
-  './style.css?v=68',
-  './app.js?v=68',
-  './player.js?v=68',
-  './mist.js?v=68',
-  './rain.js?v=68',
-  './audio.js?v=68',
-  './videos-data.js?v=68',
-  './videos-pexels.js?v=68',
-  './videos-unified.js?v=68',
-  './manifest.json?v=68',
-  './assets/entry-bay.jpg?v=68',
-  './assets/entry-bay-4k.webp?v=68',
+  './index.html?v=69',
+  './style.css?v=69',
+  './app.js?v=69',
+  './player.js?v=69',
+  './mist.js?v=69',
+  './rain.js?v=69',
+  './audio.js?v=69',
+  './videos-data.js?v=69',
+  './videos-pexels.js?v=69',
+  './videos-unified.js?v=69',
+  './manifest.json?v=69',
+  './assets/entry-bay.jpg?v=69',
+  './assets/entry-bay-4k.webp?v=69',
   './icon-192.png',
   './icon-512.png',
   './icon-512-maskable.png',

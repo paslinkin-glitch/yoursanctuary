@@ -383,6 +383,31 @@ check('html: ids are unique', htmlIds.size === (indexHtml.match(/\sid="/g) || []
   });
 });
 
+/* finale: the visible two-hour timer is gone, the closed-door lock stays */
+const finaleHtml = (indexHtml.match(/<section class="finale"[\s\S]*?<\/section>/) || [''])[0];
+check('finale: no #finaleTimer in the markup', finaleHtml.indexOf('finaleTimer') === -1);
+check('finale: the removed door block and label are gone',
+  finaleHtml.indexOf('finaleDoorBlock') === -1 && finaleHtml.indexOf('finaleDoorLabel') === -1);
+check('finale: the rest of the finale is preserved',
+  ['finaleTitle', 'cardButton', 'finaleEcho', 'giftBtn', 'restartBtn'].every(function (id) {
+    return finaleHtml.indexOf('id="' + id + '"') !== -1;
+  }));
+check('app: no bindings remain for the removed finale timer',
+  !/finaleTimer|finaleDoorBlock|finaleDoorLabel|doorLabel/.test(appSource));
+check('door: #entryLockTime stays the closed-door countdown',
+  indexHtml.indexOf('id="entryLockTime"') !== -1 &&
+  /el\.lockTime = byId\('entryLockTime'\)/.test(appSource) &&
+  /el\.lockTime\.textContent = formatClock\(remaining\)/.test(appSource));
+check('door: the two-hour lock and re-entry logic are preserved',
+  /var LOCK_MS = 2 \* 60 \* 60 \* 1000;/.test(appSource) &&
+  /state\.lockUntil = nowMs\(\) \+ LOCK_MS;/.test(appSource) &&
+  /storageSet\(LOCK_KEY, String\(state\.lockUntil\)\)/.test(appSource) &&
+  /function lockEntry\(\)/.test(appSource) &&
+  /function unlockDoor\(\)/.test(appSource) &&
+  /on\(el\.lockTime, 'dblclick', unlockDoor\);/.test(appSource) &&
+  /on\(el\.lockTime, 'touchend', doorDoubleTap, \{ passive: true \}\);/.test(appSource) &&
+  /storageRemove\(LOCK_KEY\)/.test(appSource));
+
 /* styles */
 check('css: balanced braces', (styleSource.match(/{/g) || []).length === (styleSource.match(/}/g) || []).length);
 const cssUrls = Array.from(styleSource.matchAll(/url\((?:"|')?([^"')]+)(?:"|')?\)/g), (match) => match[1])
@@ -1900,6 +1925,9 @@ async function auditEntrance() {
   check('door: a closed door keeps the entrance locked',
     locked.state().locked === true && locked.element('entryLock').hidden === false &&
     locked.showCalls.length === 0);
+  check('door: #entryLockTime counts down while the door is closed',
+    /^\d{2}:\d{2}:\d{2}$/.test(locked.element('entryLockTime').textContent),
+    locked.element('entryLockTime').textContent);
   locked.element('installBtn').fire('click');
   await locked.wait(20);
   check('door: the compass does nothing while the door is closed',
