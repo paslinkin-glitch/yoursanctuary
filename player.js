@@ -267,6 +267,7 @@
 
   function level() {
     if (currentSrc && currentClip && currentSrc === currentClip.url4k) return '2160';
+    if (currentSrc && currentClip && currentSrc === currentClip.url720) return '720';
     return /\/mp4-720(?:-[a-z0-9]+)?\//.test(currentSrc) ? '720' : '1080';
   }
 
@@ -422,8 +423,7 @@
       restartSameSlot(video);
       return;
     }
-    var secondSrc = second.getAttribute('src') || '';
-    if (secondSrc && secondSrc !== src && nextSrc === secondSrc) {
+    if (nextClip && sourceFor(nextClip) !== src) {
       loopInFlight = false;
       restartSameSlot(video);
       return;
@@ -535,6 +535,7 @@
       promote(video, seq, src, fade);
       return;
     }
+    if (!video.error && !secondTry && switchToFallback(video, seq, src, fade)) return;
     if (video.error || secondTry) {
       if (switchToFallback(video, seq, src, fade)) return;
       failPending(seq, src);
@@ -611,16 +612,12 @@
 
     video.addEventListener('timeupdate', function () {
       if (video === current && stallTimer && video.currentTime > stallAt + 0.2) clearStallWatch();
-      if (video !== current || !currentClip || frozen || loopInFlight) return;
+      if (video !== current || !currentClip || pending || frozen || loopInFlight) return;
       var total = video.duration;
       if (!isFinite(total) || total <= 0) return;
       if (video.currentTime < total - LOOP_EDGE) return;
+      if (currentClip.id === 'p02-01') return;
       loopInFlight = true;
-      if (pending) {
-        restartSameSlot(video);
-        loopInFlight = false;
-        return;
-      }
       loopIntoSecondSlot(video);
     });
   }
