@@ -32,7 +32,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -56,7 +55,6 @@ class MainActivity : ComponentActivity() {
     private var foreground by mutableStateOf(false)
     private var imported by mutableStateOf<List<Scene>?>(null)
     private var importStatus by mutableStateOf("")
-    private var resolvedCoverr by mutableStateOf<List<Scene>?>(null)
     private val importer = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (BuildConfig.DEBUG && uri != null) {
             val result = runCatching {
@@ -101,22 +99,26 @@ class MainActivity : ComponentActivity() {
                 var seed by rememberSaveable { mutableLongStateOf(0L) }
                 var credits by rememberSaveable { mutableStateOf(false) }
                 var sourceDialog by remember { mutableStateOf(false) }
-                val catalog=resolvedCoverr ?: imported ?: bundled
+                var pageMode by remember { mutableStateOf(false) }
+                val pageScenes=remember(sourceCandidates){sourceCandidates.map { c ->
+                    Scene(c.id,c.title,c.stage,"Автор на странице источника",c.page,"Внутренний тест · права не подтверждены",
+                        if(c.source=="Coverr")"https://coverr.co/license/" else "https://mixkit.co/terms/",c.page,0.0,"video/mp4")
+                }}
+                val catalog=if(pageMode)pageScenes else imported ?: bundled
                 var fullTest by rememberSaveable { mutableStateOf(false) }
                 val journey = remember(seed,catalog,fullTest) { if (BuildConfig.DEBUG && fullTest) catalog.sortedBy{it.stage.ordinal} else Journey.create(catalog,seed) }
                 BackHandler(inJourney){inJourney=false}
                 Box(Modifier.fillMaxSize().background(Dark)) {
                     if (inJourney && journey.isNotEmpty()) {
-                        Feed(journey,foreground && !credits,{inJourney=false},{credits=true})
+                        Feed(journey,foreground && !credits,{inJourney=false},{credits=true},pageMode)
                     } else Home(catalog.isNotEmpty(),loaded.isFailure && imported==null,
                         {fullTest=false;seed=System.nanoTime();inJourney=true},{credits=true},catalog.size,
                         {importer.launch(arrayOf("application/json","text/plain","application/octet-stream"))},
                         {fullTest=true;seed=System.nanoTime();inJourney=true},
                         {sourceDialog=true})
                     if(credits) Credits(catalog){credits=false}
-                    if(BuildConfig.DEBUG && sourceDialog) CoverrDialog(sourceCandidates,{sourceDialog=false}){r->
-                        if(r.scenes.isNotEmpty()) resolvedCoverr=r.scenes
-                        importStatus="Coverr: "+r.scenes.size+" / "+r.requested+" кандидатов"+(r.stop?.let{" · "+it}?:"")
+                    if(BuildConfig.DEBUG && sourceDialog) PageDialog(sourceCandidates.size,{sourceDialog=false}){
+                        sourceDialog=false;pageMode=true;fullTest=true;seed=System.nanoTime();inJourney=true
                     }
                 }
             }
@@ -143,7 +145,7 @@ class MainActivity : ComponentActivity() {
                 if(BuildConfig.DEBUG) {
                     Text("Тестовый каталог · "+count+" видео",color=Muted,fontSize=11.sp)
                     if(importStatus.isNotBlank()) Text(importStatus,color=Muted,fontSize=11.sp,textAlign=TextAlign.Center)
-                    TextButton(onClick=openSources){Text("Подборка: подключить Coverr",color=Moss,fontSize=12.sp)}
+                    TextButton(onClick=openSources){Text("Подборка: 90 страниц",color=Moss,fontSize=12.sp)}
                     TextButton(onClick=onImport){Text("Импорт каталога",color=Moss,fontSize=12.sp)}
                     TextButton(onClick=testAll,enabled=ready){Text("Проверить все видео",color=Moss,fontSize=12.sp)}
                 }
@@ -153,34 +155,18 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun CoverrDialog(candidates:List<SourceCandidate>,close:()->Unit,onResult:(CoverrResult)->Unit){
-        var key by remember{mutableStateOf("")}
+    private fun PageDialog(count:Int,close:()->Unit,start:()->Unit){
         var permitted by remember{mutableStateOf(false)}
-        var busy by remember{mutableStateOf(false)}
-        val scope=rememberCoroutineScope()
-        AlertDialog(onDismissRequest={if(!busy)close()},title={Text("Подключить подборку")},text={
+        AlertDialog(onDismissRequest=close,title={Text("Подборка · "+count+" страниц")},text={
             Column(Modifier.verticalScroll(rememberScrollState())){
-                Text("Coverr: "+candidates.count{it.source=="Coverr"}+" · Mixkit: "+candidates.count{it.source=="Mixkit"})
-                Text("Получение только разрешённых API-ссылок Coverr. Mixkit — через импорт подтверждённых прямых URL. Ключ и ссылки API не сохраняются на диске.")
-                OutlinedTextField(value=key,onValueChange={key=it},label={Text("API-ключ Coverr")},singleLine=true,
-                    enabled=!busy,visualTransformation=PasswordVisualTransformation())
+                Text("Внутренний тест по исходным ссылкам без API. Плеер использует только явно опубликованный URL видео; предпросмотр, неподходящее разрешение или блокировка источника могут сделать сцену недоступной.")
                 Row(verticalAlignment=Alignment.CenterVertically){
-                    Checkbox(checked=permitted,onCheckedChange={permitted=it},enabled=!busy)
-                    Text("У меня есть разрешение на этот внутренний тест.")
+                    Checkbox(checked=permitted,onCheckedChange={permitted=it})
+                    Text("Подтверждаю разрешение на внутренний потоковый тест выбранных источников.")
                 }
-                if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
             }
-        },confirmButton={
-            TextButton(enabled=!busy&&permitted&&key.isNotBlank(),onClick={
-                busy=true
-                val apiKey=key.trim();key=""
-                scope.launch{
-                    val result=runCatching{SourceCatalog.resolve(apiKey,candidates)}
-                        .getOrElse{CoverrResult(emptyList(),candidates.count{it.source=="Coverr"},candidates.count{it.source=="Coverr"},"Ошибка API")}
-                    onResult(result);busy=false;close()
-                }
-            }){Text("Подключить")}
-        },dismissButton={TextButton(enabled=!busy,onClick=close){Text("Отмена")}})
+        },confirmButton={TextButton(onClick=start,enabled=permitted&&count>0){Text("Начать проверку")}},
+            dismissButton={TextButton(onClick=close){Text("Отмена")}})
     }
 
     @Composable
@@ -204,7 +190,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Feed(scenes:List<Scene>,active:Boolean,onExit:()->Unit,onCredits:()->Unit){
+    private fun Feed(scenes:List<Scene>,active:Boolean,onExit:()->Unit,onCredits:()->Unit,pageMode:Boolean=false){
         val pager=rememberPagerState{scenes.size+1}
         val scope=rememberCoroutineScope()
         val context=androidx.compose.ui.platform.LocalContext.current
@@ -228,7 +214,7 @@ class MainActivity : ComponentActivity() {
         }
         DisposableEffect(surfaceReady,play,scenes){
             if(surfaceReady&&play){
-                val e=ResilientMedia3(context,surface,scenes.map{ResiliencePolicy.Clip(it.id,listOf(it.url),it.mime)},loop=true){line->
+                val e=ResilientMedia3(context,surface,scenes.map{ResiliencePolicy.Clip(it.id,listOf(it.url),it.mime)},loop=true,resolvePage=if(pageMode)PageVideoResolver::resolve else null){line->
                     Log.i("YS_APP",line)
                     if(line.startsWith("STOP "))stopReason=line
                 }

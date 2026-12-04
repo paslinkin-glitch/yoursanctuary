@@ -31,6 +31,7 @@ class ResilientMedia3(
     private val view: SurfaceView,
     private val clips: List<ResiliencePolicy.Clip>,
     private val loop: Boolean = false,
+    private val resolvePage: ((String) -> String)? = null,
     private val log: (String) -> Unit
 ) {
     private val app = context.applicationContext
@@ -38,6 +39,8 @@ class ResilientMedia3(
     private val handler = Handler(Looper.getMainLooper())
     private val policy = ResiliencePolicy(clips)
     private var player: ExoPlayer? = null
+    private val resolverExecutor = if(resolvePage!=null) java.util.concurrent.Executors.newSingleThreadExecutor() else null
+    private var resolverTask: java.util.concurrent.Future<*>? = null
     private var closed = false
     private var firstAt = 0L
     private var baseline = 0L
@@ -91,6 +94,7 @@ class ResilientMedia3(
         if (closed || command == Command.Ignore) return
         // Cancel every pending load, deadline and poll belonging to the old attempt.
         handler.removeCallbacksAndMessages(null)
+        resolverTask?.cancel(true);resolverTask=null
         val nextIndex = when (command) {
             is Command.Load -> command.index
             is Command.WaitNetwork -> command.index
@@ -130,6 +134,34 @@ class ResilientMedia3(
         handler.postDelayed(tick,250)
     }
     private fun start(c: Command.Load) {
+        val resolver=resolvePage
+        if(resolver==null){startResolved(c,c.url);return}
+        log("PAGE_RESOLVE token="+c.token+" index="+c.index)
+        resolverTask=resolverExecutor!!.submit {
+            val result=runCatching{resolver(c.url)}
+            handler.post {
+                if(closed || !policy.isCurrent(c.token) || phase!=Phase.LOADING)return@post
+                if(result.isSuccess){
+                    log("PAGE_RESOLVE_PASS token="+c.token+" index="+c.index)
+                    startResolved(c,result.getOrThrow())
+                } else {
+                    val error=result.exceptionOrNull()
+                    log("PAGE_RESOLVE_FAIL token="+c.token+" kind="+error?.javaClass?.simpleName)
+                    val failure=when(error){
+                        is SecurityException -> Failure.ACCESS_DENIED
+                        is NoSuchElementException, is IllegalArgumentException -> Failure.UNAVAILABLE
+                        else -> Failure.TRANSIENT
+                    }
+                    apply(policy.error(c.token,failure,online()))
+                }
+            }
+        }
+        handler.postDelayed({
+            if(!closed && policy.isCurrent(c.token) && phase==Phase.LOADING && player==null)
+                apply(policy.timeout(c.token,online()))
+        },c.deadlineMs)
+    }
+    private fun startResolved(c: Command.Load,playbackUrl:String) {
         val load = DefaultLoadControl.Builder()
             .setBufferDurationsMs(1500,3500,300,750)
             .setTargetBufferBytes(8*1024*1024)
@@ -178,8 +210,8 @@ class ResilientMedia3(
             }
         })
         attemptStartMs = if (resumeIndex == c.index) resumeMs else 0L
-        val mime = clips[c.index].mimeType ?: if (android.net.Uri.parse(c.url).path?.endsWith(".webm",ignoreCase=true)==true) "video/webm" else "video/mp4"
-        val item = MediaItem.Builder().setMediaId(c.token.toString()).setUri(c.url).setMimeType(mime).build()
+        val mime = clips[c.index].mimeType ?: if (android.net.Uri.parse(playbackUrl).path?.endsWith(".webm",ignoreCase=true)==true) "video/webm" else "video/mp4"
+        val item = MediaItem.Builder().setMediaId(c.token.toString()).setUri(playbackUrl).setMimeType(mime).build()
         p.setMediaItem(item, attemptStartMs)
         p.prepare()
         p.play()
@@ -204,7 +236,7 @@ class ResilientMedia3(
             if (stallAt==0L) stallAt=SystemClock.elapsedRealtime()
             if (SystemClock.elapsedRealtime()-stallAt>=8000) {
                 log("REBUFFER_TIMEOUT token="+token)
-                apply(policy.error(token,Failure.TRANSIENT,connected))
+                apply(policy.error(token,Failure.TRANSIENT,connected));return
             }
         } else stallAt=0
         if (stableToken!=token && p.isPlaying && firstAt>0 && p.currentPosition-baseline>=500) {
@@ -217,6 +249,8 @@ class ResilientMedia3(
         if (closed) return
         closed=true
         policy.close()
+        resolverTask?.cancel(true);resolverTask=null
+        resolverExecutor?.shutdownNow()
         handler.removeCallbacksAndMessages(null)
         releasePlayer()
     }
