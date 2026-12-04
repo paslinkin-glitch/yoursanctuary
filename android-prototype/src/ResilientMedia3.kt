@@ -1,0 +1,179 @@
+package ys.prototype
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.view.SurfaceView
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.HttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.ExoPlayer
+import ys.prototype.ResiliencePolicy.Command
+import ys.prototype.ResiliencePolicy.Failure
+import ys.prototype.ResiliencePolicy.Phase
+
+/**
+ * Internal test adapter. Main-thread only; no disk cache.
+ * A fresh player per attempt isolates late decoder callbacks. Production
+ * reuse/preload remains a separate performance task.
+ */
+@UnstableApi
+class ResilientMedia3(
+    context: Context,
+    private val view: SurfaceView,
+    clips: List<ResiliencePolicy.Clip>,
+    private val log: (String) -> Unit
+) {
+    private val app = context.applicationContext
+    private val connectivity = app.getSystemService(ConnectivityManager::class.java)
+    private val handler = Handler(Looper.getMainLooper())
+    private val policy = ResiliencePolicy(clips)
+    private var player: ExoPlayer? = null
+    private var closed = false
+    private var firstAt = 0L
+    private var baseline = 0L
+    private var stableToken = -1L
+    private var stallAt = 0L
+    private var offlineSamples = 0
+    private var onlineSamples = 0
+    private var attemptCount = 0
+    private val tick = object : Runnable {
+        override fun run() {
+            if (closed) return
+            observe()
+            handler.postDelayed(this, 250)
+        }
+    }
+    val phase get() = policy.phase
+    val index get() = policy.index
+    val token get() = policy.token
+    val stable get() = stableToken == token && phase == Phase.PLAYING
+    val attempts get() = attemptCount
+
+    init { handler.post(tick) }
+    fun online(): Boolean {
+        val n = connectivity.activeNetwork ?: return false
+        val c = connectivity.getNetworkCapabilities(n) ?: return false
+        return c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            c.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
+    fun select(index: Int) {
+        check(Looper.myLooper() == Looper.getMainLooper())
+        if (!closed) apply(policy.select(index, online()))
+    }
+    private fun releasePlayer() {
+        val old = player
+        player = null
+        old?.release()
+    }
+    private fun apply(command: Command) {
+        if (closed || command == Command.Ignore) return
+        // Cancel every pending load, deadline and poll belonging to the old attempt.
+        handler.removeCallbacksAndMessages(null)
+        releasePlayer()
+        firstAt = 0
+        stableToken = -1
+        stallAt = 0
+        offlineSamples = 0
+        onlineSamples = 0
+        when (command) {
+            is Command.Load -> {
+                log("LOAD token="+command.token+" index="+command.index+" delay_ms="+command.delayMs)
+                handler.postDelayed({
+                    if (!closed && policy.isCurrent(command.token)) {
+                        if (!online()) apply(policy.error(command.token, Failure.TRANSIENT, false))
+                        else start(command)
+                    }
+                }, command.delayMs)
+            }
+            is Command.WaitNetwork -> log("WAIT_NETWORK token="+command.token+" index="+command.index)
+            is Command.Stop -> log("STOP reason="+command.reason)
+            Command.Ignore -> Unit
+        }
+        handler.removeCallbacks(tick)
+        handler.postDelayed(tick,250)
+    }
+    private fun start(c: Command.Load) {
+        val load = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(1500,3500,300,750)
+            .setTargetBufferBytes(8*1024*1024)
+            .setPrioritizeTimeOverSizeThresholds(false).build()
+        val p = ExoPlayer.Builder(app).setLoadControl(load).build()
+        player = p
+        attemptCount++
+        p.setVideoSurfaceView(view)
+        p.volume = 0f
+        p.addListener(object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                if (!current(c.token,p)) return
+                val http = generateSequence<Throwable>(error) { it.cause }.filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode
+                val cause = generateSequence<Throwable>(error) { it.cause }.take(6).joinToString(">") { it.javaClass.simpleName }
+                val failure = when {
+                    http == 401 || http == 403 || http == 429 -> Failure.ACCESS_DENIED
+                    http == 404 || http == 410 -> Failure.UNAVAILABLE
+                    error.errorCode in 3000..4999 -> Failure.UNSUPPORTED
+                    else -> Failure.TRANSIENT
+                }
+                log("PLAYER_ERROR token="+c.token+" code="+error.errorCodeName+" http="+http+" cause="+cause)
+                apply(policy.error(c.token,failure,online()))
+            }
+            override fun onRenderedFirstFrame() {
+                if (!current(c.token,p) || phase != Phase.LOADING) return
+                if (p.videoSize.width != 1080 || p.videoSize.height != 1920) {
+                    log("DIMENSIONS_UNEXPECTED "+p.videoSize.width+"x"+p.videoSize.height)
+                    apply(policy.error(c.token,Failure.UNSUPPORTED,online()))
+                    return
+                }
+                policy.firstFrame(c.token)
+                firstAt = SystemClock.elapsedRealtime()
+                baseline = p.currentPosition
+                log("FRAME token="+c.token+" index="+c.index+" width="+p.videoSize.width+" height="+p.videoSize.height)
+            }
+        })
+        p.setMediaItem(MediaItem.Builder().setMediaId(c.token.toString()).setUri(c.url).setMimeType("video/mp4").build())
+        p.prepare()
+        p.play()
+        handler.postDelayed({
+            if (current(c.token,p) && phase==Phase.LOADING) apply(policy.timeout(c.token,online()))
+        },c.deadlineMs)
+    }
+    private fun current(t:Long,p:ExoPlayer) = !closed && policy.isCurrent(t) && player===p
+    private fun observe() {
+        val connected=online()
+        if (connected) { onlineSamples++; offlineSamples=0 } else { offlineSamples++; onlineSamples=0 }
+        // Require two observations so transient network handovers do not immediately restart.
+        if (phase==Phase.OFFLINE && onlineSamples>=2) {
+            apply(policy.networkAvailable(token)); return
+        }
+        if ((phase==Phase.LOADING || phase==Phase.PLAYING) && offlineSamples>=2) {
+            apply(policy.error(token,Failure.TRANSIENT,false)); return
+        }
+        val p=player ?: return
+        if (phase!=Phase.PLAYING) return
+        if (p.playbackState==Player.STATE_BUFFERING) {
+            if (stallAt==0L) stallAt=SystemClock.elapsedRealtime()
+            if (SystemClock.elapsedRealtime()-stallAt>=8000) {
+                log("REBUFFER_TIMEOUT token="+token)
+                apply(policy.error(token,Failure.TRANSIENT,connected))
+            }
+        } else stallAt=0
+        if (stableToken!=token && p.isPlaying && firstAt>0 && p.currentPosition-baseline>=500) {
+            stableToken=token
+            policy.stablePlayback(token)
+            log("STABLE token="+token+" index="+index+" position_ms="+p.currentPosition)
+        }
+    }
+    fun close() {
+        if (closed) return
+        closed=true
+        policy.close()
+        handler.removeCallbacksAndMessages(null)
+        releasePlayer()
+    }
+}
