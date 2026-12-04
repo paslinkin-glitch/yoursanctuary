@@ -4,7 +4,7 @@
 
   var SCORE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-score-v1/';
   var PROD_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-prod-02/audio/';
-  var PROD_INTRO_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-review-v74/audio/';
+  var PROD_INTRO_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-review-v75/audio/';
   var AMBIENCE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-session-v2/';
   var PROD_ROUTE = true;
   var SCORE_LOOP_START = 1;
@@ -33,7 +33,7 @@
     5: { file: 'part5-return', level: 0.95, loop: true },
     6: { file: 'the-distant-sun', level: 1, loop: true },
     7: { file: 'undertow', level: 1, loop: true },
-    8: { file: 'cirrus', level: 1, loop: true },
+    8: { file: 'aurora', level: 1, loop: true },
     9: { file: 'the-long-dark', level: 1, loop: true },
     10: { file: 'i-walk-with-ghosts', level: 1, loop: true },
     11: { file: 'a-kind-of-hope', level: 1, loop: true },
