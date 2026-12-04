@@ -257,7 +257,7 @@ check('audio: the threshold part is not looped',
 check('audio: production score lives under releases/ys-prod-02',
   /PROD_ROOT = 'https:\/\/s3\.twcstorage\.ru\/digital-sanctuary\/releases\/ys-prod-02\/audio\/'/.test(audioSource));
 check('audio: eight approved themes are declared',
-  ['the-distant-sun', 'undertow', 'cirrus', 'the-long-dark', 'i-walk-with-ghosts',
+  ['the-distant-sun', 'undertow', 'aurora', 'the-long-dark', 'i-walk-with-ghosts',
     'a-kind-of-hope', 'life-in-motion', 'never-dying']
     .every((name) => audioSource.indexOf("'" + name + "'") !== -1));
 check('audio: the story map covers twenty scenes',
@@ -267,7 +267,7 @@ const STORY_PART = storyBlock
   ? storyBlock[1].split(',').map((value) => Number(value.trim())).filter((value) => !isNaN(value))
   : [];
 const STORY_THEMES = {
-  8: 'cirrus',
+  8: 'aurora',
   12: 'life-in-motion',
   9: 'the-long-dark',
   11: 'a-kind-of-hope',
@@ -277,7 +277,7 @@ const STORY_THEMES = {
   6: 'the-distant-sun'
 };
 const STORY_EPISODES = [
-  [1, 2, 8, 'Cirrus'],
+  [1, 2, 8, 'Aurora'],
   [3, 4, 12, 'Life in Motion'],
   [5, 6, 9, 'The Long Dark'],
   [7, 9, 11, 'A Kind of Hope'],
@@ -528,7 +528,7 @@ const needleBlock = (styleSource.match(/\n\.compass-needle \{([\s\S]*?)\n\}/) ||
 const compassHtml = (indexHtml.match(/<button class="entry-compass"[\s\S]*?<\/button>/) || [''])[0];
 const footerBlock = (styleSource.match(/\n\.entry-footer \{([\s\S]*?)\n\}/) || [])[1] || '';
 const bgBlock = (styleSource.match(/\n\.entry-bg \{([\s\S]*?)\n\}/) || [])[1] || '';
-check('entry: the entrance fades over 250 ms', /transition: opacity 250ms/.test(entryBlock));
+check('entry: the entrance dissolves over 760 ms', /transition: opacity 760ms/.test(entryBlock));
 check('entry: the entrance fills the dynamic viewport and keeps safe areas',
   /height: 100dvh;/.test(entryBlock) && /min-height: 100svh;/.test(entryBlock) &&
   /env\(safe-area-inset-top, 0px\)/.test(entryBlock) && /env\(safe-area-inset-bottom, 0px\)/.test(entryBlock));
@@ -1624,6 +1624,8 @@ function createAppHarness(options) {
     },
     async enter() {
       element('installBtn').fire('click');
+      const state = sandbox.__app.state;
+      if (!opts.manualEntryReady && state.inside && state.session) player.onReady(state.session.clips[0]);
       await new Promise((resolve) => later(resolve, 30));
     },
     cleanup() {
@@ -1945,7 +1947,7 @@ async function auditRainScene() {
 const waitMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function auditEntrance() {
-  const h = createAppHarness();
+  const h = createAppHarness({ manualEntryReady: true });
   const state = h.state();
   check('entrance: the first forest frame is previewed before entry',
     h.showCalls.length === 1 && Boolean(h.showCalls[0]) &&
@@ -1963,16 +1965,30 @@ async function auditEntrance() {
   await h.enter();
   check('entrance: a click enters the session on scene 1',
     state.inside === true && state.index === 0 && state.session.clips.length === 20);
-  check('entrance: the entrance leaves over 250 ms',
-    h.element('entry').classList.contains('is-leaving'));
+  check('entrance: the photo stays visible while scene 1 buffers',
+    state.entryPending && !h.element('entry').hidden && !h.element('entry').classList.contains('is-leaving'));
+  h.player.onStart(state.session.clips[0]);
+  check('entrance: a start signal alone does not uncover the player or start music',
+    state.entryPending && h.audioCalls.length === 0);
+  h.player.onReady(state.session.clips[0]);
+  check('entrance: a ready first frame starts the dissolve and the music',
+    !state.entryPending && h.element('entry').classList.contains('is-leaving') && h.audioCalls.length === 1);
   check('entrance: entering continues the previewed frame',
     Boolean(h.lastShow()) && h.lastShow().clip === state.session.clips[0]);
-  await h.wait(320);
+  await h.wait(820);
   check('entrance: the entrance is gone after the fade', h.element('entry').hidden === true);
   h.player.onStart(state.session.clips[0]);
   check('entrance: the score starts with the first visible frame',
     h.audioCalls.length === 1 && h.audioCalls[0] === 1, String(h.audioCalls[0]));
   h.cleanup();
+
+  const failedIntro = createAppHarness({ manualEntryReady: true });
+  await failedIntro.enter();
+  failedIntro.player.onError(failedIntro.state().session.clips[0]);
+  check('entrance: a missing first clip keeps the compass available for retry',
+    !failedIntro.state().inside && !failedIntro.element('entry').hidden &&
+    !failedIntro.element('installBtn').disabled && failedIntro.audioCalls.length === 0);
+  failedIntro.cleanup();
 
   const touch = createAppHarness();
   const touchEntry = touch.element('entry');
@@ -2443,7 +2459,7 @@ function makeAudioHarness(options) {
     'part3-threshold': 24,
     'part4-emergence': 48,
     'part5-return': 52,
-    'cirrus': 96,
+    'aurora': 96,
     'life-in-motion': 92,
     'the-long-dark': 88,
     'a-kind-of-hope': 94,
@@ -3014,7 +3030,7 @@ const SCORE_FILES = [
 const SCORE_BASE = 'https://s3.twcstorage.ru/digital-sanctuary/audio-score-v1/';
 const PROD_AUDIO_BASE = 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-prod-02/audio/';
 const PROD_AUDIO_THEMES = [
-  'cirrus',
+  'aurora',
   'life-in-motion',
   'the-long-dark',
   'a-kind-of-hope',
@@ -3048,7 +3064,7 @@ async function onlineAudit() {
   PROD_AUDIO_THEMES.forEach((name) => {
     ['webm', 'm4a'].forEach((ext) => {
       jobs.push({
-        url: (name === 'cirrus' ? PROD_AUDIO_BASE.replace('ys-prod-02', 'ys-review-v74') : PROD_AUDIO_BASE) + ext + '/' + name + '.' + ext,
+        url: (name === 'aurora' ? PROD_AUDIO_BASE.replace('ys-prod-02', 'ys-review-v75') : PROD_AUDIO_BASE) + ext + '/' + name + '.' + ext,
         size: 0,
         min: 40000,
         range: true,
@@ -3214,9 +3230,9 @@ async function auditProductionAudio() {
   check('production audio: scene 1 uses the opening episode',
     h.audio.current() === 'part8', h.audio.current());
   check('production audio: the theme comes from the release prefix',
-    h.fetchLog.some((url) => url.indexOf('releases/ys-review-v74/audio/webm/cirrus.webm') !== -1),
+    h.fetchLog.some((url) => url.indexOf('releases/ys-review-v75/audio/webm/aurora.webm') !== -1),
     h.fetchLog[0] || 'none');
-  const opening = h.findPart('cirrus');
+  const opening = h.findPart('aurora');
   check('production audio: the episode loops inside its boundaries',
     opening.length === 1 && opening[0].loop === true &&
     opening[0].loopStart === 1 && opening[0].loopEnd > 1,
@@ -3225,7 +3241,7 @@ async function auditProductionAudio() {
   h.audio.play(2);
   await h.wait(10);
   check('production audio: scene 2 keeps the same sounding theme',
-    h.findPart('cirrus').length === 1 && h.findPart('cirrus')[0] === firstSource);
+    h.findPart('aurora').length === 1 && h.findPart('aurora')[0] === firstSource);
 
   const episodes = [
     [3, 'part12', 'life-in-motion'],
@@ -3407,7 +3423,7 @@ const PROD_STORY_PART = [0, 8, 8, 12, 12, 9, 9, 11, 11, 11, 10, 10, 10, 10, 7, 7
 const PROD_PART_FILE = {
   6: 'the-distant-sun',
   7: 'undertow',
-  8: 'cirrus',
+  8: 'aurora',
   9: 'the-long-dark',
   10: 'i-walk-with-ghosts',
   11: 'a-kind-of-hope',
@@ -3851,7 +3867,7 @@ async function auditEvictedScoreReplay() {
       harness.audio.part() === part && sounding.some((source) => source.playing));
   }
   check('audio cache: an evicted opening theme is fetched again on return',
-    harness.fetchLog.filter((url) => url.includes('/cirrus.')).length === 2);
+    harness.fetchLog.filter((url) => url.includes('/aurora.')).length === 2);
   harness.audio.stop(0.1);
 }
 
