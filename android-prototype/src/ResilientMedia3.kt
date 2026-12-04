@@ -54,6 +54,7 @@ class ResilientMedia3(
     private var resumeMs = 0L
     private var loadedIndex = -1
     private var attemptStartMs = 0L
+    private var playbackProfile = MobilePlaybackProfile.choose(false,false)
     private val tick = object : Runnable {
         override fun run() {
             if (closed) return
@@ -73,9 +74,17 @@ class ResilientMedia3(
     init { handler.post(tick) }
     fun online(): Boolean {
         val n = connectivity.activeNetwork ?: return false
-        val c = connectivity.getNetworkCapabilities(n) ?: return false
-        return c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-            c.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        val c = connectivity.getNetworkCapabilities(n)
+        return MobilePlaybackProfile.routeAvailable(true,c?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)==true)
+    }
+    private fun currentProfile():MobilePlaybackProfile {
+        val network=connectivity.activeNetwork
+        val capabilities=network?.let{connectivity.getNetworkCapabilities(it)}
+        val mobile=capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)==true
+        val metered=connectivity.isActiveNetworkMetered
+        val validated=capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)==true
+        log("NETWORK_PROFILE cellular="+mobile+" metered="+metered+" validated="+validated)
+        return MobilePlaybackProfile.choose(metered,mobile)
     }
     fun select(index: Int) {
         check(Looper.myLooper() == Looper.getMainLooper())
@@ -163,9 +172,11 @@ class ResilientMedia3(
         },c.deadlineMs)
     }
     private fun startResolved(c: Command.Load,playbackUrl:String) {
+        playbackProfile=currentProfile()
+        val profile=playbackProfile
         val load = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(1500,3500,300,750)
-            .setTargetBufferBytes(8*1024*1024)
+            .setBufferDurationsMs(profile.minBufferMs,profile.maxBufferMs,profile.startBufferMs,profile.rebufferMs)
+            .setTargetBufferBytes(profile.targetBufferBytes)
             .setPrioritizeTimeOverSizeThresholds(false).build()
         val httpFactory = DefaultHttpDataSource.Factory().setConnectTimeoutMs(5000).setReadTimeoutMs(6000).setUserAgent("YOURSANCTUARY-Android/0.1 (https://yoursanctuary.ru/)")
             .setContentTypePredicate { raw ->
@@ -219,8 +230,8 @@ class ResilientMedia3(
         p.prepare()
         p.play()
         handler.postDelayed({
-            if (current(c.token,p) && phase==Phase.LOADING) apply(policy.timeout(c.token,online()))
-        },c.deadlineMs)
+            if (current(c.token,p) && phase==Phase.LOADING) {log("FIRST_FRAME_TIMEOUT token="+c.token);apply(policy.timeout(c.token,online()))}
+        },profile.startupDeadlineMs)
     }
     private fun current(t:Long,p:ExoPlayer) = !closed && policy.isCurrent(t) && player===p
     private fun observe() {
@@ -237,7 +248,7 @@ class ResilientMedia3(
         if (phase!=Phase.PLAYING) return
         if (p.playbackState==Player.STATE_BUFFERING) {
             if (stallAt==0L) stallAt=SystemClock.elapsedRealtime()
-            if (SystemClock.elapsedRealtime()-stallAt>=8000) {
+            if (SystemClock.elapsedRealtime()-stallAt>=playbackProfile.stallDeadlineMs) {
                 log("REBUFFER_TIMEOUT token="+token)
                 apply(policy.error(token,Failure.TRANSIENT,connected));return
             }

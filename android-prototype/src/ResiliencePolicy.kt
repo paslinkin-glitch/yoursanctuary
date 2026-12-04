@@ -57,3 +57,20 @@ class ResiliencePolicy(private val clips: List<Clip>, private val skipLimit: Int
     fun timeout(t: Long, online: Boolean): Command = if (phase == Phase.LOADING) error(t, Failure.TRANSIENT, online) else Command.Ignore
     fun close(): Command = stop("closed")
 }
+
+
+/** Network profile is deliberately independent of Android so it can be unit tested.
+ * Validation is a signal, not a hard prerequisite: some cellular/VPN routes can
+ * reach a media origin even when Android's Internet validation probes fail. */
+data class MobilePlaybackProfile(
+    val minBufferMs:Int,val maxBufferMs:Int,val startBufferMs:Int,val rebufferMs:Int,
+    val targetBufferBytes:Int,val startupDeadlineMs:Long,val stallDeadlineMs:Long
+) {
+    companion object {
+        fun routeAvailable(hasNetwork:Boolean,hasInternetCapability:Boolean):Boolean =
+            hasNetwork && hasInternetCapability
+        fun choose(metered:Boolean,cellular:Boolean):MobilePlaybackProfile =
+            if(metered || cellular) MobilePlaybackProfile(3500,9000,700,2000,12*1024*1024,20000,12000)
+            else MobilePlaybackProfile(1500,3500,300,750,8*1024*1024,12000,8000)
+    }
+}

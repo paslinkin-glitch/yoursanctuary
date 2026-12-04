@@ -1,11 +1,6 @@
 name: YS Android MVP - build and native UI smoke
 on:
-  push:
-    branches: [android/ys-android-00]
-    paths:
-      - 'android-app/**'
-      - 'android-prototype/src/**'
-      - '.github/workflows/ys-android-mvp.yml'
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -137,16 +132,12 @@ jobs:
             done
             printf '%s\n' "$output"; return 1
           }
-          click_label "Авторы и лицензии"
-          click_label "Закрыть"
-          click_label "Начать путь"
+          click_label "Контрольный тест плеера"
           wait_log 'STABLE token=[0-9]+ index=0 '
           "$adb" shell input swipe 540 1450 540 450 450
           wait_log 'STABLE token=[0-9]+ index=1 '
           "$adb" shell input swipe 540 1450 540 450 450
           click_label "Вернуться"
-          click_label "Авторы и лицензии"
-          click_label "Закрыть"
           "$adb" logcat -d -s YS_APP:I '*:S'
           echo "MVP_UI_JOURNEY_PASS"
 

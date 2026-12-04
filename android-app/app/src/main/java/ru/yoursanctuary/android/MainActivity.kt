@@ -115,7 +115,8 @@ class MainActivity : ComponentActivity() {
                         {if(BuildConfig.DEBUG && !pageMode && imported==null)sourceDialog=true else {fullTest=false;seed=System.nanoTime();inJourney=true}},{credits=true},if(BuildConfig.DEBUG && !pageMode && imported==null)pageScenes.size else catalog.size,
                         {pageMode=false;importer.launch(arrayOf("application/json","text/plain","application/octet-stream"))},
                         {if(BuildConfig.DEBUG && !pageMode && imported==null)sourceDialog=true else {fullTest=true;seed=System.nanoTime();inJourney=true}},
-                        {sourceDialog=true})
+                        {sourceDialog=true},
+                        {pageMode=false;fullTest=true;seed=System.nanoTime();inJourney=true})
                     if(credits) Credits(catalog){credits=false}
                     if(BuildConfig.DEBUG && sourceDialog) PageDialog(sourceCandidates.size,{sourceDialog=false}){
                         sourceDialog=false;pageMode=true;fullTest=true;seed=System.nanoTime();inJourney=true
@@ -126,7 +127,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Home(ready:Boolean,failed:Boolean,start:()->Unit,credits:()->Unit,count:Int,onImport:()->Unit,testAll:()->Unit,openSources:()->Unit){
+    private fun Home(ready:Boolean,failed:Boolean,start:()->Unit,credits:()->Unit,count:Int,onImport:()->Unit,testAll:()->Unit,openSources:()->Unit,controlTest:()->Unit){
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal=24.dp,vertical=12.dp),
             horizontalAlignment=Alignment.CenterHorizontally){
             Text("YOURSANCTUARY",Modifier.padding(top=12.dp,bottom=8.dp),color=Muted,fontSize=11.sp,letterSpacing=3.sp)
@@ -147,6 +148,7 @@ class MainActivity : ComponentActivity() {
                 Text("Тестовый каталог · "+count+" записей",color=Muted,fontSize=11.sp)
                 if(importStatus.isNotBlank())Text(importStatus,color=Muted,fontSize=11.sp,textAlign=TextAlign.Center,maxLines=2)
                 TextButton(onClick=openSources){Text("Подборка: 90 страниц",color=Moss,fontSize=12.sp)}
+                TextButton(onClick=controlTest){Text("Контрольный тест плеера",color=Muted,fontSize=11.sp)}
                 Row(horizontalArrangement=Arrangement.Center){
                     TextButton(onClick=onImport){Text("Импорт каталога",color=Moss,fontSize=12.sp)}
                     TextButton(onClick=testAll,enabled=ready){Text("Проверить все видео",color=Moss,fontSize=12.sp)}
@@ -238,7 +240,6 @@ class MainActivity : ComponentActivity() {
                 engine=e
                 startupTimedOut=false
                 stopReason=""
-                startupTimedOut=false
                 requested=pager.settledPage
                 e.select(requested)
                 lastSelectedToken=e.token
@@ -250,6 +251,7 @@ class MainActivity : ComponentActivity() {
             val e=engine?:return@LaunchedEffect
             val p=pager.settledPage
             if(p<scenes.size&&p!=requested){
+                startupTimedOut=false
                 stopReason=""
                 requested=p
                 displayed=-1
@@ -275,7 +277,7 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(engine,lastSelectedToken,play){
             val e=engine ?: return@LaunchedEffect
             if(play){
-                delay(28000)
+                delay(45000)
                 if(e.phase==ResiliencePolicy.Phase.LOADING || e.phase==ResiliencePolicy.Phase.IDLE){startupTimedOut=true;Log.w("YS_APP","UI_STARTUP_TIMEOUT")}
             }
         }
@@ -315,15 +317,7 @@ class MainActivity : ComponentActivity() {
                                         Text("Сцена "+(page+1)+"/"+scenes.size+" · "+scenes[page].id+" · "+(if(pageMode)Uri.parse(scenes[page].sourcePage).host else "прямая ссылка")+"\n"+(if(!surfaceReady)"Ожидание видеоповерхности" else lastEvent.ifBlank{"Запуск плеера"}),color=Muted,fontSize=10.sp,textAlign=TextAlign.Center,maxLines=3)
                                     }
                                 }
-                                /* old phase branch removed */
-                                /*
-                                    ResiliencePolicy.Phase.OFFLINE->Text("Нет соединения",color=Muted)
-                                    ResiliencePolicy.Phase.STOPPED->Column(horizontalAlignment=Alignment.CenterHorizontally){
-                                        Text(if(stopReason.contains("access_restricted"))"Источник недоступен" else "Не удалось загрузить видео",color=Muted)
-                                        if(!stopReason.contains("access_restricted")) TextButton(onClick={engine?.select(page)}){Text("Повторить",color=Moss)}
-                                    }
-                                    else->CircularProgressIndicator(Modifier.size(22.dp),color=Moss,strokeWidth=1.5.dp)
-                                }*/
+
                             }
                         }
                     }
