@@ -110,6 +110,11 @@ button {
   transition: transform 2.4s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.stage.is-prick .video-slots {
+  opacity: 0.82;
+  transition: opacity 90ms linear;
+}
+
 .stage-vignette {
   position: absolute;
   inset: -6%;

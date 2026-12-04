@@ -88,6 +88,7 @@
     mistDueAt: 0,
     mistRemaining: 0,
     prickTimer: 0,
+    prickClassTimer: 0,
     swUpdatePending: false,
     swReloading: false,
     idleTimer: 0,
@@ -769,10 +770,12 @@
     window.clearTimeout(state.audioTimer);
     window.clearTimeout(state.warmTimer);
     window.clearTimeout(state.prickTimer);
+    window.clearTimeout(state.prickClassTimer);
     window.clearTimeout(state.mistStartTimer);
     state.audioTimer = 0;
     state.warmTimer = 0;
     state.prickTimer = 0;
+    state.prickClassTimer = 0;
     state.mistStartTimer = 0;
   }
 
@@ -1116,7 +1119,7 @@
     applyPausedState();
     hideSceneError();
     renderEntryNote();
-    if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding', 'is-story-active');
+    if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding', 'is-story-active', 'is-prick');
     stopPresence();
     pushHistory();
 
@@ -1352,10 +1355,12 @@
     window.clearTimeout(state.audioTimer);
     window.clearTimeout(state.warmTimer);
     window.clearTimeout(state.prickTimer);
+    window.clearTimeout(state.prickClassTimer);
     window.clearTimeout(state.mistStartTimer);
     state.audioTimer = 0;
     state.warmTimer = 0;
     state.prickTimer = 0;
+    state.prickClassTimer = 0;
     state.mistStartTimer = 0;
     state.mistPending = mistNow;
     state.audioPending = state.muted ? null : {
@@ -1637,6 +1642,14 @@
   function tricksterPrick() {
     state.quickSwipes += 1;
     applyDepth(0.55);
+    if (el.stage) {
+      el.stage.classList.add('is-prick');
+      window.clearTimeout(state.prickClassTimer);
+      state.prickClassTimer = window.setTimeout(function () {
+        state.prickClassTimer = 0;
+        if (el.stage) el.stage.classList.remove('is-prick');
+      }, 260);
+    }
     window.clearTimeout(state.prickTimer);
     state.prickTimer = window.setTimeout(function () {
       state.prickTimer = 0;
@@ -1999,7 +2012,7 @@
     state.finaleOpen = true;
     state.paused = false;
     applyPausedState();
-    if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding', 'is-story-active');
+    if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding', 'is-story-active', 'is-prick');
     stopPresence();
 
     window.SanctuaryPlayer.pause();
@@ -2260,7 +2273,7 @@
     }
     if (el.entryHead) el.entryHead.hidden = false;
     if (el.entryLock) el.entryLock.hidden = true;
-    if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding', 'is-story-active', 'is-controls-visible', 'is-error');
+    if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding', 'is-story-active', 'is-prick', 'is-controls-visible', 'is-error');
     applyPausedState();
     updateEntryControlVisibility();
     startPresence();
@@ -2323,7 +2336,7 @@
     state.index = 0;
     state.storyActive = false;
     state.mistPending = false;
-    if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding', 'is-story-active');
+    if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding', 'is-story-active', 'is-prick');
     if (window.SanctuaryMist && window.SanctuaryMist.isActive()) window.SanctuaryMist.stop();
     if (window.SanctuaryAudio) window.SanctuaryAudio.stop(0.7);
     storageRemove(LOCK_KEY);

@@ -4169,7 +4169,9 @@ async function auditFateRoute() {
     back.state().inside === false && !back.element('entry').hidden);
   back.cleanup();
 
-  check('fate: the saved card is a four-by-five canvas with a session number',
+  check('fate: the historical Trickster pulse is restored',
+  /is-prick/.test(appSource) && /\.stage\.is-prick \.video-slots \{[\s\S]*?opacity: 0\.82;/.test(styleSource));
+check('fate: the saved card is a four-by-five canvas with a session number',
     /id="fateCard" width="640" height="800"/.test(indexHtml) &&
     /\.fate-card \{[\s\S]*?aspect-ratio: 4 \/ 5;/.test(styleSource) &&
     /fateCardNumber/.test(indexHtml) && /fateCardNumber/.test(appSource));
