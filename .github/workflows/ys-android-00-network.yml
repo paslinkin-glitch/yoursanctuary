@@ -95,6 +95,7 @@ jobs:
               private var done=false
               private var start=0L
               private var before=0
+              private var savedPosition=0L
               private var expectedToken=-1L
               private var rapidIssued=false
               private fun log(s:String)=Log.i("YS_PROBE",s)
@@ -123,27 +124,43 @@ jobs:
                   if(SystemClock.elapsedRealtime()-start>45000){fail("phase_timeout stage="+stage);return}
                   if(e.phase==ResiliencePolicy.Phase.STOPPED){fail("unexpected stopped stage="+stage);return}
                   when(stage){
-                      0 -> if(e.stable&&e.index==0){
+                      0 -> if(e.stable&&e.index==0&&e.seekable&&e.positionMs>=2000){
                           log("BASELINE_READY")
                           advance(1)
                       }
                       1 -> if(e.phase==ResiliencePolicy.Phase.OFFLINE&&!e.online()){
+                          savedPosition=e.positionMs
+                          if(savedPosition<1500){fail("checkpoint absent");return}
+                          before=e.attempts
+                          advance(2)
+                      }
+                      2 -> if(SystemClock.elapsedRealtime()-start>=2000){
+                          if(e.online()||e.attempts!=before){fail("offline retry invariant");return}
+                          log("CHECKPOINT_OFFLINE_PASS position_ms="+savedPosition)
+                          advance(3)
+                      }
+                      3 -> if(e.online()&&e.stable&&e.index==0){
+                          if(e.positionMs<savedPosition){fail("position lost");return}
+                          log("RESUME_POSITION_PASS saved_ms="+savedPosition+" resumed_ms="+e.positionMs)
+                          advance(4)
+                      }
+                      4 -> if(e.phase==ResiliencePolicy.Phase.OFFLINE&&!e.online()){
                           before=e.attempts
                           e.select(1);e.select(0);e.select(1)
                           expectedToken=e.token
                           if(e.phase!=ResiliencePolicy.Phase.OFFLINE||e.index!=1){fail("offline selection");return}
-                          advance(2)
+                          advance(5)
                       }
-                      2 -> if(SystemClock.elapsedRealtime()-start>=2000){
+                      5 -> if(SystemClock.elapsedRealtime()-start>=2000){
                           if(e.online()||e.attempts!=before||e.token!=expectedToken){fail("offline invariant");return}
                           log("OFFLINE_SELECTION_PASS no_new_attempts="+(e.attempts-before))
-                          advance(3)
+                          advance(6)
                       }
-                      3 -> if(e.online()&&e.stable&&e.index==1){
+                      6 -> if(e.online()&&e.stable&&e.index==1){
                           log("RECONNECT_PASS")
-                          advance(4)
+                          advance(7)
                       }
-                      4 -> if(!rapidIssued){
+                      7 -> if(!rapidIssued){
                           rapidIssued=true
                           e.select(0);e.select(1);e.select(0)
                           expectedToken=e.token
@@ -233,6 +250,12 @@ jobs:
           "$adb" shell svc wifi disable
           "$adb" shell svc data disable
           echo "GUEST_NETWORK_DISABLED"
+          wait_marker CHECKPOINT_OFFLINE_PASS
+          "$adb" shell svc wifi enable
+          "$adb" shell svc data enable
+          wait_marker RESUME_POSITION_PASS
+          "$adb" shell svc wifi disable
+          "$adb" shell svc data disable
           wait_marker OFFLINE_SELECTION_PASS
           "$adb" shell svc wifi enable
           "$adb" shell svc data enable
