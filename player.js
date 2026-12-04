@@ -28,7 +28,7 @@
   var playbackRate = 1;
   var initiated = false;
   var warmTimer = 0;
-  var handedOff = [];
+  var pauseTimers = new Map();
   var loopInFlight = false;
   var frozen = false;
   var manualPaused = false;
@@ -201,6 +201,7 @@
     rememberLightStream();
     window.clearTimeout(warmTimer);
     nextSrc = fallback;
+    cancelScheduledPause(spare);
     spare.classList.remove('is-outgoing');
     spare.classList.remove('is-current');
     prepare(spare);
@@ -324,6 +325,7 @@
     var src = sourceFor(clip);
     if (!video || !src) return Promise.resolve(false);
     prepare(video);
+    cancelScheduledPause(video);
     var autoplay = !opts || opts.autoplay !== false;
     if (video.getAttribute('src') !== src) {
       video.classList.remove('is-current');
@@ -345,6 +347,7 @@
 
   function handOver(target, outgoing, fade) {
     if (!target || target.readyState < 2) return;
+    cancelScheduledPause(target);
     var duration = Number(fade);
     if (!isFinite(duration) || duration <= 0) duration = FADE_MS;
     activeFade = duration;
@@ -363,19 +366,25 @@
 
   function schedulePause(video, delay) {
     if (!video) return;
+    cancelScheduledPause(video);
     var timer = window.setTimeout(function () {
-      var index = handedOff.indexOf(timer);
-      if (index !== -1) handedOff.splice(index, 1);
+      pauseTimers.delete(video);
       if (video.classList.contains('is-current')) return;
       video.classList.remove('is-outgoing');
       try { video.pause(); } catch (_) {}
     }, Math.max(0, delay));
-    handedOff.push(timer);
+    pauseTimers.set(video, timer);
+  }
+
+  function cancelScheduledPause(video) {
+    if (!pauseTimers.has(video)) return;
+    window.clearTimeout(pauseTimers.get(video));
+    pauseTimers.delete(video);
   }
 
   function clearPauseTimers() {
-    for (var i = 0; i < handedOff.length; i += 1) window.clearTimeout(handedOff[i]);
-    handedOff = [];
+    pauseTimers.forEach(function (timer) { window.clearTimeout(timer); });
+    pauseTimers.clear();
   }
 
   function notifyStart() {
@@ -429,6 +438,7 @@
       return;
     }
     window.clearTimeout(warmTimer);
+    cancelScheduledPause(second);
     second.classList.remove('is-outgoing');
     second.classList.remove('is-current');
     nextSrc = src;
@@ -707,6 +717,7 @@
     }
 
     if (nextSrc === src && next.getAttribute('src') === src) {
+      cancelScheduledPause(next);
       pending = next;
       pendingSrc = src;
       if (next.readyState >= 2) {
