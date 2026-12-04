@@ -645,7 +645,7 @@ class PlaybackVideo {
   }
 }
 
-function createPlaybackHarness() {
+function createPlaybackHarness(search = '') {
   const plans = new Map();
   const timers = new Set();
   const documentListeners = {};
@@ -712,7 +712,7 @@ function createPlaybackHarness() {
 
   const sandbox = {
     console, Date, Math, Promise, Number, String, Boolean, isFinite,
-    document, navigator, setTimeout, clearTimeout,
+    document, navigator, location: { search }, setTimeout, clearTimeout,
     addEventListener() {},
     removeEventListener() {}
   };
@@ -836,6 +836,26 @@ async function auditPlaybackResilience() {
     loop.current() === playing && playing.classList.contains('is-current') &&
     playing.currentTime < 0.2 && loops.length === 1);
   loop.cleanup();
+
+  const rainPlayback = createPlaybackHarness('?story=14&clean=1');
+  const rainClip = { ...first, effect: 'rain-glass' };
+  rainPlayback.player.show(rainClip, second);
+  await rainPlayback.wait(35);
+  check('player clean preview: only the rain clip uses native looping while visible',
+    rainPlayback.current().loop === true);
+  rainPlayback.player.pause();
+  rainPlayback.player.resume();
+  check('player clean preview: rain can resume after an explicit pause',
+    !rainPlayback.current().paused);
+  rainPlayback.player.show(second);
+  await rainPlayback.wait(35);
+  check('player clean preview: switching away does not loop the following clip',
+    rainPlayback.current().loop === false);
+  rainPlayback.player.show(first);
+  await rainPlayback.wait(35);
+  check('player clean preview: reusing the rain source without its effect clears looping',
+    rainPlayback.current().loop === false);
+  rainPlayback.cleanup();
 
   /* 2b. The previous frame stays visible until the incoming frame is ready. */
   const handoff = createPlaybackHarness();
@@ -1821,21 +1841,25 @@ async function auditStoryboard() {
     fireSwipe(h, 100, 720);
     stage.fire('wheel', { deltaY: 100 });
     check('storyboard: rain blocks forward and backward swipes and wheel',
-      state.index === 12 && count().endsWith('0/4'));
+      state.index === 12 && count().endsWith('0/8'));
     const point = (x, y) => ({ clientX: x * 390, clientY: y * 844 });
-    const drops = [point(0.37, 0.27), point(0.61, 0.39), point(0.43, 0.53), point(0.64, 0.65)];
+    const drops = [
+      point(0.37, 0.27), point(0.61, 0.39), point(0.43, 0.53), point(0.64, 0.65),
+      point(0.22, 0.40), point(0.76, 0.23), point(0.28, 0.68), point(0.78, 0.48)
+    ];
     stage.fire('touchstart', { touches: [drops[0]] });
     stage.fire('touchmove', { touches: [drops[1]] });
-    check('storyboard: one continuous gesture collects both touched drops', count().endsWith('2/4'));
+    check('storyboard: one continuous gesture collects both touched drops', count().endsWith('2/8'));
     stage.fire('touchcancel');
     h.player.onReady(clips[12]);
-    check('storyboard: cancellation and duplicate readiness preserve collected drops', count().endsWith('2/4'));
+    check('storyboard: cancellation and duplicate readiness preserve collected drops', count().endsWith('2/8'));
+    drops.slice(4).forEach(({ clientX, clientY }) => fireTap(h, clientX, clientY));
     stage.fire('mousedown', { ...drops[2], button: 0 });
     stage.fire('mousemove', drops[3]);
     h.app().nextFrame();
     check('storyboard: collecting the final drop keeps navigation blocked until release', state.index === 12);
     stage.fire('mouseup', { clientX: drops[3].clientX, clientY: 818 });
-    check('storyboard: the collecting gesture never turns the page', state.index === 12 && !count().includes('/4'));
+    check('storyboard: the collecting gesture never turns the page', state.index === 12 && !count().includes('/8'));
     fireSwipe(h, 100, 720);
     check('storyboard: a separate backward swipe works after collecting', state.index === 11);
     h.app().showFrame(12, { skipMist: true });

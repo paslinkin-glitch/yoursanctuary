@@ -366,6 +366,7 @@
     state.paused = next;
     if (next) {
       endHold(false);
+      finishRainGlassGesture();
       pauseMistAdvance();
       window.clearTimeout(state.audioTimer);
       state.audioTimer = 0;
@@ -566,6 +567,7 @@
 
   function suspendRuntime() {
     endHold(false);
+    finishRainGlassGesture();
     state.pointer = null;
     window.clearTimeout(state.audioTimer);
     window.clearTimeout(state.warmTimer);
@@ -852,7 +854,7 @@
     var context;
     try { context = canvas.getContext('2d'); } catch (_) { return; }
     if (!context) return;
-    var drops = Array.from({ length: 46 }, function (_, index) {
+    var drops = Array.from({ length: 66 }, function (_, index) {
       return {
         x: Math.random(),
         y: Math.random(),
@@ -864,7 +866,11 @@
       { x: 0.37, y: 0.27, radius: 12 },
       { x: 0.61, y: 0.39, radius: 14 },
       { x: 0.43, y: 0.53, radius: 12 },
-      { x: 0.64, y: 0.65, radius: 15 }
+      { x: 0.64, y: 0.65, radius: 15 },
+      { x: 0.22, y: 0.40, radius: 11 },
+      { x: 0.76, y: 0.23, radius: 13 },
+      { x: 0.28, y: 0.68, radius: 12 },
+      { x: 0.78, y: 0.48, radius: 11 }
     ];
     var reduced = prefersReducedMotion();
     rainGlass = { clip: clip, targets: targets, remaining: targets.length, contact: null };
@@ -2235,7 +2241,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=76').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=77').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

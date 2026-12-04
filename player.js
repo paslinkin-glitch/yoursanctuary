@@ -202,6 +202,7 @@
     spare.classList.remove('is-outgoing');
     spare.classList.remove('is-current');
     prepare(spare);
+    spare.loop = clip.effect === 'rain-glass';
     spare.setAttribute('src', fallback);
     try { spare.load(); } catch (_) {}
     play(spare);
@@ -279,7 +280,7 @@
   }
 
   function play(video) {
-    if (!video || (cleanPreview && video.ended)) return;
+    if (!video || (cleanPreview && video.ended && !video.loop)) return;
     if (document.hidden || isSuspended()) return;
     prepare(video);
     video.playbackRate = playbackRate;
@@ -321,6 +322,7 @@
     var src = sourceFor(clip);
     if (!video || !src) return Promise.resolve(false);
     prepare(video);
+    video.loop = clip.effect === 'rain-glass';
     var autoplay = !opts || opts.autoplay !== false;
     if (video.getAttribute('src') !== src) {
       video.classList.remove('is-current');
@@ -640,7 +642,7 @@
 
     video.addEventListener('timeupdate', function () {
       if (video === current && stallTimer && video.currentTime > stallAt + 0.2) clearStallWatch();
-      if (cleanPreview || video !== current || !currentClip || frozen || loopInFlight) return;
+      if (cleanPreview || video.loop || video !== current || !currentClip || frozen || loopInFlight) return;
       var total = video.duration;
       if (!isFinite(total) || total <= 0) return;
       if (video.currentTime < total - LOOP_EDGE) return;
@@ -714,6 +716,7 @@
     nextClip = following && following !== clip ? following : null;
 
     if (currentSrc === src && current.getAttribute('src') === src) {
+      current.loop = clip.effect === 'rain-glass';
       if (current.readyState >= 2) {
         pending = null;
         pendingSrc = '';
@@ -746,6 +749,7 @@
     }
 
     if (nextSrc === src && next.getAttribute('src') === src) {
+      next.loop = clip.effect === 'rain-glass';
       pending = next;
       pendingSrc = src;
       if (next.readyState >= 2) {
