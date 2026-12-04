@@ -1,0 +1,92 @@
+name: YS Android - installable internal APK
+on:
+  push:
+    branches: [android/ys-android-00]
+    paths: ['.github/workflows/ys-android-apk.yml']
+  workflow_dispatch:
+concurrency:
+  group: ys-android-apk-build
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Java 17
+        run: |
+          test -d "$JAVA_HOME_17_X64"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+      - name: Restore Gradle dependencies
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ys-android-gradle-${{ runner.os }}-${{ hashFiles('android-app/**/*.gradle.kts','android-app/gradle.properties') }}
+          restore-keys: |
+            ys-android-gradle-${{ runner.os }}-
+      - name: Compile debug APK and run unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ys-wrapper"
+          printf "rootProject.name = 'ys-wrapper'\n" > "$RUNNER_TEMP/ys-wrapper/settings.gradle"
+          gradle -p "$RUNNER_TEMP/ys-wrapper" --no-daemon --max-workers=2 wrapper --gradle-version 8.10.2
+          runner="$RUNNER_TEMP/ys-wrapper/gradlew"
+          success=0
+          for attempt in 1 2; do
+            if "$runner" -p "$GITHUB_WORKSPACE/android-app" --no-daemon --max-workers=2 :app:testDebugUnitTest :app:assembleDebug 2>&1 | tee "$RUNNER_TEMP/ys-build.log"; then
+              success=1
+              break
+            fi
+            if test "$attempt" = 1 && grep -Eq '429 Too Many Requests|status code 429|Connection timed out|Read timed out' "$RUNNER_TEMP/ys-build.log"; then
+              echo "Transient dependency service failure. One retry after 60s."
+              sleep 60
+            else
+              exit 1
+            fi
+          done
+          test "$success" = 1
+          test -s android-app/app/build/outputs/apk/debug/app-debug.apk
+          python3 - <<'PY'
+          import pathlib,xml.etree.ElementTree as ET
+          p=pathlib.Path("android-app/app/build/test-results/testDebugUnitTest")
+          files=list(p.glob("TEST-*.xml"))
+          assert files,"No actual JUnit reports"
+          tests=failures=errors=skipped=0
+          for f in files:
+              r=ET.parse(f).getroot()
+              n=int(r.attrib["tests"]); failed=int(r.attrib["failures"]); err=int(r.attrib["errors"]); sk=int(r.attrib["skipped"])
+              print("TEST_SUITE",r.attrib["name"],"tests",n,"failures",failed,"errors",err,"skipped",sk)
+              tests+=n;failures+=failed;errors+=err;skipped+=sk
+          print("UNIT_TEST_TOTAL",tests,"FAILURES",failures,"ERRORS",errors,"SKIPPED",skipped)
+          assert tests>0 and failures==0 and errors==0 and skipped==0
+          PY
+          if "$runner" -p "$GITHUB_WORKSPACE/android-app" --no-daemon --max-workers=2 --offline :app:verifyReleaseCatalog > "$RUNNER_TEMP/rights.log" 2>&1; then
+            echo "ERROR: unapproved catalogue passed release gate"; exit 1
+          fi
+          grep -F 'Release blocked: require 90 unique, fully approved clips.' "$RUNNER_TEMP/rights.log"
+          echo "RELEASE_GATE_PASS"
+          echo "APK_BUILD_PASS"
+      - name: Package APK and test evidence
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/ys-apk"
+          cp android-app/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/ys-apk/YOURSANCTUARY-internal-debug.apk"
+          cp -r android-app/app/build/test-results/testDebugUnitTest "$RUNNER_TEMP/ys-apk/unit-tests"
+          cd "$RUNNER_TEMP/ys-apk"
+          sha256sum YOURSANCTUARY-internal-debug.apk > SHA256SUMS.txt
+          printf '%s\n' "Internal evaluation APK. Compilation and JUnit tests passed; physical-device and all 90 streams are not certified. Owner must confirm source permissions before testing." "Commit: $GITHUB_SHA" > README.txt
+      - name: Upload APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: YOURSANCTUARY-internal-debug
+          path: ${{ runner.temp }}/ys-apk/
+          if-no-files-found: error
+          retention-days: 7
