@@ -9,7 +9,6 @@
   var HOLD_DELAY_MS = 250;
   var SWIPE_MIN = 42;
   var ENTRY_SWIPE = -45;
-  var MIST_CLEAR = 65;
   var PRESENCE_MIN = 940;
   var PRESENCE_MAX = 1780;
   var PRESENCE_DELTAS = [-3, -2, -1, 1, 2, 3, 4];
@@ -1329,7 +1328,6 @@
   function startMist() {
     state.storyActive = true;
     if (el.stage) el.stage.classList.add('is-story-active');
-    applyDepth(0.45);
     if (!window.SanctuaryMist) {
       state.storyActive = false;
       if (el.stage) el.stage.classList.remove('is-story-active');
@@ -1342,13 +1340,12 @@
       onStart: function () {
         track('mist_start', { frame: state.index + 1 });
       },
-      onProgress: function (progress) {
-        var ratio = clamp(progress / MIST_CLEAR, 0, 1);
-        applyDepth(0.45 + 0.55 * ratio);
+      onProgress: function () {
+        /* The fog is a visual threshold on the production route. The score
+           keeps its own continuous level while the glass is cleared. */
       },
       onCleared: function () {
         state.mistDone = true;
-        applyDepth(1);
         window.SanctuaryMist.dissolve(850);
         scheduleMistAdvance(850 + 1800);
         track('mist_cleared', { frame: state.index + 1 });
@@ -1361,7 +1358,6 @@
     if (started === false) {
       state.storyActive = false;
       if (el.stage) el.stage.classList.remove('is-story-active');
-      applyDepth(depthFor(state.index, state.session ? state.session.clips.length : 0));
       updateCaption(currentClip(), state.index);
       return;
     }
@@ -2445,7 +2441,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=70').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=71').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

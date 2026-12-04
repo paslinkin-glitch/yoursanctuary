@@ -92,6 +92,7 @@
   var activeScene = 0;
   var pendingScene = 0;
   var positionAtPause = 0;
+  var pausedPart = 0;
   var buffers = {};
   var loads = {};
   var triedM4A = {};
@@ -274,9 +275,10 @@
     if (!ctx || !PARTS[part]) return Promise.reject(new Error('no context'));
     if (buffers[part]) return Promise.resolve(buffers[part]);
     if (loads[part]) return loads[part];
+    var useWebm = preferredFormat === 'webm';
     var url = PROD_ROUTE && part >= 6
-      ? PROD_ROOT + (preferredFormat === 'webm' ? 'webm/' : 'm4a/') + fileFor(part) + '.' + preferredFormat
-      : SCORE_ROOT + fileFor(part) + '.' + preferredFormat;
+      ? PROD_ROOT + (useWebm ? 'webm/' : 'm4a/') + fileFor(part) + '.' + (useWebm ? 'webm' : 'm4a')
+      : SCORE_ROOT + fileFor(part) + '.' + (useWebm ? 'webm' : 'm4a');
     var request;
     try {
       request = window.fetch(url, { mode: 'cors', credentials: 'omit' });
@@ -293,7 +295,9 @@
       return buffer;
     }).catch(function (error) {
       delete loads[part];
-      if (preferredFormat === 'webm' && !triedM4A[part]) {
+      /* A failure of one WebM must not poison a concurrent M4A retry:
+         each part keeps its own fallback state. */
+      if (useWebm && !triedM4A[part]) {
         triedM4A[part] = true;
         preferredFormat = 'm4a';
         return loadPart(part);
@@ -346,6 +350,7 @@
       }
     };
     active = record;
+    pausedPart = 0;
     return record;
   }
 
@@ -392,29 +397,64 @@
 
   function rampActiveLevel() {
     if (!active || !active.gain) return;
-    rampParam(active.gain.gain, partTarget(active.part), 1.1);
+    var target = partTarget(active.part);
+    if (Math.abs((Number(active.gain.gain.value) || 0) - target) < 0.001) return;
+    rampParam(active.gain.gain, target, 1.1);
+  }
+
+  function resumeOffset(part) {
+    return pausedPart && pausedPart === part ? positionAtPause : 0;
   }
 
   function switchTo(part, scene, offset) {
     if (!PARTS[part]) return false;
+
+    /* The requested theme already owns the live source. This is the normal
+       same-episode swipe, and also the way back while the next theme is still
+       loading: keep the position, cancel the pending transition, never fade. */
+    if (active && active.source && active.part === part) {
+      ++token;
+      pendingScene = 0;
+      activePart = part;
+      activeScene = scene;
+      fireChange();
+      return true;
+    }
+
+    /* Same episode, the theme is still in flight: only the scene number moves. */
+    if (part === activePart && !buffers[part] && loads[part]) {
+      pendingScene = 0;
+      activeScene = scene;
+      fireChange();
+      return true;
+    }
+
     var my = ++token;
     if (activePart && activePart !== part) lastPart = activePart;
     pendingScene = 0;
     activePart = part;
     activeScene = scene;
     var fade = PROD_ROUTE ? 0.7 : OUT_FADE;
-    if (!PROD_ROUTE || buffers[part]) stopActive(fade);
     if (buffers[part]) {
+      stopActive(fade);
       ensureSource(part, offset || 0);
       fireChange();
       return true;
     }
+
+    /* Keep the previous theme sounding until the requested one is decoded.
+       The token, the part and the playback state are all re-checked so a
+       superseded download can never start on its own. */
     loadPart(part).then(function () {
       if (my !== token || activePart !== part || muted || stopped || uiPaused || hidden()) return;
-      if (PROD_ROUTE) stopActive(fade);
-      if (!ensureSource(part, offset || 0)) return;
+      stopActive(fade);
+      ensureSource(part, offset || 0);
       fireChange();
-    }).catch(noop);
+    }).catch(function () {
+      if (my !== token || activePart !== part) return;
+      activePart = active && active.source ? active.part : 0;
+      fireChange();
+    });
     fireChange();
     return true;
   }
@@ -456,13 +496,17 @@
       var prodPart = partFor(number);
       if (!prodPart) return false;
       if (prodPart === activePart) {
-        if (!buffers[prodPart]) {
-          switchTo(prodPart, number, 0);
+        if (buffers[prodPart] && active && active.source && active.part === prodPart) {
+          pendingScene = 0;
+          fireChange();
           return true;
         }
-        if (!active || !active.source) ensureSource(prodPart, positionAtPause || 0);
-        else rampActiveLevel();
-        fireChange();
+        if (!buffers[prodPart] && loads[prodPart]) {
+          pendingScene = 0;
+          fireChange();
+          return true;
+        }
+        switchTo(prodPart, number, resumeOffset(prodPart));
         return true;
       }
       switchTo(prodPart, number, 0);
@@ -664,6 +708,7 @@
     if (uiPaused) return;
     uiPaused = true;
     if (activeScene) pendingScene = activeScene;
+    pausedPart = active && active.source ? active.part : 0;
     positionAtPause = position();
     ++token;
     stopActive(PAUSE_FADE);
@@ -702,6 +747,7 @@
     if (!muted) return;
     pendingScene = 0;
     positionAtPause = 0;
+    pausedPart = 0;
     ++token;
     stopActive(0.35);
     stopAmbience(0.35);
@@ -726,6 +772,7 @@
     stopped = true;
     pendingScene = 0;
     positionAtPause = 0;
+    pausedPart = 0;
     thresholdDone = false;
     thresholdMode = false;
     snow = false;
@@ -787,6 +834,7 @@
     if (hidden()) {
       if (uiPaused || stopped || muted || !activeScene) return;
       hiddenPause = true;
+      pausedPart = active && active.source ? active.part : 0;
       positionAtPause = position();
       ++token;
       stopActive(PAUSE_FADE);
