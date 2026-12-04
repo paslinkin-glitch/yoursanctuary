@@ -2567,22 +2567,31 @@ function makeAudioHarness(options) {
 async function auditStoryboardAudio() {
   const h = makeAudioHarness({ search: '?story=14&clean=1' });
   h.audio.unlock();
-  h.audio.play(4);
-  await h.wait(40);
-  check('storyboard audio: scene 4 uses Life in Motion', h.audio.part() === 12);
-  h.audio.play(5);
-  check('storyboard audio: scene 5 is quiet and stays quiet during the gesture',
-    h.audio.part() === 0 && h.audio.threshold() === false);
-  h.audio.play(13);
-  await h.wait(40);
-  check('storyboard audio: rain on glass uses First Snow', h.audio.part() === 14);
-  h.audio.play(18);
-  await h.wait(40);
-  check('storyboard audio: storm uses Undertow', h.audio.part() === 7 && h.findPart('02-undertow').length === 1);
-  h.audio.play(20);
-  await h.wait(40);
-  check('storyboard audio: Niagara starts The Distant Sun',
-    h.audio.part() === 6 && h.findPart('01-the-distant-sun').length === 1);
+  const episodes = [
+    [1, 2, 8, '03-in-this-moment'],
+    [3, 4, 12, '04-life-in-motion'],
+    [5, 6, 9, '04-the-long-dark'],
+    [7, 9, 11, '07-a-kind-of-hope'],
+    [10, 13, 10, '05-i-walk-with-ghosts'],
+    [14, 16, 13, '07-never-dying'],
+    [17, 19, 7, '02-undertow'],
+    [20, 20, 6, '01-the-distant-sun']
+  ];
+  for (const [first, last, part, file] of episodes) {
+    h.audio.play(first);
+    await h.wait(35);
+    const source = h.findPart(file)[0];
+    check('storyboard audio: episode ' + first + '–' + last + ' starts its assigned looping theme',
+      h.audio.part() === part && source && source.loop &&
+      source.loopStart > 0 && source.loopEnd < source.buffer.duration);
+    for (let scene = first + 1; scene <= last; scene += 1) h.audio.play(scene);
+    h.audio.play(first);
+    check('storyboard audio: episode ' + first + '–' + last + ' keeps the same source when navigating',
+      h.audio.part() === part && h.findPart(file).length === 1 &&
+      h.findPart(file)[0] === source && h.audio.scene() === first);
+  }
+  check('storyboard audio: the fog gesture does not start a production threshold cue',
+    h.audio.threshold() === false);
   check('storyboard audio: rejects positions outside the 20 scenes', h.audio.play(21) === false);
 }
 

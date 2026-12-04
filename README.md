@@ -433,12 +433,21 @@ and the fog gesture on scene 5. It ends after Niagara on scene 20. Scene 13 is r
 existing catalogue clip sc-03. The overlay clears when leaving the scene,
 and reduced-motion mode renders still droplets.
 
-The preview reuses the Scott Buckley excerpts credited above. Scenes 1–10
-follow the cue sequence above, including silence on scene 5. The provisional
-assignments for the original scenes 11–19 are I Walk With Ghosts, The Long Dark, Life in Motion,
-The Distant Sun, A Kind of Hope, The Long Dark, Undertow, Never Dying and
-The Distant Sun. Music starts with the displayed video; production audio
-routing is independent. The rain scene uses First Snow.
+The preview uses the Scott Buckley excerpts credited above. Each episode has one
+continuing musical theme, with a crossfade at the next episode. Music starts
+with the displayed video and keeps playing through the fog and rain gestures.
+Production audio routing is independent.
+
+| Scenes | Episode | Theme |
+| --- | --- | --- |
+| 1–2 | Opening | In This Moment |
+| 3–4 | Forest path | Life in Motion |
+| 5–6 | Resistance | The Long Dark |
+| 7–9 | Warmth and encounter | A Kind of Hope |
+| 10–13 | Loss and separation | I Walk With Ghosts |
+| 14–16 | Toward the mountains | Never Dying |
+| 17–19 | Sea and storm | Undertow |
+| 20 | Niagara | The Distant Sun |
 
 Scenes 1–4 and 16–19 are eight new Pexels shots,
 encoded by `.github/workflows/build.yml` (`mode: story14`) into

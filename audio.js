@@ -43,8 +43,19 @@
      11-17 keep the entry bed, 18-29 descent, 30 threshold, 31-46 emergence,
      47-60 return. Index 0 is unused. */
   var STORY_PREVIEW = Boolean(window.location && /(?:^|[?&])story=14(?:&|$)/.test(window.location.search));
-  // Reuse the approved Scott Buckley excerpts, with a quiet scene 5.
-  var STORY_PART = [0, 7, 8, 11, 12, 0, 6, 13, 10, 14, 9, 10, 9, 14, 12, 6, 11, 9, 7, 13, 6];
+  // Each storyboard episode has a continuous theme. Index 0 is unused.
+  var STORY_PART = [
+    0,
+    8, 8,             // 1–2: opening
+    12, 12,           // 3–4: the forest path
+    9, 9,             // 5–6: resistance
+    11, 11, 11,       // 7–9: warmth and encounter
+    10, 10, 10, 10,   // 10–13: loss and separation
+    13, 13, 13,       // 14–16: toward the mountains
+    7, 7, 7,          // 17–19: the sea and storm
+    6                 // 20: Niagara
+  ];
+  var STORY_SCORE_FADE = 0.7;
   var SCENE_PART = [
     0,
     7, 8, 11, 12, 0, 6, 13, 10, 14, 9,
@@ -313,7 +324,11 @@
     var buffer = buffers[part];
     var source = ctx.createBufferSource();
     source.buffer = buffer;
-    source.loop = Boolean(PARTS[part].loop);
+    source.loop = STORY_PREVIEW || Boolean(PARTS[part].loop);
+    if (STORY_PREVIEW && buffer.duration >= 5) {
+      source.loopStart = 1;
+      source.loopEnd = buffer.duration - 1.2;
+    }
     var gain = ctx.createGain();
     gain.gain.value = 0;
     gain.__part = part;
@@ -327,7 +342,7 @@
     } catch (_) {
       return null;
     }
-    var fadeIn = part >= 6 ? 0.24 : IN_FADE;
+    var fadeIn = STORY_PREVIEW ? STORY_SCORE_FADE : part >= 6 ? 0.24 : IN_FADE;
     try {
       gain.gain.setValueAtTime(0, when);
       gain.gain.linearRampToValueAtTime(partTarget(part), when + fadeIn);
@@ -384,6 +399,12 @@
     var duration = Number(buffers[active.part].duration) || 0;
     if (!(duration > 0)) return positionAtPause;
     var elapsed = Math.max(0, ctx.currentTime - active.startedAt);
+    var loopEnd = active.source.loopEnd;
+    if (STORY_PREVIEW && loopEnd > active.source.loopStart) {
+      var time = elapsed + active.offset;
+      var loopStart = active.source.loopStart;
+      return time < loopEnd ? time : loopStart + (time - loopEnd) % (loopEnd - loopStart);
+    }
     var value = (elapsed + active.offset) % duration;
     if (value < 0) value += duration;
     return value;
@@ -407,7 +428,8 @@
     activePart = part;
     activeScene = scene;
     positionAtPause = offset || 0;
-    stopActive(part >= 6 ? 0.25 : OUT_FADE);
+    var fade = STORY_PREVIEW ? STORY_SCORE_FADE : part >= 6 ? 0.25 : OUT_FADE;
+    if (!STORY_PREVIEW || buffers[part]) stopActive(fade);
     if (buffers[part]) {
       ensureSource(part, offset || 0);
       fireChange();
@@ -415,9 +437,12 @@
     }
     loadPart(part).then(function () {
       if (my !== token || activePart !== part || muted || stopped || uiPaused || hidden()) return;
+      if (STORY_PREVIEW) stopActive(fade);
       if (!ensureSource(part, offset || 0)) return;
       fireChange();
-    }).catch(function () {});
+    }).catch(function () {
+      if (STORY_PREVIEW && my === token && activePart === part) stopActive(fade);
+    });
     fireChange();
     return true;
   }
@@ -476,7 +501,7 @@
       thresholdMode = false;
       rampTone();
     }
-    if (number === 5) {
+    if (!STORY_PREVIEW && number === 5) {
       pendingScene = 0;
       if (activePart) {
         ++token;
@@ -498,7 +523,7 @@
         updateAmbience(number);
         return true;
       }
-      if (!active || (!active.source && part < 6)) ensureSource(part, positionAtPause || 0);
+      if (!active || (!active.source && (STORY_PREVIEW || part < 6))) ensureSource(part, positionAtPause || 0);
       else rampActiveLevel();
       updateAmbience(number);
       fireChange();
@@ -666,7 +691,7 @@
     if (uiPaused) return;
     uiPaused = true;
     if (activeScene) pendingScene = activeScene;
-    positionAtPause = position();
+    positionAtPause = active && active.part !== activePart ? 0 : position();
     ++token;
     stopActive(PAUSE_FADE);
     stopAmbience(PAUSE_FADE);
@@ -789,7 +814,7 @@
     if (hidden()) {
       if (uiPaused || stopped || muted || !activeScene) return;
       hiddenPause = true;
-      positionAtPause = position();
+      positionAtPause = active && active.part !== activePart ? 0 : position();
       ++token;
       stopActive(PAUSE_FADE);
       stopAmbience(PAUSE_FADE);
