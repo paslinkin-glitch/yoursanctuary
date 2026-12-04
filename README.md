@@ -428,8 +428,15 @@ scenes with the final cue map.
 Open `index.html?story=14&clean=1`. The `story=14` flag keeps the
 existing test address; the route now has nineteen scenes. The default
 60-scene feed keeps its own order and audio. The storyboard has a
-separate session timer, no score or captions, and the fog gesture on
-scene 5. It ends after Niagara on scene 19.
+separate session timer and sound preference, short RU/EN captions on key frames,
+and the fog gesture on scene 5. It ends after Niagara on scene 19.
+
+The preview reuses the Scott Buckley excerpts credited above. Scenes 1–10
+follow the cue sequence above, including silence on scene 5. The provisional
+assignments for scenes 11–19 are I Walk With Ghosts, The Long Dark, Life in Motion,
+The Distant Sun, A Kind of Hope, The Long Dark, Undertow, Never Dying and
+The Distant Sun. Music starts with the displayed video; production audio
+routing is independent.
 
 The first four and the last four scenes are eight new Pexels shots,
 encoded by `.github/workflows/build.yml` (`mode: story14`) into

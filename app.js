@@ -6,7 +6,7 @@
   var STORY_PREVIEW = Boolean(window.location && /(?:^|[?&])story=14(?:&|$)/.test(window.location.search));
   var LOCK_KEY = STORY_PREVIEW ? 'sanctuary.story.door.until' : 'sanctuary.door.until';
   var LANG_KEY = 'sanctuary.lang';
-  var MUTE_KEY = 'sanctuary.muted';
+  var MUTE_KEY = STORY_PREVIEW ? 'sanctuary.story.muted' : 'sanctuary.muted';
   var HOLD_DELAY_MS = 250;
   var SWIPE_MIN = 42;
   var ENTRY_SWIPE = -45;
@@ -21,6 +21,19 @@
   var THRESHOLD_MS = 2400;
   var TOTAL = 60;
   var STORY_TOTAL = 19;
+  var STORY_CAPTIONS = {
+    1: { ru: 'За проёмом светлее.', en: 'Beyond the opening, there is light.' },
+    3: { ru: 'Тропа уходит дальше.', en: 'The path goes on.' },
+    4: { ru: 'Дальше почти ничего не видно.', en: 'You can barely see what lies ahead.' },
+    7: { ru: 'Между камнями проступает вода.', en: 'Water comes into view between the stones.' },
+    8: { ru: 'На этом берегу теплее.', en: 'It feels warmer on this bank.' },
+    10: { ru: 'Свет ушёл за облака.', en: 'The light slipped behind the clouds.' },
+    12: { ru: 'Знакомые очертания исчезают.', en: 'Familiar shapes are fading.' },
+    13: { ru: 'Вода всё ещё знает дорогу.', en: 'The water still knows the way.' },
+    16: { ru: 'За скалами начинается море.', en: 'Beyond the cliffs, the sea begins.' },
+    18: { ru: 'Волна уже близко.', en: 'The wave is close now.' },
+    19: { ru: 'Вода идёт дальше.', en: 'The water keeps going.' }
+  };
   var ACT_SCENES = STORY_PREVIEW ? STORY_TOTAL : 30;
   var MIST_INDEX = STORY_PREVIEW ? 4 : 29;
 
@@ -499,6 +512,10 @@
   function stageAudioText(clip) {
     var pack = I18N[state.lang] || I18N.en;
     if (state.muted) return pack.stageAudioOff;
+    if (STORY_PREVIEW) {
+      if (state.index === MIST_INDEX) return state.lang === 'ru' ? 'ПАУЗА В МУЗЫКЕ' : 'MUSIC PAUSE';
+      return state.lang === 'ru' ? 'МУЗЫКА' : 'MUSIC';
+    }
     var category = clip && clip.soundCategory ? String(clip.soundCategory) : '';
     var stage = clip && clip.stage ? String(clip.stage) : '';
     var phase = stagePhase(stage) || audioPhase();
@@ -587,7 +604,6 @@
   }
 
   function toggleMute() {
-    if (STORY_PREVIEW) return;
     state.muted = !state.muted;
     storageSet(MUTE_KEY, state.muted ? '1' : '0');
     applyMutedState();
@@ -885,6 +901,7 @@
       return;
     }
     state.frameReady = true;
+    if (STORY_PREVIEW && !state.mistPending) updateCaption(clip, state.index);
     if (!state.mistPending || state.mistDone) return;
     window.clearTimeout(state.mistStartTimer);
     state.mistStartTimer = window.setTimeout(function () {
@@ -1009,6 +1026,7 @@
     state.audioPending = state.muted ? null : {
       scene: index + 1
     };
+    if (STORY_PREVIEW) hideCaption();
     window.SanctuaryPlayer.show(clip, following, playerOptions);
     if (window.SanctuaryAudio && window.SanctuaryAudio.unlock) window.SanctuaryAudio.unlock();
     state.warmTimer = window.setTimeout(function () {
@@ -1022,7 +1040,7 @@
 
     if (mistNow) {
       hideCaption();
-    } else {
+    } else if (!STORY_PREVIEW) {
       updateCaption(clip, index);
     }
     updateStageHud(index, clip);
@@ -1106,9 +1124,11 @@
   }
 
   function updateCaption(clip, frameIndex) {
-    if (STORY_PREVIEW || !el.captionText) return;
+    if (!el.captionText || (STORY_PREVIEW && !state.frameReady)) return;
     var index = typeof frameIndex === 'number' ? frameIndex : state.index;
-    var text = captionForClip(clip || currentClip(), index, state.lang);
+    var storyCaption = STORY_PREVIEW && STORY_CAPTIONS[index + 1];
+    var text = STORY_PREVIEW ? (storyCaption ? storyCaption[state.lang] || storyCaption.en : '')
+      : captionForClip(clip || currentClip(), index, state.lang);
     if (!text) {
       hideCaption();
       return;
@@ -1188,7 +1208,7 @@
       return;
     }
     if (window.SanctuaryAudio) {
-      if (typeof window.SanctuaryAudio.threshold === 'function') window.SanctuaryAudio.threshold();
+      if (!STORY_PREVIEW && typeof window.SanctuaryAudio.threshold === 'function') window.SanctuaryAudio.threshold();
       if (typeof window.SanctuaryAudio.warm === 'function') window.SanctuaryAudio.warm(state.index + 2);
     }
   }
@@ -2280,7 +2300,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=70').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=71').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -2364,7 +2384,7 @@
   function boot() {
     cacheElements();
     state.gift = readGift();
-    state.muted = STORY_PREVIEW || storageGet(MUTE_KEY) === '1';
+    state.muted = storageGet(MUTE_KEY) === '1';
     if (STORY_PREVIEW) document.body.classList.add('is-story-preview');
     if (state.gift) {
       storageRemove(LOCK_KEY);

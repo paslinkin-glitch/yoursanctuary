@@ -705,7 +705,7 @@ body:not(.is-inside) .hud {
   inset: -2%;
   z-index: 0;
   background-color: var(--void);
-  background-image: url("./assets/entry-bay.jpg?v=70");
+  background-image: url("./assets/entry-bay.jpg?v=71");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -719,12 +719,12 @@ body:not(.is-inside) .hud {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=70") 1x,
-      url("./assets/entry-bay.jpg?v=70") 1x
+      url("./assets/entry-bay-4k.webp?v=71") 1x,
+      url("./assets/entry-bay.jpg?v=71") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=70") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=70") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=71") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=71") type("image/jpeg")
     );
   }
 }
@@ -1634,10 +1634,4 @@ body:not(.is-inside) .hud {
     opacity: 1;
     transform: translate(-50%, -50%);
   }
-}
-
-
-/* The storyboard is a silent visual preview. Preserve the HUD grid. */
-.is-story-preview #stageAudioBtn {
-  visibility: hidden;
 }

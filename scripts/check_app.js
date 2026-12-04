@@ -1732,7 +1732,7 @@ async function auditStoryboard() {
       state.inside && state.session.clips.length === 19 &&
       state.mistIndex === 4 && h.element('stageProgress').children.length === 19);
     check('storyboard: the sound preference is preserved',
-      state.muted && h.audioCalls.length === 0 && !h.storage.has('sanctuary.muted'));
+      !state.muted && !h.storage.has('sanctuary.muted') && !h.storage.has('sanctuary.story.muted'));
     if (!state.session) return;
 
     h.app().showFrame(8, { skipMist: true });
@@ -2341,6 +2341,7 @@ function makeAudioHarness(options) {
   const sandbox = {
     console, Promise, Map, Math, Number, String, Boolean, isFinite,
     document: doc,
+    location: { search: opts.search || '' },
     setTimeout: scheduleTimer, clearTimeout: unscheduleTimer
   };
   sandbox.window = sandbox;
@@ -2393,6 +2394,25 @@ function makeAudioHarness(options) {
       (listeners.visibilitychange || []).forEach((handler) => handler());
     }
   };
+}
+
+async function auditStoryboardAudio() {
+  const h = makeAudioHarness({ search: '?story=14&clean=1' });
+  h.audio.unlock();
+  h.audio.play(4);
+  await h.wait(40);
+  check('storyboard audio: scene 4 uses Life in Motion', h.audio.part() === 12);
+  h.audio.play(5);
+  check('storyboard audio: scene 5 is quiet and stays quiet during the gesture',
+    h.audio.part() === 0 && h.audio.threshold() === false);
+  h.audio.play(17);
+  await h.wait(40);
+  check('storyboard audio: storm uses Undertow', h.audio.part() === 7 && h.findPart('02-undertow').length === 1);
+  h.audio.play(19);
+  await h.wait(40);
+  check('storyboard audio: Niagara starts The Distant Sun',
+    h.audio.part() === 6 && h.findPart('01-the-distant-sun').length === 1);
+  check('storyboard audio: rejects positions outside the 19 scenes', h.audio.play(20) === false);
 }
 
 async function auditAudioScore() {
@@ -2921,6 +2941,7 @@ async function auditSceneLifecycle() {
   await auditPauseError();
   await auditSceneLifecycle();
   await auditAudioScore();
+  await auditStoryboardAudio();
   await auditSceneFive();
   await auditAmbienceRestart();
   const total = passed + failures.length;

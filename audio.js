@@ -42,6 +42,9 @@
   /* Explicit scene binding. The ten-scene forest route carries its own cues;
      11-17 keep the entry bed, 18-29 descent, 30 threshold, 31-46 emergence,
      47-60 return. Index 0 is unused. */
+  var STORY_PREVIEW = Boolean(window.location && /(?:^|[?&])story=14(?:&|$)/.test(window.location.search));
+  // Reuse the approved Scott Buckley excerpts, with a quiet scene 5.
+  var STORY_PART = [0, 7, 8, 11, 12, 0, 6, 13, 10, 14, 9, 10, 9, 12, 6, 11, 9, 7, 13, 6];
   var SCENE_PART = [
     0,
     7, 8, 11, 12, 0, 6, 13, 10, 14, 9,
@@ -159,8 +162,8 @@
 
   function partFor(scene) {
     var number = Math.round(Number(scene) || 0);
-    if (number < 1 || number >= SCENE_PART.length) return 0;
-    return SCENE_PART[number] || 0;
+    var parts = STORY_PREVIEW ? STORY_PART : SCENE_PART;
+    return parts[number] || 0;
   }
 
   function fireChange() {
@@ -434,7 +437,7 @@
 
   function play(scene) {
     var number = Math.round(Number(scene) || 0);
-    if (number < 1 || number >= SCENE_PART.length) return false;
+    if (number < 1 || number >= (STORY_PREVIEW ? STORY_PART : SCENE_PART).length) return false;
     if (muted) {
       pendingScene = number;
       return false;
@@ -454,7 +457,7 @@
     var previousScene = activeScene;
     activeScene = number;
     if (number > 30) retainPart = 0;
-    var wantSnow = number === 3;
+    var wantSnow = !STORY_PREVIEW && number === 3;
     if (wantSnow !== snow) {
       snow = wantSnow;
       rampTone();
@@ -516,7 +519,7 @@
   }
 
   function threshold() {
-    if (!ctx) return false;
+    if (STORY_PREVIEW || !ctx) return false;
     thresholdDone = true;
     thresholdMode = true;
     if (muted || stopped || uiPaused || hidden()) {
