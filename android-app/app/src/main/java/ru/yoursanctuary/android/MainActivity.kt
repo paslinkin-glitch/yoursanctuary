@@ -113,7 +113,7 @@ class MainActivity : ComponentActivity() {
                         Feed(journey,foreground && !credits,{inJourney=false},{credits=true},pageMode)
                     } else Home(catalog.isNotEmpty(),loaded.isFailure && imported==null,
                         {fullTest=false;seed=System.nanoTime();inJourney=true},{credits=true},catalog.size,
-                        {importer.launch(arrayOf("application/json","text/plain","application/octet-stream"))},
+                        {pageMode=false;importer.launch(arrayOf("application/json","text/plain","application/octet-stream"))},
                         {fullTest=true;seed=System.nanoTime();inJourney=true},
                         {sourceDialog=true})
                     if(credits) Credits(catalog){credits=false}
@@ -127,30 +127,32 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun Home(ready:Boolean,failed:Boolean,start:()->Unit,credits:()->Unit,count:Int,onImport:()->Unit,testAll:()->Unit,openSources:()->Unit){
-        Box(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp)){
-            Text("YOURSANCTUARY",Modifier.align(Alignment.TopCenter).padding(top=20.dp),color=Muted,fontSize=11.sp,letterSpacing=3.sp)
-            Column(Modifier.align(Alignment.Center),horizontalAlignment=Alignment.CenterHorizontally){
+        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal=24.dp,vertical=12.dp),
+            horizontalAlignment=Alignment.CenterHorizontally){
+            Text("YOURSANCTUARY",Modifier.padding(top=12.dp,bottom=8.dp),color=Muted,fontSize=11.sp,letterSpacing=3.sp)
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
                 Compass()
-                Spacer(Modifier.height(38.dp))
-                Text("Свой ритм",color=Ivory,fontFamily=FontFamily.Serif,fontSize=42.sp,letterSpacing=(-1).sp)
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(20.dp))
+                Text("Свой ритм",color=Ivory,fontFamily=FontFamily.Serif,fontSize=36.sp,letterSpacing=(-1).sp)
+                Spacer(Modifier.height(8.dp))
                 Text("Пространство, в котором можно побыть.",color=Muted,fontSize=14.sp,textAlign=TextAlign.Center)
-                Spacer(Modifier.height(40.dp))
+                Spacer(Modifier.height(20.dp))
                 Button(start,enabled=ready,shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=Moss,contentColor=Night)){
-                    Text("Начать путь",Modifier.padding(horizontal=22.dp,vertical=6.dp),fontSize=15.sp)
+                    Text("Начать путь",Modifier.padding(horizontal=16.dp),fontSize=15.sp)
                 }
-                if(!ready) Text(if(failed) "Не удалось прочитать каталог" else "Каталог пока недоступен",color=Muted,modifier=Modifier.padding(top=12.dp))
+                if(!ready)Text(if(failed)"Не удалось прочитать каталог" else "Каталог пока недоступен",color=Muted,modifier=Modifier.padding(top=8.dp))
             }
-            Column(Modifier.align(Alignment.BottomCenter),horizontalAlignment=Alignment.CenterHorizontally){
-                if(BuildConfig.DEBUG) {
-                    Text("Тестовый каталог · "+count+" видео",color=Muted,fontSize=11.sp)
-                    if(importStatus.isNotBlank()) Text(importStatus,color=Muted,fontSize=11.sp,textAlign=TextAlign.Center)
-                    TextButton(onClick=openSources){Text("Подборка: 90 страниц",color=Moss,fontSize=12.sp)}
+            if(BuildConfig.DEBUG){
+                Text("Тестовый каталог · "+count+" записей",color=Muted,fontSize=11.sp)
+                if(importStatus.isNotBlank())Text(importStatus,color=Muted,fontSize=11.sp,textAlign=TextAlign.Center,maxLines=2)
+                TextButton(onClick=openSources){Text("Подборка: 90 страниц",color=Moss,fontSize=12.sp)}
+                Row(horizontalArrangement=Arrangement.Center){
                     TextButton(onClick=onImport){Text("Импорт каталога",color=Moss,fontSize=12.sp)}
                     TextButton(onClick=testAll,enabled=ready){Text("Проверить все видео",color=Moss,fontSize=12.sp)}
                 }
-                TextButton(onClick=credits){Text("Авторы и лицензии",color=Muted,fontSize=12.sp)}
             }
+            TextButton(onClick=credits){Text("Авторы и лицензии",color=Muted,fontSize=12.sp)}
         }
     }
 
@@ -172,7 +174,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Compass(){
         val angle by produceState(0f){while(true){delay(50);value=(value+0.15f)%360}}
-        Canvas(Modifier.size(136.dp).semantics{contentDescription="Компас"}){
+        Canvas(Modifier.size(104.dp).semantics{contentDescription="Компас"}){
             val c=center
             val r=size.minDimension*0.45f
             drawCircle(Moss.copy(alpha=.22f),r,c,style=Stroke(1.dp.toPx()))
