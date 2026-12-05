@@ -27,3 +27,7 @@ pipeline.log
 .tools/
 video-out/
 _tmp/
+
+# RuStore release: generated CI reports and local signing material
+rustore-*.json
+*.p12
