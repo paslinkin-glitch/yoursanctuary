@@ -1,0 +1,134 @@
+name: Encode the five To the Stars themes
+
+# Manual or branch-triggered, cloud-only. The runner downloads the five
+# official Scott Buckley library MP3s, renders one continuous WebM/Opus and
+# M4A/AAC excerpt per episode and writes them to
+# s3://digital-sanctuary/releases/ys-stars/audio/{webm,m4a}/.
+# All five compositions are by Scott Buckley and licensed CC BY 4.0.
+# No media is downloaded or processed on a developer machine.
+
+on:
+  push:
+    branches: [ys/prod-08-stars]
+    paths:
+      - .github/workflows/build-stars-audio.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ys-stars-audio
+  cancel-in-progress: false
+
+jobs:
+  encode:
+    if: github.ref == 'refs/heads/ys/prod-08-stars'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_KEY }}
+      S3_BUCKET: ${{ secrets.S3_BUCKET }}
+      S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
+      AWS_DEFAULT_REGION: ru-1
+      AWS_REQUEST_CHECKSUM_CALCULATION: WHEN_REQUIRED
+      AWS_RESPONSE_CHECKSUM_VALIDATION: WHEN_REQUIRED
+      AWS_PAGER: ''
+      AWS_MAX_ATTEMPTS: '4'
+
+    steps:
+      - name: Check out the feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: ys/prod-08-stars
+          fetch-depth: 0
+
+      - name: Install the encoder
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          aws --version
+          ffmpeg -version | head -n 1
+
+      - name: Encode and upload the five themes
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${AWS_ACCESS_KEY_ID:-}" || -z "${AWS_SECRET_ACCESS_KEY:-}" ]]; then
+            echo "::error::The configured Timeweb S3 credentials are unavailable"
+            exit 1
+          fi
+          S3_BUCKET="${S3_BUCKET:-digital-sanctuary}"
+          S3_ENDPOINT="${S3_ENDPOINT:-https://s3.twcstorage.ru}"
+          S3_ENDPOINT="${S3_ENDPOINT%/}"
+          aws configure set default.s3.addressing_style path
+          work="$(mktemp -d "$RUNNER_TEMP/ys-stars-audio.XXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+
+          # slug | official library MP3 | excerpt seconds | fade-out start (0 = loop)
+          tracks=(
+            "shadows-and-dust|https://www.scottbuckley.com.au/library/wp-content/uploads/2023/11/ShadowsAndDust.mp3|240|0"
+            "penumbra|https://www.scottbuckley.com.au/library/wp-content/uploads/2025/07/Penumbra.mp3|240|0"
+            "ephemera|https://www.scottbuckley.com.au/library/wp-content/uploads/2020/03/sb_ephemera.mp3|300|0"
+            "the-climb|https://www.scottbuckley.com.au/library/wp-content/uploads/2021/02/sb_theclimb.mp3|135|127"
+            "adrift-among-infinite-stars|https://www.scottbuckley.com.au/library/wp-content/uploads/2022/02/AdriftAmongInfiniteStars.mp3|330|0"
+          )
+          if [[ "${#tracks[@]}" != 5 ]]; then
+            echo "::error::Expected five themes"
+            exit 1
+          fi
+
+          echo '| Theme | Excerpt | WebM | M4A |' >> "$GITHUB_STEP_SUMMARY"
+          echo '| --- | --- | --- | --- |' >> "$GITHUB_STEP_SUMMARY"
+
+          for entry in "${tracks[@]}"; do
+            IFS='|' read -r slug url seconds fade_start <<< "$entry"
+            if [[ -z "$slug" || -z "$url" || ! "$seconds" =~ ^[0-9]+$ ]]; then
+              echo "::error::Malformed theme row: $entry"
+              exit 1
+            fi
+            source="$work/$slug-source.mp3"
+            echo "Downloading $slug"
+            curl -4 --fail --silent --show-error --location --retry 4 --retry-all-errors \
+              --max-time 420 "$url" -o "$source"
+            ffprobe -v error -select_streams a:0 -show_entries stream=codec_name \
+              -of default=nw=1:nk=1 "$source" | grep -qx mp3
+
+            filters='afade=t=in:st=0:d=1.2,alimiter=limit=0.88:level=0'
+            if [[ "$fade_start" != "0" ]]; then
+              filters="$filters,afade=t=out:st=$fade_start:d=8"
+            fi
+
+            ffmpeg -nostdin -v error -y -i "$source" -t "$seconds" -vn \
+              -ar 48000 -ac 2 -af "$filters" -c:a libopus -b:a 112k "$work/$slug.webm"
+            ffmpeg -nostdin -v error -y -i "$source" -t "$seconds" -vn \
+              -ar 48000 -ac 2 -af "$filters" -c:a aac -b:a 160k -movflags +faststart "$work/$slug.m4a"
+
+            for ext in webm m4a; do
+              case "$ext" in
+                webm) dir=webm; mime=audio/webm ;;
+                m4a) dir=m4a; mime=audio/mp4 ;;
+              esac
+              file="$work/$slug.$ext"
+              key="releases/ys-stars/audio/$dir/$slug.$ext"
+              ffprobe -v error -show_entries stream=codec_name -of csv=p=0 "$file"
+              aws --endpoint-url "$S3_ENDPOINT" s3api put-object \
+                --bucket "$S3_BUCKET" --key "$key" --body "$file" \
+                --content-type "$mime" --acl public-read \
+                --cache-control 'public,max-age=31536000,immutable' \
+                --metadata "artist=Scott Buckley,license=CC-BY-4.0" >/dev/null
+              public_url="$S3_ENDPOINT/$S3_BUCKET/$key"
+              check=$(curl --fail --silent --show-error --retry 4 --max-time 20 \
+                --header 'Range: bytes=0-0' -o /dev/null -w '%{http_code} %{content_type}' "$public_url")
+              [[ "$check" == "206 $mime" ]] || {
+                echo "::error::Unexpected HEAD for $public_url: $check"
+                exit 1
+              }
+              echo "OK $slug $ext $(stat -c %s "$file") bytes"
+            done
+            printf '| %s | %ss | [webm](%s/%s/releases/ys-stars/audio/webm/%s.webm) | [m4a](%s/%s/releases/ys-stars/audio/m4a/%s.m4a) |\n' \
+              "$slug" "$seconds" "$S3_ENDPOINT" "$S3_BUCKET" "$slug" "$S3_ENDPOINT" "$S3_BUCKET" "$slug" \
+              >> "$GITHUB_STEP_SUMMARY"
+          done
+          echo "All five themes are published under releases/ys-stars/audio/."

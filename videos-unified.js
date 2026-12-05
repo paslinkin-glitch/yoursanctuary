@@ -328,4 +328,104 @@
   ];
   window.VIDEOS_PROD_02 = PROD_02;
   window.VIDEOS_PROD_02_TOTAL = PROD_02.length;
+
+  /* YS-PROD-08B: the twenty-four scene To the Stars route. The media is
+     already published under releases/ys-stars/video/; this file only binds
+     the ordered scenes to the shared player. */
+  var STARS_VIDEO_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-stars/video/';
+  var STARS_PEXELS = [
+    19943927, 40732120, 5873894, 37497803, 32924806, 36256933,
+    35740664, 7565442, 35570772, 34654492, 26792376, 32256219,
+    37543052, 40761944, 36628438, 36129566, 6316945, 32349013,
+    37291881, 27835798, 36100122, 32486499, 35608692, 30635398
+  ];
+  var STARS_SIZES = [
+    [36988177, 17008596], [3379249, 1094299], [13869922, 5843286], [2901572, 937127],
+    [6747627, 2721033], [15395034, 6685076], [6772720, 2098544], [30098371, 13202233],
+    [15720895, 3478341], [13100835, 4844010], [10604436, 5732018], [66441460, 27554026],
+    [32947202, 14801938], [24056956, 9657698], [18488969, 4495700], [7457220, 2448997],
+    [1672757, 240185], [10844928, 4468765], [2594721, 679808], [2919298, 580470],
+    [24571898, 10676217], [23044444, 7834009], [12776924, 3540989], [8851308, 2511402]
+  ];
+  var STARS_TITLES = [
+    'First step into the dark', 'Eyes on the sky', 'Cold light above', 'The first star',
+    'Thin air', 'Visible breath', 'The ridge', 'The climb',
+    'Quiet distances', 'No more counting', 'A star in the hand', 'Gentle cold',
+    'Small and relieved', 'One more step', 'Without looking down', 'The last of the day',
+    'Above the clouds', 'The early stars', 'Blue, then silver', 'Snow trail',
+    'Footprints of starlight', 'The silence of cold', 'Among the stars', 'The last frame'
+  ];
+  var STARS_CAPTIONS = [
+    ['the ground ends where the sky begins', 'земля кончается там, где начинается небо'],
+    ['you lift your eyes from the path', 'я поднимаю глаза от тропы'],
+    ['a colder light gathers above', 'наверху собирается холодный свет'],
+    ['the first star is barely there', 'первая звезда едва заметна'],
+    ['the air thins, and you keep going', 'воздух редеет, а я иду дальше'],
+    ['your breath becomes visible', 'дыхание становится видимым'],
+    ['the ridge opens into the dark', 'хребет открывается в темноту'],
+    ['nothing holds you but the climb', 'меня держит только подъём'],
+    ['the sky is full of quiet distances', 'небо полно тихих далей'],
+    ['you stop counting the steps', 'я перестаю считать шаги'],
+    ['a star drifts through your hand', 'звезда проплывает сквозь ладонь'],
+    ['the cold is gentle here', 'здесь холод мягкий'],
+    ['you are small, and that is a relief', 'я мал, и это облегчение'],
+    ['the mountain asks for one more step', 'гора просит ещё один шаг'],
+    ['you climb without looking down', 'я поднимаюсь, не глядя вниз'],
+    ['the wind carries the last of the day', 'ветер уносит остаток дня'],
+    ['above the clouds, the path is clear', 'над облаками тропа ясна'],
+    ['the first stars were always there', 'первые звёзды были всегда'],
+    ['the dark turns blue, then silver', 'тьма становится синей, потом серебряной'],
+    ['a snow trail leads into the night', 'снежная тропа ведёт в ночь'],
+    ['your footprints fill with starlight', 'следы наполняются звёздным светом'],
+    ['the cold keeps its own silence', 'холод хранит своё молчание'],
+    ['you are walking among the stars', 'я иду среди звёзд'],
+    ['the last frame stays, and you breathe', 'последний кадр остаётся, и я дышу']
+  ];
+  var STARS_STAGES = {
+    approach: { en: 'APPROACH', ru: 'ПРИБЛИЖЕНИЕ' },
+    ascent: { en: 'ASCENT', ru: 'ВОСХОЖДЕНИЕ' },
+    stars: { en: 'STARS', ru: 'ЗВЁЗДЫ' },
+    climb: { en: 'CLIMB', ru: 'ПОДЪЁМ' },
+    snow: { en: 'SNOW', ru: 'СНЕГ' }
+  };
+  var STARS_THEMES = [
+    { theme: 'shadows-and-dust', name: 'Shadows and Dust', stage: 'approach', from: 1, to: 4 },
+    { theme: 'penumbra', name: 'Penumbra', stage: 'ascent', from: 5, to: 8 },
+    { theme: 'ephemera', name: 'Ephemera', stage: 'stars', from: 9, to: 13 },
+    { theme: 'the-climb', name: 'The Climb', stage: 'climb', from: 14, to: 17 },
+    { theme: 'adrift-among-infinite-stars', name: 'Adrift Among Infinite Stars', stage: 'snow', from: 18, to: 24 }
+  ];
+  var STARS = [];
+  for (var s = 0; s < STARS_PEXELS.length; s += 1) {
+    var order = s + 1;
+    var scene = pad2(order);
+    var themeIndex = order <= 4 ? 0 : (order <= 8 ? 1 : (order <= 13 ? 2 : (order <= 17 ? 3 : 4)));
+    var theme = STARS_THEMES[themeIndex];
+    var stage = theme.stage;
+    var stageLabel = STARS_STAGES[stage];
+    var caption = STARS_CAPTIONS[s];
+    var size = STARS_SIZES[s];
+    var videoRoot = STARS_VIDEO_ROOT + '1080p/' + scene + '.mp4';
+    STARS.push({
+      id: 'stars-' + scene, order: order, kind: 'ys-stars',
+      sourceId: 'pexels-' + STARS_PEXELS[s],
+      sourcePage: 'https://www.pexels.com/video/' + STARS_PEXELS[s] + '/',
+      title: STARS_TITLES[s], source: 'pexels', credit: 'Pexels', license: 'Pexels License',
+      url: videoRoot, url1080: videoRoot,
+      url720: STARS_VIDEO_ROOT + '720p/' + scene + '.mp4',
+      size: size[0], size720: size[1], width: 1080, height: 1920, tier: '1080', vertical: true,
+      stage: stage, archetype: stageLabel.en, stageLabel: { en: stageLabel.en, ru: stageLabel.ru },
+      episode: themeIndex + 1, theme: theme.theme, themeName: theme.name,
+      palette: order >= 20 ? 'cold' : 'night',
+      startAt: order === 20 ? 4.4 : 0,
+      holdEnd: order === 24,
+      earlyStars: order === 18,
+      is_finale: order === 24, is_surreal: false,
+      soundCategory: 'space', trackId: theme.theme,
+      caption_en: caption[0], caption_ru: caption[1]
+    });
+  }
+  window.VIDEOS_STARS = STARS;
+  window.VIDEOS_STARS_TOTAL = STARS.length;
+  window.VIDEOS_STARS_PEXELS = STARS_PEXELS.slice();
 })();

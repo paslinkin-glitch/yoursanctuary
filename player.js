@@ -35,6 +35,7 @@
   var showSeq = 0;
   var startedSeq = 0;
   var readySeq = 0;
+  var endedSeq = 0;
   var playbackRate = 1;
   var initiated = false;
   var warmTimer = 0;
@@ -81,6 +82,7 @@
     onStart: null,
     onReady: null,
     onError: null,
+    onEnd: null,
     init: init,
     warm: warm,
     show: show,
@@ -579,7 +581,7 @@
       video.addEventListener('error', onError);
       hardTimer = window.setTimeout(function () {
         finish(current() && atFrame(video, targetTime));
-      }, FRAME_SETTLE_MS);
+      }, Number(targetTime) > 0 ? FRAME_SETTLE_MS * 2 : FRAME_SETTLE_MS);
       check();
     });
   }
@@ -657,9 +659,30 @@
     try { api.onLoop(currentClip); } catch (_) {}
   }
 
+  function notifyEnd() {
+    if (!currentClip || endedSeq === showSeq) return;
+    if (!current || current.readyState < 2) return;
+    if (current.getAttribute('src') !== currentSrc) return;
+    if (!current.classList.contains('is-current')) return;
+    endedSeq = showSeq;
+    if (typeof api.onEnd === 'function') {
+      try { api.onEnd(currentClip); } catch (_) {}
+    }
+  }
+
+  function startTimeFor(clip) {
+    var value = Number(clip && clip.startAt);
+    return isFinite(value) && value > 0 ? value : 0;
+  }
+
+  function holdAtEnd(clip) {
+    return Boolean(clip && clip.holdEnd);
+  }
+
   function restartSameSlot(video) {
     if (!video) return;
-    try { video.currentTime = LOOP_START; } catch (_) {}
+    var startAt = startTimeFor(currentClip);
+    try { video.currentTime = startAt || LOOP_START; } catch (_) {}
     play(video);
     notifyLoop();
   }
@@ -703,7 +726,7 @@
         if (nextClip) schedulePrewarm(nextClip);
         return;
       }
-      try { second.currentTime = LOOP_RESTART_AT; } catch (_) {}
+      try { second.currentTime = startTimeFor(clip) || LOOP_RESTART_AT; } catch (_) {}
       play(second);
       var outgoing = video;
       current = second;
@@ -817,11 +840,15 @@
     if (seq !== showSeq || pending !== incoming || pendingSrc !== src) return;
     if (promotingSeq === seq) return;
     promotingSeq = seq;
+    var startAt = startTimeFor(currentClip);
     if (currentClip && (lastPromotedClipId !== currentClip.id || atEnd(incoming)) && incoming.currentTime > 0.05) {
       try { incoming.currentTime = 0; } catch (_) {}
     }
+    if (startAt) {
+      try { incoming.currentTime = startAt; } catch (_) {}
+    }
     play(incoming);
-    whenFramePresented(incoming, seq, src, 0).then(function (presented) {
+    whenFramePresented(incoming, seq, src, startAt).then(function (presented) {
       if (promotingSeq === seq) promotingSeq = 0;
       if (!presented) {
         if (seq === showSeq && pending === incoming && pendingSrc === src) failPending(seq, src);
@@ -888,7 +915,16 @@
     });
 
     video.addEventListener('ended', function () {
-      if (video !== current || !currentClip || currentClip.id !== 'p02-01') return;
+      if (video !== current || !currentClip) return;
+      if (holdAtEnd(currentClip)) {
+        try {
+          video.pause();
+          if (video.duration > 0) video.currentTime = Math.max(0, video.duration - 0.05);
+        } catch (_) {}
+        notifyEnd();
+        return;
+      }
+      if (currentClip.id !== 'p02-01') return;
       try {
         video.pause();
         if (video.duration > 0) video.currentTime = Math.max(0, video.duration - 0.05);
@@ -900,8 +936,15 @@
       if (video !== current || !currentClip || pending || frozen || loopInFlight) return;
       var total = video.duration;
       if (!isFinite(total) || total <= 0) return;
-      if (video.currentTime < total - LOOP_EDGE) return;
       if (currentClip.id === 'p02-01') return;
+      if (holdAtEnd(currentClip)) {
+        if (video.currentTime < total - 0.05) return;
+        try { video.pause(); } catch (_) {}
+        try { video.currentTime = Math.max(0, total - 0.05); } catch (_) {}
+        notifyEnd();
+        return;
+      }
+      if (video.currentTime < total - LOOP_EDGE) return;
       loopInFlight = true;
       loopIntoSecondSlot(video);
     });
@@ -990,8 +1033,9 @@
       if (current.readyState >= 2) {
         pending = null;
         pendingSrc = '';
-        if (atEnd(current)) {
-          try { current.currentTime = 0.04; } catch (_) {}
+        var sameStart = startTimeFor(clip);
+        if (atEnd(current) || (sameStart && (Number(current.currentTime) || 0) < sameStart - 0.05)) {
+          try { current.currentTime = sameStart || 0.04; } catch (_) {}
         }
         if (!current.classList.contains('is-current')) handOver(current, visibleOther(current), fade);
         play(current);

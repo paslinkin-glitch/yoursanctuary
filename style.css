@@ -854,7 +854,7 @@ body.is-finale-open .route-exit {
   inset: 0;
   z-index: 0;
   background-color: var(--void);
-  background-image: url("./assets/entry-bay.jpg?v=79");
+  background-image: url("./assets/entry-bay.jpg?v=80");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -864,12 +864,12 @@ body.is-finale-open .route-exit {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=79") 1x,
-      url("./assets/entry-bay.jpg?v=79") 1x
+      url("./assets/entry-bay-4k.webp?v=80") 1x,
+      url("./assets/entry-bay.jpg?v=80") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=79") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=79") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=80") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=80") type("image/jpeg")
     );
   }
 }
@@ -1106,6 +1106,12 @@ body.is-finale-open .route-exit {
   opacity: 0.86;
 }
 
+.entry-action-tertiary {
+  color: rgba(245, 245, 240, 0.58);
+  font-size: clamp(14px, 4vw, 18px);
+  opacity: 0.78;
+}
+
 .entry-action:hover,
 .entry-action:focus-visible {
   color: #F5F5F0;
@@ -1333,6 +1339,10 @@ body.is-finale-open .route-exit {
 
 .finale:not([hidden]) {
   animation: finaleArrive 850ms var(--ease) both;
+}
+
+body.is-stars-finale .finale {
+  background: linear-gradient(to bottom, rgba(6, 8, 14, 0.08), rgba(6, 8, 14, 0.82));
 }
 
 @keyframes finaleArrive {

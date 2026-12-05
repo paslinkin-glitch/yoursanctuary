@@ -416,3 +416,23 @@ All eight compositions are by Scott Buckley, licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The source library is
 [scottbuckley.com.au/library](https://www.scottbuckley.com.au/library/); the
 opening theme is [Aurora](https://www.scottbuckley.com.au/library/aurora/).
+
+### To the Stars
+
+The five-episode route uses one continuous Scott Buckley theme per episode.
+The excerpts are published under `releases/ys-stars/audio/` as WebM/Opus and
+M4A/AAC, prepared by `.github/workflows/build-stars-audio.yml`:
+
+| Scenes | Composition |
+| --- | --- |
+| 01–04 | [Shadows and Dust](https://www.scottbuckley.com.au/library/shadows-and-dust/) |
+| 05–08 | [Penumbra](https://www.scottbuckley.com.au/library/penumbra/) |
+| 09–13 | [Ephemera](https://www.scottbuckley.com.au/library/ephemera/) |
+| 14–17 | [The Climb](https://www.scottbuckley.com.au/library/the-climb/) |
+| 18–24 | [Adrift Among Infinite Stars](https://www.scottbuckley.com.au/library/adrift-among-infinite-stars/) |
+
+All five compositions are by Scott Buckley, licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Attribution format:
+`'<title>' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au`.
+The Climb excerpt stops before its orchestral chorus; Adrift Among Infinite
+Stars fades out with the final held frame.

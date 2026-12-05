@@ -64,6 +64,7 @@ const V1 = W.VIDEOS_DATA;
 const PX = W.VIDEOS_PEXELS || W.VIDEOS_PEXELS_DATA;
 const UNIFIED = W.VIDEOS_UNIFIED;
 const PROD02 = W.VIDEOS_PROD_02;
+const STARS = W.VIDEOS_STARS;
 const V1_JSON = JSON.parse(read('videos.json'));
 const PX_JSON = JSON.parse(read('videos-pexels.json'));
 const CATEGORIES = ['rain', 'fog', 'water', 'road', 'space'];
@@ -124,6 +125,43 @@ check('production: all scenes carry 1080 and 720 sources',
   Boolean(PROD02) && PROD02.every((clip) => clip.url1080 && clip.url720 && /\/releases\/ys-prod-02\/video\//.test(clip.url1080)));
 check('production: every scene has RU and EN captions',
   Boolean(PROD02) && PROD02.every((clip) => clip.caption_en && clip.caption_ru));
+const STARS_IDS = [
+  19943927, 40732120, 5873894, 37497803, 32924806, 36256933,
+  35740664, 7565442, 35570772, 34654492, 26792376, 32256219,
+  37543052, 40761944, 36628438, 36129566, 6316945, 32349013,
+  37291881, 27835798, 36100122, 32486499, 35608692, 30635398
+];
+check('stars: exactly twenty-four scenes', Array.isArray(STARS) && STARS.length === 24, String(STARS && STARS.length));
+check('stars: the approved Pexels order', Boolean(STARS) && STARS.every(
+  (clip, index) => clip.sourceId === 'pexels-' + STARS_IDS[index] && clip.order === index + 1
+), (STARS || []).map((clip) => clip.sourceId).join(','));
+check('stars: ids are unique and ordered', Boolean(STARS) &&
+  new Set(STARS.map((clip) => clip.id)).size === 24 &&
+  STARS.every((clip, index) => clip.id === 'stars-' + pad2(index + 1)));
+check('stars: both 1080p and 720p sources are under releases/ys-stars/video',
+  Boolean(STARS) && STARS.every((clip, index) =>
+    clip.url1080 === 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-stars/video/1080p/' + pad2(index + 1) + '.mp4' &&
+    clip.url720 === 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-stars/video/720p/' + pad2(index + 1) + '.mp4'));
+check('stars: every scene has real 1080p and 720p sizes',
+  Boolean(STARS) && STARS.every((clip) => Number(clip.size) > 0 && Number(clip.size720) > 0));
+check('stars: every scene has bilingual captions and a theme',
+  Boolean(STARS) && STARS.every((clip) => clip.caption_en && clip.caption_ru && clip.theme));
+check('stars: scene 20 enters the source at 4.4 seconds',
+  Boolean(STARS) && STARS[19].startAt === 4.4 && STARS.filter((clip) => clip.startAt > 0).length === 1);
+check('stars: scene 18 begins with the early stars fragment',
+  Boolean(STARS) && STARS[17].earlyStars === true);
+check('stars: scenes 20-24 keep the cold palette',
+  Boolean(STARS) && STARS.slice(19).every((clip) => clip.palette === 'cold'));
+check('stars: the final scene holds its frame and is the finale',
+  Boolean(STARS) && STARS[23].holdEnd === true && STARS[23].is_finale === true && !STARS[23].earlyStars);
+const STARS_THEMES = ['shadows-and-dust', 'penumbra', 'ephemera', 'the-climb', 'adrift-among-infinite-stars'];
+const STARS_EPISODES = [
+  [1, 4, 0], [5, 8, 1], [9, 13, 2], [14, 17, 3], [18, 24, 4]
+];
+check('stars: the five music episodes follow 01-04 / 05-08 / 09-13 / 14-17 / 18-24',
+  Boolean(STARS) && STARS_EPISODES.every(([from, to, theme]) =>
+    STARS.slice(from - 1, to).every((clip) => clip.theme === STARS_THEMES[theme]) &&
+    STARS[from - 1].episode === theme + 1 && STARS[to - 1].episode === theme + 1));
 check('unified: total mirrors the array', W.VIDEOS_UNIFIED_TOTAL === (UNIFIED && UNIFIED.length));
 check('unified: ids are unique', new Set(UNIFIED.map((clip) => clip.id)).size === UNIFIED.length);
 check('unified: physical urls are unique', new Set(UNIFIED.map((clip) => clip.url720 || clip.url || '')).size === UNIFIED.length);
@@ -227,6 +265,44 @@ const appSource = read('app.js');
 const styleSource = read('style.css');
 const audioSource = read('audio.js');
 const playerSource = read('player.js');
+
+check('stars: the third text action sits under the two existing actions',
+  /id="installBtn"/.test(indexHtml) && /id="fateBtn"/.test(indexHtml) && /id="starsBtn"/.test(indexHtml) &&
+  indexHtml.indexOf('id="installBtn"') < indexHtml.indexOf('id="fateBtn"') &&
+  indexHtml.indexOf('id="fateBtn"') < indexHtml.indexOf('id="starsBtn"'));
+check('stars: the action and the return label are bilingual',
+  /starsAction: 'To the stars'/.test(appSource) && /starsAction: 'К звёздам'/.test(appSource) &&
+  /el\.starsLabel\.textContent = pack\.starsAction/.test(appSource));
+check('stars: the route is built from the explicit twenty-four scene catalogue',
+  /function buildSession\(route\)/.test(appSource) && /window\.VIDEOS_STARS/.test(appSource) &&
+  /starClips\.length !== STARS_TOTAL/.test(appSource));
+check('stars: the 18 to 19 dissolve is 900 ms',
+  /var STARS_JOIN_INDEX = 18;/.test(appSource) && /var STARS_FADE_MS = 900;/.test(appSource) &&
+  /state\.route === 'stars' && index === STARS_JOIN_INDEX/.test(appSource));
+check('stars: zero UI is the route class and a tap reveals the shared controls',
+  /is-zero-ui/.test(appSource) && /is-stars-route/.test(appSource) &&
+  /classList\.toggle\('is-controls-visible'\)/.test(appSource));
+check('stars: the final frame holds and opens the Return screen',
+  /holdEnd/.test(playerSource) && /notifyEnd/.test(playerSource) &&
+  /function handlePlayerEnd/.test(appSource) && /function openStarsFinale/.test(appSource));
+check('stars: scene 20 start offset is applied by the player',
+  /startTimeFor/.test(playerSource) && /incoming\.currentTime = startAt/.test(playerSource));
+check('stars: the five themes live in their own audio map',
+  /var STARS_PART = \[/.test(audioSource) &&
+  /shadows-and-dust/.test(audioSource) && /penumbra/.test(audioSource) &&
+  /ephemera/.test(audioSource) && /the-climb/.test(audioSource) &&
+  /adrift-among-infinite-stars/.test(audioSource));
+check('stars: the four episode crossfades are 2.0 / 2.4 / 1.8 / 2.8 seconds',
+  /'14>15': 2\.0/.test(audioSource) && /'15>16': 2\.4/.test(audioSource) &&
+  /'16>17': 1\.8/.test(audioSource) && /'17>18': 2\.8/.test(audioSource));
+check('stars: route switching resets the audio engine before a new session',
+  /setRoute: setRoute/.test(audioSource) && /function setRoute\(route\)/.test(audioSource) &&
+  /hardStop\(\)/.test(audioSource) && /SanctuaryAudio\.setRoute\(name\)/.test(appSource));
+check('stars: The Climb is not looped past its pre-chorus excerpt',
+  /17: \{ file: 'the-climb', level: 0\.95, loop: false \}/.test(audioSource));
+check('stars: the three credits are written in the existing score titling',
+  /SCOTT BUCKLEY/.test(appSource) && /CC BY 4\.0/.test(read('README.md')) &&
+  /Shadows and Dust/.test(read('README.md')) && /Adrift Among Infinite Stars/.test(read('README.md')));
 const mistSource = read('mist.js');
 check('rain: the retired interactive module is gone', !exists('rain.js'));
 check('rain: no active reference survives in the shell',
@@ -337,7 +413,8 @@ check('audio: the oldest crossfading voice is released over 0.35 s, never cut in
   audioSource.indexOf('fadeRecord(outgoingProduction, 0.35)') !== -1 &&
   audioSource.indexOf('outgoingProduction, 0.08') === -1);
 check('audio: the production route loops inside its episode',
-  /source\.loop = PROD_ROUTE \|\| Boolean\(PARTS\[part\]\.loop\)/.test(audioSource) &&
+  /source\.loop = activeRoute === 'stars'/.test(audioSource) &&
+  /PROD_ROUTE \|\| Boolean\(PARTS\[part\]\.loop\)/.test(audioSource) &&
   audioSource.includes('source.loopStart = SCORE_LOOP_START'));
 check('audio: the production route stops when the session closes',
   /SanctuaryAudio\.stop\(PROD_ROUTE \? FINAL_FADE_MS : 4\.5\)/.test(appSource) &&
@@ -1502,6 +1579,7 @@ function createAppHarness(options) {
   const warmCalls = [];
   const audioCalls = [];
   const audioWarmCalls = [];
+  const routeCalls = [];
   const muteCalls = [];
   const thresholdCalls = [];
   const stopCalls = [];
@@ -1632,6 +1710,7 @@ function createAppHarness(options) {
     onStart: null,
     onReady: null,
     onError: null,
+    onEnd: null,
     init() {},
     warm(clip) {
       warmCalls.push(clip);
@@ -1671,6 +1750,13 @@ function createAppHarness(options) {
     warm(scene) {
       audioWarmCalls.push(scene);
       return true;
+    },
+    setRoute(route) {
+      routeCalls.push(route);
+      return true;
+    },
+    route() {
+      return routeCalls.length ? routeCalls[routeCalls.length - 1] : 'journey';
     },
     setPaused(value) {
       pauseCalls.push(Boolean(value));
@@ -1735,7 +1821,8 @@ function createAppHarness(options) {
     SanctuaryPlayer: player,
     SanctuaryMist: mist,
     VIDEOS_UNIFIED: UNIFIED,
-    VIDEOS_PROD_02: PROD02
+    VIDEOS_PROD_02: PROD02,
+    VIDEOS_STARS: STARS
   };
   sandbox.window = sandbox;
   sandbox.self = sandbox;
@@ -1776,6 +1863,7 @@ function createAppHarness(options) {
     warmCalls,
     audioCalls,
     audioWarmCalls,
+    routeCalls,
     muteCalls,
     thresholdCalls,
     stopCalls,
@@ -4763,7 +4851,7 @@ async function auditServiceWorker() {
 
   const bypass = createServiceWorkerHarness();
   const rangeEvent = bypass.request({
-    url: 'https://yoursanctuary.example/app.js?v=79',
+    url: `https://yoursanctuary.example/app.js?v=${VERSION}`,
     range: 'bytes=0-1',
     destination: 'script'
   });
@@ -4787,7 +4875,7 @@ async function auditServiceWorker() {
       }
     }
   });
-  fiveHundred.seed('sanctuary-shell-v79', [['./index.html?v=79', fiveHundred.response(200)]]);
+  fiveHundred.seed(`sanctuary-shell-v${VERSION}`, [[`./index.html?v=${VERSION}`, fiveHundred.response(200)]]);
   const fiveEvent = fiveHundred.request({
     url: 'https://yoursanctuary.example/?app=1',
     mode: 'navigate',
@@ -4815,7 +4903,7 @@ async function auditServiceWorker() {
     instantTimeout: true,
     routes: { 'https://yoursanctuary.example/?app=4': { pending: true } }
   });
-  timed.seed('sanctuary-shell-v79', [['./index.html?v=79', timed.response(200)]]);
+  timed.seed(`sanctuary-shell-v${VERSION}`, [[`./index.html?v=${VERSION}`, timed.response(200)]]);
   const timedEvent = timed.request({
     url: 'https://yoursanctuary.example/?app=4',
     mode: 'navigate',
@@ -4826,6 +4914,94 @@ async function auditServiceWorker() {
     timedResponse && timedResponse.body === 'cached-shell' &&
     timed.timeouts.indexOf(4200) !== -1,
     timed.timeouts.join(','));
+}
+
+async function auditStarsRoute() {
+  const h = createAppHarness();
+  await h.enter();
+  let state = h.state();
+  check('stars: the journey route still opens before the new route',
+    state.route === 'journey' && state.session && state.session.clips.length === 20,
+    state.route + ' / ' + (state.session ? state.session.clips.length : 'none'));
+
+  h.app().abortSession('test-stars');
+  await h.wait(20);
+  h.element('starsBtn').fire('click');
+  state = h.state();
+  const clips = state.session ? state.session.clips : [];
+  check('stars: the third action starts exactly twenty-four scenes',
+    state.route === 'stars' && clips.length === 24,
+    state.route + ' / ' + clips.length);
+  check('stars: the ordered catalogue is not shuffled',
+    clips.length === 24 && clips.every((clip, index) => clip.id === 'stars-' + pad2(index + 1)));
+  check('stars: the audio engine is switched before the first scene',
+    h.routeCalls[h.routeCalls.length - 1] === 'stars',
+    h.routeCalls.join(','));
+  h.player.onReady(clips[0]);
+  h.player.onStart(clips[0]);
+  await h.wait(820);
+  check('stars: the entry dissolves and the zero-UI stage owns the screen',
+    h.element('entry').hidden === true && h.element('stage').classList.contains('is-zero-ui'));
+
+  for (let index = 1; index < clips.length; index += 1) {
+    h.app().showFrame(index);
+    h.player.onStart(clips[index]);
+  }
+  check('stars: forward swipes request scenes 01-24 in order',
+    h.audioCalls.slice(-24).join(',') === Array.from({ length: 24 }, (_, i) => i + 1).join(','),
+    h.audioCalls.slice(-24).join(','));
+
+  h.app().showFrame(17);
+  h.app().nextFrame();
+  check('stars: 18 to 19 uses the 900 ms dissolve',
+    state.index === 18 && h.lastShow().clip.id === 'stars-19' && h.lastShow().options.fadeMs === 900,
+    state.index + ' / ' + (h.lastShow().clip ? h.lastShow().clip.id : 'none') + ' / ' +
+      (h.lastShow().options ? h.lastShow().options.fadeMs : 'none'));
+  h.app().previousFrame();
+  check('stars: 19 back to 18 returns the same 900 ms dissolve',
+    state.index === 17 && h.lastShow().clip.id === 'stars-18' && h.lastShow().options.fadeMs === 900,
+    state.index + ' / ' + (h.lastShow().clip ? h.lastShow().clip.id : 'none'));
+
+  const pairs = [[3, 4], [7, 8], [12, 13], [16, 17]];
+  let reverseOk = true;
+  pairs.forEach(([from, to]) => {
+    h.app().showFrame(to);
+    h.app().previousFrame();
+    if (state.index !== from || h.lastShow().clip.id !== 'stars-' + pad2(from + 1)) reverseOk = false;
+  });
+  check('stars: reverse swipes cross 04↔05, 08↔09, 13↔14 and 17↔18', reverseOk);
+
+  h.app().showFrame(19);
+  check('stars: scene 20 carries the 4.4 second entry point',
+    clips[19].startAt === 4.4 && h.lastShow().clip.startAt === 4.4);
+  h.app().showFrame(23);
+  h.player.onReady(clips[23]);
+  h.player.onEnd(clips[23]);
+  await h.wait(30);
+  check('stars: the twenty-fourth frame holds and opens the Return screen',
+    state.finaleOpen === true && state.stars.ended === true &&
+    h.element('finale').hidden === false && h.element('entry').hidden === true);
+  check('stars: the Return action is visible in the held frame',
+    h.element('restartBtn').textContent === 'Return');
+  h.app().applyLanguage('ru', true);
+  check('stars: the Return action follows the Russian pack',
+    h.element('restartBtn').textContent === 'Вернуться');
+  h.app().applyLanguage('en', true);
+
+  h.element('restartBtn').fire('click');
+  await h.wait(20);
+  check('stars: Return clears the route and restores the entrance',
+    state.inside === false && state.finaleOpen === false && state.route === 'journey' &&
+    h.element('entry').hidden === false && !h.element('stage').classList.contains('is-stars-route'));
+
+  h.element('installBtn').fire('click');
+  check('stars: the journey route still opens after the stars route',
+    state.route === 'journey' && state.session && state.session.clips.length === 20);
+  h.app().abortSession('after-stars-journey');
+  h.element('fateBtn').fire('click');
+  check('stars: the fate route still opens after the stars route',
+    state.route === 'fate' && state.session && state.session.clips.length === 60);
+  h.cleanup();
 }
 
 /* ---------------------------------------------------------------------- run */
@@ -4855,6 +5031,7 @@ async function auditServiceWorker() {
   await auditPauseError();
   await auditProductionWalk();
   await auditFateRoute();
+  await auditStarsRoute();
   await auditRouteSegments();
   await auditExitPaths();
   await auditEntranceRetry();

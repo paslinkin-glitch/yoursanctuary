@@ -5,6 +5,7 @@
   var SCORE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-score-v1/';
   var PROD_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-prod-02/audio/';
   var PROD_INTRO_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-review-v75/audio/';
+  var STARS_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-stars/audio/';
   var AMBIENCE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-session-v2/';
   var PROD_ROUTE = true;
   var SCORE_LOOP_START = 1;
@@ -43,7 +44,12 @@
     10: { file: 'i-walk-with-ghosts', level: 1, loop: true },
     11: { file: 'a-kind-of-hope', level: 1, loop: true },
     12: { file: 'life-in-motion', level: 1, loop: true },
-    13: { file: 'never-dying', level: 1, loop: true }
+    13: { file: 'never-dying', level: 1, loop: true },
+    14: { file: 'shadows-and-dust', level: 0.95, loop: true },
+    15: { file: 'penumbra', level: 0.95, loop: true },
+    16: { file: 'ephemera', level: 0.95, loop: true },
+    17: { file: 'the-climb', level: 0.95, loop: false },
+    18: { file: 'adrift-among-infinite-stars', level: 0.92, loop: true }
   };
 
   /* One continuous theme per production episode; index 0 is unused. */
@@ -70,6 +76,22 @@
     4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
     5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5
   ];
+
+  /* To the Stars: five continuous themes, one per episode. Index 0 is unused. */
+  var STARS_PART = [
+    0,
+    14, 14, 14, 14,
+    15, 15, 15, 15,
+    16, 16, 16, 16, 16,
+    17, 17, 17, 17,
+    18, 18, 18, 18, 18, 18, 18
+  ];
+  var STARS_BOUNDARIES = {
+    '14>15': 2.0,
+    '15>16': 2.4,
+    '16>17': 1.8,
+    '17>18': 2.8
+  };
 
   /* The only non-music additions. Everything else is score only. */
   var SCENE_AMBIENCE = {
@@ -98,6 +120,7 @@
   var toneFilter = null;
   var active = null;
   var outgoingProduction = null;
+  var activeRoute = 'journey';
   var activePart = 0;
   var activeScene = 0;
   var pendingScene = 0;
@@ -130,6 +153,8 @@
     unlock: unlock,
     play: play,
     warm: warm,
+    setRoute: setRoute,
+    route: function () { return activeRoute; },
     pause: function () { setPaused(true); },
     resume: function () { setPaused(false); },
     setPaused: setPaused,
@@ -181,9 +206,14 @@
     return PARTS[part] ? PARTS[part].file : '';
   }
 
+  function routeParts() {
+    if (activeRoute === 'stars') return STARS_PART;
+    return PROD_ROUTE ? STORY_PART : SCENE_PART;
+  }
+
   function partFor(scene) {
     var number = Math.round(Number(scene) || 0);
-    var parts = PROD_ROUTE ? STORY_PART : SCENE_PART;
+    var parts = routeParts();
     if (number < 1 || number >= parts.length) return 0;
     return parts[number] || 0;
   }
@@ -215,7 +245,9 @@
 
   function partTarget(part) {
     if (!PARTS[part]) return 0;
-    var level = PROD_ROUTE && STORY_LEVEL[part] ? STORY_LEVEL[part] : PARTS[part].level;
+    var level = activeRoute === 'journey' && PROD_ROUTE && STORY_LEVEL[part]
+      ? STORY_LEVEL[part]
+      : PARTS[part].level;
     return level * (snow && !PROD_ROUTE ? SNOW_LEVEL : 1);
   }
 
@@ -291,9 +323,12 @@
     if (buffers[part]) return Promise.resolve(buffers[part]);
     if (loads[part]) return loads[part];
     var useWebm = preferredFormat === 'webm';
-    var url = PROD_ROUTE && part >= 6
-      ? (part === 8 ? PROD_INTRO_ROOT : PROD_ROOT) + (useWebm ? 'webm/' : 'm4a/') + fileFor(part) + '.' + (useWebm ? 'webm' : 'm4a')
-      : SCORE_ROOT + fileFor(part) + '.' + (useWebm ? 'webm' : 'm4a');
+    var starsPart = activeRoute === 'stars' && part >= 14;
+    var url = starsPart
+      ? STARS_ROOT + (useWebm ? 'webm/' : 'm4a/') + fileFor(part) + '.' + (useWebm ? 'webm' : 'm4a')
+      : (PROD_ROUTE && part >= 6
+        ? (part === 8 ? PROD_INTRO_ROOT : PROD_ROOT) + (useWebm ? 'webm/' : 'm4a/') + fileFor(part) + '.' + (useWebm ? 'webm' : 'm4a')
+        : SCORE_ROOT + fileFor(part) + '.' + (useWebm ? 'webm' : 'm4a'));
     var request;
     try {
       request = window.fetch(url, { mode: 'cors', credentials: 'omit' });
@@ -345,8 +380,10 @@
     var buffer = buffers[part];
     var source = ctx.createBufferSource();
     source.buffer = buffer;
-    source.loop = PROD_ROUTE || Boolean(PARTS[part].loop);
-    if (PROD_ROUTE && buffer.duration >= 5) {
+    source.loop = activeRoute === 'stars'
+      ? PARTS[part].loop !== false
+      : (PROD_ROUTE || Boolean(PARTS[part].loop));
+    if (source.loop && (PROD_ROUTE || activeRoute === 'stars') && buffer.duration >= 5) {
       source.loopStart = SCORE_LOOP_START;
       source.loopEnd = buffer.duration - SCORE_LOOP_TAIL;
     }
@@ -508,7 +545,7 @@
     if (!(duration > 0)) return positionAtPause;
     var elapsed = Math.max(0, ctx.currentTime - active.startedAt);
     var loopEnd = active.source.loopEnd;
-    if (PROD_ROUTE && loopEnd > active.source.loopStart) {
+    if ((PROD_ROUTE || activeRoute === 'stars') && loopEnd > active.source.loopStart) {
       var time = elapsed + active.offset;
       var loopStart = active.source.loopStart;
       return time < loopEnd ? time : loopStart + (time - loopEnd) % (loopEnd - loopStart);
@@ -581,14 +618,21 @@
     }
 
     var my = ++token;
-    var enteringMist = PROD_ROUTE && part === 9 && active && active.part === 12;
-    var enteringStorm = PROD_ROUTE && part === 13 && active && active.part === 7;
+    var enteringMist = PROD_ROUTE && activeRoute === 'journey' && part === 9 && active && active.part === 12;
+    var enteringStorm = PROD_ROUTE && activeRoute === 'journey' && part === 13 && active && active.part === 7;
     if (activePart && activePart !== part) lastPart = activePart;
+    var previousPart = activePart;
     pendingScene = 0;
     activePart = part;
     activeScene = scene;
-    var fade = enteringStorm ? 2 : (enteringMist ? 1.2 : (PROD_ROUTE ? 0.95 : OUT_FADE));
-    if (PROD_ROUTE && part === 8 && !active) fade = 1.4;
+    var fade;
+    if (activeRoute === 'stars') {
+      var key = previousPart + '>' + part;
+      fade = STARS_BOUNDARIES[key] || (previousPart ? 1.2 : 1.4);
+    } else {
+      fade = enteringStorm ? 2 : (enteringMist ? 1.2 : (PROD_ROUTE ? 0.95 : OUT_FADE));
+      if (PROD_ROUTE && part === 8 && !active) fade = 1.4;
+    }
     function commitTransition() {
       var previous = active;
       if (!ensureSource(part, offset || 0, fade)) {
@@ -597,7 +641,7 @@
         return false;
       }
       if (previous && previous.source) {
-        if (PROD_ROUTE) {
+        if (PROD_ROUTE || activeRoute === 'stars') {
           if (outgoingProduction) fadeRecord(outgoingProduction, 0.35);
           outgoingProduction = previous;
         }
@@ -641,7 +685,8 @@
 
   function play(scene) {
     var number = Math.round(Number(scene) || 0);
-    if (number < 1 || number >= (PROD_ROUTE ? STORY_PART : SCENE_PART).length) return false;
+    var parts = routeParts();
+    if (number < 1 || number >= parts.length) return false;
     if (muted) {
       pendingScene = number;
       return false;
@@ -659,7 +704,7 @@
       return true;
     }
     activeScene = number;
-    if (PROD_ROUTE) {
+    if (PROD_ROUTE || activeRoute === 'stars') {
       var prodPart = partFor(number);
       if (!prodPart) return false;
       if (prodPart === activePart) {
@@ -935,6 +980,43 @@
     rampMaster(MASTER_RAMP);
   }
 
+  function hardStop() {
+    ++token;
+    pendingScene = 0;
+    var records = [active, outgoingProduction];
+    active = null;
+    outgoingProduction = null;
+    for (var i = 0; i < records.length; i += 1) {
+      var record = records[i];
+      if (!record) continue;
+      clearRelease(record);
+      record.live = false;
+      try { if (record.source) record.source.stop(); } catch (_) {}
+      try {
+        if (record.source) record.source.disconnect();
+        if (record.gain) record.gain.disconnect();
+      } catch (_) {}
+    }
+    stopAmbience(0.05);
+    activePart = 0;
+    activeScene = 0;
+    pausedPart = 0;
+    positionAtPause = 0;
+    stopped = true;
+  }
+
+  function setRoute(route) {
+    var next = route === 'stars' ? 'stars' : 'journey';
+    if (next === activeRoute) return true;
+    if (active || outgoingProduction) hardStop();
+    activeRoute = next;
+    pendingScene = 0;
+    activePart = 0;
+    activeScene = 0;
+    fireChange();
+    return true;
+  }
+
   function stop(seconds) {
     stopped = true;
     pendingScene = 0;
@@ -1024,6 +1106,7 @@
       if (has(buffers, key)) parts.push(Number(key));
     }
     return {
+      route: activeRoute,
       part: activePart,
       scene: activeScene,
       pending: pendingScene,
