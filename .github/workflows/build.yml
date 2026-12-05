@@ -1,131 +1,111 @@
-name: Build the catalogs
-
-# Manual only. `pexels` is the v11 cloud import of the owner's thirty ordered
-# Pexels scenes. `full` and `dry-run` keep the legacy Pixabay catalog builder.
-# It never runs on a push, so a plain content commit can never trigger a long
-# cloud encode.
-
+name: Upload To the Stars videos
 on:
+  push:
+    branches: [ys/stars-media-upload]
   workflow_dispatch:
-    inputs:
-      mode:
-        description: "pexels = 30 ordered Pexels scenes; full = legacy Pixabay catalog; dry-run = scores only"
-        required: true
-        default: "pexels"
-        type: choice
-        options:
-          - pexels
-          - full
-          - dry-run
-
-concurrency:
-  group: catalog-build
-  cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: ys-stars-media-upload
+  cancel-in-progress: false
 
 jobs:
-  pexels:
-    name: Import 30 ordered Pexels scenes
-    if: ${{ inputs.mode == 'pexels' }}
+  upload:
+    if: github.ref == 'refs/heads/ys/stars-media-upload'
     runs-on: ubuntu-latest
-    timeout-minutes: 300
-
+    timeout-minutes: 75
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_KEY }}
+      S3_BUCKET: ${{ secrets.S3_BUCKET }}
+      S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
+      AWS_DEFAULT_REGION: ru-1
+      AWS_REQUEST_CHECKSUM_CALCULATION: WHEN_REQUIRED
+      AWS_RESPONSE_CHECKSUM_VALIDATION: WHEN_REQUIRED
+      AWS_PAGER: ''
+      AWS_MAX_ATTEMPTS: '4'
     steps:
-      - name: Check out the repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Install FFmpeg
+      - name: Install media encoder
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg
-
-      - name: Install the S3 client
-        run: python -m pip install --quiet --disable-pip-version-check boto3
-
-      - name: Import the 30 ordered Pexels scenes
-        env:
-          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
-          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
-          S3_BUCKET: ${{ secrets.S3_BUCKET }}
-          S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
-        run: python scripts/import_pexels.py
-
-      - name: Commit the Pexels catalog
+          aws --version
+      - name: Prepare and upload 24 approved videos
+        shell: bash
         run: |
-          git config user.name "Yoursanctuary Builder"
-          git config user.email "builder@users.noreply.github.com"
-          git add videos-pexels.json videos-pexels.js
-          if git diff --cached --quiet; then
-            echo "Pexels catalog unchanged."
-          else
-            git commit -m "catalog(pexels): 30 ordered vertical scenes 01-30"
-            git pull --rebase --autostash origin main
-            git push origin HEAD:main
+          set -euo pipefail
+          if [[ -z "$AWS_ACCESS_KEY_ID" || -z "$AWS_SECRET_ACCESS_KEY" ]]; then
+            echo "::error::The configured Timeweb S3 credentials are unavailable"
+            exit 1
           fi
+          S3_BUCKET="${S3_BUCKET:-digital-sanctuary}"
+          S3_ENDPOINT="${S3_ENDPOINT:-https://s3.twcstorage.ru}"
+          S3_ENDPOINT="${S3_ENDPOINT%/}"
+          prefix=releases/ys-stars/video
+          work="$(mktemp -d "$RUNNER_TEMP/ys-stars.XXXXXX")"
+          trap 'rm -rf -- "$work"' EXIT
+          videos=(19943927 40732120 5873894 37497803 32924806 36256933 35740664 7565442 35570772 34654492 26792376 32256219 37543052 40761944 36628438 36129566 6316945 32349013 37291881 27835798 36100122 32486499 35608692 30635398)
+          if [[ "${#videos[@]}" != 24 ]]; then exit 1; fi
 
-  build:
-    name: Encode 30 vertical scenes
-    if: ${{ inputs.mode != 'pexels' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 240
+          echo '| Сцена | Pexels | 720p | 1080p |' >> "$GITHUB_STEP_SUMMARY"
+          echo '| --- | --- | --- | --- |' >> "$GITHUB_STEP_SUMMARY"
 
-    steps:
-      - name: Check out the repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+          for i in "${!videos[@]}"; do
+            id="${videos[$i]}"
+            printf -v scene '%02d' "$(( i + 1 ))"
+            url="https://www.pexels.com/download/video/$id/"
+            if [[ "$id" == 19943927 ]]; then
+              url=https://videos.pexels.com/video-files/19943927/19943927-hd_1080_1920_60fps.mp4
+            fi
+            source="$work/source.mp4"
+            curl --fail --silent --show-error --location --retry 4 --retry-all-errors --max-time 150 "$url" -o "$source"
+            IFS=, read -r iw ih < <(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 "$source")
+            if (( iw < 1080 || iw * 16 != ih * 9 )); then
+              echo "::error::Unexpected source dimensions for Pexels $id"
+              exit 1
+            fi
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+            for height in 720 1080; do
+              if [[ "$height" == 720 ]]; then width=720; frames_high=1280; crf=23; else width=1080; frames_high=1920; crf=21; fi
+              key="$prefix/${height}p/$scene.mp4"
+              out="$work/encoded.mp4"
+              ffmpeg -nostdin -hide_banner -loglevel error -y -i "$source" -map 0:v:0 -an \
+                -vf "scale=$width:$frames_high:flags=lanczos,fps=30,setsar=1" \
+                -c:v libx264 -threads 3 -preset veryfast -crf "$crf" -pix_fmt yuv420p \
+                -movflags +faststart "$out"
+              actual=$(ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height -of csv=p=0 "$out")
+              [[ "$actual" == "h264,$width,$frames_high" ]]
+              bytes=$(stat -c %s "$out")
+              public_url="$S3_ENDPOINT/$S3_BUCKET/$key"
+              status=$(curl -sS -o /dev/null -w '%{http_code}' -I --retry 3 --max-time 15 "$public_url")
+              case "$status" in
+                404)
+                  aws --endpoint-url "$S3_ENDPOINT" s3api put-object --bucket "$S3_BUCKET" \
+                    --key "$key" --body "$out" --content-type video/mp4 \
+                    --metadata "pexels-id=$id" --if-none-match '*' >/dev/null
+                  ;;
+                200)
+                  read -r old_id old_size < <(aws --endpoint-url "$S3_ENDPOINT" s3api head-object \
+                    --bucket "$S3_BUCKET" --key "$key" --query '[Metadata."pexels-id",ContentLength]' --output text)
+                  [[ "$old_id" == "$id" && "$old_size" == "$bytes" ]] || {
+                    echo "::error::Object exists with different contents: $key"
+                    exit 1
+                  }
+                  ;;
+                *)
+                  echo "::error::Unexpected response $status for $key"
+                  exit 1
+                  ;;
+              esac
+              check=$(curl --fail --silent --show-error --retry 4 --max-time 20 \
+                --header 'Range: bytes=0-0' -o /dev/null -w '%{http_code} %{content_type} %{size_download}' "$public_url")
+              [[ "$check" == '206 video/mp4 1' ]]
+              echo "OK scene=$scene Pexels=$id key=$key bytes=$bytes"
+            done
 
-      - name: Install FFmpeg
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg
-
-      - name: Install the S3 client
-        run: python -m pip install --quiet --disable-pip-version-check boto3
-
-      - name: Dry run (scores only)
-        if: ${{ inputs.mode == 'dry-run' }}
-        env:
-          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
-          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
-          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
-          S3_BUCKET: ${{ secrets.S3_BUCKET }}
-          S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
-        run: python scripts/build_catalog.py --dry-run
-
-      - name: Build, upload and rewrite the catalog
-        if: ${{ inputs.mode == 'full' }}
-        env:
-          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
-          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
-          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
-          S3_BUCKET: ${{ secrets.S3_BUCKET }}
-          S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
-        run: python scripts/build_catalog.py
-
-      - name: Commit the new catalog
-        if: ${{ inputs.mode == 'full' }}
-        run: |
-          git config user.name "Yoursanctuary Builder"
-          git config user.email "builder@users.noreply.github.com"
-          git add videos.json videos-data.js video_catalog.md
-          if git diff --cached --quiet; then
-            echo "Catalog unchanged."
-          else
-            git commit -m "catalog: fresh 30-scene vertical 4K video library"
-            git push origin HEAD:main
-          fi
+            printf '| %s | %s | [%s](%s) | [%s](%s) |\n' "$scene" "$id" 720 \
+              "$S3_ENDPOINT/$S3_BUCKET/$prefix/720p/$scene.mp4" 1080 \
+              "$S3_ENDPOINT/$S3_BUCKET/$prefix/1080p/$scene.mp4" >> "$GITHUB_STEP_SUMMARY"
+          done
