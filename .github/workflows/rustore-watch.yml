@@ -47,6 +47,10 @@ jobs:
           "$RUNNER_TEMP/venv/bin/python" -m pip install --quiet --disable-pip-version-check "cryptography>=42,<47"
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
 
+      - name: Ensure state file
+        shell: bash
+        run: touch rustore-watch-state.json
+
       - name: Check RuStore versions
         shell: bash
         run: |

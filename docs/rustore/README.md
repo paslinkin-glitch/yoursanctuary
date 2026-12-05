@@ -13,11 +13,14 @@ RuStore. Инфраструктура живёт в `main` и не меняет 
 | Секреты репозитория | `RUSTORE_KEY_ID` и `RUSTORE_PRIVATE_KEY` присутствуют (проверено через GitHub API, значения не читались) |
 | Расположение Android-проекта | Ветка `android/ys-android-00`, каталог `android-app/`, `applicationId = ru.yoursanctuary.android` |
 | Подпись | В проекте не было release-подписи; добавлена конфигурация, читающая постоянный keystore из секретов |
-| versionCode | `8` в исходниках; CI считает `1000 + github.run_number` и передаёт через `-Pys.versionCode` |
+| versionCode | `8` в исходниках; CI считает `1000 + github.run_number` и передаёт через `-Pys.versionCode`. Проверено: run 3 → `DEBUG_APK_VERSION_CODE=1003` |
 | Release gate каталога | **Не пройден**: в `catalog.json` 2 клипа, 0 с `releaseApproved=true`; требуется 90 |
 | Авторизация RuStore API | **OK** (run [47475358474](https://github.com/paslinkin-glitch/yoursanctuary/actions/runs/47475358474), 2026-12-05): JWE получен на GitHub-hosted runner |
 | Карточка приложения | Найдена: `appId=2063796926`, `appName=Yoursanctuary`, `appStatus=NOT_PUBLISHED`, `packageName` пуст, `versionCode=0` |
 | Активная версия в RuStore | **Нет**. Пока нет пакета и активной версии, Public API не может создать черновик |
+| Сборка и подпись CI | **OK** (run [47477283248](https://github.com/paslinkin-glitch/yoursanctuary/actions/runs/47477283248)): unit-тесты, debug APK с `versionCode=1003`, `signingReport` на эфемерном ключе, release-конфиг `ys-ci` |
+| Release gate | **FAIL** в том же run: `Release blocked: require 90 unique, fully approved clips` — публикация остановлена до готовности каталога |
+| Android APK после изменения build.gradle | **OK** (run [47475085379](https://github.com/paslinkin-glitch/yoursanctuary/actions/runs/47475085379)): существующий workflow собрал debug APK |
 
 Проверка выполнена только на чтение. Значения `RUSTORE_KEY_ID` и
 `RUSTORE_PRIVATE_KEY` не выводились: GitHub маскирует их, отчёт содержит лишь
@@ -198,6 +201,18 @@ JWE, подписи и приватные ключи из сообщений о�
 - Telegram: старт/успех/провал, отправка на модерацию, изменения статусов.
   Если секреты не заданы, шаг пишет `TELEGRAM_SKIPPED` и не валит сборку.
 
+### Как подключить Telegram
+
+1. В `@BotFather` выполнить `/newbot`, получить токен.
+2. Добавить бота в личный чат или канал (в канале — администратором).
+3. Написать боту сообщение и открыть
+   `https://api.telegram.org/bot<TOKEN>/getUpdates`, взять `chat.id`.
+4. Добавить `TELEGRAM_BOT_TOKEN` и `TELEGRAM_CHAT_ID` в GitHub Secrets.
+5. Проверить: `python3 scripts/rustore/notify.py --text "YOURSANCTUARY test"`.
+
+Токен не печатается и не попадает в отчёты: `notify.py` логирует только статус
+отправки, а URL Bot API с токеном никогда не выводится.
+
 ## 8. Бета-тестирование
 
 `mode=beta` создаёт черновик с `testingType=BETA`, загружает APK и отправляет
@@ -237,7 +252,42 @@ JWE, подписи и приватные ключи из сообщений о�
 7. Для автоматической публикации после модерации — `publish_type=instant`.
 8. Для беты — `mode=beta`; после проверки — `mode=stop-beta`, `beta_passed=true`.
 
-## 11. Текущие блокирующие факторы
+### Первая публикация (bootstrap)
+
+Public API не создаёт первый черновик, поэтому первый APK загружается вручную
+один раз:
+
+1. Добавить `ANDROID_*` секреты постоянного upload-keystore.
+2. Дождаться, пока release gate каталога станет `PASS`.
+3. Запустить `RuStore release`: `mode=release`, `dry_run=true`,
+   `confirm=PUBLISH`. Сборка подпишет APK/AAB, но ничего не загрузит.
+4. Скачать artifact `rustore-release-<run_id>`, взять `app-release.apk`.
+5. В RuStore Console загрузить этот APK как первую версию приложения
+   `Yoursanctuary`. Пакет должен быть `ru.yoursanctuary.android`, подпись —
+   тот же upload key, `versionCode` — из artifact (`build-info.json`).
+6. Повторить `RuStore API - authorization and app state`: появятся
+   `PACKAGE_ASSIGNED=YES` и `ACTIVE_VERSION_CODE`.
+7. Дальше использовать `mode=release`, `dry_run=false`, `confirm=PUBLISH`.
+
+Если карточка RuStore уже привязана к другому пакету, исправить
+`RUSTORE_PACKAGE_NAME` до первой загрузки: после публикации `applicationId`
+менять нельзя.
+
+## 11. Диагностика
+
+| Симптом | Причина | Действие |
+| --- | --- | --- |
+| `AUTH=FAILED` + `SSL: CERTIFICATE_VERIFY_FAILED` | выбран `public-api-m.rustore.ru` с российским CA | оставить `public-api.rustore.ru`; не отключать TLS |
+| `AUTH=FAILED` + `400 Range timestamp not valid` | часы runner ушли больше чем на 60 с | повторить; проверить NTP runner |
+| `403` на метод API | у ключа нет этого метода | Console → API RuStore → редактировать ключ → добавить методы |
+| `PACKAGE_NOT_ASSIGNED` | у карточки ещё нет пакета/активной версии | bootstrap через Console |
+| `NO_ACTIVE_VERSION` | нет опубликованной версии | bootstrap через Console |
+| `VERSION_CODE_NOT_GREATER` | `run_number` сбросился | задать `RUSTORE_VERSION_OFFSET` больше активного кода |
+| `DRAFT_TESTING_TYPE_CONFLICT` | черновик уже создан для другого канала | завершить/удалить черновик в Console, повторить |
+| `CATALOG_GATE=FAIL` | меньше 90 approved клипов | не публиковать; дождаться каталога |
+| `TELEGRAM_SKIPPED` | нет секретов бота | добавить `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID` |
+
+## 12. Текущие блокирующие факторы
 
 1. **Каталог не готов**: `catalog.json` содержит 2 клипа и 0 approved,
    `verifyReleaseCatalog` требует 90. Релизная сборка осознанно падает.
