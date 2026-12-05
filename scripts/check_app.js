@@ -815,6 +815,71 @@ function auditQualitySelection() {
   check('quality: a bare url is the last resort', pick(phone, {
     id: 'bare', url: CLIP.url
   }) === CLIP.url);
+  const HI = { ...CLIP, id: 'quality-hi', url2160: 'https://example.test/2160.mp4' };
+  check('quality: a hi-res tier never replaces the 1080 start', pick(phone, HI) === CLIP.url1080, pick(phone, HI));
+  check('quality: Data Saver never reaches the hi-res tier', pick({
+    mobile: true, connection: { effectiveType: '4g', downlink: 40, rtt: 30, saveData: true }
+  }, HI) === CLIP.url720);
+}
+
+/* -------------------------------------------- hi-res tier (runtime) */
+
+async function auditHiResTier() {
+  /* A tall screen on a strong link may take the 2160p tier, but only in the
+   * spare slot and only after the 1080p frame is already on screen. */
+  const tall = { innerWidth: 390, innerHeight: 844, devicePixelRatio: 3 };
+  const wifi = { effectiveType: '4g', downlink: 40, rtt: 30, type: 'wifi' };
+  const h = createPlaybackHarness({ ...tall, connection: wifi });
+  const clip = { ...sceneClip('hires-01'), stage: 'entry', url2160: 'https://example.test/mp4-2160/hires-01.mp4' };
+  const following = { ...sceneClip('hires-02'), stage: 'shadow' };
+  h.ok(clip.url1080, 8);
+  h.ok(clip.url2160, 120);
+  h.ok(following.url1080, 10);
+  const starts = [];
+  h.player.onStart = (shown) => starts.push(shown);
+
+  h.player.show(clip, following);
+  await h.wait(60);
+  const first = h.current();
+  check('hi-res: the frame opens on 1080 before anything else',
+    Boolean(first) && first.getAttribute('src') === clip.url1080 && h.player.level() === '1080');
+
+  await h.wait(1600);
+  const upgraded = h.current();
+  check('hi-res: the spare slot takes the 2160p file of the same scene',
+    Boolean(upgraded) && upgraded !== first && upgraded.getAttribute('src') === clip.url2160,
+    upgraded ? String(upgraded.getAttribute('src')) : 'none');
+  check('hi-res: the swap reports 2160', h.player.level() === '2160', h.player.level());
+  check('hi-res: the swap never announces the scene a second time', starts.length === 1 && starts[0] === clip, String(starts.length));
+  check('hi-res: the outgoing 1080p frame is off screen',
+    first.classList.contains('is-current') === false);
+  await h.wait(1400);
+  check('hi-res: the following scene is still preloaded after the swap',
+    h.inactive().getAttribute('src') === following.url1080,
+    String(h.inactive().getAttribute('src')));
+  h.cleanup();
+
+  /* A short screen keeps 1080p even on a fast link. */
+  const small = createPlaybackHarness({ innerWidth: 375, innerHeight: 667, devicePixelRatio: 2, connection: wifi });
+  small.ok(clip.url1080, 8);
+  small.ok(clip.url2160, 60);
+  small.player.show(clip);
+  await small.wait(900);
+  check('hi-res: a short screen never loads the 2160p file',
+    small.player.level() === '1080' && small.current().getAttribute('src') === clip.url1080);
+  small.cleanup();
+
+  /* A slow link keeps 1080p too. */
+  const slow = createPlaybackHarness({
+    ...tall, connection: { effectiveType: '3g', downlink: 1.2, rtt: 400 }
+  });
+  slow.ok(clip.url1080, 8);
+  slow.ok(clip.url2160, 60);
+  slow.player.show(clip);
+  await slow.wait(900);
+  check('hi-res: a slow link never loads the 2160p file',
+    slow.player.level() === '1080' && slow.current().getAttribute('src') === clip.url1080);
+  slow.cleanup();
 }
 
 /* ------------------------------------- playback resilience (runtime) */
@@ -1034,12 +1099,15 @@ function createPlaybackHarness(options) {
     maxTouchPoints: 0,
     hardwareConcurrency: 8,
     deviceMemory: 8,
-    connection: { effectiveType: '4g', downlink: 10, rtt: 50 }
+    connection: opts.connection || { effectiveType: '4g', downlink: 10, rtt: 50 }
   };
 
   const sandbox = {
     console, Date, Math, Promise, Number, String, Boolean, isFinite,
     document, navigator, setTimeout, clearTimeout,
+    innerWidth: opts.innerWidth === undefined ? 0 : opts.innerWidth,
+    innerHeight: opts.innerHeight === undefined ? 0 : opts.innerHeight,
+    devicePixelRatio: opts.devicePixelRatio === undefined ? 1 : opts.devicePixelRatio,
     matchMedia(query) {
       return { matches: Boolean(opts.reducedMotion) && /prefers-reduced-motion/.test(String(query)) };
     },
@@ -2938,15 +3006,23 @@ const PROD_AUDIO_THEMES = [
 ];
 
 async function onlineAudit() {
-  check('online: the production route exposes forty video URLs',
-    Boolean(PROD02) && PROD02.length === 20, String(PROD02 && PROD02.length * 2));
+  const hiResCount = Boolean(PROD02) ? PROD02.filter((clip) => clip.url2160).length : 0;
+  check('online: the production route exposes forty base video URLs plus its hi-res tier',
+    Boolean(PROD02) && PROD02.length === 20 && hiResCount <= PROD02.length,
+    String(PROD02 && PROD02.length * 2 + hiResCount));
   check('online: the production score exposes sixteen audio URLs',
     PROD_AUDIO_THEMES.length === 8, String(PROD_AUDIO_THEMES.length * 2));
   const jobs = [];
   PROD02.forEach((clip) => {
     jobs.push({ url: clip.url720, size: clip.size720, range: true, label: '720 ' + clip.sourceId });
     jobs.push({ url: clip.url1080, size: clip.size, range: true, label: '1080 ' + clip.sourceId });
+    if (clip.url2160) {
+      jobs.push({ url: clip.url2160, size: clip.size2160, range: true, label: '2160 ' + clip.sourceId });
+    }
   });
+  check('online: every hi-res scene carries its own size',
+    PROD02.filter((clip) => clip.url2160).every((clip) => Number(clip.size2160) > 0),
+    PROD02.filter((clip) => clip.url2160).map((clip) => clip.id + ':' + clip.size2160).join(','));
   // Audit both other active routes as well; deduplicate by exact URL.
   function addVideoCatalogue(label, clips) {
     clips.forEach((clip) => {
@@ -4955,6 +5031,7 @@ async function auditStarsRoute() {
 (async () => {
   if (ONLINE) await onlineAudit();
   auditQualitySelection();
+  await auditHiResTier();
   auditCanvasAvailability();
   await auditPlaybackResilience();
   await auditStallRecovery();

@@ -169,7 +169,8 @@
       id: 'p02-01', order: 1, kind: 'ys-prod-02', sourceId: 'ys14-01-17360918', sourcePage: 'https://www.pexels.com/video/17360918/',
       title: "Forest seen from a dark cave", source: 'pexels', credit: 'Pexels', license: 'Pexels License',
       url: PROD_ROOT + '1080p/01.mp4', url1080: PROD_ROOT + '1080p/01.mp4', url720: PROD_ROOT + '720p/01.mp4',
-      size: 6130043, size720: 2088938, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
+      url2160: PROD_ROOT + '2160p/01.mp4',
+      size: 6130043, size720: 2088938, size2160: 12646187, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'entry', archetype: 'ENTRY', stageLabel: { en: 'ENTRY', ru: 'ВХОД' }, is_finale: false, is_surreal: false,
       soundCategory: 'fog', trackId: 'fog-01', caption_en: "It's lighter beyond the opening", caption_ru: "За проёмом светлее"
     },
@@ -177,7 +178,8 @@
       id: 'p02-02', order: 2, kind: 'ys-prod-02', sourceId: 'ys14-02-5473790', sourcePage: 'https://www.pexels.com/video/5473790/',
       title: "A trail between a boulder and a leaning trunk", source: 'pexels', credit: 'Pexels', license: 'Pexels License',
       url: PROD_ROOT + '1080p/02.mp4', url1080: PROD_ROOT + '1080p/02.mp4', url720: PROD_ROOT + '720p/02.mp4',
-      size: 6191745, size720: 2091073, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
+      url2160: PROD_ROOT + '2160p/02.mp4',
+      size: 6191745, size720: 2091073, size2160: 12992094, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'entry', archetype: 'ENTRY', stageLabel: { en: 'ENTRY', ru: 'ВХОД' }, is_finale: false, is_surreal: false,
       soundCategory: 'road', trackId: 'road-01', caption_en: "you step into the light", caption_ru: "я выхожу на свет"
     },
