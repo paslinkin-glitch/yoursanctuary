@@ -4655,6 +4655,15 @@ async function auditNetworkResilience() {
     dry.current() ? dry.current().getAttribute('src') : 'none');
   dry.cleanup();
 
+  const slowFallback = createPlaybackHarness();
+  slowFallback.fail(first.url1080, 5);
+  slowFallback.ok(first.url720, 2800);
+  slowFallback.player.show(first);
+  await slowFallback.wait(3100);
+  check('slow network: 720p can deliver its first frame after a slow initial response',
+    slowFallback.current() !== null && slowFallback.current().getAttribute('src') === first.url720);
+  slowFallback.cleanup();
+
   const blocked = createPlaybackHarness();
   const denial = Object.assign(new Error('blocked'), { name: 'NotAllowedError' });
   blocked.videos.playerCurrent.play = () => Promise.reject(denial);

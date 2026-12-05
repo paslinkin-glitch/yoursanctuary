@@ -8,6 +8,7 @@
   var FRAME_CALLBACK_MS = 220;
   var READY_TIMEOUT_MS = 550;
   var START_WAIT_MS = 1400;
+  var FALLBACK_WAIT_MS = 6500;
   var START_EXTEND_MS = 1400;
   var MAX_WAIT_EXTENDS = 2;
   var PROGRESS_STALL_MS = 650;
@@ -761,7 +762,9 @@
 
   function attemptLoad(video, seq, src, fade, phase, tries) {
     if (seq !== showSeq || pending !== video || pendingSrc !== src) return;
-    whenPlayable(video, tries === 0 ? START_WAIT_MS : START_EXTEND_MS).then(function (ready) {
+    var lowQuality = currentClip && src === currentClip.url720;
+    var wait = lowQuality ? FALLBACK_WAIT_MS : (tries === 0 ? START_WAIT_MS : START_EXTEND_MS);
+    whenPlayable(video, wait).then(function (ready) {
       if (seq !== showSeq || pending !== video || pendingSrc !== src) return;
       if (ready) {
         promote(video, seq, src, fade);
