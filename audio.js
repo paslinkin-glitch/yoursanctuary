@@ -24,7 +24,7 @@
   var STOP_FADE = 4.5;
   var PAUSE_FADE = 0.3;
   var RESUME_FADE = 0.9;
-  var REVERSE_FADE = 0.6;
+  var REVERSE_FADE = 1.2;
   var THRESHOLD_FADE = 2.0;
   var MASTER_RAMP = 0.6;
   var HOLD_RAMP = 0.3;
@@ -103,10 +103,10 @@
     18, 18, 18, 18, 18, 18, 18
   ];
   var STARS_BOUNDARIES = {
-    '14>15': 2.0,
-    '15>16': 2.4,
-    '16>17': 1.8,
-    '17>18': 2.8
+    '14>15': 3.6,
+    '15>16': 4.0,
+    '16>17': 3.4,
+    '17>18': 4.5
   };
 
   /* The only non-music additions. Everything else is score only. */
@@ -394,6 +394,16 @@
     }
   }
 
+  function easeGain(t) { return t * t * (3 - 2 * t); }
+
+  /* Piecewise smoothstep preserves complementary gains and avoids hard edges. */
+  function smoothGain(param, from, to, start, seconds) {
+    for (var i = 1; i <= 16; i += 1) {
+      var t = i / 16;
+      param.linearRampToValueAtTime(from + (to - from) * easeGain(t), start + seconds * t);
+    }
+  }
+
   function ensureSource(part, offset, fadeIn) {
     if (!ctx || !buffers[part] || muted || stopped) return null;
     var buffer = buffers[part];
@@ -424,7 +434,7 @@
     var attack = fadeIn || (PROD_ROUTE ? 0.7 : IN_FADE);
     try {
       gain.gain.setValueAtTime(0, when);
-      gain.gain.linearRampToValueAtTime(target, when + attack);
+      smoothGain(gain.gain, 0, target, when, attack);
     } catch (_) {
       gain.gain.value = target;
     }
@@ -476,7 +486,7 @@
     if (now >= env.end) return env.to;
     var span = env.end - env.start;
     if (!(span > 0)) return env.to;
-    return env.from + (env.to - env.from) * ((now - env.start) / span);
+    return env.from + (env.to - env.from) * easeGain((now - env.start) / span);
   }
 
   function clearRelease(record) {
@@ -541,7 +551,7 @@
     if (record.gain) {
       holdGain(record, level);
       try {
-        record.gain.gain.linearRampToValueAtTime(0, now + fade);
+        smoothGain(record.gain.gain, level, 0, now, fade);
       } catch (_) {}
     }
     scheduleRelease(record, fade);
@@ -559,7 +569,7 @@
     if (record.gain) {
       holdGain(record, level);
       try {
-        record.gain.gain.linearRampToValueAtTime(target, now + fade);
+        smoothGain(record.gain.gain, level, target, now, fade);
       } catch (_) {}
     }
     return true;
@@ -660,12 +670,12 @@
     activeScene = scene;
     var fade;
     if (activeRoute === 'fate') {
-      fade = 1.2;
+      fade = previousPart ? 3.2 : 1.4;
     } else if (activeRoute === 'stars') {
       var key = previousPart + '>' + part;
-      fade = STARS_BOUNDARIES[key] || (previousPart ? 1.2 : 1.4);
+      fade = STARS_BOUNDARIES[key] || (previousPart ? 3.2 : 1.4);
     } else {
-      fade = enteringStorm ? 2 : (enteringMist ? 1.2 : (PROD_ROUTE ? 1.25 : OUT_FADE));
+      fade = enteringStorm ? 4.0 : (enteringMist ? 3.5 : (previousPart ? 3.2 : 1.25));
       if (PROD_ROUTE && part === 8 && !active) fade = 0.75;
     }
     function commitTransition() {
@@ -677,7 +687,7 @@
       }
       if (previous && previous.source) {
         if (PROD_ROUTE || activeRoute === 'stars') {
-          if (outgoingProduction) fadeRecord(outgoingProduction, 0.35);
+          if (outgoingProduction) fadeRecord(outgoingProduction, 0.65);
           outgoingProduction = previous;
         }
         fadeRecord(previous, fade);

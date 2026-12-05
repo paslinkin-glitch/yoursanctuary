@@ -292,9 +292,10 @@ check('stars: the five themes live in their own audio map',
   /shadows-and-dust/.test(audioSource) && /penumbra/.test(audioSource) &&
   /ephemera/.test(audioSource) && /the-climb/.test(audioSource) &&
   /adrift-among-infinite-stars/.test(audioSource));
-check('stars: the four episode crossfades are 2.0 / 2.4 / 1.8 / 2.8 seconds',
-  /'14>15': 2\.0/.test(audioSource) && /'15>16': 2\.4/.test(audioSource) &&
-  /'16>17': 1\.8/.test(audioSource) && /'17>18': 2\.8/.test(audioSource));
+check('stars: the four episode crossfades are 3.6 / 4.0 / 3.4 / 4.5 seconds',
+  /'14>15': 3\.6/.test(audioSource) && /'15>16': 4\.0/.test(audioSource) &&
+  /'16>17': 3\.4/.test(audioSource) && /'17>18': 4\.5/.test(audioSource));
+check('audio: smoothstep envelopes have sixteen segments', /function easeGain/.test(audioSource) && /i <= 16/.test(audioSource) && /easeGain\(\(now - env.start\) \/ span\)/.test(audioSource));
 check('stars: route switching resets the audio engine before a new session',
   /setRoute: setRoute/.test(audioSource) && /function setRoute\(route, options\)/.test(audioSource) &&
   /hardStop\(\)/.test(audioSource) && /SanctuaryAudio\.setRoute\(name\)/.test(appSource));
@@ -407,10 +408,10 @@ check('audio: the master keeps three overlapping voices and ambience below full 
 check('audio: the louder production masters still sit under the 0.95 ceiling',
   [1, 0.91, 0.88, 0.83].every((level) => musicGain * level <= 0.95));
 check('audio: the fog and storm have their own longer transitions',
-  audioSource.includes('enteringStorm ? 2 : (enteringMist ? 1.2 : (PROD_ROUTE ? 1.25 : OUT_FADE))') &&
+  audioSource.includes('enteringStorm ? 4.0 : (enteringMist ? 3.5 : (previousPart ? 3.2 : 1.25))') &&
   audioSource.includes('fadeIn || (PROD_ROUTE ? 0.7 : IN_FADE)'));
-check('audio: the oldest crossfading voice is released over 0.35 s, never cut in 80 ms',
-  audioSource.indexOf('fadeRecord(outgoingProduction, 0.35)') !== -1 &&
+check('audio: the oldest crossfading voice is released over 0.65 s, never cut in 80 ms',
+  audioSource.indexOf('fadeRecord(outgoingProduction, 0.65)') !== -1 &&
   audioSource.indexOf('outgoingProduction, 0.08') === -1);
 check('audio: the production route loops inside its episode',
   /source\.loop = activeRoute === 'stars'/.test(audioSource) &&
@@ -469,7 +470,7 @@ check('app: route transition timings are shared by every route',
   /function transitionProfile/.test(appSource) &&
   /defaultMs: TRANSITION_MS/.test(appSource));
 check('audio: a reverse swipe reuses the fading theme',
-  /var REVERSE_FADE = 0\.6;/.test(audioSource) &&
+  /var REVERSE_FADE = 1\.2;/.test(audioSource) &&
   /function fadingProduction/.test(audioSource) &&
   /function reviveRecord/.test(audioSource));
 check('player: a failed 1080 load can switch to 720 for that clip',
@@ -622,7 +623,7 @@ check('door: the two-hour lock and re-entry logic are preserved',
 /* styles */
 check('motion: original brand mark is included in the offline shell', /boot-mark.*sanctuary-mark\.png/.test(indexHtml) && shellFiles.has('assets/sanctuary-mark.png') && exists('assets/sanctuary-mark.png'));
 check('motion: caption and route buttons animate while reduced motion is respected', /#caption\.is-visible\s*\{ animation:caption-arrive/.test(styleSource) && /entry-action:active::after/.test(styleSource) && /prefers-reduced-motion:reduce/.test(styleSource) && /animation:none !important/.test(styleSource));
-check('video: one shared dream grade applies to all playback slots', /\.player-video\s*\{[^{}]*filter:\s*brightness\(0\.98\) contrast\(1\.12\) saturate\(0\.68\) sepia\(0\.32\) hue-rotate\(24deg\);/.test(styleSource) && (styleSource.match(/\.player-video[^{}]*\{[^{}]*\bfilter\s*:/gi) || []).length === 1 && !/\.player-video\[data-grade/.test(styleSource));
+check('video: one shared static dream tint applies to both playback slots', /\.player-video\s*\{[^{}]*filter:\s*none;/.test(styleSource) && /\.video-slots::after\s*\{[^{}]*background:linear-gradient/.test(styleSource) && !/\.player-video\[data-grade/.test(styleSource));
 check('css: balanced braces', (styleSource.match(/{/g) || []).length === (styleSource.match(/}/g) || []).length);
 const cssUrls = Array.from(styleSource.matchAll(/url\((?:"|')?([^"')]+)(?:"|')?\)/g), (match) => match[1])
   .filter((ref) => !/^(?:https?:|data:)/.test(ref));
@@ -3553,7 +3554,7 @@ async function auditEveryEpisodeBoundary() {
       const old = h.findPart(fromTheme)[0];
       const oldGain = h.gainForPart(fromPart);
       const oldEvents = oldGain.gain.events.length;
-      const duration = fromScene === 4 && toScene === 5 ? 1.2 : fromScene === 16 && toScene === 17 ? 2 : 1.25;
+      const duration = fromScene === 4 && toScene === 5 ? 3.5 : fromScene === 16 && toScene === 17 ? 4 : 3.2;
       const startedAt = h.context().currentTime;
       h.audio.play(toScene);
       await h.wait(1);
@@ -3599,11 +3600,11 @@ async function auditProductionBoundaries() {
   const lifeFade = lastLinearTo(lifeGain.gain.events, 0);
   const darkAttack = lastLinearTo(darkGain.gain.events, PROD_PART_LEVEL[9]);
   check('boundary 4 → 5: Life in Motion and The Long Dark overlap', life.playing && dark.playing);
-  check('boundary 4 → 5: the old theme fades in 1.2 s',
-    Boolean(lifeFade) && Math.abs((lifeFade.at - t0) - 1.2) < 0.03,
+  check('boundary 4 → 5: the old theme fades in 3.5 s',
+    Boolean(lifeFade) && Math.abs((lifeFade.at - t0) - 3.5) < 0.03,
     lifeFade ? String(lifeFade.at - t0) : 'none');
-  check('boundary 4 → 5: the new theme attacks in 1.2 s',
-    Boolean(darkAttack) && Math.abs((darkAttack.at - (t0 + 0.03)) - 1.2) < 0.03,
+  check('boundary 4 → 5: the new theme attacks in 3.5 s',
+    Boolean(darkAttack) && Math.abs((darkAttack.at - (t0 + 0.03)) - 3.5) < 0.03,
     darkAttack ? String(darkAttack.at - (t0 + 0.03)) : 'none');
   check('boundary 4 → 5: the master gain is untouched',
     h.master().gain.events.length === masterEvents);
@@ -3638,11 +3639,11 @@ async function auditProductionBoundaries() {
   const darkFade = lastLinearAfter(darkGain.gain.events, beforeHope, 0);
   const hopeAttack = lastLinearTo(h.gainForPart(11).gain.events, PROD_PART_LEVEL[11]);
   check('boundary 6 → 7: The Long Dark and A Kind of Hope overlap', dark.playing && hope.playing);
-  check('boundary 6 → 7: the old theme fades in 1.25 s',
-    Boolean(darkFade) && Math.abs((darkFade.at - t2) - 1.25) < 0.03,
+  check('boundary 6 → 7: the old theme fades in 3.2 s',
+    Boolean(darkFade) && Math.abs((darkFade.at - t2) - 3.2) < 0.03,
     darkFade ? String(darkFade.at - t2) : 'none');
-  check('boundary 6 → 7: the new theme attacks in 1.25 s',
-    Boolean(hopeAttack) && Math.abs((hopeAttack.at - (t2 + 0.03)) - 1.25) < 0.03,
+  check('boundary 6 → 7: the new theme attacks in 3.2 s',
+    Boolean(hopeAttack) && Math.abs((hopeAttack.at - (t2 + 0.03)) - 3.2) < 0.03,
     hopeAttack ? String(hopeAttack.at - (t2 + 0.03)) : 'none');
   check('boundary 6 → 7: the master gain is untouched',
     h.master().gain.events.length === masterEvents);
@@ -3676,14 +3677,14 @@ async function auditProductionBoundaries() {
     String(slow.active().length));
   const ghostsFade = lastLinearAfter(ghostsGain.gain.events, ghostsEvents, 0);
   const seaAttack = lastLinearTo(slow.gainForPart(13).gain.events, PROD_PART_LEVEL[13]);
-  check('boundary 16 → 17: the old theme fades in 2 s',
-    Boolean(ghostsFade) && Math.abs((ghostsFade.at - t3) - 2) < 0.03,
+  check('boundary 16 → 17: the old theme fades in 4 s',
+    Boolean(ghostsFade) && Math.abs((ghostsFade.at - t3) - 4) < 0.03,
     ghostsFade ? String(ghostsFade.at - t3) : 'none');
-  check('boundary 16 → 17: Never Dying attacks in 2 s',
-    Boolean(seaAttack) && Math.abs((seaAttack.at - (t3 + 0.03)) - 2) < 0.03,
+  check('boundary 16 → 17: Never Dying attacks in 4 s',
+    Boolean(seaAttack) && Math.abs((seaAttack.at - (t3 + 0.03)) - 4) < 0.03,
     seaAttack ? String(seaAttack.at - (t3 + 0.03)) : 'none');
   check('boundary 16 → 17: Never Dying starts at offset zero', seaTheme.offset === 0);
-  await slow.tick(2100);
+  await slow.tick(4100);
   check('boundary 16 → 17: the old source is released after the crossfade',
     ghosts.playing === false && seaTheme.playing === true);
   slow.context().currentTime += 5;
@@ -3713,10 +3714,10 @@ async function auditProductionBoundaries() {
   const sun = finale.findPart('the-distant-sun')[0];
   const stormFade = lastLinearTo(finale.gainForPart(13).gain.events, 0);
   const sunAttack = lastLinearTo(finale.gainForPart(6).gain.events, PROD_PART_LEVEL[6]);
-  check('boundary 19 → 20: the storm hands over to the sun in the normal 1.25 s with no master step',
+  check('boundary 19 → 20: the storm hands over to the sun in the normal 3.2 s with no master step',
     Boolean(stormFade) && Boolean(sunAttack) &&
-    Math.abs((stormFade.at - t20) - 1.25) < 0.03 &&
-    Math.abs((sunAttack.at - (t20 + 0.03)) - 1.25) < 0.03 &&
+    Math.abs((stormFade.at - t20) - 3.2) < 0.03 &&
+    Math.abs((sunAttack.at - (t20 + 0.03)) - 3.2) < 0.03 &&
     Math.abs(finale.gainForPart(13).gain.value) < 0.001,
     stormFade ? String(stormFade.at - t20) : 'none');
   check('boundary 19 → 20: The Distant Sun starts exactly once',
@@ -4257,7 +4258,7 @@ async function auditFateMusic() {
     cues.every((name, index) => index === 0 || name !== cues[index - 1]));
   h.audio.play(59);
   await h.wait(10);
-  await h.wait(800);
+  await h.wait(1400);
   check('fate audio: going back restores the cue for the revisited scene',
     h.audio.scene() === 59 && h.active().map(source => source.name).join(',') === 'dp-14');
   h.audio.setRoute('journey');
@@ -4610,8 +4611,8 @@ async function auditNetworkResilience() {
 
 async function auditShellHygiene() {
   const videoCss = (styleSource.match(/\.player-video \{([\s\S]*?)\}/) || [])[1] || '';
-  check('video: shared colour pass avoids backdrop effects and blending',
-    videoCss.length > 0 && /filter: brightness/.test(videoCss) &&
+  check('video: static atmospheric tint avoids per-frame video filters',
+    videoCss.length > 0 && /filter: none/.test(videoCss) && /\.video-slots::after\s*\{[^}]*background:linear-gradient/.test(styleSource) &&
     !/backdrop-filter:/.test(videoCss) && !/mix-blend-mode:/.test(videoCss));
 
   const p = createPlaybackHarness();
