@@ -1,0 +1,25 @@
+name: Web checks
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check JavaScript syntax
+        run: |
+          for file in *.js scripts/check_app.js; do
+            node --check "$file"
+          done
+      - name: Run application regression checks
+        run: node scripts/check_app.js
