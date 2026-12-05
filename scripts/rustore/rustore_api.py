@@ -426,8 +426,10 @@ class RuStoreClient:
                 if attempt < max_attempts:
                     self._sleep(self._retry_delay(attempt, None))
                     continue
+                reason = getattr(exc, "reason", "")
+                detail = f"{type(exc).__name__}: {reason}" if reason else type(exc).__name__
                 raise RuStoreAPIError(
-                    redact(f"Network error talking to RuStore API: {type(exc).__name__}", self._secrets),
+                    redact(f"Network error talking to RuStore API: {detail}", self._secrets),
                     attempts=attempt,
                     path=path,
                 ) from None

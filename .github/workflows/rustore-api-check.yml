@@ -52,6 +52,40 @@ jobs:
           set -euo pipefail
           python3 -m unittest scripts.rustore.tests.test_rustore
 
+      - name: Network diagnostics
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "DNS public-api-m:"
+          getent ahosts public-api-m.rustore.ru || true
+          echo "DNS public-api:"
+          getent ahosts public-api.rustore.ru || true
+          body='{"keyId":"1","timestamp":"2026-12-05T00:00:00.000+00:00","signature":"AAAA"}'
+          for host in public-api-m.rustore.ru public-api.rustore.ru; do
+            echo "POST $host"
+            curl -sS -o /dev/null -w 'http=%{http_code} ip=%{remote_ip} time=%{time_total}s\n' \
+              --max-time 20 -X POST "https://$host/public/auth/" \
+              -H 'Content-Type: application/json' --data "$body" || true
+          done
+          python3 - <<'PY'
+          import urllib.request
+          for url in (
+              "https://public-api-m.rustore.ru/public/auth/",
+              "https://public-api.rustore.ru/public/auth/",
+          ):
+              try:
+                  request = urllib.request.Request(
+                      url,
+                      data=b'{"keyId":"1","timestamp":"2026-12-05T00:00:00.000+00:00","signature":"AAAA"}',
+                      headers={"Content-Type": "application/json"},
+                      method="POST",
+                  )
+                  with urllib.request.urlopen(request, timeout=20) as response:
+                      print(url, "http", response.status)
+              except Exception as exc:  # noqa: BLE001 - network diagnostics
+                  print(url, type(exc).__name__, str(getattr(exc, "reason", ""))[:200])
+          PY
+
       - name: Read-only RuStore check
         shell: bash
         run: |

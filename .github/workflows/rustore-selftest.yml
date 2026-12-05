@@ -50,7 +50,7 @@ jobs:
           for path in sorted(glob.glob(".github/workflows/rustore-*.yml")):
               try:
                   with open(path, encoding="utf-8") as stream:
-                      data = yaml.safe_load(stream)
+                      data = yaml.load(stream, Loader=yaml.BaseLoader)
                   assert isinstance(data, dict), "workflow is not a mapping"
                   assert data.get("jobs"), "workflow has no jobs"
                   assert "on" in data, "workflow has no triggers"
