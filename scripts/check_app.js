@@ -1156,6 +1156,27 @@ async function auditPlaybackResilience() {
     fallback.current().getAttribute('src') === second.url1080 && fallbackStarts.length === 2);
   fallback.cleanup();
 
+  /* Abandoned loading attempts must release their listeners immediately. */
+  const abandoned = createPlaybackHarness();
+  const listenerCount = () => Object.values(abandoned.videos).reduce((total, video) =>
+    total + Object.values(video.listeners).reduce((sum, list) => sum + list.length, 0), 0);
+  const baselineListeners = listenerCount();
+  const abandonedErrors = [];
+  abandoned.player.onError = (clip) => abandonedErrors.push(clip);
+  for (let index = 0; index < 20; index += 1) {
+    const clip = sceneClip('abandoned-' + index);
+    abandoned.ok(clip.url1080, 5000);
+    abandoned.player.show(clip);
+  }
+  check('player cleanup: rapid navigation retains only one temporary readiness listener set',
+    listenerCount() === baselineListeners + 4, String(listenerCount() - baselineListeners));
+  abandoned.player.reset();
+  await abandoned.wait(10);
+  check('player cleanup: reset immediately releases temporary readiness listeners',
+    listenerCount() === baselineListeners, String(listenerCount() - baselineListeners));
+  check('player cleanup: cancellation does not report a stale playback error', abandonedErrors.length === 0);
+  abandoned.cleanup();
+
   /* 1b. A slow but healthy 1080p load is not counted as started early. */
   const slow = createPlaybackHarness();
   const slowStarts = [];
@@ -3015,7 +3036,7 @@ async function head(url) {
   let last = null;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      const response = await fetch(url, { method: 'HEAD', redirect: 'follow' });
+      const response = await fetch(url, { method: 'HEAD', redirect: 'follow', signal: AbortSignal.timeout(8000) });
       return {
         status: response.status,
         length: Number(response.headers.get('content-length') || 0),
@@ -3035,8 +3056,11 @@ async function rangeOne(url) {
     try {
       const response = await fetch(url, {
         headers: { Range: 'bytes=0-0', Origin: 'https://yoursanctuary.ru' },
-        redirect: 'follow'
+        redirect: 'follow',
+        signal: AbortSignal.timeout(8000)
       });
+      // Never read a media body, including if an origin ignores Range.
+      if (response.body) await response.body.cancel().catch(() => {});
       return {
         status: response.status,
         range: response.headers.get('content-range') || '',
@@ -3072,6 +3096,26 @@ async function onlineAudit() {
     jobs.push({ url: clip.url720, size: clip.size720, range: true, label: '720 ' + clip.sourceId });
     jobs.push({ url: clip.url1080, size: clip.size, range: true, label: '1080 ' + clip.sourceId });
   });
+  // Audit both other active routes as well; deduplicate by exact URL.
+  function addVideoCatalogue(label, clips) {
+    clips.forEach((clip) => {
+      if (clip.url720) jobs.push({ url: clip.url720, size: clip.size720, range: true, label: label + ' 720 ' + clip.id });
+      if (clip.url1080 || clip.url) jobs.push({ url: clip.url1080 || clip.url, size: clip.size, range: true, label: label + ' 1080 ' + clip.id });
+    });
+  }
+  addVideoCatalogue('stars', STARS);
+  addVideoCatalogue('fate', UNIFIED);
+  STARS_THEMES.forEach((name) => {
+    ['webm', 'm4a'].forEach((ext) => jobs.push({
+      url: 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-stars/audio/' + ext + '/' + name + '.' + ext,
+      min: 40000, range: true, mime: ext === 'webm' ? /^audio\/webm$/ : /^audio\/(?:mp4|m4a|x-m4a)$/,
+      label: 'stars audio ' + name + '.' + ext
+    }));
+  });
+  for (let cue = 1; cue <= 15; cue += 1) {
+    jobs.push({ url: 'https://s3.twcstorage.ru/digital-sanctuary/archive/ys-prod-02/audio-dreampop/dp-' + pad2(cue) + '.m4a',
+      min: 40000, range: true, mime: /^audio\/(?:mp4|m4a|x-m4a)$/, label: 'fate audio ' + cue });
+  }
   PROD_AUDIO_THEMES.forEach((name) => {
     ['webm', 'm4a'].forEach((ext) => {
       jobs.push({
@@ -3085,11 +3129,12 @@ async function onlineAudit() {
     });
   });
 
+  const uniqueJobs = [...new Map(jobs.map(job => [job.url, job])).values()];
   let cursor = 0;
   const results = [];
   async function worker() {
-    while (cursor < jobs.length) {
-      const job = jobs[cursor];
+    while (cursor < uniqueJobs.length) {
+      const job = uniqueJobs[cursor];
       cursor += 1;
       try {
         const result = await head(job.url);
@@ -3101,7 +3146,7 @@ async function onlineAudit() {
       }
     }
   }
-  await Promise.all(Array.from({ length: 4 }, worker));
+  await Promise.all(Array.from({ length: 6 }, worker));
 
   results.forEach(({ job, result, error }) => {
     if (error) {
@@ -4939,6 +4984,15 @@ async function auditServiceWorker() {
   check('sw: a complete shell caches every file and skips waiting',
     full.skipped() === 1 && full.cached('sanctuary-shell-v' + VERSION) === SHELL.length,
     full.skipped() + ' / ' + full.cached('sanctuary-shell-v' + VERSION) + ' / ' + SHELL.length);
+
+  const fonts = ['cormorant-garamond-cyrillic', 'cormorant-garamond-latin', 'manrope-cyrillic', 'manrope-latin'];
+  for (const font of fonts) {
+    const before = full.fetchLog.length;
+    const event = full.request({url: 'https://yoursanctuary.example/fonts/' + font + '.woff2', destination: 'font'});
+    const response = await event.responded;
+    check('sw: preinstalled font needs no network: ' + font,
+      response && response.status === 200 && full.fetchLog.length === before);
+  }
 
   const upgrade = createServiceWorkerHarness();
   upgrade.seed('sanctuary-shell-v76', [['./index.html?v=76', upgrade.response(200)]]);

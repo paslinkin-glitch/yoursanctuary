@@ -82,7 +82,6 @@
     frameReady: false,
     entryError: false,
     errorOpen: false,
-    errorClip: null,
     completed: false,
     historyPushed: false,
     historyReturning: false,
@@ -121,7 +120,6 @@
     prickClassTimer: 0,
     swUpdatePending: false,
     swReloading: false,
-    idleTimer: 0,
     stars: {
       ended: false,
       startedAt: 0
@@ -1200,7 +1198,6 @@
     state.pendingFrameError = null;
     state.entryError = false;
     state.errorOpen = false;
-    state.errorClip = null;
     state.completed = false;
     state.inside = true;
     state.finaleOpen = false;
@@ -1381,7 +1378,6 @@
   function showSceneError(clip) {
     if (!state.session || state.finaleOpen) return;
     state.errorOpen = true;
-    state.errorClip = clip || currentClip();
     state.frameReady = false;
     state.audioPending = null;
     state.mistPending = false;
@@ -1407,7 +1403,6 @@
   function hideSceneError() {
     if (!state.errorOpen && (!el.sceneError || el.sceneError.hidden)) return;
     state.errorOpen = false;
-    state.errorClip = null;
     if (el.sceneError) el.sceneError.hidden = true;
     if (el.stage) el.stage.classList.remove('is-error');
   }
@@ -2166,7 +2161,6 @@
     cancelMistAdvance();
     hideSceneError();
     state.errorOpen = false;
-    state.errorClip = null;
     state.completed = true;
     if (state.route === 'stars') state.stars.ended = true;
     window.clearTimeout(state.entryTimer);
@@ -2345,7 +2339,6 @@
     state.session = null;
     state.index = 0;
     state.errorOpen = false;
-    state.errorClip = null;
     hideSceneError();
     clearFateIdle();
     hideFateWhisper();
@@ -2738,7 +2731,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=86').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=87').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

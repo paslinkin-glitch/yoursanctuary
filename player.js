@@ -31,6 +31,7 @@
   var pending = null;
   var pendingSrc = '';
   var promotingSeq = 0;
+  var cancelPlayable = null;
   var activeFade = FADE_MS;
   var showSeq = 0;
   var startedSeq = 0;
@@ -70,6 +71,10 @@
 
   function autoResume(reason) {
     suspended[reason] = false;
+    resumeVideos();
+  }
+
+  function resumeVideos() {
     if (isSuspended() || manualPaused || frozen || document.hidden) return;
     applyStallHandover();
     if (pending && pending.paused) play(pending);
@@ -343,7 +348,7 @@
 
   function loadInto(video, clip, opts) {
     var src = sourceFor(clip);
-    if (!video || !src) return Promise.resolve(false);
+    if (!video || !src) return;
     prepare(video);
     var autoplay = !opts || opts.autoplay !== false;
     if (video.getAttribute('src') !== src) {
@@ -355,7 +360,6 @@
       } catch (_) {}
     }
     if (autoplay) play(video);
-    return whenReady(video, READY_TIMEOUT_MS);
   }
 
   function bufferedEnd(video) {
@@ -390,15 +394,19 @@
   }
 
   function whenPlayable(video, timeout) {
+    if (cancelPlayable) cancelPlayable();
     if (!video) return Promise.resolve(false);
     if (video.readyState >= 2) return Promise.resolve(true);
     return new Promise(function (resolve) {
       var settled = false;
       var timer = 0;
       var poll = 0;
+      function cancel() { finish(false); }
+      cancelPlayable = cancel;
       function finish(value) {
         if (settled) return;
         settled = true;
+        if (cancelPlayable === cancel) cancelPlayable = null;
         window.clearTimeout(timer);
         window.clearTimeout(poll);
         video.removeEventListener('loadeddata', onReady);
@@ -995,6 +1003,8 @@
     if (!src) return false;
 
     var seq = ++showSeq;
+    if (cancelPlayable) cancelPlayable();
+    window.clearTimeout(warmTimer);
     currentClip = clip;
     nextClip = following && following !== clip ? following : null;
 
@@ -1092,10 +1102,7 @@
 
   function resume() {
     manualPaused = false;
-    if (isSuspended() || frozen || document.hidden) return;
-    applyStallHandover();
-    if (pending && pending.paused) play(pending);
-    if (current && current !== pending && current.classList.contains('is-current') && current.paused) play(current);
+    resumeVideos();
   }
 
   function freezeForFinale() {
@@ -1107,6 +1114,7 @@
     clearPauseTimers();
     pending = null;
     pendingSrc = '';
+    if (cancelPlayable) cancelPlayable();
     promotingSeq = 0;
     loopInFlight = false;
     frozen = true;

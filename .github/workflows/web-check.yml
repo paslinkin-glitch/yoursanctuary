@@ -23,3 +23,14 @@ jobs:
           done
       - name: Run application regression checks
         run: node scripts/check_app.js
+
+  check-media-metadata:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run regression and metadata checks (no media body)
+        run: node scripts/check_app.js --online

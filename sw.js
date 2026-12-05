@@ -1,7 +1,7 @@
-/* Yoursanctuary — service worker (sanctuary-shell-v86). */
+/* Yoursanctuary — service worker (sanctuary-shell-v87). */
 'use strict';
 
-const VERSION = '86';
+const VERSION = '87';
 const CACHE = 'sanctuary-shell-v' + VERSION;
 const CACHE_PREFIX = 'sanctuary-shell-';
 const NETWORK_TIMEOUT_MS = 4200;
@@ -9,18 +9,22 @@ const NETWORK_TIMEOUT_MS = 4200;
 /* Every shell file carries the same version marker as index.html. The whole
    list is mandatory: a partial shell must not activate. */
 const SHELL = [
-  './index.html?v=86',
-  './style.css?v=86',
-  './app.js?v=86',
-  './player.js?v=86',
-  './mist.js?v=86',
-  './audio.js?v=86',
-  './videos-data.js?v=86',
-  './videos-pexels.js?v=86',
-  './videos-unified.js?v=86',
-  './manifest.json?v=86',
-  './assets/entry-bay.jpg?v=86',
-  './assets/entry-bay-4k.webp?v=86',
+  './index.html?v=87',
+  './style.css?v=87',
+  './app.js?v=87',
+  './player.js?v=87',
+  './mist.js?v=87',
+  './audio.js?v=87',
+  './videos-data.js?v=87',
+  './videos-pexels.js?v=87',
+  './videos-unified.js?v=87',
+  './manifest.json?v=87',
+  './assets/entry-bay.jpg?v=87',
+  './assets/entry-bay-4k.webp?v=87',
+  './fonts/cormorant-garamond-cyrillic.woff2',
+  './fonts/cormorant-garamond-latin.woff2',
+  './fonts/manrope-cyrillic.woff2',
+  './fonts/manrope-latin.woff2',
   './icon-192.png',
   './icon-512.png',
   './icon-512-maskable.png',
@@ -104,9 +108,8 @@ self.addEventListener('fetch', function (event) {
   if (range) return;
   if (request.destination === 'video' || request.destination === 'audio') return;
 
-  /* Fonts, icons and photographs keep their version marker in the URL, so an
-     exact match is safe: a new release installs a new copy before the old
-     cache is deleted. HTML, scripts and styles stay network-first. */
+  /* Fonts, icons and photographs use exact URL matches in the versioned
+     cache. A new release installs a fresh copy before deleting the old cache. HTML, scripts and styles stay network-first. */
   if (/\/fonts\//.test(url.pathname) || /\.(woff2|png|ico|jpe?g|webp)$/i.test(url.pathname)) {
     event.respondWith(cacheFirst(event, request));
     return;
