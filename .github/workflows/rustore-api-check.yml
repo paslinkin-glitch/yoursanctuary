@@ -1,0 +1,83 @@
+name: RuStore API - authorization and app state
+
+on:
+  workflow_dispatch:
+    inputs:
+      package_name:
+        description: "Android package name registered in RuStore"
+        required: false
+        default: "ru.yoursanctuary.android"
+      strict:
+        description: "Fail when the package is missing, versions are unreadable, or no active version exists"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rustore-api-check
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Read-only API check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      RUSTORE_KEY_ID: ${{ secrets.RUSTORE_KEY_ID }}
+      RUSTORE_PRIVATE_KEY: ${{ secrets.RUSTORE_PRIVATE_KEY }}
+      RUSTORE_PACKAGE_NAME: ${{ inputs.package_name }}
+      RUSTORE_API_BASE: https://public-api-m.rustore.ru
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Python virtual environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 --version
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --quiet --disable-pip-version-check "cryptography>=42,<47"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+
+      - name: Offline self-test
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest scripts.rustore.tests.test_rustore
+
+      - name: Read-only RuStore check
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=(--package "$RUSTORE_PACKAGE_NAME" --report rustore-api-report.json)
+          if [ "${{ inputs.strict }}" = "true" ]; then args+=(--strict); fi
+          python3 scripts/rustore/release.py auth-check "${args[@]}"
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rustore-api-report
+          path: rustore-api-report.json
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Telegram notification
+        if: always()
+        shell: bash
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          set -euo pipefail
+          python3 scripts/rustore/notify.py \
+            --event check \
+            --field "status=$JOB_STATUS" \
+            --field "run_url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --field "message=Read-only RuStore API and app state check"
