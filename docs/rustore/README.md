@@ -15,7 +15,13 @@ RuStore. Инфраструктура живёт в `main` и не меняет 
 | Подпись | В проекте не было release-подписи; добавлена конфигурация, читающая постоянный keystore из секретов |
 | versionCode | `8` в исходниках; CI считает `1000 + github.run_number` и передаёт через `-Pys.versionCode` |
 | Release gate каталога | **Не пройден**: в `catalog.json` 2 клипа, 0 с `releaseApproved=true`; требуется 90 |
-| Активная версия в RuStore | Проверяется workflow `RuStore API - authorization and app state` |
+| Авторизация RuStore API | **OK** (run [47475358474](https://github.com/paslinkin-glitch/yoursanctuary/actions/runs/47475358474), 2026-12-05): JWE получен на GitHub-hosted runner |
+| Карточка приложения | Найдена: `appId=2063796926`, `appName=Yoursanctuary`, `appStatus=NOT_PUBLISHED`, `packageName` пуст, `versionCode=0` |
+| Активная версия в RuStore | **Нет**. Пока нет пакета и активной версии, Public API не может создать черновик |
+
+Проверка выполнена только на чтение. Значения `RUSTORE_KEY_ID` и
+`RUSTORE_PRIVATE_KEY` не выводились: GitHub маскирует их, отчёт содержит лишь
+`AUTH=OK`, `APP_ID`, `APP_STATUS` и список блокеров.
 
 ## 2. Архитектура
 
@@ -235,8 +241,11 @@ JWE, подписи и приватные ключи из сообщений о�
 
 1. **Каталог не готов**: `catalog.json` содержит 2 клипа и 0 approved,
    `verifyReleaseCatalog` требует 90. Релизная сборка осознанно падает.
-2. **Нет активной версии в RuStore** (проверяется первым workflow). Первую
-   версию нельзя создать через API — только через Console.
+2. **Нет пакета и активной версии в RuStore**: карточка `Yoursanctuary`
+   (`appId=2063796926`) существует в статусе `NOT_PUBLISHED`, но `packageName`
+   пуст. Первую версию нужно один раз загрузить через RuStore Console; Public
+   API не создаёт первый черновик. После этого `packageName` появится и
+   `package_name=ru.yoursanctuary.android` можно проверить повторно.
 3. **Нет постоянного upload-keystore** в секретах. Пока не добавлены
    `ANDROID_KEYSTORE_BASE64` и пароли, режимы `release`/`beta` не начнут
    подписанную сборку. `verify` работает на эфемерном ключе.

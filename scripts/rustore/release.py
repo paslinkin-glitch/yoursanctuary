@@ -90,6 +90,9 @@ def app_to_dict(app: AppSummary | None) -> dict[str, Any] | None:
 
 def find_app(client: RuStoreClient, package: str) -> tuple[AppSummary | None, list[AppSummary]]:
     apps = client.get_apps(package)
+    for app in apps:
+        if app.package_name == package:
+            return app, apps
     if apps:
         return apps[0], apps
     apps = client.get_apps()
@@ -149,8 +152,13 @@ def auth_check(args: argparse.Namespace) -> int:
         report["app"] = app_to_dict(app)
         if app is None:
             report["blockers"].append("APP_NOT_FOUND")
+        elif not app.package_name:
+            report["package"] = args.package
+            report["packageAssigned"] = False
+            report["blockers"].extend(["PACKAGE_NOT_ASSIGNED", "NO_ACTIVE_VERSION"])
         else:
             report["package"] = app.package_name
+            report["packageAssigned"] = True
             try:
                 versions = client.get_versions(app.package_name)
                 report["versions"] = describe_versions(versions)
@@ -169,16 +177,23 @@ def auth_check(args: argparse.Namespace) -> int:
     rows: list[tuple[str, Any]] = [
         ("Auth", report["auth"].upper()),
         ("Package", report["package"]),
+        ("Package assigned", "yes" if report.get("packageAssigned") else "no"),
         ("App found", "yes" if report["app"] else "no"),
+        ("App status", (report.get("app") or {}).get("appStatus", "n/a")),
         ("Active versionCode", report.get("activeVersionCode", "n/a")),
         ("Blockers", ", ".join(report["blockers"]) or "none"),
     ]
     if report.get("app"):
         rows.append(("App name", report["app"].get("appName")))
+        rows.append(("App id", report["app"].get("appId")))
     append_summary(summary_table("RuStore API check", rows))
     print(f"AUTH={report['auth'].upper()}")
     print(f"APP_FOUND={'YES' if report['app'] else 'NO'}")
     print(f"PACKAGE={report['package']}")
+    print(f"PACKAGE_ASSIGNED={'YES' if report.get('packageAssigned') else 'NO'}")
+    if report.get("app"):
+        print(f"APP_ID={report['app'].get('appId')}")
+        print(f"APP_STATUS={report['app'].get('appStatus')}")
     if report.get("activeVersionCode") is not None:
         print(f"ACTIVE_VERSION_CODE={report['activeVersionCode']}")
     print(f"BLOCKERS={','.join(report['blockers']) or 'none'}")
@@ -229,6 +244,17 @@ def preflight_context(
             blockers=["APP_NOT_FOUND"],
         )
         return None, [], plan
+    if not app.package_name:
+        plan = ReleasePlan(
+            action="blocked",
+            reason=(
+                "RuStore knows the application card but has no package name or active version yet. "
+                "Publish the first version once through RuStore Console; after that the Public API "
+                "can update the application."
+            ),
+            blockers=["PACKAGE_NOT_ASSIGNED", "NO_ACTIVE_VERSION"],
+        )
+        return app, [], plan
     versions = client.get_versions(app.package_name)
     plan = plan_release(
         versions,
@@ -544,6 +570,9 @@ def status(args: argparse.Namespace) -> int:
         if app is None:
             print("APP_FOUND=NO")
             return 2
+        if not app.package_name:
+            print("PACKAGE_NOT_ASSIGNED: publish the first version through RuStore Console")
+            return 3
         versions = client.get_versions(app.package_name)
         payload = {
             "checkedAt": utc_now(),
@@ -589,6 +618,9 @@ def watch(args: argparse.Namespace) -> int:
         if app is None:
             print("WATCH=APP_NOT_FOUND")
             return 2
+        if not app.package_name:
+            print("WATCH=NO_PACKAGE (first release is still manual)")
+            return 0
         versions = client.get_versions(app.package_name)
         state = load_state(args.state)
         known: dict[str, str] = state.get("versions", {})
