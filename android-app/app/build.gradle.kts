@@ -5,6 +5,9 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+val ysVersionCode = providers.gradleProperty("ys.versionCode").orNull?.toIntOrNull() ?: 8
+val ysVersionName = providers.gradleProperty("ys.versionName").orNull?.takeIf { it.isNotBlank() } ?: "0.1.7"
+require(ysVersionCode > 0) { "ys.versionCode must be positive" }
 android {
     namespace = "ru.yoursanctuary.android"
     compileSdk = 35
@@ -12,10 +15,28 @@ android {
         applicationId = "ru.yoursanctuary.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.1.7"
+        versionCode = ysVersionCode
+        versionName = ysVersionName
     }
-    buildTypes { debug { applicationIdSuffix = ".dev"; versionNameSuffix = "-internal" } }
+    signingConfigs {
+        val keystorePath = System.getenv("YS_KEYSTORE_FILE")
+        if (!keystorePath.isNullOrBlank()) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("YS_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("YS_KEY_ALIAS")
+                keyPassword = System.getenv("YS_KEY_PASSWORD")
+                storeType = System.getenv("YS_KEYSTORE_TYPE") ?: "PKCS12"
+            }
+        }
+    }
+    buildTypes {
+        debug { applicationIdSuffix = ".dev"; versionNameSuffix = "-internal" }
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
+        }
+    }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
