@@ -4689,11 +4689,20 @@ async function auditNetworkResilience() {
     slow.current() ? slow.current().getAttribute('src') : 'none');
   slow.cleanup();
 
+  const wifi = createPlaybackHarness();
+  wifi.ok(first.url1080, 3000, 4);
+  wifi.ok(first.url720, 30);
+  wifi.player.show(first);
+  await wifi.wait(3300);
+  check('Wi-Fi: delayed HD first frame remains 1080 without a buffer progress event',
+    wifi.current() !== null && wifi.current().getAttribute('src') === first.url1080 && wifi.player.level() === '1080');
+  wifi.cleanup();
+
   const dry = createPlaybackHarness();
-  dry.ok(first.url1080, 3000, 4);
+  dry.ok(first.url1080, 9000, 4);
   dry.ok(first.url720, 30);
   dry.player.show(first);
-  await dry.wait(1700);
+  await dry.wait(6800);
   check('slow network: a silent 1080 falls back to the 720 source',
     dry.current() !== null && dry.current().getAttribute('src') === first.url720 &&
     dry.player.level() === '720',
