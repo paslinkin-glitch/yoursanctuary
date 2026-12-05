@@ -4,8 +4,8 @@
 
   var CLEAR_TARGET = 65;
   var GROW_EVERY_MS = 180;
-  var GROW_STEP = 0.045;
-  var GROW_LIMIT = 1.05;
+  var GROW_STEP = 0.03;
+  var GROW_LIMIT = 0.14;
   var CLEAR_LINGER_MS = 850;
   var VEIL_EVERY_MS = 120;
   var VEIL_LIMIT = 0.48;
@@ -453,7 +453,7 @@
   }
 
   function brushRadius() {
-    return clamp(Math.max(width, height) * 0.11, 80, 95);
+    return clamp(Math.min(width, height) * 0.14, 42, 62);
   }
 
   function startGrowing() {
