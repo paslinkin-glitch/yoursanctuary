@@ -276,6 +276,10 @@
   }
 
   function level() {
+    if (current && current.readyState >= 2 && current.videoWidth > 0 && current.videoHeight > 0) {
+      var pixels = Math.min(current.videoWidth, current.videoHeight);
+      return String(pixels);
+    }
     if (currentSrc && currentClip && currentSrc === currentClip.url4k) return '2160';
     if (currentSrc && currentClip && currentSrc === currentClip.url720) return '720';
     return /\/mp4-720(?:-[a-z0-9]+)?\//.test(currentSrc) ? '720' : '1080';
@@ -1172,6 +1176,8 @@
     return {
       mobile: isMobileDevice(),
       level: level(),
+      videoWidth: current ? current.videoWidth || 0 : 0,
+      videoHeight: current ? current.videoHeight || 0 : 0,
       reduced: reducedMotion(),
       clip: currentClip ? currentClip.id : null,
       following: nextClip ? nextClip.id : null,
