@@ -1700,3 +1700,27 @@ body.is-stars-finale .finale {
 @media (prefers-reduced-motion: reduce) {
   .entry-action-primary::before { animation: none; }
 }
+
+/* Provisional scene-specific display grades, based on catalog descriptions.
+   Both quality tiers share the same grade; no source media is modified.
+   Slot-local selectors preserve the outgoing scene grade during crossfade. */
+.player-video[src*="/releases/ys-prod-02/video/"][src$="/01.mp4"] { filter: brightness(1.06) contrast(1.02) saturate(0.91); }
+.player-video[src*="/releases/ys-prod-02/video/"][src$="/02.mp4"] { filter: brightness(1.03) contrast(1.03) saturate(0.94); }
+.player-video[src*="/releases/ys-prod-02/video/"][src$="/03.mp4"] { filter: brightness(1.01) contrast(1.04) saturate(0.92); }
+.player-video[src*="/releases/ys-prod-02/video/"][src$="/04.mp4"] { filter: brightness(1.06) contrast(0.99) saturate(0.87); }
+.player-video[src*="/releases/ys-prod-02/video/"][src$="/05.mp4"] { filter: brightness(1.01) contrast(1.02) saturate(0.95); }
+.player-video[src*="/releases/ys-prod-02/video/"][src$="/06.mp4"] { filter: brightness(1.04) contrast(1.01) saturate(0.86); }
+.player-video[src*="/releases/ys-prod-02/video/"][src$="/07.mp4"] { filter: brightness(1.01) contrast(1.03) saturate(0.94); }
+.player-video[src*="/releases/ys-prod-02/video/"][src$="/08.mp4"] { filter: brightness(1) contrast(1.02) saturate(0.96); }
+.player-video[src*="/releases/ys-prod-02/video/"][src$="/09.mp4"] { filter: brightness(1.04) contrast(1.01) saturate(0.92); }
+.player-video[src*="/releases/ys-prod-02/video/"][src$="/10.mp4"] { filter: brightness(1.02) contrast(1.03) saturate(0.9); }
+.player-video[src*="/releases/ys-prod-02/video/"][src$="/11.mp4"] { filter: brightness(1.01) contrast(1.02) saturate(0.88); }
+.player-video[src*="/releases/ys-prod-02/video/"][src$="/12.mp4"] { filter: brightness(1.03) contrast(1.01) saturate(0.9); }
+.player-video[src*="/releases/ys-prod-02/video/"][src$="/13.mp4"] { filter: brightness(1.05) contrast(1.02) saturate(0.88); }
+.player-video[src*="/releases/ys-prod-02/video/"][src$="/14.mp4"] { filter: brightness(1.01) contrast(1.04) saturate(0.94); }
+.player-video[src*="/releases/ys-prod-02/video/"][src$="/15.mp4"] { filter: brightness(1.04) contrast(1.01) saturate(0.87); }
+.player-video[src*="/releases/ys-prod-02/video/"][src$="/16.mp4"] { filter: brightness(1.01) contrast(1.03) saturate(0.97); }
+.player-video[src*="/releases/ys-prod-02/video/"][src$="/17.mp4"] { filter: brightness(1.02) contrast(1.04) saturate(0.92); }
+.player-video[src*="/releases/ys-prod-02/video/"][src$="/18.mp4"] { filter: brightness(1.01) contrast(1.03) saturate(0.91); }
+.player-video[src*="/releases/ys-prod-02/video/"][src$="/19.mp4"] { filter: brightness(1) contrast(1.04) saturate(0.94); }
+.player-video[src*="/releases/ys-prod-02/video/"][src$="/20.mp4"] { filter: brightness(1) contrast(1.02) saturate(0.95); }
