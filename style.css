@@ -476,6 +476,12 @@ body.is-finale-open .route-exit {
   opacity: 0.78;
 }
 
+.stage.is-stars-route.is-zero-ui:not(.is-controls-visible) .route-exit {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .fate-whisper {
   position: fixed;
   left: 50%;
