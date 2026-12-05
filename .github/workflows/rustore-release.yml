@@ -303,17 +303,26 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [ "${{ inputs.mode }}" = "verify" ]; then
+          apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          aapt2="$(find "$ANDROID_HOME/build-tools" -type f -name aapt2 | sort -V | tail -n 1)"
+          test -n "$apksigner"
+          test -n "$aapt2"
+          if [ "$MODE" = "verify" ]; then
+            apk="$GITHUB_WORKSPACE/android-src/android-app/app/build/outputs/apk/debug/app-debug.apk"
+            test -s "$apk"
+            "$apksigner" verify --print-certs "$apk" | tee "$RUNNER_TEMP/apksigner-verify.log"
+            badging="$("$aapt2" dump badging "$apk")"
+            actual_code="$(printf '%s\n' "$badging" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -n 1)"
+            test "$actual_code" = "$VERSION_CODE"
+            echo "DEBUG_APK_VERSION_CODE=$actual_code"
+            echo "SIGNATURE_VERIFY=DEBUG_SIGNED"
             echo "cert_sha256=" >> "$GITHUB_OUTPUT"
-            echo "SIGNATURE_VERIFY=SKIPPED (debug build)"
             exit 0
           fi
           apk="$GITHUB_WORKSPACE/android-src/android-app/app/build/outputs/apk/release/app-release.apk"
           aab="$GITHUB_WORKSPACE/android-src/android-app/app/build/outputs/bundle/release/app-release.aab"
           test -s "$apk"
           test -s "$aab"
-          apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
-          test -n "$apksigner"
           "$apksigner" verify --print-certs "$apk" | tee "$RUNNER_TEMP/apksigner-verify.log"
           cert_sha="$(sed -n 's/^.*SHA-256 digest: //p' "$RUNNER_TEMP/apksigner-verify.log" | head -n 1 | tr -d ': ' | tr 'A-F' 'a-f')"
           test -n "$cert_sha"
@@ -328,7 +337,6 @@ jobs:
           else
             echo "CERT_FINGERPRINT=UNPINNED (set ANDROID_CERT_SHA256 to lock the upload key)"
           fi
-          aapt2="$(find "$ANDROID_HOME/build-tools" -type f -name aapt2 | sort -V | tail -n 1)"
           badging="$("$aapt2" dump badging "$apk")"
           actual_code="$(printf '%s\n' "$badging" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -n 1)"
           test "$actual_code" = "$VERSION_CODE"
