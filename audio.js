@@ -4,16 +4,27 @@
 
   var SCORE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-score-v1/';
   var PROD_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-prod-02/audio/';
+  var PROD_INTRO_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-review-v75/audio/';
+  var FATE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/archive/ys-prod-02/audio-dreampop/';
+  var STARS_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-stars/audio/';
   var AMBIENCE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-session-v2/';
   var PROD_ROUTE = true;
+  var SCORE_LOOP_START = 1;
+  var SCORE_LOOP_TAIL = 1.2;
+  var SCORE_LOOP_BLEND = 0.03;
   var WEBM_TYPE = 'audio/webm; codecs="opus"';
-  var MUSIC_GAIN = 0.68;
+  /* Two sources overlap during a crossfade, the incoming source starts at zero
+     and one ambience layer adds to the bus. Keeping the master at 0.30 leaves
+     every realistic three-voice overlap below full scale: 0.30 × 3 + 0.30 ×
+     0.15 = 0.945. */
+  var MUSIC_GAIN = 0.30;
   var HOLD_LEVEL = 0.45;
   var IN_FADE = 1.25;
   var OUT_FADE = 0.9;
   var STOP_FADE = 4.5;
   var PAUSE_FADE = 0.3;
   var RESUME_FADE = 0.9;
+  var REVERSE_FADE = 0.6;
   var THRESHOLD_FADE = 2.0;
   var MASTER_RAMP = 0.6;
   var HOLD_RAMP = 0.3;
@@ -29,13 +40,33 @@
     5: { file: 'part5-return', level: 0.95, loop: true },
     6: { file: 'the-distant-sun', level: 1, loop: true },
     7: { file: 'undertow', level: 1, loop: true },
-    8: { file: 'in-this-moment', level: 1, loop: true },
+    8: { file: 'aurora', level: 1, loop: true, entry: 2.5 },
     9: { file: 'the-long-dark', level: 1, loop: true },
     10: { file: 'i-walk-with-ghosts', level: 1, loop: true },
     11: { file: 'a-kind-of-hope', level: 1, loop: true },
     12: { file: 'life-in-motion', level: 1, loop: true },
-    13: { file: 'never-dying', level: 1, loop: true }
+    13: { file: 'never-dying', level: 1, loop: true },
+    14: { file: 'shadows-and-dust', level: 0.95, loop: true },
+    15: { file: 'penumbra', level: 0.95, loop: true },
+    16: { file: 'ephemera', level: 0.95, loop: true },
+    17: { file: 'the-climb', level: 0.95, loop: false },
+    18: { file: 'adrift-among-infinite-stars', level: 0.92, loop: true }
   };
+
+  // The archive has fifteen cues for the sixty positions in a Fate session.
+  var FATE_PART = [0];
+  for (var cue = 1; cue <= 15; cue += 1) {
+    PARTS[18 + cue] = {
+      file: 'dp-' + (cue < 10 ? '0' : '') + cue,
+      archive: true,
+      level: 1,
+      loop: true,
+      entry: 1
+    };
+  }
+  for (var scene = 0; scene < 60; scene += 1) {
+    FATE_PART.push(19 + scene % 15);
+  }
 
   /* One continuous theme per production episode; index 0 is unused. */
   var STORY_PART = [
@@ -45,8 +76,8 @@
     9, 9,
     11, 11, 11,
     10, 10, 10, 10,
-    13, 13, 13,
     7, 7, 7,
+    13, 13, 13,
     6
   ];
   var STORY_LEVEL = { 7: 0.91, 9: 0.88, 13: 0.83 };
@@ -61,6 +92,22 @@
     4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
     5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5
   ];
+
+  /* To the Stars: five continuous themes, one per episode. Index 0 is unused. */
+  var STARS_PART = [
+    0,
+    14, 14, 14, 14,
+    15, 15, 15, 15,
+    16, 16, 16, 16, 16,
+    17, 17, 17, 17,
+    18, 18, 18, 18, 18, 18, 18
+  ];
+  var STARS_BOUNDARIES = {
+    '14>15': 2.0,
+    '15>16': 2.4,
+    '16>17': 1.8,
+    '17>18': 2.8
+  };
 
   /* The only non-music additions. Everything else is score only. */
   var SCENE_AMBIENCE = {
@@ -88,6 +135,9 @@
   var highpass = null;
   var toneFilter = null;
   var active = null;
+  var outgoingProduction = null;
+  var fadingRecords = [];
+  var activeRoute = 'journey';
   var activePart = 0;
   var activeScene = 0;
   var pendingScene = 0;
@@ -120,6 +170,8 @@
     unlock: unlock,
     play: play,
     warm: warm,
+    setRoute: setRoute,
+    route: function () { return activeRoute; },
     pause: function () { setPaused(true); },
     resume: function () { setPaused(false); },
     setPaused: setPaused,
@@ -171,9 +223,15 @@
     return PARTS[part] ? PARTS[part].file : '';
   }
 
+  function routeParts() {
+    if (activeRoute === 'fate') return FATE_PART;
+    if (activeRoute === 'stars') return STARS_PART;
+    return PROD_ROUTE ? STORY_PART : SCENE_PART;
+  }
+
   function partFor(scene) {
     var number = Math.round(Number(scene) || 0);
-    var parts = PROD_ROUTE ? STORY_PART : SCENE_PART;
+    var parts = routeParts();
     if (number < 1 || number >= parts.length) return 0;
     return parts[number] || 0;
   }
@@ -187,8 +245,12 @@
     if (!param || !ctx) return;
     var now = ctx.currentTime;
     try {
-      param.cancelScheduledValues(now);
-      param.setValueAtTime(Number(param.value) || 0, now);
+      if (typeof param.cancelAndHoldAtTime === 'function') {
+        param.cancelAndHoldAtTime(now);
+      } else {
+        param.cancelScheduledValues(now);
+        param.setValueAtTime(Number(param.value) || 0, now);
+      }
       param.linearRampToValueAtTime(value, now + Math.max(0.02, seconds));
     } catch (_) {
       param.value = value;
@@ -201,7 +263,9 @@
 
   function partTarget(part) {
     if (!PARTS[part]) return 0;
-    var level = PROD_ROUTE && STORY_LEVEL[part] ? STORY_LEVEL[part] : PARTS[part].level;
+    var level = activeRoute === 'journey' && PROD_ROUTE && STORY_LEVEL[part]
+      ? STORY_LEVEL[part]
+      : PARTS[part].level;
     return level * (snow && !PROD_ROUTE ? SNOW_LEVEL : 1);
   }
 
@@ -215,7 +279,7 @@
     var Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return null;
     try {
-      ctx = new Ctx({ latencyHint: 'interactive' });
+      ctx = new Ctx({ latencyHint: 'playback' });
     } catch (_) {
       try {
         ctx = new Ctx();
@@ -266,6 +330,7 @@
       if (!has(buffers, key)) continue;
       var number = Number(key);
       if (number === keep || number === activePart || number === warmPart) continue;
+      if (active && active.part === number) continue;
       if (number === lastPart || number === retainPart || number === 3) continue;
       delete buffers[number];
     }
@@ -275,10 +340,14 @@
     if (!ctx || !PARTS[part]) return Promise.reject(new Error('no context'));
     if (buffers[part]) return Promise.resolve(buffers[part]);
     if (loads[part]) return loads[part];
-    var useWebm = preferredFormat === 'webm';
-    var url = PROD_ROUTE && part >= 6
-      ? PROD_ROOT + (useWebm ? 'webm/' : 'm4a/') + fileFor(part) + '.' + (useWebm ? 'webm' : 'm4a')
-      : SCORE_ROOT + fileFor(part) + '.' + (useWebm ? 'webm' : 'm4a');
+    var archived = PARTS[part].archive;
+    var useWebm = !archived && preferredFormat === 'webm';
+    var starsPart = activeRoute === 'stars' && part >= 14;
+    var url = archived ? FATE_ROOT + fileFor(part) + '.m4a' : (starsPart
+      ? STARS_ROOT + (useWebm ? 'webm/' : 'm4a/') + fileFor(part) + '.' + (useWebm ? 'webm' : 'm4a')
+      : (PROD_ROUTE && part >= 6
+        ? (part === 8 ? PROD_INTRO_ROOT : PROD_ROOT) + (useWebm ? 'webm/' : 'm4a/') + fileFor(part) + '.' + (useWebm ? 'webm' : 'm4a')
+        : SCORE_ROOT + fileFor(part) + '.' + (useWebm ? 'webm' : 'm4a')));
     var request;
     try {
       request = window.fetch(url, { mode: 'cors', credentials: 'omit' });
@@ -290,7 +359,9 @@
       return response.arrayBuffer();
     }).then(decode).then(function (buffer) {
       if (!buffer || !buffer.duration) throw new Error('score decode');
+      if (PROD_ROUTE) smoothScoreLoop(buffer);
       buffers[part] = buffer;
+      delete loads[part];
       evict(part);
       return buffer;
     }).catch(function (error) {
@@ -307,15 +378,33 @@
     return loads[part];
   }
 
-  function ensureSource(part, offset) {
+  function smoothScoreLoop(buffer) {
+    if (buffer.duration < 5 || !buffer.sampleRate || typeof buffer.getChannelData !== 'function') return;
+    var start = Math.round(SCORE_LOOP_START * buffer.sampleRate);
+    var end = buffer.length - Math.round(SCORE_LOOP_TAIL * buffer.sampleRate);
+    var blend = Math.round(SCORE_LOOP_BLEND * buffer.sampleRate);
+    if (blend < 2 || start < blend || end <= start + blend || end > buffer.length) return;
+    for (var channel = 0; channel < buffer.numberOfChannels; channel += 1) {
+      var samples = buffer.getChannelData(channel);
+      for (var step = 0; step < blend; step += 1) {
+        var ratio = step / (blend - 1);
+        var tail = end - blend + step;
+        samples[tail] = samples[tail] * (1 - ratio) + samples[start - blend + step] * ratio;
+      }
+    }
+  }
+
+  function ensureSource(part, offset, fadeIn) {
     if (!ctx || !buffers[part] || muted || stopped) return null;
     var buffer = buffers[part];
     var source = ctx.createBufferSource();
     source.buffer = buffer;
-    source.loop = PROD_ROUTE || Boolean(PARTS[part].loop);
-    if (PROD_ROUTE && buffer.duration >= 5) {
-      source.loopStart = 1;
-      source.loopEnd = buffer.duration - 1.2;
+    source.loop = activeRoute === 'stars'
+      ? PARTS[part].loop !== false
+      : (PROD_ROUTE || Boolean(PARTS[part].loop));
+    if (source.loop && (PROD_ROUTE || activeRoute === 'stars') && buffer.duration >= 5) {
+      source.loopStart = SCORE_LOOP_START;
+      source.loopEnd = buffer.duration - SCORE_LOOP_TAIL;
     }
     var gain = ctx.createGain();
     gain.gain.value = 0;
@@ -328,22 +417,36 @@
     try {
       source.start(when, startAt);
     } catch (_) {
+      try { source.disconnect(); gain.disconnect(); } catch (_) {}
       return null;
     }
+    var target = partTarget(part);
+    var attack = fadeIn || (PROD_ROUTE ? 0.7 : IN_FADE);
     try {
       gain.gain.setValueAtTime(0, when);
-      gain.gain.linearRampToValueAtTime(partTarget(part), when + (PROD_ROUTE ? 0.7 : IN_FADE));
+      gain.gain.linearRampToValueAtTime(target, when + attack);
     } catch (_) {
-      gain.gain.value = partTarget(part);
+      gain.gain.value = target;
     }
     var record = {
       part: part,
       source: source,
       gain: gain,
       startedAt: when,
-      offset: startAt
+      offset: startAt,
+      live: true,
+      released: false,
+      releaseTimer: 0,
+      env: { from: 0, to: target, start: when, end: when + attack }
     };
     source.onended = function () {
+      if (outgoingProduction === record) outgoingProduction = null;
+      removeFading(record);
+      window.clearTimeout(record.releaseTimer);
+      record.releaseTimer = 0;
+      record.live = false;
+      record.released = true;
+      try { source.disconnect(); gain.disconnect(); } catch (_) {}
       if (active === record) {
         active.source = null;
         active.gain = null;
@@ -356,31 +459,126 @@
 
   function stopActive(seconds) {
     var record = active;
-    if (!record) return;
+    var outgoing = outgoingProduction;
     active = null;
-    var fade = Math.max(0.02, Number(seconds) || OUT_FADE);
-    var now = ctx ? ctx.currentTime : 0;
-    if (record.gain) {
-      try {
-        record.gain.gain.cancelScheduledValues(now);
-        record.gain.gain.setValueAtTime(Number(record.gain.gain.value) || 0, now);
-        record.gain.gain.linearRampToValueAtTime(0, now + fade);
-      } catch (_) {}
-    }
-    if (record.source) {
-      window.setTimeout(function () {
-        try { record.source.stop(); } catch (_) {}
-      }, fade * 1000 + 80);
+    outgoingProduction = null;
+    fadeRecord(record, seconds);
+    if (outgoing && outgoing !== record) {
+      fadeRecord(outgoing, Math.min(seconds || PAUSE_FADE, PAUSE_FADE));
     }
   }
 
+  function envelopeLevel(record) {
+    if (!record || !record.env || !ctx) return 0;
+    var env = record.env;
+    var now = ctx.currentTime;
+    if (now <= env.start) return env.from;
+    if (now >= env.end) return env.to;
+    var span = env.end - env.start;
+    if (!(span > 0)) return env.to;
+    return env.from + (env.to - env.from) * ((now - env.start) / span);
+  }
+
+  function clearRelease(record) {
+    if (!record) return;
+    window.clearTimeout(record.releaseTimer);
+    record.releaseTimer = 0;
+  }
+
+  function addFading(record) {
+    if (!record || fadingRecords.indexOf(record) !== -1) return;
+    fadingRecords.push(record);
+  }
+
+  function removeFading(record) {
+    var index = fadingRecords.indexOf(record);
+    if (index !== -1) fadingRecords.splice(index, 1);
+  }
+
+  function releaseRecord(record) {
+    if (!record || record.released || record.live) return;
+    record.released = true;
+    removeFading(record);
+    if (outgoingProduction === record) outgoingProduction = null;
+    try {
+      if (record.source) record.source.stop();
+    } catch (_) {
+      try { if (record.source) record.source.stop(ctx ? ctx.currentTime : 0); } catch (_) {}
+    }
+  }
+
+  function scheduleRelease(record, seconds) {
+    clearRelease(record);
+    var fade = Math.max(0.02, Number(seconds) || OUT_FADE);
+    record.releaseTimer = window.setTimeout(function () {
+      record.releaseTimer = 0;
+      if (active === record || record.live) return;
+      releaseRecord(record);
+    }, fade * 1000 + 80);
+  }
+
+  function holdGain(record, level) {
+    try {
+      if (typeof record.gain.gain.cancelAndHoldAtTime === 'function') {
+        record.gain.gain.cancelAndHoldAtTime(ctx.currentTime);
+      } else {
+        record.gain.gain.cancelScheduledValues(ctx.currentTime);
+        record.gain.gain.setValueAtTime(level, ctx.currentTime);
+      }
+    } catch (_) {
+      try { record.gain.gain.value = level; } catch (_) {}
+    }
+  }
+
+  function fadeRecord(record, seconds) {
+    if (!record || !record.source) return;
+    var fade = Math.max(0.02, Number(seconds) || OUT_FADE);
+    var now = ctx ? ctx.currentTime : 0;
+    var level = envelopeLevel(record);
+    record.live = false;
+    addFading(record);
+    record.env = { from: level, to: 0, start: now, end: now + fade };
+    if (record.gain) {
+      holdGain(record, level);
+      try {
+        record.gain.gain.linearRampToValueAtTime(0, now + fade);
+      } catch (_) {}
+    }
+    scheduleRelease(record, fade);
+  }
+
+  function reviveRecord(record, target, seconds) {
+    if (!record || !record.source || record.released) return false;
+    var now = ctx ? ctx.currentTime : 0;
+    var level = envelopeLevel(record);
+    var fade = Math.max(0.05, Number(seconds) || REVERSE_FADE);
+    clearRelease(record);
+    removeFading(record);
+    record.live = true;
+    record.env = { from: level, to: target, start: now, end: now + fade };
+    if (record.gain) {
+      holdGain(record, level);
+      try {
+        record.gain.gain.linearRampToValueAtTime(target, now + fade);
+      } catch (_) {}
+    }
+    return true;
+  }
+
+  function fadingProduction(part) {
+    if (!active || !outgoingProduction || outgoingProduction === active) return null;
+    if (outgoingProduction.part !== part || !outgoingProduction.source) return null;
+    if (outgoingProduction.released || outgoingProduction.live) return null;
+    return outgoingProduction;
+  }
+
   function position() {
-    if (!active || !active.source || !buffers[active.part] || !ctx) return positionAtPause;
-    var duration = Number(buffers[active.part].duration) || 0;
+    if (!active || !active.source || !active.source.buffer || !ctx) return positionAtPause;
+    var duration = Number(active.source.buffer.duration) || 0;
     if (!(duration > 0)) return positionAtPause;
     var elapsed = Math.max(0, ctx.currentTime - active.startedAt);
     var loopEnd = active.source.loopEnd;
-    if (PROD_ROUTE && loopEnd > active.source.loopStart) {
+    if ((PROD_ROUTE || activeRoute === 'stars') && loopEnd > active.source.loopStart) {
       var time = elapsed + active.offset;
       var loopStart = active.source.loopStart;
       return time < loopEnd ? time : loopStart + (time - loopEnd) % (loopEnd - loopStart);
@@ -429,15 +627,65 @@
       return true;
     }
 
+    /* A quick reverse can catch the previous theme while it is still being
+       faded out. Reuse that live source, cancel its release and redirect the
+       ramp instead of restarting the composition from zero. */
+    var fading = fadingProduction(part);
+    if (fading) {
+      ++token;
+      var previousActive = active;
+      pendingScene = 0;
+      if (activePart && activePart !== part) lastPart = activePart;
+      if (previousActive && previousActive.source) {
+        fadeRecord(previousActive, REVERSE_FADE);
+        outgoingProduction = previousActive;
+      } else {
+        outgoingProduction = null;
+      }
+      reviveRecord(fading, partTarget(part), REVERSE_FADE);
+      active = fading;
+      activePart = part;
+      activeScene = scene;
+      fireChange();
+      return true;
+    }
+
     var my = ++token;
+    var enteringMist = PROD_ROUTE && activeRoute === 'journey' && part === 9 && active && active.part === 12;
+    var enteringStorm = PROD_ROUTE && activeRoute === 'journey' && part === 13 && active && active.part === 7;
     if (activePart && activePart !== part) lastPart = activePart;
+    var previousPart = active && active.source ? active.part : 0;
     pendingScene = 0;
     activePart = part;
     activeScene = scene;
-    var fade = PROD_ROUTE ? 0.7 : OUT_FADE;
+    var fade;
+    if (activeRoute === 'fate') {
+      fade = 0.45;
+    } else if (activeRoute === 'stars') {
+      var key = previousPart + '>' + part;
+      fade = STARS_BOUNDARIES[key] || (previousPart ? 1.2 : 1.4);
+    } else {
+      fade = enteringStorm ? 2 : (enteringMist ? 1.2 : (PROD_ROUTE ? 0.95 : OUT_FADE));
+      if (PROD_ROUTE && part === 8 && !active) fade = 0.75;
+    }
+    function commitTransition() {
+      var previous = active;
+      if (!ensureSource(part, offset || PARTS[part].entry || 0, fade)) {
+        activePart = previous && previous.source ? previous.part : 0;
+        fireChange();
+        return false;
+      }
+      if (previous && previous.source) {
+        if (PROD_ROUTE || activeRoute === 'stars') {
+          if (outgoingProduction) fadeRecord(outgoingProduction, 0.35);
+          outgoingProduction = previous;
+        }
+        fadeRecord(previous, fade);
+      }
+      return true;
+    }
     if (buffers[part]) {
-      stopActive(fade);
-      ensureSource(part, offset || 0);
+      commitTransition();
       fireChange();
       return true;
     }
@@ -447,9 +695,7 @@
        superseded download can never start on its own. */
     loadPart(part).then(function () {
       if (my !== token || activePart !== part || muted || stopped || uiPaused || hidden()) return;
-      stopActive(fade);
-      ensureSource(part, offset || 0);
-      fireChange();
+      if (commitTransition()) fireChange();
     }).catch(function () {
       if (my !== token || activePart !== part) return;
       activePart = active && active.source ? active.part : 0;
@@ -474,7 +720,8 @@
 
   function play(scene) {
     var number = Math.round(Number(scene) || 0);
-    if (number < 1 || number >= (PROD_ROUTE ? STORY_PART : SCENE_PART).length) return false;
+    var parts = routeParts();
+    if (number < 1 || number >= parts.length) return false;
     if (muted) {
       pendingScene = number;
       return false;
@@ -492,7 +739,7 @@
       return true;
     }
     activeScene = number;
-    if (PROD_ROUTE) {
+    if (PROD_ROUTE || activeRoute === 'stars') {
       var prodPart = partFor(number);
       if (!prodPart) return false;
       if (prodPart === activePart) {
@@ -555,7 +802,7 @@
     if (muted || !unlocked) return;
     var part = partFor(scene);
     if (!part || buffers[part] || loads[part]) return;
-    if (!ensureContext() || ctx.state !== 'running') return;
+    if (!ensureContext() || (ctx.state !== 'running' && scene !== 1)) return;
     warmPart = part;
     loadPart(part).catch(noop);
   }
@@ -768,6 +1015,47 @@
     rampMaster(MASTER_RAMP);
   }
 
+  function hardStop() {
+    ++token;
+    pendingScene = 0;
+    var records = fadingRecords.slice();
+    if (active && records.indexOf(active) === -1) records.push(active);
+    if (outgoingProduction && records.indexOf(outgoingProduction) === -1) records.push(outgoingProduction);
+    active = null;
+    outgoingProduction = null;
+    fadingRecords = [];
+    for (var i = 0; i < records.length; i += 1) {
+      var record = records[i];
+      if (!record) continue;
+      clearRelease(record);
+      record.live = false;
+      try { if (record.source) record.source.stop(); } catch (_) {}
+      try {
+        if (record.source) record.source.disconnect();
+        if (record.gain) record.gain.disconnect();
+      } catch (_) {}
+    }
+    stopAmbience(0.05);
+    activePart = 0;
+    activeScene = 0;
+    pausedPart = 0;
+    positionAtPause = 0;
+    stopped = true;
+  }
+
+  function setRoute(route, options) {
+    var next = route === 'stars' || route === 'fate' ? route : 'journey';
+    var keepFade = Boolean(options && options.keepFade);
+    if (next === activeRoute && !fadingRecords.length && !active && !outgoingProduction) return true;
+    if (!keepFade && (active || outgoingProduction || fadingRecords.length)) hardStop();
+    activeRoute = next;
+    pendingScene = 0;
+    activePart = 0;
+    activeScene = 0;
+    fireChange();
+    return true;
+  }
+
   function stop(seconds) {
     stopped = true;
     pendingScene = 0;
@@ -829,10 +1117,10 @@
     return true;
   }
 
-  function onVisibility() {
+  function onVisibility(event) {
     if (!ctx) return;
-    if (hidden()) {
-      if (uiPaused || stopped || muted || !activeScene) return;
+    if (hidden() || (event && event.type === 'pagehide')) {
+      if (hiddenPause || uiPaused || stopped || muted || !activeScene) return;
       hiddenPause = true;
       pausedPart = active && active.source ? active.part : 0;
       positionAtPause = position();
@@ -857,6 +1145,7 @@
       if (has(buffers, key)) parts.push(Number(key));
     }
     return {
+      route: activeRoute,
       part: activePart,
       scene: activeScene,
       pending: pendingScene,
@@ -874,5 +1163,9 @@
 
   if (typeof document !== 'undefined' && document.addEventListener) {
     document.addEventListener('visibilitychange', onVisibility);
+  }
+  if (window.addEventListener) {
+    window.addEventListener('pagehide', onVisibility);
+    window.addEventListener('pageshow', onVisibility);
   }
 })();

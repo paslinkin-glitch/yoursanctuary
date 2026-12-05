@@ -5,238 +5,180 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#161715">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="Yoursanctuary is being prepared. We are making a few quiet changes and the space will open again soon. Ведутся технические работы.">
+  <meta name="description" content="Yoursanctuary — a quiet closed space to slow down when thoughts won't stop. Ambient vertical scenes and pure sound. Тихое закрытое пространство, чтобы замедлиться, когда мысли не останавливаются.">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Yoursanctuary">
   <meta name="application-name" content="Yoursanctuary">
-  <title>Yoursanctuary — technical works</title>
+  <title>Yoursanctuary — Slow down when your thoughts won’t stop</title>
   <link rel="canonical" href="https://yoursanctuary.ru/">
   <meta property="og:site_name" content="Yoursanctuary">
-  <meta property="og:title" content="Yoursanctuary — technical works">
-  <meta property="og:description" content="We are making a few quiet changes. The space will open again soon.">
+  <meta property="og:title" content="Yoursanctuary — Slow down when your thoughts won’t stop">
+  <meta property="og:description" content="A closed space to slow down and become more aware. Just watch. Free, without registration.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://yoursanctuary.ru/">
-  <meta property="og:image" content="https://yoursanctuary.ru/og-preview.png?v=72">
+  <meta property="og:image" content="https://yoursanctuary.ru/og-preview.png?v=87">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Yoursanctuary — technical works">
-  <meta name="twitter:description" content="We are making a few quiet changes. The space will open again soon.">
-  <meta name="twitter:image" content="https://yoursanctuary.ru/og-preview.png?v=72">
+  <meta name="twitter:title" content="Yoursanctuary — Slow down when your thoughts won’t stop">
+  <meta name="twitter:description" content="A closed space to slow down and become more aware. Just watch.">
+  <meta name="twitter:image" content="https://yoursanctuary.ru/og-preview.png?v=87">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Yoursanctuary","url":"https://yoursanctuary.ru/","applicationCategory":"HealthApplication","operatingSystem":"Any","description":"A quiet vertical video sanctuary with ambient scenes and pure sound, made to slow down when thoughts won't stop."}</script>
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="icon" href="./favicon.ico">
-  <link rel="manifest" href="./manifest.json?v=72">
-  <style>
-    @font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:400 700;font-display:swap;src:url(./fonts/cormorant-garamond-cyrillic.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
-    @font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:400 700;font-display:swap;src:url(./fonts/cormorant-garamond-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-    @font-face{font-family:'Manrope';font-style:normal;font-weight:300 500;font-display:swap;src:url(./fonts/manrope-cyrillic.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
-    @font-face{font-family:'Manrope';font-style:normal;font-weight:300 500;font-display:swap;src:url(./fonts/manrope-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-
-    :root{
-      --void:#161715;
-      --silk:#F1EDE3;
-      --champagne:#C9C4B8;
-      --hairline:rgba(241,237,227,.22);
-      --hairline-soft:rgba(241,237,227,.10);
-    }
-
-    *{box-sizing:border-box}
-    html{-webkit-text-size-adjust:100%;background:var(--void)}
-    body{
-      margin:0;
-      min-height:100svh;
-      min-height:100dvh;
-      display:grid;
-      place-items:center;
-      padding:calc(48px + env(safe-area-inset-top)) 26px calc(40px + env(safe-area-inset-bottom));
-      background:var(--void);
-      color:var(--silk);
-      font-family:'Manrope',system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
-      -webkit-font-smoothing:antialiased;
-      overflow-x:hidden;
-    }
-
-    .atmosphere{
-      position:fixed;
-      inset:0;
-      pointer-events:none;
-      background:
-        radial-gradient(60% 46% at 50% 36%,rgba(201,196,184,.085),rgba(201,196,184,0) 72%),
-        radial-gradient(130% 90% at 50% 118%,rgba(0,0,0,.62),rgba(0,0,0,0) 64%),
-        linear-gradient(180deg,rgba(0,0,0,.34),rgba(0,0,0,0) 28%,rgba(0,0,0,0) 70%,rgba(0,0,0,.42));
-    }
-
-    .notice{
-      position:relative;
-      width:min(560px,100%);
-      display:flex;
-      flex-direction:column;
-      align-items:center;
-      text-align:center;
-    }
-
-    .brand{
-      margin:0;
-      font-size:10.5px;
-      font-weight:500;
-      letter-spacing:.34em;
-      text-indent:.34em;
-      text-transform:uppercase;
-      color:rgba(241,237,227,.62);
-    }
-
-    .seal{
-      position:relative;
-      width:96px;
-      height:96px;
-      margin:34px 0 32px;
-      display:block;
-    }
-    .seal-ring{
-      position:absolute;
-      inset:0;
-      border:1px solid var(--hairline);
-      border-radius:50%;
-      animation:breathe 9s ease-in-out infinite;
-    }
-    .seal-track{
-      position:absolute;
-      inset:12px;
-      border:1px solid var(--hairline-soft);
-      border-radius:50%;
-    }
-    .seal-needle{
-      position:absolute;
-      inset:0;
-      animation:turn 34s linear infinite;
-    }
-    .seal-needle::before{
-      content:"";
-      position:absolute;
-      top:-2.5px;
-      left:calc(50% - 2.5px);
-      width:5px;
-      height:5px;
-      border-radius:50%;
-      background:var(--champagne);
-      box-shadow:0 0 12px rgba(201,196,184,.55);
-    }
-
-    @keyframes breathe{
-      0%,100%{transform:scale(1);opacity:.85}
-      50%{transform:scale(1.035);opacity:.55}
-    }
-    @keyframes turn{
-      to{transform:rotate(360deg)}
-    }
-
-    .kicker{
-      margin:0 0 22px;
-      font-size:10px;
-      font-weight:500;
-      letter-spacing:.32em;
-      text-indent:.32em;
-      text-transform:uppercase;
-      color:rgba(201,196,184,.86);
-    }
-
-    .title{
-      margin:0;
-      font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;
-      font-weight:400;
-      font-size:clamp(30px,7.4vw,44px);
-      line-height:1.16;
-      letter-spacing:.012em;
-      color:var(--silk);
-      text-wrap:balance;
-    }
-
-    .lead{
-      margin:20px 0 0;
-      max-width:31ch;
-      font-size:14.5px;
-      font-weight:300;
-      line-height:1.75;
-      letter-spacing:.012em;
-      color:rgba(241,237,227,.66);
-      text-wrap:pretty;
-    }
-
-    .divider{
-      width:1px;
-      height:34px;
-      margin:32px 0 30px;
-      background:linear-gradient(180deg,var(--hairline),rgba(241,237,227,0));
-    }
-
-    .ru-title{
-      margin:0;
-      font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;
-      font-weight:400;
-      font-size:clamp(19px,4.6vw,23px);
-      line-height:1.35;
-      letter-spacing:.014em;
-      color:rgba(241,237,227,.92);
-    }
-
-    .ru-lead{
-      margin:12px 0 0;
-      max-width:32ch;
-      font-size:13.5px;
-      font-weight:300;
-      line-height:1.7;
-      color:rgba(241,237,227,.58);
-      text-wrap:pretty;
-    }
-
-    .domain{
-      margin:46px 0 0;
-      font-size:10px;
-      font-weight:500;
-      letter-spacing:.22em;
-      text-indent:.22em;
-      text-transform:uppercase;
-      color:rgba(241,237,227,.34);
-    }
-
-    @media (max-height:760px){
-      .seal{width:76px;height:76px;margin:26px 0 24px}
-      .divider{height:22px;margin:24px 0 22px}
-      .domain{margin-top:32px}
-    }
-
-    @media (prefers-reduced-motion:reduce){
-      .seal-ring,.seal-needle{animation:none}
-    }
-  </style>
+  <link rel="manifest" href="./manifest.json?v=87">
+  <link rel="preconnect" href="https://s3.twcstorage.ru" crossorigin>
+  <link rel="dns-prefetch" href="https://s3.twcstorage.ru">
+  <link rel="preload" as="image" href="./assets/entry-bay-4k.webp?v=87" type="image/webp" media="(min-width: 768px), (min-resolution: 2dppx)" fetchpriority="high">
+  <link rel="preload" as="image" href="./assets/entry-bay.jpg?v=87" media="(max-width: 767.98px) and (max-resolution: 1.99dppx)" fetchpriority="high">
+  <link rel="stylesheet" href="./style.css?v=87">
 </head>
 <body>
-  <div class="atmosphere" aria-hidden="true"></div>
+  <main class="stage" id="stage" tabindex="-1" inert aria-label="Yoursanctuary — a quiet vertical space">
+    <div class="stage-videos" aria-hidden="true">
+      <div class="video-slots" aria-hidden="true">
+        <video id="playerCurrent" class="player-video" muted playsinline webkit-playsinline disablepictureinpicture preload="auto" aria-hidden="true"></video>
+        <video id="playerNext" class="player-video" muted playsinline webkit-playsinline disablepictureinpicture preload="auto" aria-hidden="true"></video>
+      </div>
+    </div>
+    <div class="stage-vignette" aria-hidden="true"></div>
+    <canvas id="mistCanvas" class="mist-canvas" aria-hidden="true" hidden></canvas>
+    <div class="hud" id="hud">
+      <header class="stage-top">
+        <span class="stage-brand">YOURSANCTUARY</span>
+        <div class="stage-meta">
+          <span class="stage-stage" id="stageArchetype">ENTRY</span>
+        </div>
+      </header>
+      <div class="stage-bottom">
+        <div class="stage-caption-row">
+          <p id="caption" class="caption is-visible"><span id="captionText"></span></p>
+          <span id="stageSceneMeta" class="stage-scene-meta">SCENE 01 • ACT I</span>
+        </div>
+        <div class="stage-progress" id="stageProgress" aria-hidden="true"></div>
+        <div class="stage-bottom-bar">
+          <button class="stage-audio" id="stageAudioBtn" type="button" aria-label="Mute or unmute ambient sound" aria-pressed="false">
+            <span class="stage-audio-label" id="stageAudioLabel">AUDIO • VELVET TWILIGHT DRONE</span>
+            <span class="eq-bars" aria-hidden="true">
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+              <span class="eq-bar"></span>
+            </span>
+          </button>
+          <span class="stage-counter" id="stageCounter" aria-hidden="true"><span class="stage-counter-current" id="stageCounterCurrent">01</span><span class="stage-counter-total" id="stageCounterTotal"> / 60</span></span>
+          <div class="stage-actions">
+            <button class="stage-hold-hint" id="stageHoldHint" type="button" aria-label="Pause" aria-pressed="false">HOLD TO PAUSE</button>
+          </div>
+          <span class="stage-reticle" id="stageReticle" aria-hidden="true">
+            <svg viewBox="0 0 32 36" aria-hidden="true" focusable="false">
+              <g class="reticle-ring">
+                <circle class="reticle-circle" cx="16" cy="18" r="12.5" />
+                <circle class="reticle-north" cx="16" cy="5.5" r="1.15" />
+              </g>
+              <line class="reticle-axis" x1="16" y1="2" x2="16" y2="34" />
+            </svg>
+          </span>
+        </div>
+      </div>
+    </div>
+    <button class="stage-exit route-exit" id="exitBtn" type="button" aria-label="Exit the session">×</button>
+    <p class="fate-whisper" id="fateWhisper" role="status" aria-live="polite" hidden></p>
+    <div class="scene-error" id="sceneError" hidden role="alert" aria-live="assertive">
+      <p class="scene-error-text" id="sceneErrorText">This scene did not load.</p>
+      <div class="scene-error-actions">
+        <button class="scene-error-btn" id="sceneRetryBtn" type="button">Try again</button>
+        <button class="scene-error-btn" id="sceneSkipBtn" type="button">Skip scene</button>
+      </div>
+    </div>
+    <div class="grain" aria-hidden="true"></div>
+  </main>
 
-  <main class="notice">
-    <p class="brand">Yoursanctuary</p>
+  <section class="entry" id="entry" aria-label="Entrance to Yoursanctuary">
+    <div class="entry-bg" aria-hidden="true"></div>
+    <div class="entry-veil" aria-hidden="true"></div>
 
-    <span class="seal" aria-hidden="true">
-      <span class="seal-ring"></span>
-      <span class="seal-track"></span>
-      <span class="seal-needle"></span>
-    </span>
-
-    <p class="kicker">Technical works</p>
-    <h1 class="title">The space is being prepared</h1>
-    <p class="lead">We are making a few quiet changes.<br>Yoursanctuary will open again soon.</p>
-
-    <span class="divider" aria-hidden="true"></span>
-
-    <div lang="ru">
-      <p class="ru-title">Ведутся технические работы</p>
-      <p class="ru-lead">Мы тихо обновляем пространство.<br>Оно откроется снова совсем скоро.</p>
+    <div class="entry-lang" id="lang" role="group" aria-label="Language">
+      <button class="entry-lang-btn is-active" type="button" data-lang="en" aria-pressed="true">EN</button>
+      <span class="entry-lang-sep" aria-hidden="true">/</span>
+      <button class="entry-lang-btn" type="button" data-lang="ru" aria-pressed="false">RU</button>
     </div>
 
-    <p class="domain">yoursanctuary.ru</p>
-  </main>
+    <div class="entry-foot" id="entryHead">
+      <div class="entry-head">
+        <h1 class="entry-title" id="entryTitle">YOURSANCTUARY</h1>
+        <span class="entry-hairline" id="entryHairline" aria-hidden="true"></span>
+        <p class="entry-subtitle" id="entrySubtitle">A journey back to yourself</p>
+      </div>
+      <div class="entry-portal">
+        <div class="entry-actions" id="entryActions" role="group" aria-label="Choose a route">
+          <button class="entry-compass entry-action entry-action-primary" id="installBtn" type="button" aria-label="Begin the journey">
+            <span class="entry-action-text" id="journeyLabel">Begin the journey</span>
+          </button>
+          <button class="entry-fate entry-action entry-action-secondary" id="fateBtn" type="button" aria-label="Leave it to fate">
+            <span class="entry-action-text" id="fateLabel">Leave it to fate</span>
+          </button>
+          <button class="entry-stars entry-action entry-action-tertiary" id="starsBtn" type="button" aria-label="To the stars">
+            <span class="entry-action-text" id="starsLabel">To the stars</span>
+          </button>
+        </div>
+        <div class="entry-fate-lock" id="fateLock" hidden>
+          <p class="entry-fate-lock-kicker" id="fateLockKicker">The space is resting</p>
+          <p class="entry-fate-lock-time" id="fateLockTime">2:00:00</p>
+          <p class="entry-fate-lock-hint" id="fateLockHint">Swipe right to open now.</p>
+        </div>
+      </div>
+      <div class="ios-sheet" id="iosSheet" hidden>
+        <p class="ios-sheet-step" id="iosSheetStep">In Safari tap “Aa” in the address bar → “Hide Toolbar”</p>
+      </div>
+      <p class="entry-note" id="entryNote" role="status" aria-atomic="true"></p>
+    </div>
+
+    <div class="entry-lock" id="entryLock" hidden>
+      <p class="entry-lock-kicker" id="entryLockKicker">The space is resting</p>
+      <p class="entry-lock-time" id="entryLockTime">2:00:00</p>
+      <p class="entry-lock-hint" id="entryLockHint">It will open by itself. Or swipe right to enter now.</p>
+    </div>
+
+    <p class="entry-footer" id="entryFooter" hidden aria-hidden="true"></p>
+  </section>
+
+  <section class="finale" id="finale" aria-label="The session is complete" hidden>
+    <div class="finale-inner">
+      <button class="finale-restart" id="restartBtn" type="button">Return</button>
+    </div>
+  </section>
+
+  <section class="fate-finale" id="fateFinale" aria-label="The fate session is complete" hidden>
+    <div class="fate-finale-inner">
+      <p class="fate-finale-brand">YOURSANCTUARY</p>
+      <p class="fate-finale-kicker" id="fateFinaleKicker">THE SECOND CIRCLE IS COMPLETE · 60 OF 60</p>
+      <div class="fate-card-frame">
+        <canvas class="fate-card" id="fateCard" width="640" height="800" aria-label="Fate session card"></canvas>
+      </div>
+      <p class="fate-card-number" id="fateCardNumber">№ F-000-00</p>
+      <p class="fate-finale-phrase" id="fateFinalePhrase"></p>
+      <div class="fate-finale-actions">
+        <button class="fate-finale-btn" id="fateSaveBtn" type="button">Save the card</button>
+        <button class="fate-finale-btn" id="fateReturnBtn" type="button">Return</button>
+      </div>
+      <div class="fate-finale-lock" id="fateFinaleLock" hidden>
+        <p class="fate-finale-lock-label" id="fateFinaleLockLabel">The space is resting</p>
+        <p class="fate-finale-timer" id="fateFinaleTimer">2:00:00</p>
+        <p class="fate-finale-lock-hint" id="fateFinaleLockHint">Swipe right to open now.</p>
+      </div>
+    </div>
+  </section>
+
+  <script src="./videos-data.js?v=87" defer></script>
+  <script src="./videos-pexels.js?v=87" defer></script>
+  <script src="./videos-unified.js?v=87" defer></script>
+  <script src="./player.js?v=87" defer></script>
+  <script src="./mist.js?v=87" defer></script>
+  <script src="./audio.js?v=87" defer></script>
+  <script src="./app.js?v=87" defer></script>
 </body>
 </html>

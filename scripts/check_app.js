@@ -6,9 +6,9 @@
  *
  * Static: scene catalogues, the unified 60-scene registry, the service worker
  * shell, version markers, local paths, DOM ids, font files and the explicit
- * 60-scene score/ambience binding.
- * Online (optional): every 720p/1080p clip via HEAD, the five new score parts
- * via HEAD plus a one-byte Range, and the three allowed ambience masters.
+ * 20-scene score binding.
+ * Online (optional): the forty production video URLs (1080p/720p), the sixteen
+ * production audio URLs (WebM + M4A) via HEAD and a one-byte Range.
  */
 
 const fs = require('fs');
@@ -64,6 +64,7 @@ const V1 = W.VIDEOS_DATA;
 const PX = W.VIDEOS_PEXELS || W.VIDEOS_PEXELS_DATA;
 const UNIFIED = W.VIDEOS_UNIFIED;
 const PROD02 = W.VIDEOS_PROD_02;
+const STARS = W.VIDEOS_STARS;
 const V1_JSON = JSON.parse(read('videos.json'));
 const PX_JSON = JSON.parse(read('videos-pexels.json'));
 const CATEGORIES = ['rain', 'fog', 'water', 'road', 'space'];
@@ -105,14 +106,62 @@ check('V1: sc-15 is the fifteenth scene', V1[14].id === 'sc-15' && V1[14].order 
 
 check('unified: 60 scenes', Array.isArray(UNIFIED) && UNIFIED.length === 60, String(UNIFIED && UNIFIED.length));
 check('production: the 20-scene route exists', Array.isArray(PROD02) && PROD02.length === 20, String(PROD02 && PROD02.length));
+const PROD_SOURCES = [
+  'ys14-01-17360918', 'ys14-02-5473790', 'ys14-03-31808047', 'ys14-04-11514997',
+  'px-15-36687354', 'px-02-38839630', 'px-4k-06', 'px-14-17701266',
+  'sc-16', 'sc-22', 'px-01-28716851', 'px-04-28462206',
+  'sc-03', 'px-05-5873218', 'sc-06', 'ys14-15-8303295',
+  'ys14-16-40531225', 'ys14-17-16072994', 'ys14-18-20363746', 'px-21-20545943'
+];
+check('production: the approved twenty sources keep their order',
+  Boolean(PROD02) && PROD02.length === PROD_SOURCES.length &&
+  PROD02.every((clip, index) => clip.sourceId === PROD_SOURCES[index]),
+  (PROD02 || []).map((clip) => clip.sourceId).join(','));
 check('production: scene order is explicit', Boolean(PROD02) && PROD02.every((clip, index) => clip.order === index + 1));
 check('production: the finale is Niagara', Boolean(PROD02) && PROD02[19].title === 'Niagara' && PROD02[19].is_finale === true);
 check('production: fog sits on scene 5', Boolean(PROD02) && PROD02[4].sourceId === 'px-15-36687354');
-check('production: drops sit on scene 13', Boolean(PROD02) && PROD02[12].effect === 'rain-glass');
+check('production: scene 13 is a normal video scene', Boolean(PROD02) && !PROD02[12].effect);
 check('production: all scenes carry 1080 and 720 sources',
   Boolean(PROD02) && PROD02.every((clip) => clip.url1080 && clip.url720 && /\/releases\/ys-prod-02\/video\//.test(clip.url1080)));
 check('production: every scene has RU and EN captions',
   Boolean(PROD02) && PROD02.every((clip) => clip.caption_en && clip.caption_ru));
+const STARS_IDS = [
+  19943927, 40732120, 5873894, 37497803, 32924806, 36256933,
+  35740664, 7565442, 35570772, 34654492, 26792376, 32256219,
+  37543052, 40761944, 36628438, 36129566, 6316945, 32349013,
+  37291881, 27835798, 36100122, 32486499, 35608692, 30635398
+];
+check('stars: exactly twenty-four scenes', Array.isArray(STARS) && STARS.length === 24, String(STARS && STARS.length));
+check('stars: the approved Pexels order', Boolean(STARS) && STARS.every(
+  (clip, index) => clip.sourceId === 'pexels-' + STARS_IDS[index] && clip.order === index + 1
+), (STARS || []).map((clip) => clip.sourceId).join(','));
+check('stars: ids are unique and ordered', Boolean(STARS) &&
+  new Set(STARS.map((clip) => clip.id)).size === 24 &&
+  STARS.every((clip, index) => clip.id === 'stars-' + pad2(index + 1)));
+check('stars: both 1080p and 720p sources are under releases/ys-stars/video',
+  Boolean(STARS) && STARS.every((clip, index) =>
+    clip.url1080 === 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-stars/video/1080p/' + pad2(index + 1) + '.mp4' &&
+    clip.url720 === 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-stars/video/720p/' + pad2(index + 1) + '.mp4'));
+check('stars: every scene has real 1080p and 720p sizes',
+  Boolean(STARS) && STARS.every((clip) => Number(clip.size) > 0 && Number(clip.size720) > 0));
+check('stars: every scene has bilingual captions and a theme',
+  Boolean(STARS) && STARS.every((clip) => clip.caption_en && clip.caption_ru && clip.theme));
+check('stars: scene 20 enters the source at 4.4 seconds',
+  Boolean(STARS) && STARS[19].startAt === 4.4 && STARS.filter((clip) => clip.startAt > 0).length === 1);
+check('stars: scene 18 begins with the early stars fragment',
+  Boolean(STARS) && STARS[17].earlyStars === true);
+check('stars: scenes 20-24 keep the cold palette',
+  Boolean(STARS) && STARS.slice(19).every((clip) => clip.palette === 'cold'));
+check('stars: the final scene holds its frame and is the finale',
+  Boolean(STARS) && STARS[23].holdEnd === true && STARS[23].is_finale === true && !STARS[23].earlyStars);
+const STARS_THEMES = ['shadows-and-dust', 'penumbra', 'ephemera', 'the-climb', 'adrift-among-infinite-stars'];
+const STARS_EPISODES = [
+  [1, 4, 0], [5, 8, 1], [9, 13, 2], [14, 17, 3], [18, 24, 4]
+];
+check('stars: the five music episodes follow 01-04 / 05-08 / 09-13 / 14-17 / 18-24',
+  Boolean(STARS) && STARS_EPISODES.every(([from, to, theme]) =>
+    STARS.slice(from - 1, to).every((clip) => clip.theme === STARS_THEMES[theme]) &&
+    STARS[from - 1].episode === theme + 1 && STARS[to - 1].episode === theme + 1));
 check('unified: total mirrors the array', W.VIDEOS_UNIFIED_TOTAL === (UNIFIED && UNIFIED.length));
 check('unified: ids are unique', new Set(UNIFIED.map((clip) => clip.id)).size === UNIFIED.length);
 check('unified: physical urls are unique', new Set(UNIFIED.map((clip) => clip.url720 || clip.url || '')).size === UNIFIED.length);
@@ -206,7 +255,7 @@ check('unified order: both urls trace back to the source clip', UNIFIED.every((c
 
 /* --------------------------------------------------------------------- files */
 
-['app.js', 'audio.js', 'mist.js', 'player.js', 'rain.js', 'sw.js'].forEach((file) => {
+['app.js', 'audio.js', 'mist.js', 'player.js', 'sw.js'].forEach((file) => {
   check('syntax ' + file, syntax(file));
 });
 
@@ -216,8 +265,55 @@ const appSource = read('app.js');
 const styleSource = read('style.css');
 const audioSource = read('audio.js');
 const playerSource = read('player.js');
+
+check('stars: the third text action sits under the two existing actions',
+  /id="installBtn"/.test(indexHtml) && /id="fateBtn"/.test(indexHtml) && /id="starsBtn"/.test(indexHtml) &&
+  indexHtml.indexOf('id="installBtn"') < indexHtml.indexOf('id="fateBtn"') &&
+  indexHtml.indexOf('id="fateBtn"') < indexHtml.indexOf('id="starsBtn"'));
+check('stars: the action and the return label are bilingual',
+  /starsAction: 'To the stars'/.test(appSource) && /starsAction: 'К звёздам'/.test(appSource) &&
+  /el\.starsLabel\.textContent = pack\.starsAction/.test(appSource));
+check('stars: the route is built from the explicit twenty-four scene catalogue',
+  /function buildSession\(route\)/.test(appSource) && /window\.VIDEOS_STARS/.test(appSource) &&
+  /starClips\.length !== STARS_TOTAL/.test(appSource));
+check('stars: the 18 to 19 dissolve is 900 ms',
+  /var STARS_JOIN_INDEX = 18;/.test(appSource) && /var STARS_FADE_MS = 900;/.test(appSource) &&
+  /state\.route === 'stars' && index === STARS_JOIN_INDEX/.test(appSource));
+check('stars: zero UI is the route class and a tap reveals the shared controls',
+  /is-zero-ui/.test(appSource) && /is-stars-route/.test(appSource) &&
+  /function setControls\(visible\)/.test(appSource));
+check('stars: the final frame holds and opens the Return screen',
+  /holdEnd/.test(playerSource) && /notifyEnd/.test(playerSource) &&
+  /function handlePlayerEnd/.test(appSource) && /function openStarsFinale/.test(appSource));
+check('stars: scene 20 start offset is applied by the player',
+  /startTimeFor/.test(playerSource) && /incoming\.currentTime = startAt/.test(playerSource));
+check('stars: the five themes live in their own audio map',
+  /var STARS_PART = \[/.test(audioSource) &&
+  /shadows-and-dust/.test(audioSource) && /penumbra/.test(audioSource) &&
+  /ephemera/.test(audioSource) && /the-climb/.test(audioSource) &&
+  /adrift-among-infinite-stars/.test(audioSource));
+check('stars: the four episode crossfades are 2.0 / 2.4 / 1.8 / 2.8 seconds',
+  /'14>15': 2\.0/.test(audioSource) && /'15>16': 2\.4/.test(audioSource) &&
+  /'16>17': 1\.8/.test(audioSource) && /'17>18': 2\.8/.test(audioSource));
+check('stars: route switching resets the audio engine before a new session',
+  /setRoute: setRoute/.test(audioSource) && /function setRoute\(route, options\)/.test(audioSource) &&
+  /hardStop\(\)/.test(audioSource) && /SanctuaryAudio\.setRoute\(name\)/.test(appSource));
+check('stars: The Climb is not looped past its pre-chorus excerpt',
+  /17: \{ file: 'the-climb', level: 0\.95, loop: false \}/.test(audioSource));
+check('stars: the three credits are written in the existing score titling',
+  /SCOTT BUCKLEY/.test(appSource) && /CC BY 4\.0/.test(read('README.md')) &&
+  /Shadows and Dust/.test(read('README.md')) && /Adrift Among Infinite Stars/.test(read('README.md')));
 const mistSource = read('mist.js');
-const rainSource = read('rain.js');
+check('rain: the retired interactive module is gone', !exists('rain.js'));
+check('rain: no active reference survives in the shell',
+  !indexHtml.includes('rain.js') && !indexHtml.includes('rainCanvas') &&
+  !appSource.includes('SanctuaryRain') && !appSource.includes('RAIN_INDEX') &&
+  !playerSource.includes('nextReady') && !styleSource.includes('.rain-canvas') &&
+  !swSource.includes('rain.js'));
+check('shell: the release index is the working app, not the maintenance notice',
+  /id="installBtn"/.test(indexHtml) && /id="playerCurrent"/.test(indexHtml) &&
+  !/technical works/i.test(indexHtml) && !/Технические работы/i.test(indexHtml) &&
+  !/class="notice"/.test(indexHtml));
 
 check('service worker: version marker is numeric', /^\d+$/.test(VERSION), VERSION);
 check('service worker: cache name follows the version', /const CACHE = 'sanctuary-shell-v' \+ VERSION/.test(swSource));
@@ -257,17 +353,17 @@ check('audio: the threshold part is not looped',
 check('audio: production score lives under releases/ys-prod-02',
   /PROD_ROOT = 'https:\/\/s3\.twcstorage\.ru\/digital-sanctuary\/releases\/ys-prod-02\/audio\/'/.test(audioSource));
 check('audio: eight approved themes are declared',
-  ['the-distant-sun', 'undertow', 'in-this-moment', 'the-long-dark', 'i-walk-with-ghosts',
+  ['the-distant-sun', 'undertow', 'aurora', 'the-long-dark', 'i-walk-with-ghosts',
     'a-kind-of-hope', 'life-in-motion', 'never-dying']
     .every((name) => audioSource.indexOf("'" + name + "'") !== -1));
 check('audio: the story map covers twenty scenes',
-  /var STORY_PART = \[[\s\S]*?0,[\s\S]*?8, 8,[\s\S]*?12, 12,[\s\S]*?9, 9,[\s\S]*?11, 11, 11,[\s\S]*?10, 10, 10, 10,[\s\S]*?13, 13, 13,[\s\S]*?7, 7, 7,[\s\S]*?6\s*\n\s*\];/.test(audioSource));
+  /var STORY_PART = \[[\s\S]*?0,[\s\S]*?8, 8,[\s\S]*?12, 12,[\s\S]*?9, 9,[\s\S]*?11, 11, 11,[\s\S]*?10, 10, 10, 10,[\s\S]*?7, 7, 7,[\s\S]*?13, 13, 13,[\s\S]*?6\s*\n\s*\];/.test(audioSource));
 const storyBlock = audioSource.match(/var STORY_PART = \[([\s\S]*?)\];/);
 const STORY_PART = storyBlock
   ? storyBlock[1].split(',').map((value) => Number(value.trim())).filter((value) => !isNaN(value))
   : [];
 const STORY_THEMES = {
-  8: 'in-this-moment',
+  8: 'aurora',
   12: 'life-in-motion',
   9: 'the-long-dark',
   11: 'a-kind-of-hope',
@@ -277,13 +373,13 @@ const STORY_THEMES = {
   6: 'the-distant-sun'
 };
 const STORY_EPISODES = [
-  [1, 2, 8, 'In This Moment'],
+  [1, 2, 8, 'Aurora'],
   [3, 4, 12, 'Life in Motion'],
   [5, 6, 9, 'The Long Dark'],
   [7, 9, 11, 'A Kind of Hope'],
   [10, 13, 10, 'I Walk With Ghosts'],
-  [14, 16, 13, 'Never Dying'],
-  [17, 19, 7, 'Undertow'],
+  [14, 16, 7, 'Undertow'],
+  [17, 19, 13, 'Never Dying'],
   [20, 20, 6, 'The Distant Sun']
 ];
 check('audio: STORY_PART has one entry per scene plus the unused zero',
@@ -302,15 +398,27 @@ check('audio: the eight production themes are unique',
   new Set(STORY_EPISODES.map((episode) => episode[2])).size === 8);
 check('audio: the louder episode masters keep their levels',
   /STORY_LEVEL = \{ 7: 0\.91, 9: 0\.88, 13: 0\.83 \}/.test(audioSource));
-check('audio: episodes crossfade over 0.7 seconds',
-  /var fade = PROD_ROUTE \? 0\.7 : OUT_FADE/.test(audioSource) &&
-  /linearRampToValueAtTime\(partTarget\(part\), when \+ \(PROD_ROUTE \? 0\.7 : IN_FADE\)\)/.test(audioSource));
+
+const musicGain = Number((audioSource.match(/var MUSIC_GAIN = ([\d.]+);/) || [])[1]);
+check('audio: the master keeps three overlapping voices and ambience below full scale',
+  isFinite(musicGain) && musicGain > 0 && musicGain <= 0.34 &&
+  musicGain * 3 + musicGain * 0.15 <= 1,
+  String(musicGain));
+check('audio: the louder production masters still sit under the 0.95 ceiling',
+  [1, 0.91, 0.88, 0.83].every((level) => musicGain * level <= 0.95));
+check('audio: the fog and storm have their own longer transitions',
+  audioSource.includes('enteringStorm ? 2 : (enteringMist ? 1.2 : (PROD_ROUTE ? 0.95 : OUT_FADE))') &&
+  audioSource.includes('fadeIn || (PROD_ROUTE ? 0.7 : IN_FADE)'));
+check('audio: the oldest crossfading voice is released over 0.35 s, never cut in 80 ms',
+  audioSource.indexOf('fadeRecord(outgoingProduction, 0.35)') !== -1 &&
+  audioSource.indexOf('outgoingProduction, 0.08') === -1);
 check('audio: the production route loops inside its episode',
-  /source\.loop = PROD_ROUTE \|\| Boolean\(PARTS\[part\]\.loop\)/.test(audioSource) &&
-  /source\.loopStart = 1/.test(audioSource));
+  /source\.loop = activeRoute === 'stars'/.test(audioSource) &&
+  /PROD_ROUTE \|\| Boolean\(PARTS\[part\]\.loop\)/.test(audioSource) &&
+  audioSource.includes('source.loopStart = SCORE_LOOP_START'));
 check('audio: the production route stops when the session closes',
-  /SanctuaryAudio\.stop\(PROD_ROUTE \? 0\.7 : 4\.5\)/.test(appSource) &&
-  /SanctuaryAudio\.stop\(0\.7\)/.test(appSource));
+  /SanctuaryAudio\.stop\(PROD_ROUTE \? FINAL_FADE_MS : 4\.5\)/.test(appSource) &&
+  /SanctuaryAudio\.stop\(1\.2\)/.test(appSource));
 
 const scenePartBlock = audioSource.match(/var SCENE_PART = \[([\s\S]*?)\];/);
 const SCENE_PART = scenePartBlock
@@ -348,23 +456,65 @@ check('app: the fog keeps its visual dissolve and advance timing',
 check('app: the fog still primes audio on every gesture',
   /onGesturePrime: function \(\) \{\s*\r?\n\s*if \(window\.SanctuaryAudio\) window\.SanctuaryAudio\.unlock\(\);/.test(startMistBody));
 check('app: the final scene fades out over the closing session',
-  /SanctuaryAudio\.stop\(PROD_ROUTE \? 0\.7 : 4\.5\)/.test(appSource));
+  /SanctuaryAudio\.stop\(PROD_ROUTE \? FINAL_FADE_MS : 4\.5\)/.test(appSource) &&
+  /var FINAL_FADE_MS = 2\.4;/.test(appSource));
 check('app: mute is hard-gated in the audio engine',
   /SanctuaryAudio\.setMuted\(state\.muted\)/.test(appSource) &&
   /if \(state\.muted\) return;/.test(appSource));
 check('app: audio waits for the player instead of delaying the first frame',
-  /window\.SanctuaryPlayer\.show\(clip, following, \{ fadeMs: fadeMs \}\);/.test(appSource) &&
+  /window\.SanctuaryPlayer\.show\(clip, following, \{ fadeMs: fadeMs, retry: Boolean\(opts\.retry\) \}\);/.test(appSource) &&
   !/state\.mistPending = mistNow;[\s\S]{0,220}startPendingAudio\(\);/.test(appSource));
-check('player: reads connection and device hints defensively',
-  /navigator\.connection/.test(playerSource) && /deviceMemory/.test(playerSource) && /hardwareConcurrency/.test(playerSource));
+check('player: reads network preferences without device memory or core cutoffs',
+  /navigator\.connection/.test(playerSource) && !/deviceMemory|hardwareConcurrency/.test(playerSource));
 check('player: prefers 1080 with a 720 fallback',
   /return clip\.url1080 \|\| clip\.url720 \|\| clip\.url/.test(playerSource) &&
   /return clip\.url720 \|\| clip\.url1080 \|\| clip\.url/.test(playerSource));
-check('player: a stalled or failed 1080 load can switch to 720',
-  /function switchToFallback/.test(playerSource) && /rememberLightStream/.test(playerSource));
+check('player: the ordinary handoff starts at 450 ms',
+  /var FADE_MS = 450;/.test(playerSource) && /var FRAME_SETTLE_MS = 900;/.test(playerSource));
+check('player: a handoff waits for seek settle and a presented frame',
+  /function whenFramePresented/.test(playerSource) &&
+  /video\.seeking/.test(playerSource) &&
+  /requestVideoFrameCallback/.test(playerSource));
+check('player: reduced motion cuts directly to the ready frame',
+  /function reducedMotion/.test(playerSource) &&
+  /if \(reducedMotion\(\)\) duration = 0;/.test(playerSource));
+check('app: route transition timings are shared by every route',
+  /var ROUTE_TRANSITIONS = \{/.test(appSource) &&
+  /function transitionProfile/.test(appSource) &&
+  /defaultMs: TRANSITION_MS/.test(appSource) &&
+  /fogExitMs: 950/.test(appSource));
+check('audio: a reverse swipe reuses the fading theme',
+  /var REVERSE_FADE = 0\.6;/.test(audioSource) &&
+  /function fadingProduction/.test(audioSource) &&
+  /function reviveRecord/.test(audioSource));
+check('player: a failed 1080 load can switch to 720 for that clip',
+  /function loadFallback/.test(playerSource) && playerSource.includes("fallbackUrl(currentClip, src)"));
+check('player: start waits for real download progress before a fallback',
+  /function whenPlayable/.test(playerSource) &&
+  /function progressState/.test(playerSource) &&
+  /PROGRESS_STALL_MS/.test(playerSource) &&
+  /progress\.moving && tries < MAX_WAIT_EXTENDS/.test(playerSource));
+check('player: a hovered 720p gets a bounded reload instead of an endless loop',
+  /MAX_720_RELOADS = 2/.test(playerSource) &&
+  /stallRetries < MAX_720_RELOADS/.test(playerSource) &&
+  /function forceReload/.test(playerSource));
 check('player: a visible stall retries the same clip in 720p through the spare slot',
   /var STALL_MS = 2000/.test(playerSource) && /function rescueStalled/.test(playerSource) &&
   /addEventListener\('waiting'/.test(playerSource) && /addEventListener\('stalled'/.test(playerSource));
+check('player: the opening scene is the only one that never loops itself',
+  /currentClip\.id === 'p02-01'/.test(playerSource) &&
+  /addEventListener\('ended'/.test(playerSource) &&
+  /video\.duration - 0\.05/.test(playerSource));
+check('audio: the production loop boundaries are smoothed before the jump',
+  /SCORE_LOOP_START = 1;/.test(audioSource) &&
+  /SCORE_LOOP_TAIL = 1\.2;/.test(audioSource) &&
+  /SCORE_LOOP_BLEND = 0\.03;/.test(audioSource) &&
+  /smoothScoreLoop\(buffer\)/.test(audioSource) &&
+  /source\.loopStart = SCORE_LOOP_START/.test(audioSource) &&
+  /source\.loopEnd = buffer\.duration - SCORE_LOOP_TAIL/.test(audioSource));
+check('player: a blocked play() is reported instead of silently freezing',
+  /function onPlayBlocked/.test(playerSource) &&
+  /NotAllowedError/.test(playerSource));
 check('app: a video failure during pause is deferred until resume',
   /state\.pendingFrameError = clip/.test(appSource) && /state\.frameReady = false/.test(appSource) &&
   /if \(!state\.frameReady\) return;/.test(appSource));
@@ -374,21 +524,26 @@ check('app: the threshold fog waits for player readiness',
   /SanctuaryPlayer\.onReady = handleFrameReady/.test(appSource) &&
   /function maybeStartMist/.test(appSource) &&
   /state\.mistPending = mistNow;/.test(appSource));
-check('app: the production drops sit on scene 13',
-  /var DROP_INDEX = 12;/.test(appSource) && /var RAIN_INDEX = -1;/.test(appSource));
-check('app: every transition clears the rain effect',
-  /stopRain\(\);\s*\n\s*if \(window\.SanctuaryMist && index !== state\.mistIndex/.test(appSource));
-check('app: rain is started only on its own scene',
-  /if \(index === RAIN_INDEX\) startRain\(\);/.test(appSource) &&
-  /state\.index !== RAIN_INDEX/.test(appSource));
-check('app: a tap asks the player for the preloaded neighbour only',
-  /SanctuaryPlayer\.nextReady\(following\)/.test(appSource) &&
-  /SanctuaryRain\.tap\(x, y, rainSource\(\)\)/.test(appSource));
-check('player: the spare frame is offered only when ready for the expected scene',
-  /function nextReady\(clip\)/.test(playerSource) &&
-  /nextClip !== clip/.test(playerSource) &&
-  /nextSrc !== src/.test(playerSource) &&
-  /next\.readyState < 2/.test(playerSource));
+check('app: scene 13 has no drop interaction or extra overlay',
+  !indexHtml.includes('rainGlass') && !appSource.includes('collectDropsAt') &&
+  !appSource.includes('startRain') && !appSource.includes('rainTap'));
+check('app: a failed scene offers an explicit retry or skip',
+  /function showSceneError/.test(appSource) && /function retryScene/.test(appSource) &&
+  /function skipScene/.test(appSource) &&
+  /id="sceneRetryBtn"/.test(indexHtml) && /id="sceneSkipBtn"/.test(indexHtml));
+const frameErrorBody = (appSource.match(/function handleFrameError\(clip\) \{([\s\S]*?)\n  \}/) || [])[1] || '';
+check('app: exiting a session never marks it complete',
+  /function abortSession/.test(appSource) &&
+  /state\.completed = true/.test(appSource) &&
+  /abortSession\('scene-skip'\)/.test(appSource) &&
+  frameErrorBody.length > 0 && frameErrorBody.indexOf('endSession') === -1 &&
+  frameErrorBody.indexOf('showSceneError') !== -1);
+check('app: the system Back and Escape leave the session',
+  /window\.history\.pushState/.test(appSource) && /on\(window, 'popstate'/.test(appSource) &&
+  /abortSession\('back'\)/.test(appSource) && /abortSession\('escape'\)/.test(appSource));
+check('app: the exit action is reachable and stays available during the fog',
+  /id="exitBtn"/.test(indexHtml) && /abortSession\('exit'\)/.test(appSource) &&
+  /\.stage\.is-story-active \.stage-exit/.test(styleSource));
 check('mist: CLEAR_TARGET stays 65', /var CLEAR_TARGET = 65;/.test(mistSource));
 const mistLayers = Array.from(mistSource.matchAll(
   /\{ count: (\d+), period: (\d+), drift: ([\d.]+), rise: ([\d.]+), alpha: ([\d.]+) \}/g
@@ -412,15 +567,6 @@ check('mist: the brush disperses soft edges',
   /function paintRipples/.test(mistSource));
 check('mist: no Canvas 2D means no activation',
   /if \(!canvas \|\| !ctx \|\| !fogCtx \|\| !maskCtx\) return false;/.test(mistSource));
-check('rain: no Canvas 2D means no activation', /if \(!canvas \|\| !ctx\) return false;/.test(rainSource));
-check('index: rain canvas exists', indexHtml.indexOf('id="rainCanvas"') !== -1 &&
-  indexHtml.indexOf('class="rain-canvas"') !== -1);
-check('index: rain.js is loaded before the app', indexHtml.indexOf('rain.js') !== -1 &&
-  indexHtml.indexOf('rain.js') < indexHtml.indexOf('app.js'));
-const rainStyle = (styleSource.match(/\.rain-canvas \{([\s\S]*?)\}/) || [])[1] || '';
-check('css: rain canvas is an inert overlay',
-  /position: absolute;/.test(rainStyle) && /pointer-events: none;/.test(rainStyle) && /z-index: 3;/.test(rainStyle),
-  rainStyle.slice(0, 60));
 check('index: exactly two video slots', (indexHtml.match(/<video\b/g) || []).length === 2);
 check('index: both slots are named', indexHtml.indexOf('id="playerCurrent"') !== -1 && indexHtml.indexOf('id="playerNext"') !== -1);
 
@@ -440,7 +586,16 @@ SHELL.forEach((entry) => {
   check('shell file exists: ' + file, exists(file));
 });
 const shellFiles = new Set(SHELL.map((entry) => entry.replace(/^\.\//, '').replace(/\?.*$/, '')));
-['index.html', 'style.css', 'app.js', 'player.js', 'mist.js', 'rain.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json', 'assets/entry-bay.jpg', 'assets/entry-bay-4k.webp'].forEach((file) => {
+const manifest = JSON.parse(read('manifest.json'));
+check('manifest: the app opens fullscreen in portrait with a relative start URL',
+  manifest.display === 'fullscreen' &&
+  Array.isArray(manifest.display_override) && manifest.display_override[0] === 'fullscreen' &&
+  manifest.orientation === 'portrait' &&
+  manifest.start_url === './?app=1' && manifest.scope === './');
+check('manifest: both ordinary and maskable icons are present and exist',
+  Array.isArray(manifest.icons) && manifest.icons.length >= 3 &&
+  manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, ''))));
+['index.html', 'style.css', 'app.js', 'player.js', 'mist.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json', 'assets/entry-bay.jpg', 'assets/entry-bay-4k.webp'].forEach((file) => {
   check('shell covers ' + file, shellFiles.has(file));
 });
 
@@ -470,16 +625,30 @@ const finaleHtml = (indexHtml.match(/<section class="finale"[\s\S]*?<\/section>/
 check('finale: no #finaleTimer in the markup', finaleHtml.indexOf('finaleTimer') === -1);
 check('finale: the removed door block and label are gone',
   finaleHtml.indexOf('finaleDoorBlock') === -1 && finaleHtml.indexOf('finaleDoorLabel') === -1);
-check('finale: the rest of the finale is preserved',
-  ['finaleTitle', 'cardButton', 'finaleEcho', 'giftBtn', 'restartBtn'].every(function (id) {
-    return finaleHtml.indexOf('id="' + id + '"') !== -1;
-  }));
+check('finale: return is the only action and the caption is absent',
+  finaleHtml.includes('id="restartBtn"') && !/finaleCaption|cardButton|giftBtn|finaleFeedback/.test(finaleHtml));
 check('app: no bindings remain for the removed finale timer',
   !/finaleTimer|finaleDoorBlock|finaleDoorLabel|doorLabel/.test(appSource));
 check('door: #entryLockTime stays the closed-door countdown',
   indexHtml.indexOf('id="entryLockTime"') !== -1 &&
   /el\.lockTime = byId\('entryLockTime'\)/.test(appSource) &&
   /el\.lockTime\.textContent = formatClock\(remaining\)/.test(appSource));
+check('fate: the fate door uses its own storage key',
+  /var LOCK_KEY = 'sanctuary\.fate\.door\.until';/.test(appSource) &&
+  /var LEGACY_LOCK_KEY = 'sanctuary\.door\.until';/.test(appSource) &&
+  /storageRemove\(LEGACY_LOCK_KEY\)/.test(appSource));
+check('fate: the adaptive order only touches unseen scenes',
+  /function adaptFateNext/.test(appSource) &&
+  /nextIndex <= state\.fate\.maxSeen/.test(appSource) &&
+  /state\.fate\.maxSeen = Math\.max\(state\.fate\.maxSeen, nextIndex\)/.test(appSource));
+check('fate: two circles, a fixed scene 30 and a 320 ms repeat',
+  /var FATE_CIRCLE = 30;/.test(appSource) &&
+  /var FATE_BOUNDARY = 29;/.test(appSource) &&
+  /var FATE_SECOND = 30;/.test(appSource) &&
+  /var FATE_REPEAT_FADE_MS = 320;/.test(appSource));
+check('fate: the fate finale is a separate screen from the journey finale',
+  /id="finale"/.test(indexHtml) && /id="fateFinale"/.test(indexHtml) &&
+  /function openFateFinale/.test(appSource) && /function openFinale/.test(appSource));
 check('door: the two-hour lock and re-entry logic are preserved',
   /var LOCK_MS = 2 \* 60 \* 60 \* 1000;/.test(appSource) &&
   /state\.lockUntil = nowMs\(\) \+ LOCK_MS;/.test(appSource) &&
@@ -524,17 +693,13 @@ const titleBlock = (styleSource.match(/\n\.entry-title \{([\s\S]*?)\n\}/) || [])
 const hairlineBlock = (styleSource.match(/\n\.entry-hairline \{([\s\S]*?)\n\}/) || [])[1] || '';
 const subtitleBlock = (styleSource.match(/\n\.entry-subtitle \{([\s\S]*?)\n\}/) || [])[1] || '';
 const portalBlock = (styleSource.match(/\n\.entry-portal \{([\s\S]*?)\n\}/) || [])[1] || '';
-const compassBlock = (styleSource.match(/\n\.entry-compass \{([\s\S]*?)\n\}/) || [])[1] || '';
+const compassBlock = (styleSource.match(/\n\.entry-action \{([\s\S]*?)\n\}/) || [])[1] || '';
 const ringBlock = (styleSource.match(/\n\.compass-ring \{([\s\S]*?)\n\}/) || [])[1] || '';
-const outerBlock = (styleSource.match(/\n\.compass-ring-outer \{([\s\S]*?)\n\}/) || [])[1] || '';
-const innerBlock = (styleSource.match(/\n\.compass-ring-inner \{([\s\S]*?)\n\}/) || [])[1] || '';
-const tickBlock = (styleSource.match(/\n\.compass-tick \{([\s\S]*?)\n\}/) || [])[1] || '';
 const needleBlock = (styleSource.match(/\n\.compass-needle \{([\s\S]*?)\n\}/) || [])[1] || '';
-const needleEdgeBlock = (styleSource.match(/\n\.compass-needle::before,\r?\n\.compass-needle::after \{([\s\S]*?)\n\}/) || [])[1] || '';
-const compassHtml = (indexHtml.match(/<button class="entry-compass"[\s\S]*?<\/button>/) || [''])[0];
+const compassHtml = (indexHtml.match(/<button class="entry-compass[^"]*"[\s\S]*?<\/button>/) || [''])[0];
 const footerBlock = (styleSource.match(/\n\.entry-footer \{([\s\S]*?)\n\}/) || [])[1] || '';
 const bgBlock = (styleSource.match(/\n\.entry-bg \{([\s\S]*?)\n\}/) || [])[1] || '';
-check('entry: the entrance fades over 250 ms', /transition: opacity 250ms/.test(entryBlock));
+check('entry: the entrance dissolves over 760 ms', /transition: opacity 760ms/.test(entryBlock));
 check('entry: the entrance fills the dynamic viewport and keeps safe areas',
   /height: 100dvh;/.test(entryBlock) && /min-height: 100svh;/.test(entryBlock) &&
   /env\(safe-area-inset-top, 0px\)/.test(entryBlock) && /env\(safe-area-inset-bottom, 0px\)/.test(entryBlock));
@@ -555,78 +720,60 @@ check('entry: a 52 px hairline at 1 px and .35 opacity',
 check('entry: the subtitle is Manrope 400 at 11-14 px',
   /font-family: var\(--sans\);/.test(subtitleBlock) && /font-weight: 400;/.test(subtitleBlock) &&
   /font-size: clamp\(11px, 3vw, 14px\);/.test(subtitleBlock));
-check('entry: the portal centres the compass at 80%',
-  /top: min\(80%, calc\(100% - 100px\)\);/.test(portalBlock) && /left: 50%;/.test(portalBlock) &&
-  /transform: translate\(-50%, -50%\);/.test(portalBlock));
-check('entry: the compass is the only entry button and shows no label',
-  /id="installBtn"/.test(compassHtml) && !/aria-pressed/.test(compassHtml) &&
-  !/id="enterBtn"/.test(indexHtml) && !/entry-enter/.test(indexHtml) &&
-  !/entry-enter/.test(styleSource) && !/>ENTER</.test(compassHtml) && !/>ВОЙТИ</.test(compassHtml));
+check('entry: the portal anchors the three text actions to the lower safe area',
+  /bottom: clamp\(44px, 10dvh, 105px\);/.test(portalBlock) && /left: 50%;/.test(portalBlock) &&
+  /transform: translateX\(-50%\);/.test(portalBlock));
+check('entry: both actions are plain text buttons without the compass mark',
+  /id="installBtn"/.test(compassHtml) && /id="fateBtn"/.test(indexHtml) &&
+  !/compass-ring|compass-needle/.test(indexHtml) &&
+  !/aria-pressed/.test(compassHtml) && !/id="enterBtn"/.test(indexHtml) &&
+  !/>ENTER</.test(compassHtml) && !/>ВОЙТИ</.test(compassHtml));
 check('entry: the duplicate lower wordmark is gone',
   !/<span class="entry-mark"/.test(indexHtml) && !/\n\.entry-mark \{/.test(styleSource));
-check('entry: the compass is clamp(48px, 14vw, 64px) with a 48 px target',
-  /width: clamp\(48px, 14vw, 64px\);/.test(compassBlock) &&
-  /height: clamp\(48px, 14vw, 64px\);/.test(compassBlock) &&
-  /min-width: var\(--tap\);/.test(compassBlock) && /min-height: var\(--tap\);/.test(compassBlock));
-check('entry: two 0.6 px concentric rings 3 px apart in #F1EDE3',
-  (indexHtml.match(/compass-ring compass-ring-/g) || []).length === 2 &&
-  /border: 0\.6px solid currentColor;/.test(ringBlock) &&
-  /inset: 0;/.test(outerBlock) && /inset: calc\(3px \+ 0\.6px\);/.test(innerBlock) &&
-  /color: #F1EDE3;/.test(compassBlock));
-check('entry: the compass has no backing, shadow or glow',
-  /background: none;/.test(compassBlock) && /box-shadow: none;/.test(compassBlock) &&
-  !/filter:/.test(compassBlock));
-check('entry: the compass uses 0.7 opacity',
-  /opacity: 0\.7;/.test(ringBlock) && /opacity: 0\.7;/.test(needleBlock));
-check('entry: four thin protruding cardinal marks',
-  (indexHtml.match(/compass-tick compass-tick-/g) || []).length === 4 &&
-  /width: 0\.6px;/.test(tickBlock) && /height: 5px;/.test(tickBlock) &&
-  /top: -2\.5px;/.test(styleSource) && /right: -2\.5px;/.test(styleSource));
-check('entry: the needle is a curved arrowhead, not a straight bar',
-  /width: 6\.25%;/.test(needleBlock) && /height: 32%;/.test(needleBlock) &&
-  !/background: currentColor/.test(needleBlock) &&
-  /border-top: 0\.6px solid currentColor;/.test(needleEdgeBlock) &&
-  /border-right: 0\.6px solid currentColor;/.test(needleEdgeBlock) &&
-  /border-top-right-radius: 100% 100%;/.test(needleEdgeBlock) &&
-  /rotate\(11\.05deg\)/.test(needleEdgeBlock) && /scaleX\(-1\)/.test(styleSource));
-check('entry: the outer ring turns clockwise in 40 s',
-  /animation: compassTurn 40s linear infinite/.test(outerBlock));
-check('entry: the inner ring turns counter-clockwise in 60 s',
-  /animation: compassTurnBack 60s linear infinite/.test(innerBlock));
-check('entry: the needle sways from -3 to +3 degrees every 6 s',
-  /animation: compassSway 6s ease-in-out infinite/.test(needleBlock) &&
-  /rotate\(-3deg\)/.test(styleSource) && /rotate\(3deg\)/.test(styleSource));
-check('entry: the rings breathe from 0.5 to 0.8 every 8 s',
-  /compassBreathe 8s ease-in-out infinite/.test(outerBlock) &&
-  /opacity: 0\.5;/.test(styleSource) && /opacity: 0\.8;/.test(styleSource));
-check('entry: a press scales the compass to 0.95 over 200 ms',
-  /\.entry-compass:active \{[\s\S]*?transform: scale\(0\.95\);/.test(styleSource) &&
-  /transition: transform 200ms/.test(compassBlock));
-check('entry: reduced motion stops the continuous compass animation',
-  /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.compass-ring,[\s\S]*?\.compass-needle,[\s\S]*?animation: none !important/.test(styleSource));
-check('entry: the compass has an accessible entry name',
-  /aria-label="Enter the sanctuary"/.test(compassHtml) &&
-  /setAttribute\('aria-label', t\('enterLabel'\)\)/.test(appSource));
-check('entry: the compass requests fullscreen and then enters',
+check('entry: the primary action is larger and lighter than the secondary one',
+  /\.entry-action-primary \{[\s\S]*?font-size: clamp\(18px, 5\.2vw, 24px\);/.test(styleSource) &&
+  /\.entry-action-secondary \{[\s\S]*?font-size: clamp\(15px, 4\.4vw, 20px\);/.test(styleSource) &&
+  /\.entry-action-primary \{[\s\S]*?color: #F5F5F0;/.test(styleSource) &&
+  /\.entry-action-secondary \{[\s\S]*?color: rgba\(245, 245, 240, 0\.90\);/.test(styleSource));
+check('entry: both actions keep a 48 px touch target and no plate',
+  /\.entry-action \{[\s\S]*?min-width: var\(--tap\);/.test(styleSource) &&
+  /\.entry-action \{[\s\S]*?min-height: var\(--tap\);/.test(styleSource) &&
+  /\.entry-action \{[\s\S]*?background: none;/.test(styleSource) &&
+  /\.entry-action \{[\s\S]*?border: 0;/.test(styleSource));
+check('entry: the compass mark is gone from the stylesheet',
+  !/compass-ring|compass-needle|compassBreathe|compassSway/.test(styleSource));
+check('entry: a press gives a soft scale and opacity response',
+  /\.entry-action:active \{[\s\S]*?transform: scale\(0\.985\);/.test(styleSource) &&
+  /transition: opacity 220ms var\(--ease\), transform 220ms var\(--ease\)/.test(compassBlock));
+check('entry: the keyboard focus ring is visible on both actions',
+  /\.entry-action:focus-visible \{[\s\S]*?outline: 1px solid rgba\(245, 245, 240, 0\.62\);/.test(styleSource));
+check('entry: both actions carry bilingual accessible names',
+  /aria-label="Begin the journey"/.test(compassHtml) &&
+  /aria-label="Leave it to fate"/.test(indexHtml) &&
+  /setAttribute\('aria-label', pack\.journeyAction \|\| pack\.enterLabel\)/.test(appSource));
+check('entry: the journey action requests fullscreen and then enters',
   /on\(el\.entryCompass, 'click', enterFromCompass\)/.test(appSource) &&
   /requestFullscreen\(\);/.test((appSource.match(/function enterFromCompass\(event\) \{([\s\S]*?)\n  \}/) || [])[1] || '') &&
-  /enter\(\);/.test((appSource.match(/function enterFromCompass\(event\) \{([\s\S]*?)\n  \}/) || [])[1] || ''));
-check('entry: a locked session blocks the compass before fullscreen',
-  /state\.locked \|\| state\.inside/.test((appSource.match(/function enterFromCompass\(event\) \{([\s\S]*?)\n  \}/) || [])[1] || '') &&
-  (appSource.match(/function enterFromCompass\(event\) \{([\s\S]*?)\n  \}/) || [''])[1].indexOf('state.locked') <
-    (appSource.match(/function enterFromCompass\(event\) \{([\s\S]*?)\n  \}/) || [''])[1].indexOf('requestFullscreen'));
+  /enter\('journey'\)/.test((appSource.match(/function enterFromCompass\(event\) \{([\s\S]*?)\n  \}/) || [])[1] || ''));
+check('entry: the fate action is blocked before fullscreen while the door rests',
+  /if \(state\.locked\)/.test((appSource.match(/function enterFromFate\(event\) \{([\s\S]*?)\n  \}/) || [])[1] || '') &&
+  (appSource.match(/function enterFromFate\(event\) \{([\s\S]*?)\n  \}/) || [''])[1].indexOf('state.locked') <
+    (appSource.match(/function enterFromFate\(event\) \{([\s\S]*?)\n  \}/) || [''])[1].indexOf('requestFullscreen'));
+check('entry: the journey action stays available while the fate door rests',
+  !/state\.locked/.test((appSource.match(/function enterFromCompass\(event\) \{([\s\S]*?)\n  \}/) || [])[1] || ''));
 check('entry: no Fullscreen API still reaches enter()',
   !/supportsFullscreen/.test((appSource.match(/function enterFromCompass\(event\) \{([\s\S]*?)\n  \}/) || [])[1] || ''));
-check('entry: the presence footer is visually hidden but stays in the DOM',
+check('entry: the hidden simulated presence footer is excluded from accessibility and timers',
   /clip: rect\(0 0 0 0\);/.test(footerBlock) && /width: 1px;/.test(footerBlock) &&
-  /<p class="entry-footer" id="entryFooter">/.test(indexHtml));
+  /<p class="entry-footer" id="entryFooter" hidden aria-hidden="true"><\/p>/.test(indexHtml) &&
+  /function startPresence\(\) \{\s*if \(!el\.entryFooter \|\| el\.entryFooter\.hidden\) return;/.test(appSource));
 check('entry: the bilingual subtitle is wired through I18N',
   /id="entrySubtitle"/.test(indexHtml) && /el\.entrySubtitle = byId\('entrySubtitle'\)/.test(appSource) &&
   /el\.entrySubtitle\.textContent = pack\.subtitle/.test(appSource) &&
   /subtitle: 'A journey back to yourself'/.test(appSource) &&
   /subtitle: 'Путешествие к себе'/.test(appSource));
-check('entry: the entrance previews the first clip without a third video',
-  /function previewFirstFrame/.test(appSource) && /player\.show\(clips\[0\], null/.test(appSource) &&
+check('entry: media is loaded through two video slots after route selection',
+  !/function previewFirstFrame/.test(appSource) &&
   (indexHtml.match(/<video\b/g) || []).length === 2);
 
 /* ------------------------------------------------- quality selection (runtime) */
@@ -678,24 +825,27 @@ function auditQualitySelection() {
     userAgent: 'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'
   }) === CLIP.url1080);
   check('quality: a modern desktop gets 1080', pick(desktop) === CLIP.url1080);
-  check('quality: a 3G phone gets 720', pick({
+  check('quality: a 3G estimate does not rule out 1080', pick({
     mobile: true, connection: { effectiveType: '3g', downlink: 0.8, rtt: 450 }
+  }) === CLIP.url1080);
+  check('quality: an effective 2G connection starts in 720', pick({
+    mobile: true, connection: { effectiveType: '2g', downlink: 0.1, rtt: 1600 }
   }) === CLIP.url720);
   check('quality: Data Saver gets 720', pick({
     mobile: true, connection: { effectiveType: '4g', downlink: 10, rtt: 50, saveData: true }
   }) === CLIP.url720);
-  check('quality: slow 4G downlink gets 720', pick({
+  check('quality: a downlink estimate does not rule out 1080', pick({
     mobile: true, connection: { effectiveType: '4g', downlink: 0.9, rtt: 120 }
-  }) === CLIP.url720);
-  check('quality: a 2 GB phone gets 720', pick({ mobile: true, memory: 2 }) === CLIP.url720);
-  check('quality: a two-core phone gets 720', pick({ mobile: true, cores: 2 }) === CLIP.url720);
-  check('quality: Android 8 gets 720', pick({
+  }) === CLIP.url1080);
+  check('quality: a 2 GB phone tries 1080', pick({ mobile: true, memory: 2 }) === CLIP.url1080);
+  check('quality: a two-core phone tries 1080', pick({ mobile: true, cores: 2 }) === CLIP.url1080);
+  check('quality: Android 8 tries 1080', pick({
     mobile: true,
     userAgent: 'Mozilla/5.0 (Linux; Android 8.1.0; Moto G) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36'
-  }) === CLIP.url720);
-  check('quality: iOS 13 gets 720', pick({
+  }) === CLIP.url1080);
+  check('quality: iOS 13 tries 1080', pick({
     userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 13_7 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'
-  }) === CLIP.url720);
+  }) === CLIP.url1080);
   check('quality: missing 1080 falls back to 720', pick(phone, {
     id: 'no-1080', url: CLIP.url, url720: CLIP.url720
   }) === CLIP.url720);
@@ -735,7 +885,11 @@ class PlaybackVideo {
     this.id = id;
     this.harness = harness;
     this.classList = new FakeClassList();
-    this.style = { setProperty() {}, removeProperty() {} };
+    this.style = {
+      values: {},
+      setProperty(name, value) { this.values[name] = String(value); },
+      removeProperty(name) { delete this.values[name]; }
+    };
     this.dataset = {};
     this.attrs = {};
     this.listeners = {};
@@ -751,6 +905,12 @@ class PlaybackVideo {
     this._src = '';
     this._seq = 0;
     this._timer = 0;
+    this._progressTimer = 0;
+    this._buffered = 0;
+  }
+  get buffered() {
+    const self = this;
+    return { length: this._buffered > 0 ? 1 : 0, end: () => self._buffered };
   }
   getAttribute(name) {
     if (name === 'src') return this._src || null;
@@ -776,10 +936,16 @@ class PlaybackVideo {
     else delete this.attrs[name];
   }
   cancelLoad() {
-    if (!this._timer) return;
-    clearTimeout(this._timer);
-    this.harness.timers.delete(this._timer);
-    this._timer = 0;
+    if (this._timer) {
+      clearTimeout(this._timer);
+      this.harness.timers.delete(this._timer);
+      this._timer = 0;
+    }
+    if (this._progressTimer) {
+      clearTimeout(this._progressTimer);
+      this.harness.timers.delete(this._progressTimer);
+      this._progressTimer = 0;
+    }
   }
   load() {
     this.loads += 1;
@@ -793,6 +959,16 @@ class PlaybackVideo {
     const plan = this.harness.planFor(src);
     this.readyState = 1;
     this.error = null;
+    this._buffered = 0;
+    if (plan.progressEvery) {
+      const step = () => {
+        if (seq !== this._seq || src !== this._src) return;
+        this._buffered += Number(plan.chunk) || 262144;
+        this.fire('progress');
+        this._progressTimer = this.harness.later(step, plan.progressEvery);
+      };
+      this._progressTimer = this.harness.later(step, plan.progressEvery);
+    }
     this._timer = this.harness.later(() => {
       this._timer = 0;
       if (seq !== this._seq || src !== this._src) return;
@@ -835,7 +1011,8 @@ class PlaybackVideo {
   }
 }
 
-function createPlaybackHarness() {
+function createPlaybackHarness(options) {
+  const opts = options || {};
   const plans = new Map();
   const timers = new Set();
   const documentListeners = {};
@@ -858,12 +1035,12 @@ function createPlaybackHarness() {
     fail(url, delay) {
       plans.set(url, { error: true, delay: delay === undefined ? 5 : delay, readyState: 0 });
     },
-    ok(url, delay, readyState) {
-      plans.set(url, {
+    ok(url, delay, readyState, extra) {
+      plans.set(url, Object.assign({
         error: false,
         delay: delay === undefined ? 8 : delay,
         readyState: readyState === undefined ? 4 : readyState
-      });
+      }, extra || {}));
     },
     wait(ms) {
       return new Promise((resolve) => later(resolve, ms));
@@ -903,6 +1080,9 @@ function createPlaybackHarness() {
   const sandbox = {
     console, Date, Math, Promise, Number, String, Boolean, isFinite,
     document, navigator, setTimeout, clearTimeout,
+    matchMedia(query) {
+      return { matches: Boolean(opts.reducedMotion) && /prefers-reduced-motion/.test(String(query)) };
+    },
     addEventListener() {},
     removeEventListener() {}
   };
@@ -949,8 +1129,8 @@ async function auditPlaybackResilience() {
   fallback.player.onStart = (clip) => fallbackStarts.push(clip);
   fallback.player.onReady = (clip) => fallbackReady.push(clip);
   fallback.player.onError = (clip) => fallbackErrors.push(clip);
-  const first = sceneClip('scene-01');
-  const second = sceneClip('scene-02');
+  const first = { ...sceneClip('scene-01'), stage: 'shadow' };
+  const second = { ...sceneClip('scene-02'), palette: 'cold' };
   fallback.fail(first.url1080, 5);
   fallback.ok(first.url720, 25);
   fallback.player.warm(first);
@@ -966,7 +1146,36 @@ async function auditPlaybackResilience() {
     fallbackStarts.length === 1 && fallbackReady.length === 1 &&
     fallback.current().classList.contains('is-current'));
   check('player fallback: no error is raised when 720p works', fallbackErrors.length === 0);
+  check('quality: a fallback does not pin the following clip to 720',
+    fallback.player.pickUrl(second) === second.url1080);
+  fallback.ok(second.url1080, 25);
+  fallback.player.show(second);
+  await fallback.wait(120);
+  check('quality: the following scene actually becomes current in 1080 after fallback',
+    fallback.player.level() === '1080' && fallback.current() !== null &&
+    fallback.current().getAttribute('src') === second.url1080 && fallbackStarts.length === 2);
   fallback.cleanup();
+
+  /* Abandoned loading attempts must release their listeners immediately. */
+  const abandoned = createPlaybackHarness();
+  const listenerCount = () => Object.values(abandoned.videos).reduce((total, video) =>
+    total + Object.values(video.listeners).reduce((sum, list) => sum + list.length, 0), 0);
+  const baselineListeners = listenerCount();
+  const abandonedErrors = [];
+  abandoned.player.onError = (clip) => abandonedErrors.push(clip);
+  for (let index = 0; index < 20; index += 1) {
+    const clip = sceneClip('abandoned-' + index);
+    abandoned.ok(clip.url1080, 5000);
+    abandoned.player.show(clip);
+  }
+  check('player cleanup: rapid navigation retains only one temporary readiness listener set',
+    listenerCount() === baselineListeners + 4, String(listenerCount() - baselineListeners));
+  abandoned.player.reset();
+  await abandoned.wait(10);
+  check('player cleanup: reset immediately releases temporary readiness listeners',
+    listenerCount() === baselineListeners, String(listenerCount() - baselineListeners));
+  check('player cleanup: cancellation does not report a stale playback error', abandonedErrors.length === 0);
+  abandoned.cleanup();
 
   /* 1b. A slow but healthy 1080p load is not counted as started early. */
   const slow = createPlaybackHarness();
@@ -1027,6 +1236,19 @@ async function auditPlaybackResilience() {
     playing.currentTime < 0.2 && loops.length === 1);
   loop.cleanup();
 
+  const opening = createPlaybackHarness();
+  const productionFirst = { ...first, id: 'p02-01' };
+  opening.ok(first.url1080, 8);
+  opening.ok(second.url1080, 8);
+  opening.player.show(productionFirst, second);
+  await opening.wait(40);
+  const openingVideo = opening.current();
+  openingVideo.currentTime = 6.9;
+  openingVideo.fire('timeupdate');
+  check('player: the opening production scene does not restart before a swipe',
+    opening.current() === openingVideo && openingVideo.currentTime === 6.9);
+  opening.cleanup();
+
   /* 2b. The previous frame stays visible until the incoming frame is ready. */
   const handoff = createPlaybackHarness();
   handoff.ok(first.url1080, 8);
@@ -1034,6 +1256,7 @@ async function auditPlaybackResilience() {
   handoff.player.show(first);
   await handoff.wait(40);
   const previous = handoff.current();
+  check('video grade: the first clip has its own grade', previous.dataset.grade === 'shadow');
   handoff.player.show(second);
   check('player handoff: the previous frame stays current while the next loads',
     handoff.current() === previous && previous.classList.contains('is-current'));
@@ -1043,7 +1266,72 @@ async function auditPlaybackResilience() {
   await handoff.wait(100);
   check('player handoff: the new frame takes over only when ready',
     handoff.current() !== previous && handoff.current().getAttribute('src') === second.url1080);
+  check('video grade: the outgoing slot keeps its grade during handoff',
+    previous.dataset.grade === 'shadow' && handoff.current().dataset.grade === 'cold');
   handoff.cleanup();
+
+  /* 2b2. The fade waits for the seek to settle and for a real presented
+   * frame, not just for readyState >= 2. */
+  const gate = createPlaybackHarness();
+  gate.ok(first.url1080, 8);
+  gate.ok(second.url1080, 40);
+  gate.player.show(first);
+  await gate.wait(40);
+  const gatePrevious = gate.current();
+  const gateIncoming = gate.inactive();
+  gateIncoming.currentTime = 3.6;
+  gateIncoming.seeking = true;
+  let pendingFrame = null;
+  gateIncoming.requestVideoFrameCallback = (callback) => {
+    pendingFrame = callback;
+    return 7;
+  };
+  gateIncoming.cancelVideoFrameCallback = () => {};
+  gate.player.show(second);
+  await gate.wait(70);
+  check('player frame gate: a seeked frame is not shown while the seek is still open',
+    gate.current() === gatePrevious &&
+    gateIncoming.classList.contains('is-current') === false);
+  gateIncoming.seeking = false;
+  gateIncoming.fire('seeked');
+  await gate.wait(20);
+  check('player frame gate: a ready slot waits for its presented frame callback',
+    gate.current() === gatePrevious && typeof pendingFrame === 'function');
+  pendingFrame();
+  await gate.wait(15);
+  check('player frame gate: the handoff happens only after the frame is presented',
+    gate.current() === gateIncoming &&
+    gateIncoming.getAttribute('src') === second.url1080 &&
+    gateIncoming.style.values['--fade-ms'] === '450ms');
+  gate.cleanup();
+
+  const leaving = createPlaybackHarness();
+  leaving.ok(first.url1080, 40);
+  let callbacksAfterExit = 0;
+  leaving.player.onReady = () => { callbacksAfterExit += 1; };
+  leaving.player.onError = () => { callbacksAfterExit += 1; };
+  leaving.player.show(first);
+  leaving.player.reset();
+  await leaving.wait(70);
+  check('player reset: exiting releases both video sources and invalidates the pending load',
+    callbacksAfterExit === 0 && !leaving.player.snapshot().pending &&
+    !leaving.player.active().getAttribute('src') && !leaving.inactive().getAttribute('src'));
+  leaving.cleanup();
+
+  /* 2b3. Reduced motion cuts directly once the incoming frame is ready. */
+  const cut = createPlaybackHarness({ reducedMotion: true });
+  cut.ok(first.url1080, 8);
+  cut.ok(second.url1080, 20);
+  cut.player.show(first);
+  await cut.wait(40);
+  const cutPrevious = cut.current();
+  cut.player.show(second);
+  await cut.wait(50);
+  check('player reduced motion: the ready frame is cut in without an opacity ramp',
+    cut.current() !== cutPrevious &&
+    cut.current().getAttribute('src') === second.url1080 &&
+    cut.current().style.values['--fade-ms'] === '0ms');
+  cut.cleanup();
 
   /* 2c. Fast swipes: a stale load must not show an older scene after the
    * latest swipe. A neighbour that is still loading is overtaken by the newly
@@ -1121,9 +1409,24 @@ async function auditStallRecovery() {
   const loads = rescued.loads;
   rescued.fire('waiting');
   await stalled.wait(2300);
-  check('player stall: 720p never starts a second fallback',
-    stalled.current() === rescued && stalled.player.level() === '720' &&
-    rescued.loads === loads && stallErrors.length === 0);
+  const retried = stalled.current();
+  check('player stall: a hung 720p retries the same source in the spare slot',
+    retried !== rescued && Boolean(retried) &&
+    retried.getAttribute('src') === first.url720 && stalled.player.level() === '720' &&
+    rescued.loads === loads && stallErrors.length === 0,
+    (retried ? retried.getAttribute('src') : 'none') + ' / ' + String(stallErrors.length));
+  retried.fire('waiting');
+  await stalled.wait(2300);
+  const retriedAgain = stalled.current();
+  check('player stall: the 720p retry is bounded to a second attempt',
+    retriedAgain !== retried && retriedAgain.getAttribute('src') === first.url720 &&
+    stalled.player.level() === '720' && stallErrors.length === 0,
+    String(stallErrors.length));
+  retriedAgain.fire('waiting');
+  await stalled.wait(2300);
+  check('player stall: after the two retries the app receives a real error',
+    stallErrors.length === 1 && stallErrors[0] === first,
+    String(stallErrors.length));
   stalled.cleanup();
 
   /* 3a. A pause cancels the deferred fallback. */
@@ -1282,6 +1585,9 @@ class AppElement {
   get className() {
     return Array.from(this.classList.set).join(' ');
   }
+  focus() {
+    this.focused = true;
+  }
   querySelectorAll() {
     return [];
   }
@@ -1322,6 +1628,7 @@ function createAppHarness(options) {
   const warmCalls = [];
   const audioCalls = [];
   const audioWarmCalls = [];
+  const routeCalls = [];
   const muteCalls = [];
   const thresholdCalls = [];
   const stopCalls = [];
@@ -1329,11 +1636,6 @@ function createAppHarness(options) {
   const resumeCalls = [];
   const depthCalls = [];
   const mistState = { startCalls: 0, active: false, lastOptions: null, dissolveCalls: 0, dissolveMs: 0 };
-  const rainState = {
-    startCalls: 0, stopCalls: 0, tapCalls: 0, revealCalls: 0, active: false,
-    lastOptions: null, lastTap: null, nextReadyCalls: []
-  };
-  const spareVideo = { id: 'playerNext', readyState: 2 };
 
   function later(fn, ms) {
     const id = setTimeout(() => {
@@ -1429,7 +1731,27 @@ function createAppHarness(options) {
     origin: 'https://yoursanctuary.example',
     pathname: '/',
     hostname: 'yoursanctuary.example',
-    protocol: 'https:'
+    protocol: 'https:',
+    reloads: 0,
+    reload() {
+      this.reloads += 1;
+    }
+  };
+
+  const historyCalls = { pushes: 0, backs: 0 };
+  function dispatchWindow(type) {
+    (windowListeners[type] || []).slice().forEach((handler) => handler({ type }));
+  }
+  const history = {
+    pushState() {
+      historyCalls.pushes += 1;
+    },
+    replaceState() {},
+    back() {
+      historyCalls.backs += 1;
+      if (opts.asyncHistory) later(() => dispatchWindow('popstate'), 20);
+      else dispatchWindow('popstate');
+    }
   };
 
   const player = {
@@ -1438,6 +1760,7 @@ function createAppHarness(options) {
     onStart: null,
     onReady: null,
     onError: null,
+    onEnd: null,
     init() {},
     warm(clip) {
       warmCalls.push(clip);
@@ -1447,6 +1770,7 @@ function createAppHarness(options) {
     },
     setRate() {},
     pause() {},
+    reset() {},
     resume() {
       resumeCalls.push(Date.now());
     },
@@ -1465,11 +1789,6 @@ function createAppHarness(options) {
     snapshot() {
       return {};
     },
-    nextReady(clip) {
-      rainState.nextReadyCalls.push(clip);
-      if (!opts.spareReady || !clip) return null;
-      return spareVideo;
-    }
   };
 
   const audio = {
@@ -1482,6 +1801,13 @@ function createAppHarness(options) {
     warm(scene) {
       audioWarmCalls.push(scene);
       return true;
+    },
+    setRoute(route) {
+      routeCalls.push(route);
+      return true;
+    },
+    route() {
+      return routeCalls.length ? routeCalls[routeCalls.length - 1] : 'journey';
     },
     setPaused(value) {
       pauseCalls.push(Boolean(value));
@@ -1530,41 +1856,10 @@ function createAppHarness(options) {
     }
   };
 
-  const rain = {
-    init() {},
-    start(config) {
-      rainState.startCalls += 1;
-      rainState.lastOptions = config || null;
-      rainState.active = true;
-      if (opts.rainBroken) {
-        rainState.active = false;
-        return false;
-      }
-      if (config && typeof config.onStart === 'function') config.onStart();
-      return true;
-    },
-    stop() {
-      rainState.stopCalls += 1;
-      rainState.active = false;
-    },
-    isActive() {
-      return rainState.active;
-    },
-    reveal() {
-      rainState.revealCalls += 1;
-      return !opts.rainBroken;
-    },
-    tap(x, y, source) {
-      rainState.tapCalls += 1;
-      rainState.lastTap = { x: x, y: y, source: source || null };
-      return true;
-    }
-  };
-
   const sandbox = {
     console, Date, Math, JSON, Promise, Map, Set, Array, Object, String, Number, Boolean,
     RegExp, Error, URL, URLSearchParams, performance: { now: () => Date.now() },
-    document, navigator, location, history: { replaceState() {} }, localStorage,
+    document, navigator, location, history, localStorage,
     setTimeout: later, clearTimeout: cancel, setInterval: later, clearInterval: cancel,
     requestAnimationFrame: (fn) => later(fn, 16), cancelAnimationFrame: cancel,
     scrollTo() {},
@@ -1576,9 +1871,9 @@ function createAppHarness(options) {
     SanctuaryAudio: audio,
     SanctuaryPlayer: player,
     SanctuaryMist: mist,
-    SanctuaryRain: rain,
     VIDEOS_UNIFIED: UNIFIED,
-    VIDEOS_PROD_02: PROD02
+    VIDEOS_PROD_02: PROD02,
+    VIDEOS_STARS: STARS
   };
   sandbox.window = sandbox;
   sandbox.self = sandbox;
@@ -1597,10 +1892,10 @@ function createAppHarness(options) {
     'setPaused: setPaused, resumeRuntime: resumeRuntime, endSession: endSession, ' +
     'toggleMute: toggleMute, nextFrame: nextFrame, previousFrame: previousFrame, ' +
     'captionForClip: captionForClip, updateCaption: updateCaption, ' +
-    'enter: enter, startSession: startSession, prepareEntrance: prepareEntrance, ' +
+    'enter: enter, startSession: startSession, unlockDoor: unlockDoor, ' +
     'applyLanguage: applyLanguage, ' +
-    'previewFirstFrame: previewFirstFrame, startRain: startRain, stopRain: stopRain, ' +
-    'rainTap: rainTap, rainSource: rainSource, revealRain: revealRain, syncRain: syncRain, ' +
+    'abortSession: abortSession, retryScene: retryScene, ' +
+    'skipScene: skipScene, showSceneError: showSceneError, exitSession: abortSession, ' +
     'suspendRuntime: suspendRuntime };\n})();'
   );
   vm.createContext(sandbox);
@@ -1614,12 +1909,12 @@ function createAppHarness(options) {
     player,
     audio,
     mist,
-    rain,
-    spareVideo,
+    focused: () => Array.from(elements.values()).filter((item) => item.focused),
     showCalls,
     warmCalls,
     audioCalls,
     audioWarmCalls,
+    routeCalls,
     muteCalls,
     thresholdCalls,
     stopCalls,
@@ -1627,7 +1922,18 @@ function createAppHarness(options) {
     resumeCalls,
     depthCalls,
     mistState,
-    rainState,
+    history: historyCalls,
+    reloads: () => location.reloads,
+    back() {
+      dispatchWindow('popstate');
+    },
+    key(key, target) {
+      (documentListeners.keydown || []).slice().forEach((handler) => handler({
+        key: key,
+        target: target || { tagName: 'BODY' },
+        preventDefault() {}
+      }));
+    },
     state: () => sandbox.__app.state,
     app: () => sandbox.__app,
     fullscreen: () => fullscreenState,
@@ -1641,6 +1947,8 @@ function createAppHarness(options) {
     },
     async enter() {
       element('installBtn').fire('click');
+      const state = sandbox.__app.state;
+      if (!opts.manualEntryReady && state.inside && state.session) player.onReady(state.session.clips[0]);
       await new Promise((resolve) => later(resolve, 30));
     },
     cleanup() {
@@ -1712,7 +2020,6 @@ function canvasHarness(options) {
 
   const elements = {
     mistCanvas: makeCanvas(),
-    rainCanvas: makeCanvas(),
     stage: makeCanvas()
   };
 
@@ -1762,6 +2069,19 @@ function canvasHarness(options) {
       return sandbox;
     }
   };
+}
+
+function fireTap(h, x, y) {
+  const stage = h.element('stage');
+  stage.fire('touchstart', { touches: [{ clientX: x, clientY: y }] });
+  stage.fire('touchend', { touches: [], changedTouches: [{ clientX: x, clientY: y }] });
+}
+
+function fireSwipe(h, fromY, toY) {
+  const stage = h.element('stage');
+  stage.fire('touchstart', { touches: [{ clientX: 195, clientY: fromY }] });
+  stage.fire('touchmove', { touches: [{ clientX: 195, clientY: (fromY + toY) / 2 }] });
+  stage.fire('touchend', { touches: [], changedTouches: [{ clientX: 195, clientY: toY }] });
 }
 
 async function auditThresholdFog() {
@@ -1823,6 +2143,8 @@ async function auditThresholdFog() {
 
   /* If both 1080p and 720p fail, the player reports an error and the session
    * must move on instead of freezing behind a fog that never opened. */
+  /* If both 1080p and 720p fail, the app must keep the viewer in place and
+   * offer an explicit retry or skip instead of silently changing the scene. */
   const failed = createAppHarness();
   await failed.enter();
   const failedState = failed.state();
@@ -1830,12 +2152,21 @@ async function auditThresholdFog() {
   await failed.wait(20);
   failed.player.onError(failedState.session.clips[4]);
   await failed.wait(20);
-  check('threshold: an unavailable scene 5 lets the session continue',
-    failedState.index === 5 && failedState.mistPending === false &&
-    failedState.storyActive === false && failed.mistState.startCalls === 0,
+  check('threshold: an unavailable scene 5 keeps the session in place',
+    failedState.index === 4 && failedState.mistPending === false &&
+    failedState.storyActive === false && failed.mistState.startCalls === 0 &&
+    failedState.errorOpen === true && failed.element('sceneError').hidden === false,
+    String(failedState.index) + ' / ' + String(failedState.errorOpen));
+  check('threshold: the unavailable fog scene offers retry and skip',
+    failed.element('sceneErrorText').textContent.length > 0 &&
+    failed.element('sceneRetryBtn').textContent.length > 0 &&
+    failed.element('sceneSkipBtn').textContent.length > 0);
+  failed.element('sceneSkipBtn').fire('click');
+  await failed.wait(20);
+  check('threshold: an explicit skip moves the session to scene 6',
+    failedState.index === 5 && failedState.errorOpen === false &&
+    failed.lastShow().clip === failedState.session.clips[5],
     String(failedState.index));
-  check('threshold: the next frame is requested after the scene 5 failure',
-    failed.lastShow().clip === failedState.session.clips[5]);
   failed.cleanup();
 
   /* A fog implementation that refuses to start must release the stage. */
@@ -1851,152 +2182,88 @@ async function auditThresholdFog() {
   broken.cleanup();
 }
 
-/* ------------------------------------------------- rain scene (runtime) */
-
-function fireTap(h, x, y) {
-  const stage = h.element('stage');
-  stage.fire('touchstart', { touches: [{ clientX: x, clientY: y }] });
-  stage.fire('touchend', { touches: [], changedTouches: [{ clientX: x, clientY: y }] });
-}
-
-function fireSwipe(h, fromY, toY) {
-  const stage = h.element('stage');
-  stage.fire('touchstart', { touches: [{ clientX: 195, clientY: fromY }] });
-  stage.fire('touchmove', { touches: [{ clientX: 195, clientY: (fromY + toY) / 2 }] });
-  stage.fire('touchend', { touches: [], changedTouches: [{ clientX: 195, clientY: toY }] });
-}
-
-async function auditRainScene() {
-  const h = createAppHarness();
-  await h.enter();
-  const state = h.state();
-  h.app().showFrame(1);
-  await h.wait(20);
-  check('rain: the second frame is the overlay scene',
-    state.index === 1 && h.rainState.startCalls === 1 &&
-    h.rainState.active === true && state.rainActive === true,
-    String(state.index) + ' / ' + String(h.rainState.startCalls));
-
-  const showsBefore = h.showCalls.length;
-  const warmsBefore = h.warmCalls.length;
-  fireTap(h, 195, 500);
-  await h.wait(10);
-  check('rain: a short tap merges drops without paging',
-    state.index === 1 && h.rainState.tapCalls === 1 && h.showCalls.length === showsBefore,
-    String(state.index) + ' / ' + String(h.rainState.tapCalls));
-  check('rain: a tap starts no extra video load',
-    h.showCalls.length === showsBefore && h.warmCalls.length === warmsBefore,
-    String(h.showCalls.length - showsBefore) + ' / ' + String(h.warmCalls.length - warmsBefore));
-  check('rain: a tap without a ready trail fires the drops at once',
-    Boolean(h.rainState.lastTap) && h.rainState.lastTap.source === null);
-  check('rain: a tap asks only for the following scene',
-    h.rainState.nextReadyCalls.length === 1 &&
-    h.rainState.nextReadyCalls[0] === state.session.clips[2],
-    h.rainState.nextReadyCalls.length === 1 && h.rainState.nextReadyCalls[0]
-      ? h.rainState.nextReadyCalls[0].id
-      : 'none');
-
-  const originalShow = h.player.show.bind(h.player);
-  let rainActiveAtShow = null;
-  h.player.show = function (clip, following, playerOptions) {
-    rainActiveAtShow = h.rainState.active;
-    return originalShow(clip, following, playerOptions);
-  };
-  fireSwipe(h, 640, 500);
-  await h.wait(20);
-  check('rain: a swipe leads from scene 2 to the trail scene 3', state.index === 2, String(state.index));
-  check('rain: the effect is cleared before the transition',
-    h.rainState.stopCalls === 1 && h.rainState.active === false && rainActiveAtShow === false,
-    String(h.rainState.stopCalls) + ' / ' + String(rainActiveAtShow));
-  check('rain: the trail scene never starts the overlay',
-    h.rainState.startCalls === 1 && state.rainActive === false);
-
-  h.app().showFrame(1);
-  await h.wait(20);
-  check('rain: returning to scene 2 restarts the overlay',
-    state.index === 1 && h.rainState.startCalls === 2 &&
-    h.rainState.active === true && state.rainActive === true);
-  h.app().showFrame(2);
-  await h.wait(20);
-  check('rain: leaving scene 2 clears the effect again',
-    state.index === 2 && h.rainState.stopCalls === 2 && h.rainState.active === false);
-  h.cleanup();
-
-  const back = createAppHarness();
-  await back.enter();
-  back.app().showFrame(2);
-  await back.wait(20);
-  fireSwipe(back, 520, 660);
-  await back.wait(20);
-  check('rain: a downward swipe returns from the trail to scene 2',
-    back.state().index === 1 && back.rainState.startCalls === 1 && back.rainState.active === true,
-    String(back.state().index));
-  back.cleanup();
-
-  const ready = createAppHarness({ spareReady: true });
-  await ready.enter();
-  ready.app().showFrame(1);
-  await ready.wait(20);
-  fireTap(ready, 180, 460);
-  await ready.wait(10);
-  check('rain: a ready trail frame is handed to the clearing',
-    Boolean(ready.rainState.lastTap) && ready.rainState.lastTap.source === ready.spareVideo,
-    ready.rainState.lastTap && ready.rainState.lastTap.source ? ready.rainState.lastTap.source.id : 'none');
-  check('rain: the handed frame belongs to the following scene',
-    ready.rainState.nextReadyCalls.length === 1 &&
-    ready.rainState.nextReadyCalls[0] === ready.state().session.clips[2]);
-  ready.cleanup();
-
-  const broken = createAppHarness({ rainBroken: true });
-  await broken.enter();
-  broken.app().showFrame(1);
-  await broken.wait(20);
-  check('rain: a refused start leaves the session usable',
-    broken.state().rainActive === false && broken.state().index === 1 &&
-    broken.rainState.active === false);
-  broken.cleanup();
-}
-
 /* ------------------------------------------------------- entrance (runtime) */
 
 const waitMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function auditEntrance() {
-  const h = createAppHarness();
+  const h = createAppHarness({ manualEntryReady: true });
   const state = h.state();
-  check('entrance: the first forest frame is previewed before entry',
-    h.showCalls.length === 1 && Boolean(h.showCalls[0]) &&
-    h.showCalls[0].clip === state.session.clips[0] && state.inside === false,
-    String(h.showCalls.length));
+  check('entrance: the home screen downloads neither route video nor audio',
+    h.showCalls.length === 0 && h.warmCalls.length === 0 && h.audioWarmCalls.length === 0);
   check('entrance: nothing is heard before the visitor enters',
     h.audioCalls.length === 0 && h.state().inside === false);
   check('entrance: the entrance is open and the compass is available',
     h.element('entryHead').hidden === false && h.element('installBtn').hidden === false);
 
-  h.player.onReady(state.session.clips[0]);
-  check('entrance: a ready first frame marks the entrance',
-    state.firstFrameReady === true && state.previewing === true);
-
   await h.enter();
   check('entrance: a click enters the session on scene 1',
     state.inside === true && state.index === 0 && state.session.clips.length === 20);
-  check('entrance: the entrance leaves over 250 ms',
-    h.element('entry').classList.contains('is-leaving'));
-  check('entrance: entering continues the previewed frame',
+  check('entrance: the photo stays visible while scene 1 buffers',
+    state.entryPending && !h.element('entry').hidden && !h.element('entry').classList.contains('is-leaving'));
+  check('entrance: a pending route announces loading',
+    /Opening the first scene/.test(h.element('entryNote').textContent));
+  h.player.onStart(state.session.clips[0]);
+  check('entrance: a start signal alone does not uncover the player or start music',
+    state.entryPending && h.audioCalls.length === 0);
+  h.player.onReady(state.session.clips[0]);
+  check('entrance: a ready first frame starts the dissolve and the music',
+    !state.entryPending && h.element('entry').classList.contains('is-leaving') && h.audioCalls.length === 1);
+  check('entrance: entering requests the selected route’s first frame',
     Boolean(h.lastShow()) && h.lastShow().clip === state.session.clips[0]);
-  await h.wait(320);
+  await h.wait(820);
   check('entrance: the entrance is gone after the fade', h.element('entry').hidden === true);
+  check('entrance: controls remain hidden when focus moves to the stage',
+    h.element('stage').focused && !h.element('stage').classList.contains('is-controls-visible'));
+  h.key('Tab');
+  check('entrance: Tab reveals keyboard controls', h.element('stage').classList.contains('is-controls-visible'));
   h.player.onStart(state.session.clips[0]);
   check('entrance: the score starts with the first visible frame',
     h.audioCalls.length === 1 && h.audioCalls[0] === 1, String(h.audioCalls[0]));
+  check('player controls: visible controls schedule idle dismissal', h.state().controlsTimer !== 0);
+  h.element('stageHoldHint').fire('click');
+  check('player controls: pausing keeps controls visible without an idle timer',
+    h.state().paused && h.element('stage').classList.contains('is-controls-visible') && !h.state().controlsTimer);
+  h.element('stageHoldHint').fire('click');
+  check('player controls: playback resumes the idle timer', !h.state().paused && h.state().controlsTimer !== 0);
   h.cleanup();
+
+  const delayedPlaying = createAppHarness({ manualEntryReady: true });
+  await delayedPlaying.enter();
+  delayedPlaying.player.onReady(delayedPlaying.state().session.clips[0]);
+  check('entrance: the first presented frame starts music even without a playing event',
+    delayedPlaying.audioCalls.length === 1 && delayedPlaying.audioCalls[0] === 1);
+  delayedPlaying.cleanup();
+
+  const failedIntro = createAppHarness({ manualEntryReady: true });
+  await failedIntro.enter();
+  failedIntro.player.onError(failedIntro.state().session.clips[0]);
+  check('entrance: a missing first clip keeps the compass available for retry',
+    !failedIntro.state().inside && !failedIntro.element('entry').hidden &&
+    !failedIntro.element('installBtn').disabled && failedIntro.audioCalls.length === 0);
+  failedIntro.cleanup();
+
+  const rapid = createAppHarness({ manualEntryReady: true, asyncHistory: true });
+  await rapid.enter();
+  rapid.app().abortSession('exit');
+  rapid.state().locked = true;
+  rapid.state().lockUntil = Date.now() + 10000;
+  rapid.element('installBtn').fire('click');
+  await rapid.wait(30);
+  const activeSession = rapid.state().session;
+  check('entrance: asynchronous Back cannot cancel a newly opened route',
+    rapid.state().inside && Boolean(activeSession) && rapid.history.pushes === 2);
+  rapid.app().unlockDoor();
+  check('fate lock: expiry leaves an active journey and its media running',
+    !rapid.state().locked && rapid.state().inside && rapid.state().session === activeSession);
+  rapid.cleanup();
 
   const touch = createAppHarness();
   const touchEntry = touch.element('entry');
   touchEntry.fire('touchstart', { touches: [{ clientX: 195, clientY: 700 }] });
   touchEntry.fire('touchend', { changedTouches: [{ clientX: 195, clientY: 600 }] });
   await touch.wait(20);
-  check('entrance: a touch swipe up enters', touch.state().inside === true);
+  check('entrance: a touch swipe leaves the compass entrance in place', touch.state().inside === false);
   touch.cleanup();
 
   const mouse = createAppHarness();
@@ -2004,7 +2271,7 @@ async function auditEntrance() {
   mouseEntry.fire('mousedown', { clientX: 195, clientY: 720 });
   mouseEntry.fire('mouseup', { clientY: 620 });
   await mouse.wait(20);
-  check('entrance: a mouse swipe up enters', mouse.state().inside === true);
+  check('entrance: a mouse drag leaves the compass entrance in place', mouse.state().inside === false);
   mouse.cleanup();
 
   const muted = createAppHarness({ storage: { 'sanctuary.muted': '1' } });
@@ -2016,49 +2283,65 @@ async function auditEntrance() {
   muted.cleanup();
 
   const until = Date.now() + 3600000;
-  const locked = createAppHarness({ storage: { 'sanctuary.door.until': String(until) }, fullscreen: true });
-  check('door: a closed door keeps the entrance locked',
-    locked.state().locked === true && locked.element('entryLock').hidden === false &&
-    locked.showCalls.length === 0);
-  check('door: #entryLockTime counts down while the door is closed',
-    /^\d{2}:\d{2}:\d{2}$/.test(locked.element('entryLockTime').textContent),
-    locked.element('entryLockTime').textContent);
-  locked.element('installBtn').fire('click');
+  const locked = createAppHarness({
+    storage: { 'sanctuary.fate.door.until': String(until) },
+    fullscreen: true
+  });
+  check('door: a resting fate door is visible without closing the entrance',
+    locked.state().locked === true && locked.element('fateLock').hidden === false &&
+    locked.element('entryHead').hidden === false && locked.element('installBtn').hidden === false);
+  check('door: #fateLockTime counts down while the fate door is closed',
+    /^\d{2}:\d{2}:\d{2}$/.test(locked.element('fateLockTime').textContent),
+    locked.element('fateLockTime').textContent);
+  locked.element('fateBtn').fire('click');
   await locked.wait(20);
-  check('door: the compass does nothing while the door is closed',
+  check('door: the fate action does nothing while its door is closed',
     locked.state().inside === false && locked.state().locked === true &&
     locked.fullscreen().requests === 0);
-  const door = locked.element('entry');
+  locked.element('installBtn').fire('click');
+  await locked.wait(20);
+  check('door: the journey action still opens while the fate door rests',
+    locked.state().inside === true && locked.fullscreen().requests === 1);
+  locked.cleanup();
+
+  const swipe = createAppHarness({
+    storage: { 'sanctuary.fate.door.until': String(until) },
+    fullscreen: true
+  });
+  const door = swipe.element('entry');
   door.fire('touchstart', { touches: [{ clientX: 100, clientY: 400 }] });
   door.fire('touchend', { changedTouches: [{ clientX: 220, clientY: 400 }] });
-  await locked.wait(20);
-  check('door: a horizontal swipe opens the door and previews the first frame',
-    locked.state().locked === false && locked.element('entryLock').hidden === true &&
-    locked.showCalls.length >= 1);
-  locked.cleanup();
+  await swipe.wait(20);
+  check('door: a horizontal swipe opens the fate door without downloading media',
+    swipe.state().locked === false && swipe.element('fateLock').hidden === true &&
+    swipe.showCalls.length === 0);
+  swipe.cleanup();
 
   const lang = createAppHarness();
   lang.app().applyLanguage('ru', false);
   check('language: Russian entry copy replaces the English pack',
     lang.element('entryTitle').textContent === 'YOURSANCTUARY' &&
     lang.element('entrySubtitle').textContent === 'Путешествие к себе');
-  check('language: the compass aria-label follows the Russian pack',
-    lang.element('installBtn').getAttribute('aria-label') === 'Войти в пространство');
+  check('language: the journey aria-label follows the Russian pack',
+    lang.element('installBtn').getAttribute('aria-label') === 'Отправиться в путешествие');
+  check('language: the fate aria-label follows the Russian pack',
+    lang.element('fateBtn').getAttribute('aria-label') === 'Довериться судьбе');
   lang.app().applyLanguage('en', false);
   check('language: English returns for every entry control',
     lang.element('entrySubtitle').textContent === 'A journey back to yourself' &&
-    lang.element('installBtn').getAttribute('aria-label') === 'Enter the sanctuary');
+    lang.element('installBtn').getAttribute('aria-label') === 'Begin the journey' &&
+    lang.element('fateBtn').getAttribute('aria-label') === 'Leave it to fate');
   lang.cleanup();
 
   const full = createAppHarness({ fullscreen: true });
   const compass = full.element('installBtn');
   compass.fire('click');
   await full.wait(10);
-  check('compass: one press requests fullscreen and enters the session',
+  check('journey action: one press requests fullscreen and enters the session',
     full.fullscreen().requests === 1 && full.state().inside === true &&
     full.document.fullscreenElement === full.document.documentElement);
-  check('compass: the visible label is gone but the aria name remains',
-    compass.getAttribute('aria-label') === 'Enter the sanctuary' &&
+  check('journey action: the visible label is a text action with an aria name',
+    compass.getAttribute('aria-label') === 'Begin the journey' &&
     compass.getAttribute('aria-pressed') === null);
   full.cleanup();
 
@@ -2066,7 +2349,7 @@ async function auditEntrance() {
   noApi.element('installBtn').fire('click');
   await noApi.wait(10);
   check('compass: without the Fullscreen API the ordinary entry still runs',
-    noApi.state().inside === true && noApi.showCalls.length >= 2);
+    noApi.state().inside === true && noApi.showCalls.length === 1);
   noApi.cleanup();
 
   const standalone = createAppHarness({ standalone: true, fullscreen: true });
@@ -2106,182 +2389,6 @@ function auditFirstFrameContinuity() {
   })();
 }
 
-/* --------------------------------------------------- rain gap (runtime) */
-
-async function auditRainGap() {
-  const armed = createAppHarness({ spareReady: true });
-  await armed.enter();
-  armed.app().showFrame(1);
-  await armed.wait(20);
-  check('rain auto: readiness is the trigger, not the frame itself',
-    armed.rainState.revealCalls === 0);
-  armed.player.onReady(armed.state().session.clips[1]);
-  await armed.wait(20);
-  check('rain auto: the first visible frame arms the left drop',
-    armed.rainState.revealCalls === 1, String(armed.rainState.revealCalls));
-  check('rain auto: the reveal asks only for the following scene',
-    typeof armed.rainState.lastOptions.source === 'function' &&
-    armed.rainState.lastOptions.source() === armed.spareVideo &&
-    armed.rainState.nextReadyCalls[armed.rainState.nextReadyCalls.length - 1] ===
-      armed.state().session.clips[2]);
-
-  const dry = createAppHarness();
-  await dry.enter();
-  dry.app().showFrame(1);
-  dry.player.onReady(dry.state().session.clips[1]);
-  await dry.wait(20);
-  check('rain auto: an unready following scene gives no frame',
-    dry.rainState.lastOptions.source() === null);
-  dry.cleanup();
-
-  armed.app().showFrame(2);
-  await armed.wait(20);
-  check('rain auto: leaving scene 2 clears the effect and its timer',
-    armed.rainState.active === false && armed.state().rainActive === false);
-  armed.cleanup();
-
-  const cut = createAppHarness();
-  await cut.enter();
-  const clips = cut.state().session.clips;
-  cut.app().showFrame(1);
-  await cut.wait(20);
-  fireSwipe(cut, 640, 500);
-  await cut.wait(20);
-  check('rain: the swipe from scene 2 lands on the trail scene 3',
-    cut.state().index === 2 && cut.state().rainActive === false);
-  check('rain: the 2 to 3 transition is a direct cut without extra dimming',
-    Boolean(cut.lastShow()) && cut.lastShow().clip === clips[2] &&
-    cut.lastShow().options.fadeMs === 1,
-    String(cut.lastShow() && cut.lastShow().options.fadeMs));
-  cut.cleanup();
-
-  /* Framing: the gap must crop the same full-screen cover frame the player
-   * shows, under the real screen coordinates. */
-  const framing = canvasHarness({ record: true });
-  framing.run('rain.js');
-  const framingApi = framing.sandbox.SanctuaryRain;
-  framingApi.init({});
-  framingApi.start({});
-  const video = { readyState: 2, videoWidth: 360, videoHeight: 640 };
-  framingApi.tap(60, 420, video);
-  const left = framing.draws().filter((entry) => entry.length === 9)[0];
-  framingApi.tap(300, 420, video);
-  const right = framing.draws().filter((entry) => entry.length === 9)[1];
-  const scale = Math.max(390 / 360, 844 / 640);
-  const offsetX = (390 - 360 * scale) / 2;
-  const radius = Math.max(52, 390 / 6);
-  const expectLeft = (60 - radius - offsetX) / scale;
-  const expectRight = (300 - radius - offsetX) / scale;
-  check('rain crop: a left touch opens the left part of the next frame',
-    Boolean(left) && Math.abs(left[1] - expectLeft) < 0.6,
-    left ? String(left[1]) + ' / ' + String(expectLeft) : 'none');
-  check('rain crop: two horizontal touches open different regions',
-    Boolean(left) && Boolean(right) && right[1] > left[1] + 120 &&
-    Math.abs(right[1] - expectRight) < 0.6,
-    left && right ? String(left[1]) + ' / ' + String(right[1]) : 'none');
-  check('rain crop: both regions keep the same size and row',
-    Boolean(left) && Boolean(right) &&
-    Math.abs(left[3] - right[3]) < 0.01 && Math.abs(left[2] - right[2]) < 0.01);
-  check('rain crop: the manual gap spans a third of the screen width',
-    Math.abs(radius * 2 - 390 / 3) < 0.6, String(radius * 2));
-  framing.step(4000);
-  check('rain gap: the manual gap stays for the whole scene',
-    framingApi.snapshot().manual === true && framingApi.snapshot().gap === true);
-  framingApi.stop();
-
-  const calm = canvasHarness({ reduceMotion: true });
-  calm.run('rain.js');
-  const calmApi = calm.sandbox.SanctuaryRain;
-  calmApi.init({});
-  let source = null;
-  calmApi.start({ source: () => source });
-  calmApi.reveal();
-  await waitMs(760);
-  const waiting = calmApi.snapshot();
-  check('rain auto: a still trace waits without an empty mask',
-    waiting.gap === false && waiting.still === true && waiting.auto === false);
-  source = video;
-  await waitMs(500);
-  check('rain auto: the first gap opens once the frame is ready',
-    calmApi.snapshot().auto === true && calmApi.snapshot().revealed === true &&
-    calmApi.snapshot().narrow === true);
-  const onceGap = calmApi.snapshot();
-  calmApi.reveal();
-  await waitMs(120);
-  check('rain auto: one automatic reveal per visit',
-    onceGap.auto === true && calmApi.snapshot().auto === true &&
-    calmApi.snapshot().revealed === true);
-  await waitMs(1050);
-  calmApi.reveal();
-  await waitMs(760);
-  check('rain auto: the automatic reveal never repeats after it fades',
-    calmApi.snapshot().auto === false && calmApi.snapshot().revealed === true);
-  calmApi.stop();
-
-  const cancelled = canvasHarness({ reduceMotion: true });
-  cancelled.run('rain.js');
-  const cancelledApi = cancelled.sandbox.SanctuaryRain;
-  cancelledApi.init({});
-  cancelledApi.start({ source: () => video });
-  cancelledApi.reveal();
-  cancelledApi.tap(120, 400, video);
-  await waitMs(800);
-  check('rain auto: a manual touch cancels the automatic reveal',
-    cancelledApi.snapshot().manual === true && cancelledApi.snapshot().auto === false &&
-    cancelledApi.snapshot().revealed === true);
-  cancelledApi.stop();
-
-  const sliding = canvasHarness();
-  sliding.run('rain.js');
-  const slidingApi = sliding.sandbox.SanctuaryRain;
-  slidingApi.init({});
-  let lateSource = null;
-  slidingApi.start({ source: () => lateSource });
-  slidingApi.reveal();
-  await waitMs(760);
-  const dropped = slidingApi.snapshot();
-  check('rain auto: one noticeable drop starts on the left',
-    dropped.flowing === 1 && dropped.auto === false && Boolean(dropped.autoAt) &&
-    dropped.autoAt.x < 390 * 0.35,
-    JSON.stringify(dropped.autoAt));
-  for (let frame = 0; frame < 60; frame += 1) sliding.step(16);
-  check('rain auto: the drop keeps sliding over scene 2 while the frame is absent',
-    slidingApi.snapshot().auto === false && slidingApi.snapshot().revealed === false);
-  lateSource = video;
-  await waitMs(420);
-  check('rain auto: the first gap appears when the following frame arrives',
-    slidingApi.snapshot().auto === true && slidingApi.snapshot().revealed === true);
-  slidingApi.stop();
-
-  const leaving = canvasHarness();
-  leaving.run('rain.js');
-  const leavingApi = leaving.sandbox.SanctuaryRain;
-  leavingApi.init({});
-  leavingApi.start({ source: () => video });
-  leavingApi.reveal();
-  await waitMs(120);
-  leavingApi.stop();
-  await waitMs(760);
-  check('rain auto: leaving before the delay leaves no drop and no gap',
-    leavingApi.isActive() === false && leavingApi.snapshot().drops === 0 &&
-    leavingApi.snapshot().gap === false);
-  leavingApi.stop();
-
-  const revisit = canvasHarness({ reduceMotion: true });
-  revisit.run('rain.js');
-  const revisitApi = revisit.sandbox.SanctuaryRain;
-  revisitApi.init({});
-  revisitApi.start({ source: () => video });
-  revisitApi.reveal();
-  revisitApi.stop();
-  revisitApi.start({ source: () => null });
-  await waitMs(800);
-  check('rain auto: a new visit inherits no timer from the old one',
-    revisitApi.snapshot().auto === false && revisitApi.snapshot().revealed === false &&
-    revisitApi.snapshot().flowing === 0);
-  revisitApi.stop();
-}
-
 /* --------------------------------------- canvas 2D availability (runtime) */
 
 function auditCanvasAvailability() {
@@ -2292,52 +2399,6 @@ function auditCanvasAvailability() {
   const mistStarted = missingMistApi.start({});
   check('mist: no Canvas 2D means start returns false before activation',
     mistStarted === false && missingMistApi.isActive() === false && missingMist.rafCalls() === 0);
-
-  const missingRain = canvasHarness({ noContext: true });
-  missingRain.run('rain.js');
-  const missingRainApi = missingRain.sandbox.SanctuaryRain;
-  missingRainApi.init({});
-  const rainStarted = missingRainApi.start({});
-  check('rain: no Canvas 2D means start returns false before activation',
-    rainStarted === false && missingRainApi.isActive() === false &&
-    missingRainApi.tap(10, 10, null) === false);
-
-  const liveRain = canvasHarness();
-  liveRain.run('rain.js');
-  const rainApi = liveRain.sandbox.SanctuaryRain;
-  rainApi.init({});
-  check('rain: a live Canvas 2D starts the overlay', rainApi.start({}) === true && rainApi.isActive() === true);
-  const beforeTap = rainApi.snapshot();
-  const tapped = rainApi.tap(195, 500, null);
-  const afterTap = rainApi.snapshot();
-  check('rain: a tap merges edge drops into a flowing drop',
-    tapped === true && beforeTap.flowing === 0 && afterTap.flowing >= 1 && afterTap.drops <= beforeTap.drops + 1,
-    JSON.stringify(afterTap));
-  check('rain: without a ready frame there is no clearing',
-    beforeTap.gap === false && afterTap.gap === false);
-  rainApi.stop();
-  check('rain: stop clears the overlay', rainApi.isActive() === false && rainApi.snapshot().drops === 0);
-
-  const gapedRain = canvasHarness();
-  gapedRain.run('rain.js');
-  const gapedApi = gapedRain.sandbox.SanctuaryRain;
-  gapedApi.init({});
-  gapedApi.start({});
-  gapedApi.tap(195, 420, { readyState: 2, videoWidth: 360, videoHeight: 640 });
-  check('rain: a ready trail frame opens the clearing', gapedApi.snapshot().gap === true,
-    JSON.stringify(gapedApi.snapshot()));
-  gapedApi.stop();
-
-  const calmRain = canvasHarness({ reduceMotion: true });
-  calmRain.run('rain.js');
-  const calmApi = calmRain.sandbox.SanctuaryRain;
-  calmApi.init({});
-  calmApi.start({});
-  calmApi.tap(195, 500, null);
-  check('rain: reduced motion keeps the effect still',
-    calmApi.snapshot().reduced === true && calmRain.rafCalls() === 0,
-    String(calmRain.rafCalls()));
-  calmApi.stop();
 
   const liveMist = canvasHarness();
   liveMist.run('mist.js');
@@ -2380,39 +2441,24 @@ async function auditPauseError() {
     String(state.pendingFrameError && state.pendingFrameError.id));
   h.app().setPaused(false);
   await h.wait(20);
-  check('error pause: resuming handles the saved failure before the player',
-    state.pendingFrameError === null && state.index === 11 && state.paused === false &&
-    h.resumeCalls.length === resumesBefore,
+  check('error pause: resuming surfaces the saved failure before the player',
+    state.pendingFrameError === null && state.index === 10 && state.paused === false &&
+    h.resumeCalls.length === resumesBefore && state.errorOpen === true,
     String(state.index) + ' / ' + String(h.resumeCalls.length - resumesBefore));
-  check('error pause: the next scene is requested after the saved failure',
-    Boolean(h.lastShow()) && h.lastShow().clip === state.session.clips[11],
+  check('error pause: the failed scene is not replaced by the next one',
+    Boolean(h.lastShow()) && h.lastShow().clip === state.session.clips[10],
     h.lastShow() ? h.lastShow().clip.id : 'none');
+  h.element('sceneSkipBtn').fire('click');
+  await h.wait(20);
+  check('error pause: an explicit skip moves to the next scene',
+    state.index === 11 && state.errorOpen === false && state.paused === false,
+    String(state.index));
   h.app().setPaused(true);
   h.app().setPaused(false);
   await h.wait(10);
-  check('error pause: an ordinary resume still resumes the player',
+  check('error pause: an ordinary resume still resumes the player after a skip',
     h.resumeCalls.length === resumesBefore + 1 &&
     state.index === 11 && state.pendingFrameError === null);
-  h.cleanup();
-}
-
-async function auditNextFrameReadiness() {
-  const h = createPlaybackHarness();
-  const first = sceneClip('next-a');
-  const second = sceneClip('next-b');
-  const third = sceneClip('next-c');
-  h.ok(first.url1080, 8);
-  h.ok(second.url1080, 260);
-  h.player.show(first, second);
-  await h.wait(500);
-  check('player next ready: a loading neighbour is not offered', h.player.nextReady(second) === null,
-    h.player.nextReady(second) ? 'element' : 'null');
-  await h.wait(400);
-  const spare = h.player.nextReady(second);
-  check('player next ready: the ready neighbour comes from the spare slot',
-    spare !== null && spare === h.inactive(), spare ? spare.id : 'none');
-  check('player next ready: only the expected scene is offered',
-    h.player.nextReady(third) === null && h.player.nextReady(first) === null);
   h.cleanup();
 }
 
@@ -2460,7 +2506,7 @@ function makeAudioHarness(options) {
     'part3-threshold': 24,
     'part4-emergence': 48,
     'part5-return': 52,
-    'in-this-moment': 96,
+    'aurora': 96,
     'life-in-motion': 92,
     'the-long-dark': 88,
     'a-kind-of-hope': 94,
@@ -2606,11 +2652,19 @@ function makeAudioHarness(options) {
           this.name = this.buffer && this.buffer.__name
             ? String(this.buffer.__name).replace(/\.(webm|m4a)$/, '')
             : '';
+          if (opts.rejectStart && opts.rejectStart(this.name)) throw new Error('start failed');
           this.playing = true;
         },
-        stop() {
+        stop(when) {
           this.stopCalls += 1;
-          this.playing = false;
+          unscheduleTimer(this.stopTimer);
+          const complete = () => {
+            this.playing = false;
+            if (this.onended) this.onended();
+          };
+          const delay = (Number(when) - context.currentTime) * 1000;
+          if (delay > 0) this.stopTimer = scheduleTimer(complete, delay);
+          else complete();
         }
       });
       sources.push(created);
@@ -2982,7 +3036,7 @@ async function head(url) {
   let last = null;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      const response = await fetch(url, { method: 'HEAD', redirect: 'follow' });
+      const response = await fetch(url, { method: 'HEAD', redirect: 'follow', signal: AbortSignal.timeout(8000) });
       return {
         status: response.status,
         length: Number(response.headers.get('content-length') || 0),
@@ -3002,8 +3056,11 @@ async function rangeOne(url) {
     try {
       const response = await fetch(url, {
         headers: { Range: 'bytes=0-0', Origin: 'https://yoursanctuary.ru' },
-        redirect: 'follow'
+        redirect: 'follow',
+        signal: AbortSignal.timeout(8000)
       });
+      // Never read a media body, including if an origin ignores Range.
+      if (response.body) await response.body.cancel().catch(() => {});
       return {
         status: response.status,
         range: response.headers.get('content-range') || '',
@@ -3017,13 +3074,9 @@ async function rangeOne(url) {
   throw last;
 }
 
-const SCORE_FILES = [
-  'part1-entry', 'part2-descent', 'part3-threshold', 'part4-emergence', 'part5-return'
-];
-const SCORE_BASE = 'https://s3.twcstorage.ru/digital-sanctuary/audio-score-v1/';
 const PROD_AUDIO_BASE = 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-prod-02/audio/';
 const PROD_AUDIO_THEMES = [
-  'in-this-moment',
+  'aurora',
   'life-in-motion',
   'the-long-dark',
   'a-kind-of-hope',
@@ -3032,32 +3085,41 @@ const PROD_AUDIO_THEMES = [
   'undertow',
   'the-distant-sun'
 ];
-const AMBIENCE_FILES = ['calm-river', 'deep-water', 'shore-seagulls'];
-const AMBIENCE_BASE = 'https://s3.twcstorage.ru/digital-sanctuary/audio-session-v2/';
 
 async function onlineAudit() {
+  check('online: the production route exposes forty video URLs',
+    Boolean(PROD02) && PROD02.length === 20, String(PROD02 && PROD02.length * 2));
   check('online: the production score exposes sixteen audio URLs',
     PROD_AUDIO_THEMES.length === 8, String(PROD_AUDIO_THEMES.length * 2));
   const jobs = [];
-  UNIFIED.forEach((clip) => {
-    jobs.push({ url: clip.url720, size: clip.size720, label: '720 ' + clip.sourceId });
-    jobs.push({ url: clip.url1080, size: clip.size, label: '1080 ' + clip.sourceId });
+  PROD02.forEach((clip) => {
+    jobs.push({ url: clip.url720, size: clip.size720, range: true, label: '720 ' + clip.sourceId });
+    jobs.push({ url: clip.url1080, size: clip.size, range: true, label: '1080 ' + clip.sourceId });
   });
-  SCORE_FILES.forEach((name) => {
-    ['webm', 'm4a'].forEach((ext) => {
-      jobs.push({
-        url: SCORE_BASE + name + '.' + ext,
-        size: 0,
-        min: 40000,
-        range: true,
-        label: 'score ' + name + '.' + ext
-      });
+  // Audit both other active routes as well; deduplicate by exact URL.
+  function addVideoCatalogue(label, clips) {
+    clips.forEach((clip) => {
+      if (clip.url720) jobs.push({ url: clip.url720, size: clip.size720, range: true, label: label + ' 720 ' + clip.id });
+      if (clip.url1080 || clip.url) jobs.push({ url: clip.url1080 || clip.url, size: clip.size, range: true, label: label + ' 1080 ' + clip.id });
     });
+  }
+  addVideoCatalogue('stars', STARS);
+  addVideoCatalogue('fate', UNIFIED);
+  STARS_THEMES.forEach((name) => {
+    ['webm', 'm4a'].forEach((ext) => jobs.push({
+      url: 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-stars/audio/' + ext + '/' + name + '.' + ext,
+      min: 40000, range: true, mime: ext === 'webm' ? /^audio\/webm$/ : /^audio\/(?:mp4|m4a|x-m4a)$/,
+      label: 'stars audio ' + name + '.' + ext
+    }));
   });
+  for (let cue = 1; cue <= 15; cue += 1) {
+    jobs.push({ url: 'https://s3.twcstorage.ru/digital-sanctuary/archive/ys-prod-02/audio-dreampop/dp-' + pad2(cue) + '.m4a',
+      min: 40000, range: true, mime: /^audio\/(?:mp4|m4a|x-m4a)$/, label: 'fate audio ' + cue });
+  }
   PROD_AUDIO_THEMES.forEach((name) => {
     ['webm', 'm4a'].forEach((ext) => {
       jobs.push({
-        url: PROD_AUDIO_BASE + ext + '/' + name + '.' + ext,
+        url: (name === 'aurora' ? PROD_AUDIO_BASE.replace('ys-prod-02', 'ys-review-v75') : PROD_AUDIO_BASE) + ext + '/' + name + '.' + ext,
         size: 0,
         min: 40000,
         range: true,
@@ -3066,20 +3128,13 @@ async function onlineAudit() {
       });
     });
   });
-  AMBIENCE_FILES.forEach((name) => {
-    jobs.push({
-      url: AMBIENCE_BASE + name + '.webm',
-      size: 0,
-      min: 10000,
-      label: 'ambience ' + name + '.webm'
-    });
-  });
 
+  const uniqueJobs = [...new Map(jobs.map(job => [job.url, job])).values()];
   let cursor = 0;
   const results = [];
   async function worker() {
-    while (cursor < jobs.length) {
-      const job = jobs[cursor];
+    while (cursor < uniqueJobs.length) {
+      const job = uniqueJobs[cursor];
       cursor += 1;
       try {
         const result = await head(job.url);
@@ -3091,7 +3146,7 @@ async function onlineAudit() {
       }
     }
   }
-  await Promise.all(Array.from({ length: 4 }, worker));
+  await Promise.all(Array.from({ length: 6 }, worker));
 
   results.forEach(({ job, result, error }) => {
     if (error) {
@@ -3216,33 +3271,53 @@ async function auditSceneLifecycle() {
 /* ---------------------------------------------- production score (runtime) */
 
 async function auditProductionAudio() {
+  const cold = makeAudioHarness({ startRunning: false, resumeDelay: 200, virtualClock: true });
+  cold.audio.unlock();
+  cold.audio.warm(1);
+  await cold.wait(30);
+  check('production audio: the opening theme downloads during context startup',
+    cold.context().state === 'suspended' && cold.fetchLog.some((url) => url.includes('/aurora.')) &&
+    cold.findPart('aurora').length === 0);
+  cold.audio.play(1);
+  await cold.wait(250);
+  check('production audio: the preloaded theme starts once after context startup',
+    cold.findPart('aurora').length === 1 && cold.fetchLog.length === 1);
+  cold.audio.stop(0.1);
+
   const h = makeAudioHarness();
   h.audio.unlock();
   h.audio.play(1);
   await h.wait(40);
   check('production audio: scene 1 uses the opening episode',
     h.audio.current() === 'part8', h.audio.current());
+  const auroraGain = h.gainForPart(8);
+  const auroraAttack = lastLinearTo(auroraGain.gain.events, 1);
+  const auroraSet = auroraGain.gain.events[0];
+  check('production audio: Aurora enters on a short 0.75 s ramp from silence',
+    Boolean(auroraSet) && auroraSet.type === 'set' && auroraSet.value === 0 &&
+    Boolean(auroraAttack) && Math.abs(auroraAttack.at - (auroraSet.at + 0.75)) < 0.06,
+    auroraAttack ? String(auroraAttack.at - auroraSet.at) : 'none');
   check('production audio: the theme comes from the release prefix',
-    h.fetchLog.some((url) => url.indexOf('releases/ys-prod-02/audio/webm/in-this-moment.webm') !== -1),
+    h.fetchLog.some((url) => url.indexOf('releases/ys-review-v75/audio/webm/aurora.webm') !== -1),
     h.fetchLog[0] || 'none');
-  const opening = h.findPart('in-this-moment');
+  const opening = h.findPart('aurora');
   check('production audio: the episode loops inside its boundaries',
     opening.length === 1 && opening[0].loop === true &&
-    opening[0].loopStart === 1 && opening[0].loopEnd > 1,
+    opening[0].loopStart === 1 && opening[0].loopEnd > 1 && opening[0].offset === 2.5,
     opening.length ? String(opening[0].loopStart) + '/' + String(opening[0].loopEnd) : 'none');
   const firstSource = opening[0];
   h.audio.play(2);
   await h.wait(10);
   check('production audio: scene 2 keeps the same sounding theme',
-    h.findPart('in-this-moment').length === 1 && h.findPart('in-this-moment')[0] === firstSource);
+    h.findPart('aurora').length === 1 && h.findPart('aurora')[0] === firstSource);
 
   const episodes = [
     [3, 'part12', 'life-in-motion'],
     [5, 'part9', 'the-long-dark'],
     [7, 'part11', 'a-kind-of-hope'],
     [10, 'part10', 'i-walk-with-ghosts'],
-    [14, 'part13', 'never-dying'],
-    [17, 'part7', 'undertow'],
+    [14, 'part7', 'undertow'],
+    [17, 'part13', 'never-dying'],
     [20, 'part6', 'the-distant-sun']
   ];
   for (const [scene, part, file] of episodes) {
@@ -3360,30 +3435,14 @@ async function auditProductionRoute() {
 
   h.app().showFrame(12);
   await h.wait(20);
-  check('production: scene 13 starts six drops',
-    Boolean(state.drops) && state.drops.targets.length === 6 && state.drops.remaining === 6,
-    state.drops ? String(state.drops.targets.length) : 'none');
-  check('production: the drops show the gathering prompt',
-    h.element('captionText').textContent === 'Brush the glass to gather the drops',
-    h.element('captionText').textContent);
-  h.app().nextFrame();
-  check('production: uncollected drops hold the route on scene 13', state.index === 12,
-    String(state.index));
-  state.drops.targets.slice().forEach((drop) => {
-    h.element('rainGlass').fire('pointerdown', { clientX: drop.x, clientY: drop.y, pointerId: 1 });
-  });
-  check('production: six drops clear the glass', state.drops && state.drops.remaining === 0,
-    state.drops ? String(state.drops.remaining) : 'none');
-  check('production: the caption returns to scene 13 once the glass is clear',
-    h.element('captionText').textContent === PROD_CAPTIONS[12][0],
-    h.element('captionText').textContent);
+  check('production: scene 13 has its normal caption',
+    h.element('captionText').textContent === PROD_CAPTIONS[12][0]);
   h.app().nextFrame();
   await h.wait(20);
-  check('production: the route continues after the drops', state.index === 13,
-    String(state.index));
-  check('production: the caption returns after the drops',
-    h.element('captionText').textContent === PROD_CAPTIONS[13][0],
-    h.element('captionText').textContent);
+  check('production: scene 13 can be swiped immediately', state.index === 13);
+  h.app().previousFrame();
+  await h.wait(20);
+  check('production: scene 13 is accessible on a backward swipe', state.index === 12);
 
   h.app().showFrame(19);
   h.player.onStart(clips[19]);
@@ -3393,8 +3452,19 @@ async function auditProductionRoute() {
     state.finaleOpen === true && h.element('finale').hidden === false);
   check('production: the finale carries no two-hour timer',
     indexHtml.indexOf('finaleTimer') === -1 && h.element('finale').hidden === false);
-  check('production: closing the route fades the episode score for 0.7 seconds',
-    h.stopCalls[h.stopCalls.length - 1] === 0.7, String(h.stopCalls[h.stopCalls.length - 1]));
+  check('production: the finale opens with the video HUD hidden and no Telegram link',
+    h.element('stage').classList.contains('is-zero-ui') && !indexHtml.includes('finaleFeedbackLink'));
+  check('production: closing the route fades the episode score for 2.4 seconds',
+    h.stopCalls[h.stopCalls.length - 1] === 2.4, String(h.stopCalls[h.stopCalls.length - 1]));
+
+  h.element('restartBtn').fire('click');
+  check('production: return closes the finale and opens the entry screen',
+    state.finaleOpen === false && h.element('finale').hidden && !h.element('entry').hidden &&
+    h.element('entryLock').hidden && !h.element('entryHead').hidden);
+  h.element('entry').fire('touchstart', { touches: [{ clientX: 150, clientY: 700 }] });
+  h.element('entry').fire('touchend', { changedTouches: [{ clientX: 150, clientY: 550 }] });
+  check('production: swiping the entry after return does not show its lock or restart the route',
+    !state.inside && h.element('entryLock').hidden);
 
   const reentry = createAppHarness();
   await reentry.enter();
@@ -3417,11 +3487,11 @@ async function auditProductionRoute() {
 
 /* ------------------------------------------- episode continuity (runtime) */
 
-const PROD_STORY_PART = [0, 8, 8, 12, 12, 9, 9, 11, 11, 11, 10, 10, 10, 10, 13, 13, 13, 7, 7, 7, 6];
+const PROD_STORY_PART = [0, 8, 8, 12, 12, 9, 9, 11, 11, 11, 10, 10, 10, 10, 7, 7, 7, 13, 13, 13, 6];
 const PROD_PART_FILE = {
   6: 'the-distant-sun',
   7: 'undertow',
-  8: 'in-this-moment',
+  8: 'aurora',
   9: 'the-long-dark',
   10: 'i-walk-with-ghosts',
   11: 'a-kind-of-hope',
@@ -3472,10 +3542,10 @@ async function auditEpisodeContinuity() {
   }
   check('episode forward: twenty scenes run on eight continuous sources',
     forward.sources.length === 8, String(forward.sources.length));
-  check('episode forward: every theme starts at offset zero',
+  check('episode forward: every theme starts at its configured entry point',
     Object.values(PROD_PART_FILE).every((theme) => {
       const source = forward.findPart(theme)[0];
-      return Boolean(source) && source.offset === 0;
+      return Boolean(source) && source.offset === (theme === 'aurora' ? 2.5 : 0);
     }));
 
   const reverse = makeAudioHarness({ virtualClock: true });
@@ -3551,6 +3621,7 @@ async function auditEveryEpisodeBoundary() {
       const old = h.findPart(fromTheme)[0];
       const oldGain = h.gainForPart(fromPart);
       const oldEvents = oldGain.gain.events.length;
+      const duration = fromScene === 4 && toScene === 5 ? 1.2 : fromScene === 16 && toScene === 17 ? 2 : 0.95;
       const startedAt = h.context().currentTime;
       h.audio.play(toScene);
       await h.wait(1);
@@ -3560,16 +3631,16 @@ async function auditEveryEpisodeBoundary() {
       const label = fromScene + ' → ' + toScene;
       check('boundary ' + label + ': the episode changes once',
         h.audio.current() === 'part' + toPart && h.findPart(toTheme).length === 1 &&
-        Boolean(next) && next.offset === 0,
+        Boolean(next) && next.offset === (toTheme === 'aurora' ? 2.5 : 0),
         h.audio.current() + ' / ' + String(h.findPart(toTheme).length));
       check('boundary ' + label + ': both themes overlap without silence',
         old.playing && next.playing && h.active().length >= 2,
         String(h.active().length));
-      check('boundary ' + label + ': the old theme fades in 0.7 s',
-        Boolean(fade) && Math.abs((fade.at - startedAt) - 0.7) < 0.03,
+      check('boundary ' + label + ': the old theme fades over the configured duration',
+        Boolean(fade) && Math.abs((fade.at - startedAt) - duration) < 0.03,
         fade ? String(fade.at - startedAt) : 'none');
-      check('boundary ' + label + ': the new theme attacks in 0.7 s',
-        Boolean(attack) && Math.abs((attack.at - (startedAt + 0.03)) - 0.7) < 0.03,
+      check('boundary ' + label + ': the new theme fades in over the configured duration',
+        Boolean(attack) && Math.abs((attack.at - (startedAt + 0.03)) - duration) < 0.03,
         attack ? String(attack.at - (startedAt + 0.03)) : 'none');
       check('boundary ' + label + ': the new theme uses its approved level',
         Math.abs(h.gainForPart(toPart).gain.value - PROD_PART_LEVEL[toPart]) < 0.001);
@@ -3596,11 +3667,11 @@ async function auditProductionBoundaries() {
   const lifeFade = lastLinearTo(lifeGain.gain.events, 0);
   const darkAttack = lastLinearTo(darkGain.gain.events, PROD_PART_LEVEL[9]);
   check('boundary 4 → 5: Life in Motion and The Long Dark overlap', life.playing && dark.playing);
-  check('boundary 4 → 5: the old theme fades in 0.7 s',
-    Boolean(lifeFade) && Math.abs((lifeFade.at - t0) - 0.7) < 0.03,
+  check('boundary 4 → 5: the old theme fades in 1.2 s',
+    Boolean(lifeFade) && Math.abs((lifeFade.at - t0) - 1.2) < 0.03,
     lifeFade ? String(lifeFade.at - t0) : 'none');
-  check('boundary 4 → 5: the new theme attacks in 0.7 s',
-    Boolean(darkAttack) && Math.abs((darkAttack.at - (t0 + 0.03)) - 0.7) < 0.03,
+  check('boundary 4 → 5: the new theme attacks in 1.2 s',
+    Boolean(darkAttack) && Math.abs((darkAttack.at - (t0 + 0.03)) - 1.2) < 0.03,
     darkAttack ? String(darkAttack.at - (t0 + 0.03)) : 'none');
   check('boundary 4 → 5: the master gain is untouched',
     h.master().gain.events.length === masterEvents);
@@ -3635,11 +3706,11 @@ async function auditProductionBoundaries() {
   const darkFade = lastLinearAfter(darkGain.gain.events, beforeHope, 0);
   const hopeAttack = lastLinearTo(h.gainForPart(11).gain.events, PROD_PART_LEVEL[11]);
   check('boundary 6 → 7: The Long Dark and A Kind of Hope overlap', dark.playing && hope.playing);
-  check('boundary 6 → 7: the old theme fades in 0.7 s',
-    Boolean(darkFade) && Math.abs((darkFade.at - t2) - 0.7) < 0.03,
+  check('boundary 6 → 7: the old theme fades in 0.95 s',
+    Boolean(darkFade) && Math.abs((darkFade.at - t2) - 0.95) < 0.03,
     darkFade ? String(darkFade.at - t2) : 'none');
-  check('boundary 6 → 7: the new theme attacks in 0.7 s',
-    Boolean(hopeAttack) && Math.abs((hopeAttack.at - (t2 + 0.03)) - 0.7) < 0.03,
+  check('boundary 6 → 7: the new theme attacks in 0.95 s',
+    Boolean(hopeAttack) && Math.abs((hopeAttack.at - (t2 + 0.03)) - 0.95) < 0.03,
     hopeAttack ? String(hopeAttack.at - (t2 + 0.03)) : 'none');
   check('boundary 6 → 7: the master gain is untouched',
     h.master().gain.events.length === masterEvents);
@@ -3648,47 +3719,47 @@ async function auditProductionBoundaries() {
   /* 16 → 17 with a slow download: the previous episode must keep sounding
      until the requested theme is decoded, then the crossfade must complete
      without a silent sample. */
-  const slow = makeAudioHarness({ virtualClock: true, decodeDelay: { undertow: 80 } });
+  const slow = makeAudioHarness({ virtualClock: true, decodeDelay: { 'never-dying': 80 } });
   slow.audio.unlock();
   slow.audio.play(16);
   await slow.wait(1);
-  const ghosts = slow.findPart('never-dying')[0];
-  const ghostsGain = slow.gainForPart(13);
+  const ghosts = slow.findPart('undertow')[0];
+  const ghostsGain = slow.gainForPart(7);
   const ghostsEvents = ghostsGain.gain.events.length;
   const t3 = slow.context().currentTime;
   slow.audio.play(17);
   await slow.wait(40);
-  check('boundary 16 → 17: the old theme keeps playing while Undertow loads',
-    ghosts.playing && slow.findPart('undertow').length === 0 &&
-    slow.findPart('never-dying')[0] === ghosts);
+  check('boundary 16 → 17: the old theme keeps playing while Never Dying loads',
+    ghosts.playing && slow.findPart('never-dying').length === 0 &&
+    slow.findPart('undertow')[0] === ghosts);
   check('boundary 16 → 17: there is no silence during the load',
     slow.active().length >= 1, String(slow.active().length));
   await slow.wait(40);
-  const undertow = slow.findPart('undertow')[0];
-  check('boundary 16 → 17: Undertow starts exactly once after the load',
-    slow.findPart('undertow').length === 1 && Boolean(undertow) &&
-    undertow === slow.findPart('undertow')[0]);
+  const seaTheme = slow.findPart('never-dying')[0];
+  check('boundary 16 → 17: Never Dying starts exactly once after the load',
+    slow.findPart('never-dying').length === 1 && Boolean(seaTheme) &&
+    seaTheme === slow.findPart('never-dying')[0]);
   check('boundary 16 → 17: the previous theme is still finishing its fade',
     ghosts.playing && slow.active().length >= 2,
     String(slow.active().length));
   const ghostsFade = lastLinearAfter(ghostsGain.gain.events, ghostsEvents, 0);
-  const undertowAttack = lastLinearTo(slow.gainForPart(7).gain.events, PROD_PART_LEVEL[7]);
-  check('boundary 16 → 17: the old theme fades in 0.7 s',
-    Boolean(ghostsFade) && Math.abs((ghostsFade.at - t3) - 0.7) < 0.03,
+  const seaAttack = lastLinearTo(slow.gainForPart(13).gain.events, PROD_PART_LEVEL[13]);
+  check('boundary 16 → 17: the old theme fades in 2 s',
+    Boolean(ghostsFade) && Math.abs((ghostsFade.at - t3) - 2) < 0.03,
     ghostsFade ? String(ghostsFade.at - t3) : 'none');
-  check('boundary 16 → 17: Undertow attacks in 0.7 s',
-    Boolean(undertowAttack) && Math.abs((undertowAttack.at - (t3 + 0.03)) - 0.7) < 0.03,
-    undertowAttack ? String(undertowAttack.at - (t3 + 0.03)) : 'none');
-  check('boundary 16 → 17: Undertow starts at offset zero', undertow.offset === 0);
-  await slow.tick(800);
+  check('boundary 16 → 17: Never Dying attacks in 2 s',
+    Boolean(seaAttack) && Math.abs((seaAttack.at - (t3 + 0.03)) - 2) < 0.03,
+    seaAttack ? String(seaAttack.at - (t3 + 0.03)) : 'none');
+  check('boundary 16 → 17: Never Dying starts at offset zero', seaTheme.offset === 0);
+  await slow.tick(2100);
   check('boundary 16 → 17: the old source is released after the crossfade',
-    ghosts.playing === false && undertow.playing === true);
+    ghosts.playing === false && seaTheme.playing === true);
   slow.context().currentTime += 5;
   slow.audio.play(18);
   await slow.wait(1);
-  check('boundary 17 → 18: Undertow keeps the same source and position',
-    slow.findPart('undertow')[0] === undertow &&
-    slow.audio.position() > 4 && slow.audio.current() === 'part7',
+  check('boundary 17 → 18: Never Dying keeps the same source and position',
+    slow.findPart('never-dying')[0] === seaTheme &&
+    slow.audio.position() > 4 && slow.audio.current() === 'part13',
     String(slow.audio.position()));
 
   /* 19 → 20: the finale theme must not start twice, including a repeated
@@ -3697,16 +3768,25 @@ async function auditProductionBoundaries() {
   finale.audio.unlock();
   finale.audio.play(19);
   await finale.wait(1);
-  const undertowSource = finale.findPart('undertow')[0];
+  const seaSource = finale.findPart('never-dying')[0];
   finale.audio.play(20);
+  const t20 = finale.context().currentTime;
   await finale.wait(30);
   finale.audio.play(20);
   await finale.wait(30);
   check('boundary 19 → 20: the sea keeps sounding while the sun loads',
-    undertowSource.playing && finale.findPart('the-distant-sun').length === 0 &&
+    seaSource.playing && finale.findPart('the-distant-sun').length === 0 &&
     finale.active().length >= 1);
   await finale.wait(30);
   const sun = finale.findPart('the-distant-sun')[0];
+  const stormFade = lastLinearTo(finale.gainForPart(13).gain.events, 0);
+  const sunAttack = lastLinearTo(finale.gainForPart(6).gain.events, PROD_PART_LEVEL[6]);
+  check('boundary 19 → 20: the storm hands over to the sun in the normal 0.95 s with no master step',
+    Boolean(stormFade) && Boolean(sunAttack) &&
+    Math.abs((stormFade.at - t20) - 0.95) < 0.03 &&
+    Math.abs((sunAttack.at - (t20 + 0.03)) - 0.95) < 0.03 &&
+    Math.abs(finale.gainForPart(13).gain.value) < 0.001,
+    stormFade ? String(stormFade.at - t20) : 'none');
   check('boundary 19 → 20: The Distant Sun starts exactly once',
     finale.findPart('the-distant-sun').length === 1 && Boolean(sun) &&
     sun.offset === 0 && finale.audio.current() === 'part6');
@@ -3729,28 +3809,28 @@ async function auditProductionBoundaries() {
 async function auditStaleAudioLoads() {
   /* A quick way back to the sounding episode cancels the download without
      fading or restarting the live theme. */
-  const back = makeAudioHarness({ virtualClock: true, decodeDelay: { undertow: 80 } });
+  const back = makeAudioHarness({ virtualClock: true, decodeDelay: { 'never-dying': 80 } });
   back.audio.unlock();
   back.audio.play(16);
   await back.wait(1);
-  const ghosts = back.findPart('never-dying')[0];
-  const ghostsEvents = back.gainForPart(13).gain.events.length;
+  const ghosts = back.findPart('undertow')[0];
+  const ghostsEvents = back.gainForPart(7).gain.events.length;
   back.context().currentTime += 2;
   back.audio.play(17);
   await back.wait(40);
   back.audio.play(16);
   await back.wait(100);
   check('stale load: a quick back-swipe never starts the superseded theme',
-    back.findPart('undertow').length === 0 &&
-    back.findPart('never-dying')[0] === ghosts);
+    back.findPart('never-dying').length === 0 &&
+    back.findPart('undertow')[0] === ghosts);
   check('stale load: a quick back-swipe restores the sounding part',
-    back.audio.current() === 'part13' && back.audio.part() === 13);
+    back.audio.current() === 'part7' && back.audio.part() === 7);
   check('stale load: a quick back-swipe schedules no fade',
-    back.gainForPart(13).gain.events.length === ghostsEvents);
+    back.gainForPart(7).gain.events.length === ghostsEvents);
   check('stale load: a quick back-swipe keeps the position',
     back.audio.position() > 1.5, String(back.audio.position()));
 
-  const paused = makeAudioHarness({ virtualClock: true, decodeDelay: { undertow: 80 } });
+  const paused = makeAudioHarness({ virtualClock: true, decodeDelay: { 'never-dying': 80 } });
   paused.audio.unlock();
   paused.audio.play(16);
   await paused.wait(1);
@@ -3759,17 +3839,17 @@ async function auditStaleAudioLoads() {
   paused.audio.setPaused(true);
   await paused.wait(100);
   check('stale load: a download finishing during pause stays silent',
-    paused.findPart('undertow').length === 0 &&
+    paused.findPart('never-dying').length === 0 &&
     paused.audio.snapshot().paused === true &&
     paused.audio.snapshot().playing === false);
   paused.audio.setPaused(false);
   await paused.wait(1);
   check('stale load: the explicit resume starts the current theme at zero',
-    paused.audio.current() === 'part7' &&
+    paused.audio.current() === 'part13' &&
     paused.audio.snapshot().playing === true &&
-    paused.findPart('undertow')[0].offset === 0);
+    paused.findPart('never-dying')[0].offset === 0);
 
-  const muted = makeAudioHarness({ virtualClock: true, decodeDelay: { undertow: 80 } });
+  const muted = makeAudioHarness({ virtualClock: true, decodeDelay: { 'never-dying': 80 } });
   muted.audio.unlock();
   muted.audio.play(16);
   await muted.wait(1);
@@ -3778,17 +3858,17 @@ async function auditStaleAudioLoads() {
   muted.audio.setMuted(true);
   await muted.wait(100);
   check('stale load: a download finishing while muted stays silent',
-    muted.findPart('undertow').length === 0 && muted.audio.current() === '');
+    muted.findPart('never-dying').length === 0 && muted.audio.current() === '');
   muted.audio.setMuted(false);
   await muted.wait(1);
   check('stale load: unmuting alone starts nothing',
-    muted.findPart('undertow').length === 0 && muted.audio.current() === '');
+    muted.findPart('never-dying').length === 0 && muted.audio.current() === '');
   muted.audio.play(17);
   await muted.wait(1);
-  check('stale load: the next explicit play after unmute starts Undertow',
-    muted.findPart('undertow').length === 1 && muted.audio.current() === 'part7');
+  check('stale load: the next explicit play after unmute starts Never Dying',
+    muted.findPart('never-dying').length === 1 && muted.audio.current() === 'part13');
 
-  const stopped = makeAudioHarness({ virtualClock: true, decodeDelay: { undertow: 80 } });
+  const stopped = makeAudioHarness({ virtualClock: true, decodeDelay: { 'never-dying': 80 } });
   stopped.audio.unlock();
   stopped.audio.play(16);
   await stopped.wait(1);
@@ -3797,16 +3877,16 @@ async function auditStaleAudioLoads() {
   const stopAt = stopped.context().currentTime;
   stopped.audio.stop(0.7);
   await stopped.wait(100);
-  const stopFade = lastLinearTo(stopped.gainForPart(13).gain.events, 0);
+  const stopFade = lastLinearTo(stopped.gainForPart(7).gain.events, 0);
   check('stale load: a download finishing after the exit stays silent',
-    stopped.findPart('undertow').length === 0 &&
+    stopped.findPart('never-dying').length === 0 &&
     stopped.audio.snapshot().stopped === true &&
     stopped.audio.current() === '');
   check('stale load: the exit fade lasts 0.7 s',
     Boolean(stopFade) && Math.abs((stopFade.at - stopAt) - 0.7) < 0.03,
     stopFade ? String(stopFade.at - stopAt) : 'none');
 
-  const hidden = makeAudioHarness({ virtualClock: true, decodeDelay: { undertow: 80 } });
+  const hidden = makeAudioHarness({ virtualClock: true, decodeDelay: { 'never-dying': 80 } });
   hidden.audio.unlock();
   hidden.audio.play(16);
   await hidden.wait(1);
@@ -3815,17 +3895,17 @@ async function auditStaleAudioLoads() {
   hidden.setHidden(true);
   await hidden.wait(100);
   check('stale load: a download finishing in a hidden tab stays silent',
-    hidden.findPart('undertow').length === 0 &&
+    hidden.findPart('never-dying').length === 0 &&
     hidden.audio.snapshot().playing === false);
   hidden.setHidden(false);
   await hidden.wait(1);
   check('stale load: returning to the tab starts the current theme once',
-    hidden.findPart('undertow').length === 1 &&
-    hidden.audio.current() === 'part7');
+    hidden.findPart('never-dying').length === 1 &&
+    hidden.audio.current() === 'part13');
 
   const fast = makeAudioHarness({
     virtualClock: true,
-    decodeDelay: { 'never-dying': 120, undertow: 120 }
+    decodeDelay: { 'undertow': 120, 'never-dying': 120 }
   });
   fast.audio.unlock();
   fast.audio.play(13);
@@ -3840,10 +3920,10 @@ async function auditStaleAudioLoads() {
   fast.audio.play(17);
   await fast.wait(200);
   check('stale load: a fast swipe through 14 → 17 never starts the skipped theme',
-    fast.findPart('never-dying').length === 0 &&
-    fast.findPart('undertow').length === 1 &&
-    fast.audio.current() === 'part7',
-    String(fast.findPart('never-dying').length) + ' / ' + String(fast.findPart('undertow').length));
+    fast.findPart('undertow').length === 0 &&
+    fast.findPart('never-dying').length === 1 &&
+    fast.audio.current() === 'part13',
+    String(fast.findPart('undertow').length) + ' / ' + String(fast.findPart('never-dying').length));
   check('stale load: the old sounding theme covers the fast swipe',
     stillOld >= 1 && fast.active().length >= 1);
 
@@ -3852,10 +3932,74 @@ async function auditStaleAudioLoads() {
   });
 }
 
+async function auditReversibleCrossfade() {
+  const h = makeAudioHarness({ virtualClock: true });
+  h.audio.unlock();
+  h.audio.play(16);
+  await h.wait(1);
+  const ghosts = h.findPart('undertow')[0];
+  const ghostsStarted = ghosts.started;
+  h.context().currentTime += 1.5;
+  h.audio.play(17);
+  await h.wait(1);
+  const sea = h.findPart('never-dying')[0];
+  check('audio reverse: the 16 → 17 crossfade has two live sources',
+    Boolean(ghosts) && Boolean(sea) && h.active().length >= 2,
+    String(h.active().length));
+
+  h.context().currentTime += 0.5;
+  h.audio.play(16);
+  await h.wait(1);
+  check('audio reverse: a quick reverse reuses the fading source',
+    h.findPart('undertow').length === 1 && h.findPart('undertow')[0] === ghosts &&
+    ghosts.started === ghostsStarted && h.sources.length === 2,
+    String(h.findPart('undertow').length) + ' / ' + String(h.sources.length));
+  check('audio reverse: the returned theme keeps its continuous position',
+    h.audio.current() === 'part7' && h.audio.part() === 7 && h.audio.position() > 1.5,
+    String(h.audio.position()));
+  check('audio reverse: the returned gain is restored to its approved level',
+    Math.abs(h.gainForPart(7).gain.value - PROD_PART_LEVEL[7]) < 0.001,
+    String(h.gainForPart(7).gain.value));
+  await h.wait(2500);
+  check('audio reverse: the old release never silences the revived theme',
+    ghosts.playing === true && sea.playing === false && h.active().length === 1,
+    String(h.active().length));
+  h.audio.stop(0.1);
+}
+
+async function auditEvictedScoreReplay() {
+  const harness = makeAudioHarness({ virtualClock: true });
+  harness.audio.unlock();
+  for (const scene of [1, 3, 5, 7, 10, 7, 5, 3, 1]) {
+    harness.audio.play(scene);
+    await harness.wait(1);
+    const part = PROD_STORY_PART[scene];
+    const sounding = harness.findPart(PROD_PART_FILE[part]);
+    check('audio cache: reversing to scene ' + scene + ' plays the requested theme',
+      harness.audio.part() === part && sounding.some((source) => source.playing));
+  }
+  check('audio cache: an evicted opening theme is fetched again on return',
+    harness.fetchLog.filter((url) => url.includes('/aurora.')).length === 2);
+  harness.audio.stop(0.1);
+}
+
+async function auditRejectedScoreStart() {
+  const harness = makeAudioHarness({ virtualClock: true, rejectStart: (name) => name === 'life-in-motion' });
+  harness.audio.unlock();
+  harness.audio.play(5);
+  await harness.wait(1);
+  const current = harness.findPart('the-long-dark')[0];
+  harness.audio.play(4);
+  await harness.wait(1);
+  check('audio: a failed backward source start keeps the current theme playing',
+    current && current.playing && harness.audio.current() === 'part9');
+  harness.audio.stop(0.1);
+}
+
 async function auditAudioFallback() {
   const h = makeAudioHarness({ virtualClock: true, failWebm: true });
   h.audio.unlock();
-  h.audio.play(17);
+  h.audio.play(16);
   await h.wait(20);
   const undertow = h.findPart('undertow');
   check('audio fallback: a failed production WebM switches to M4A',
@@ -3877,7 +4021,7 @@ async function auditAudioFallback() {
     failWebm: (name) => name === 'undertow.webm'
   });
   partial.audio.unlock();
-  partial.audio.play(17);
+  partial.audio.play(16);
   await partial.wait(20);
   partial.audio.play(20);
   await partial.wait(20);
@@ -3889,7 +4033,7 @@ async function auditAudioFallback() {
 
   const safari = makeAudioHarness({ virtualClock: true, webm: false });
   safari.audio.unlock();
-  safari.audio.play(17);
+  safari.audio.play(16);
   await safari.wait(20);
   check('audio fallback: a browser without WebM uses production M4A only',
     safari.audio.format() === 'm4a' &&
@@ -4033,8 +4177,8 @@ async function auditEpisodeRouteAtAppLevel() {
     depth: h.depthCalls.length,
     stop: h.stopCalls.length
   };
-  check('route app: the finale fades the score for 0.7 s',
-    h.stopCalls[h.stopCalls.length - 1] === 0.7,
+  check('route app: the finale fades the score for 2.4 s',
+    h.stopCalls[h.stopCalls.length - 1] === 2.4,
     String(h.stopCalls[h.stopCalls.length - 1]));
   h.player.onStart(clips[19]);
   h.app().resumeRuntime();
@@ -4077,6 +4221,956 @@ async function auditEpisodeRouteAtAppLevel() {
   controls.cleanup();
 }
 
+/* ------------------------------------- production walk, exits and gestures */
+
+async function auditProductionWalk() {
+  const h = createAppHarness();
+  await h.enter();
+  const state = h.state();
+  const clips = state.session.clips;
+  const errors = [];
+  h.player.onError = (clip) => errors.push(clip);
+  let forwardMiss = -1;
+  for (let index = 0; index < 20; index += 1) {
+    h.app().showFrame(index);
+    h.player.onStart(clips[index]);
+    if (index !== 4) h.player.onReady(clips[index]);
+    await h.wait(4);
+    if (state.index !== index) forwardMiss = index;
+  }
+  check('walk: all twenty production positions open forward', forwardMiss === -1, String(forwardMiss));
+  check('walk: every confirmed start asks the score for its own scene',
+    h.audioCalls.slice(-20).join(',') === Array.from({ length: 20 }, (_, i) => i + 1).join(','),
+    h.audioCalls.slice(-20).join(','));
+  state.mistDone = true;
+  state.storyActive = false;
+  h.element('stage').classList.remove('is-story-active');
+  let backMiss = -1;
+  for (let index = 19; index >= 0; index -= 1) {
+    h.app().showFrame(index);
+    await h.wait(2);
+    if (state.index !== index) backMiss = index;
+  }
+  check('walk: all twenty production positions return backward', backMiss === -1, String(backMiss));
+  check('walk: the stubbed route never raises a frame error', errors.length === 0, String(errors.length));
+  h.cleanup();
+}
+
+async function auditRouteSegments() {
+  const h = createAppHarness();
+  await h.enter();
+  const state = h.state();
+  const clips = state.session.clips;
+
+  h.app().showFrame(1);
+  state.frameStartedAt = Date.now() - 5000;
+  await h.wait(4);
+  h.app().nextFrame();
+  check('route: 02 → 03 advances', state.index === 2, String(state.index));
+  check('route: an ordinary 02 → 03 transition uses 450 ms',
+    h.lastShow().options && h.lastShow().options.fadeMs === 450,
+    String(h.lastShow().options && h.lastShow().options.fadeMs));
+  h.app().previousFrame();
+  check('route: 03 → 02 returns', state.index === 1, String(state.index));
+  check('route: an ordinary 03 → 02 return uses 450 ms',
+    h.lastShow().options && h.lastShow().options.fadeMs === 450,
+    String(h.lastShow().options && h.lastShow().options.fadeMs));
+  h.app().nextFrame();
+  h.app().nextFrame();
+  check('route: 03 → 04 advances', state.index === 3, String(state.index));
+  h.app().previousFrame();
+  check('route: 04 → 03 returns during a fast direction change', state.index === 2, String(state.index));
+  h.app().nextFrame();
+
+  h.app().showFrame(3);
+  state.frameStartedAt = Date.now() - 5000;
+  await h.wait(4);
+  h.app().nextFrame();
+  check('route: 04 → 05 reaches the interactive fog', state.index === 4, String(state.index));
+  check('route: 04 → 05 uses the ordinary 450 ms transition',
+    h.lastShow().options && h.lastShow().options.fadeMs === 450,
+    String(h.lastShow().options && h.lastShow().options.fadeMs));
+  h.player.onReady(clips[4]);
+  await h.wait(20);
+  check('route: the fog opens only on the ready frame', h.mistState.startCalls === 1);
+  h.mistState.lastOptions.onCleared();
+  await h.wait(2660);
+  check('route: clearing the fog advances to 06', state.index === 5, String(state.index));
+  h.app().previousFrame();
+  await h.wait(10);
+  h.player.onStart(clips[4]);
+  check('route: 06 → 05 returns without reopening the fog',
+    state.index === 4 && h.mistState.startCalls === 1, String(h.mistState.startCalls));
+  check('route: the cleared-fog return keeps its special 320 ms blend',
+    h.lastShow().options && h.lastShow().options.fadeMs === 320,
+    String(h.lastShow().options && h.lastShow().options.fadeMs));
+
+  h.app().showFrame(11);
+  h.app().nextFrame();
+  check('route: 12 → 13 reaches the rain film', state.index === 12, String(state.index));
+  h.app().nextFrame();
+  check('route: 13 → 14 advances', state.index === 13, String(state.index));
+  h.app().previousFrame();
+  check('route: 14 → 13 returns', state.index === 12, String(state.index));
+  h.app().previousFrame();
+  check('route: 13 → 12 returns', state.index === 11, String(state.index));
+
+  h.app().showFrame(12);
+  await h.wait(4);
+  const beforeTapShows = h.showCalls.length;
+  fireTap(h, 195, 500);
+  await h.wait(4);
+  check('route: a tap on scene 13 only reveals controls and never mounts drops',
+    state.index === 12 && h.showCalls.length === beforeTapShows &&
+    h.element('stage').classList.contains('is-controls-visible'));
+
+  h.app().showFrame(15);
+  state.frameStartedAt = Date.now() - 5000;
+  h.app().nextFrame();
+  check('route: 16 → 17 advances', state.index === 16, String(state.index));
+  check('route: an ordinary 16 → 17 transition uses 450 ms',
+    h.lastShow().options && h.lastShow().options.fadeMs === 450,
+    String(h.lastShow().options && h.lastShow().options.fadeMs));
+  h.app().previousFrame();
+  check('route: 17 → 16 returns', state.index === 15, String(state.index));
+  check('route: an ordinary 17 → 16 return uses 450 ms',
+    h.lastShow().options && h.lastShow().options.fadeMs === 450,
+    String(h.lastShow().options && h.lastShow().options.fadeMs));
+  h.app().nextFrame();
+
+  h.app().showFrame(18);
+  state.frameStartedAt = Date.now() - 5000;
+  h.app().nextFrame();
+  check('route: 19 → 20 advances into the final scene', state.index === 19, String(state.index));
+  check('route: 19 → 20 keeps its longer 900 ms final blend',
+    h.lastShow().options && h.lastShow().options.fadeMs === 900,
+    String(h.lastShow().options && h.lastShow().options.fadeMs));
+  h.player.onStart(clips[19]);
+  h.app().nextFrame();
+  await h.wait(10);
+  check('route: 20 → finale holds the last frame on the Return screen',
+    state.finaleOpen === true && h.element('finale').hidden === false);
+  h.element('restartBtn').fire('click');
+  check('route: Return restores the entrance and focuses the compass',
+    state.finaleOpen === false && !h.element('entry').hidden &&
+    h.focused().indexOf(h.element('installBtn')) !== -1);
+  check('route: Return keeps the journey entrance open without the fate door lock',
+    state.locked === false && h.element('entryLock').hidden === true &&
+    !h.storage.has('sanctuary.fate.door.until'));
+  h.cleanup();
+
+  const last = createAppHarness();
+  await last.enter();
+  const lastState = last.state();
+  last.app().showFrame(19);
+  last.player.onStart(lastState.session.clips[19]);
+  last.player.onError(lastState.session.clips[19]);
+  await last.wait(20);
+  check('route: a failed Niagara keeps the session open instead of a successful finale',
+    lastState.errorOpen === true && lastState.finaleOpen === false &&
+    lastState.completed === false && last.element('sceneError').hidden === false);
+  last.element('sceneSkipBtn').fire('click');
+  await last.wait(20);
+  check('route: skipping the failed finale closes without the door lock',
+    lastState.inside === false && lastState.finaleOpen === false &&
+    lastState.locked === false && lastState.completed === false &&
+    !last.storage.has('sanctuary.door.until') && !last.element('entry').hidden);
+  last.cleanup();
+}
+
+async function auditFateMusic() {
+  const h = makeAudioHarness({ virtualClock: true });
+  h.audio.setRoute('fate');
+  h.audio.unlock();
+  for (let scene = 1; scene <= 60; scene += 1) {
+    h.audio.play(scene);
+    await h.wait(600);
+  }
+  const cues = h.sources.map(source => source.name);
+  check('fate audio: each of sixty scenes starts the expected music cue',
+    cues.length === 60 && cues.every((name, index) => name === 'dp-' + pad2(index % 15 + 1)));
+  check('fate audio: all fifteen M4A cues are fetched from the S3 archive',
+    new Set(h.fetchLog).size === 15 &&
+    h.fetchLog.every(url => url.includes('/archive/ys-prod-02/audio-dreampop/') && url.endsWith('.m4a')));
+  check('fate audio: forward playback never keeps the previous scene cue',
+    cues.every((name, index) => index === 0 || name !== cues[index - 1]));
+  h.audio.play(59);
+  await h.wait(10);
+  await h.wait(800);
+  check('fate audio: going back restores the cue for the revisited scene',
+    h.audio.scene() === 59 && h.active().map(source => source.name).join(',') === 'dp-14');
+  h.audio.setRoute('journey');
+  h.audio.play(1);
+  await h.wait(10);
+  check('fate audio: leaving the route restores Journey music', h.audio.current() === 'part8');
+  h.audio.stop(0.1);
+}
+
+async function auditFateRoute() {
+  const h = createAppHarness({ fullscreen: true });
+  const state = h.state();
+  h.element('fateBtn').fire('click');
+  await h.wait(30);
+  const clips = state.session && state.session.clips ? state.session.clips : [];
+  check('fate: the fate action starts its own sixty-scene session',
+    state.route === 'fate' && state.session.route === 'fate' &&
+    clips.length === 60 && state.mistIndex === 29,
+    [state.route, clips.length, state.mistIndex].join(' / '));
+
+  const sourceKeys = clips.map((clip) => String(clip.sourcePage || clip.sourceId || clip.id));
+  check('fate: sixty original source ids are unique',
+    sourceKeys.length === 60 && new Set(sourceKeys).size === 60,
+    String(new Set(sourceKeys).size));
+  const firstCircle = clips.slice(0, 30).map((clip) => String(clip.sourcePage || clip.sourceId || clip.id));
+  const secondCircle = clips.slice(30).map((clip) => String(clip.sourcePage || clip.sourceId || clip.id));
+  check('fate: the second circle never repeats a first-circle source',
+    secondCircle.every((key) => firstCircle.indexOf(key) === -1));
+  const boundary = clips[29];
+  check('fate: scene 30 is a forest or fog source',
+    Boolean(boundary) && (boundary.soundCategory === 'fog' || boundary.soundCategory === 'rain'));
+
+  const first = clips[0];
+  h.player.onReady(first);
+  h.app().showFrame(1);
+  h.player.onStart(clips[1]);
+  check('fate audio: the incoming cue waits for a presented frame', h.audioCalls.join(',') === '1');
+  h.player.onReady(clips[1]);
+  check('fate audio: the presented frame starts its cue once', h.audioCalls.join(',') === '1,2');
+  await h.wait(820);
+  check('fate: the home dissolves after the first ready frame', h.element('entry').hidden === true);
+
+  h.app().showFrame(28);
+  h.app().nextFrame();
+  await h.wait(20);
+  check('fate: scene 30 waits for its fog frame',
+    state.index === 29 && state.mistPending === true && state.storyActive === false);
+  h.player.onReady(clips[29]);
+  await h.wait(30);
+  check('fate: the fog opens once scene 30 is ready',
+    h.mistState.startCalls === 1 && state.storyActive === true);
+  check('fate: the fog start pauses the fate idle timer',
+    state.fate.idlePaused === true && !state.fate.idleTimer);
+
+  const options = h.mistState.lastOptions;
+  options.onCleared();
+  await h.wait(3300);
+  check('fate: clearing the fog opens scene 31 after the calm pause', state.index === 30);
+  check('fate: the first 30 → 31 after the fog uses the 950 ms fog exit',
+    h.lastShow().options && h.lastShow().options.fadeMs === 950,
+    String(h.lastShow().options && h.lastShow().options.fadeMs));
+  check('fate: the first-circle phrase appears exactly once',
+    state.fate.whisperShown === true && h.element('fateWhisper').hidden === false);
+  check('fate: the clear resumes the fate idle timer',
+    state.fate.idlePaused === false && Boolean(state.fate.idleTimer));
+
+  h.app().previousFrame();
+  check('fate: 31 back to 30 does not restart the fog',
+    state.index === 29 && state.mistDone === true && h.mistState.startCalls === 1);
+  const nextThirtyOne = state.session.clips[30];
+  h.app().nextFrame();
+  check('fate: the repeated 30 to 31 transition returns the same scene',
+    state.index === 30 && h.lastShow().clip === nextThirtyOne);
+  check('fate: the repeated 30 to 31 transition uses 320 ms',
+    h.lastShow().options && h.lastShow().options.fadeMs === 320,
+    String(h.lastShow().options && h.lastShow().options.fadeMs));
+  check('fate: the phrase is never shown twice', state.fate.whisperShown === true);
+
+  const order = state.session.clips.map((clip) => clip.id);
+  h.app().showFrame(40);
+  h.app().previousFrame();
+  h.app().nextFrame();
+  check('fate: a shown order stays stable across back and forward',
+    state.index === 40 && state.session.clips.map((clip) => clip.id).join('|') === order.join('|'));
+
+  h.app().showFrame(59);
+  h.app().endSession();
+  check('fate: the finale restores the personal phrase and the four-by-five card',
+    state.finaleOpen === true && h.element('fateFinale').hidden === false &&
+    h.element('fateFinalePhrase').textContent.length > 0 &&
+    h.element('fateCardNumber').textContent.indexOf('F-') !== -1);
+  check('fate: the two-hour door is written only for the fate route',
+    state.locked === true && h.storage.has('sanctuary.fate.door.until') &&
+    !h.storage.has('sanctuary.door.until'));
+
+  h.element('fateReturnBtn').fire('click');
+  await h.wait(20);
+  check('fate: returning shows the home with the fate door resting',
+    !h.element('entry').hidden && h.state().locked === true &&
+    h.element('fateLock').hidden === false && h.element('installBtn').hidden === false);
+  check('fate: returning focuses the action that opened the session',
+    h.focused().indexOf(h.element('fateBtn')) !== -1);
+  h.element('fateBtn').fire('click');
+  await h.wait(20);
+  check('fate: the resting door blocks a second fate session',
+    h.state().inside === false);
+  h.element('installBtn').fire('click');
+  await h.wait(30);
+  check('fate: the journey action still opens after a completed fate session',
+    h.state().inside === true && h.state().route === 'journey' &&
+    h.state().session.clips.length === 20);
+  h.cleanup();
+
+  const failed = createAppHarness({ manualEntryReady: true });
+  failed.element('fateBtn').fire('click');
+  await failed.wait(20);
+  const failedClip = failed.state().session.clips[0];
+  failed.player.onError(failedClip);
+  await failed.wait(20);
+  check('fate: a failed first frame leaves the home available for another try',
+    failed.state().inside === false && !failed.element('entry').hidden &&
+    !failed.element('installBtn').disabled && !failed.element('fateBtn').disabled &&
+    failed.audioCalls.length === 0);
+  failed.cleanup();
+
+  const fogExit = createAppHarness();
+  fogExit.element('fateBtn').fire('click');
+  await fogExit.wait(20);
+  fogExit.app().showFrame(29);
+  await fogExit.wait(20);
+  fogExit.player.onReady(fogExit.state().session.clips[29]);
+  await fogExit.wait(30);
+  check('fate: the exit action is live while the fog is clearing',
+    fogExit.state().storyActive === true && fogExit.mistState.startCalls === 1);
+  fogExit.element('exitBtn').fire('click');
+  await fogExit.wait(20);
+  check('fate: exiting during the fog stops the fog, the timers and the session',
+    fogExit.state().inside === false && fogExit.state().storyActive === false &&
+    fogExit.mistState.active === false && !fogExit.element('entry').hidden);
+  fogExit.cleanup();
+
+  const back = createAppHarness();
+  back.element('fateBtn').fire('click');
+  await back.wait(20);
+  back.back();
+  await back.wait(20);
+  check('fate: the system Back leaves the fate session and shows the home',
+    back.state().inside === false && !back.element('entry').hidden);
+  back.cleanup();
+
+  check('fate: the historical Trickster pulse is restored',
+  /is-prick/.test(appSource) && /\.stage\.is-prick \.video-slots \{[\s\S]*?opacity: 0\.82;/.test(styleSource));
+check('fate: the saved card is a four-by-five canvas with a session number',
+    /id="fateCard" width="640" height="800"/.test(indexHtml) &&
+    /\.fate-card \{[\s\S]*?aspect-ratio: 4 \/ 5;/.test(styleSource) &&
+    /fateCardNumber/.test(indexHtml) && /fateCardNumber/.test(appSource));
+}
+
+async function auditExitPaths() {
+  const h = createAppHarness();
+  await h.enter();
+  const state = h.state();
+  check('exit: entry pushes one history entry', h.history.pushes === 1, String(h.history.pushes));
+  h.element('exitBtn').fire('click');
+  await h.wait(20);
+  check('exit: the exit action closes the session and shows the entrance',
+    state.inside === false && state.finaleOpen === false && !h.element('entry').hidden);
+  check('exit: exiting never locks the door or marks completion',
+    state.locked === false && state.completed === false &&
+    !h.storage.has('sanctuary.door.until'));
+  check('exit: focus returns to the entrance compass',
+    h.focused().indexOf(h.element('installBtn')) !== -1);
+  check('exit: the pushed history entry is consumed once',
+    h.history.backs === 1, String(h.history.backs));
+  check('exit: the score fades over 1.2 s instead of stopping dead',
+    h.stopCalls[h.stopCalls.length - 1] === 1.2,
+    String(h.stopCalls[h.stopCalls.length - 1]));
+  h.cleanup();
+
+  const back = createAppHarness();
+  await back.enter();
+  back.app().showFrame(4);
+  await back.wait(10);
+  back.player.onReady(back.state().session.clips[4]);
+  await back.wait(20);
+  check('back: the fog is active before the system Back', back.state().storyActive === true);
+  back.back();
+  await back.wait(20);
+  check('back: the system Back closes the session even during the fog',
+    back.state().inside === false && back.state().storyActive === false &&
+    back.mistState.active === false && !back.element('entry').hidden);
+
+  const mistExit = createAppHarness();
+  await mistExit.enter();
+  mistExit.app().showFrame(4);
+  await mistExit.wait(10);
+  mistExit.player.onReady(mistExit.state().session.clips[4]);
+  await mistExit.wait(20);
+  mistExit.element('exitBtn').fire('click');
+  await mistExit.wait(20);
+  check('exit: the exit action also closes the session during the fog',
+    mistExit.state().inside === false && mistExit.state().storyActive === false &&
+    mistExit.mistState.active === false && !mistExit.element('entry').hidden);
+  mistExit.cleanup();
+  check('back: focus returns to the entrance after the system Back',
+    back.focused().indexOf(back.element('installBtn')) !== -1);
+  back.cleanup();
+
+  const hidden = createAppHarness();
+  await hidden.enter();
+  hidden.setHidden(true);
+  hidden.setHidden(false);
+  await hidden.wait(20);
+  check('background: hiding the tab does not close the session',
+    hidden.state().inside === true && hidden.state().index === 0);
+  hidden.cleanup();
+
+  const gesture = createAppHarness();
+  await gesture.enter();
+  const stage = gesture.element('stage');
+  stage.fire('touchstart', { touches: [{ clientX: 195, clientY: 640, identifier: 1 }] });
+  stage.fire('touchcancel', { touches: [] });
+  stage.fire('touchend', { changedTouches: [{ clientX: 195, clientY: 480, identifier: 1 }] });
+  await gesture.wait(10);
+  check('gesture: a cancelled touch never turns the page',
+    gesture.state().index === 0, String(gesture.state().index));
+  stage.fire('touchstart', { touches: [{ clientX: 195, clientY: 640, identifier: 2 }] });
+  stage.fire('touchmove', { touches: [
+    { clientX: 195, clientY: 620, identifier: 2 },
+    { clientX: 195, clientY: 610, identifier: 3 }
+  ] });
+  stage.fire('touchend', { changedTouches: [{ clientX: 195, clientY: 480, identifier: 2 }] });
+  await gesture.wait(10);
+  check('gesture: a second finger cancels the swipe',
+    gesture.state().index === 0, String(gesture.state().index));
+  stage.fire('touchstart', { touches: [{ clientX: 195, clientY: 640, identifier: 4 }] });
+  stage.fire('touchmove', { touches: [{ clientX: 195, clientY: 610, identifier: 4 }] });
+  stage.fire('touchend', { changedTouches: [{ clientX: 195, clientY: 470, identifier: 4 }] });
+  await gesture.wait(10);
+  check('gesture: a clean swipe still works after cancels',
+    gesture.state().index === 1, String(gesture.state().index));
+  gesture.cleanup();
+}
+
+async function auditEntranceRetry() {
+  const h = createAppHarness({ manualEntryReady: true });
+  await h.enter();
+  h.player.onError(h.state().session.clips[0]);
+  await h.wait(20);
+  check('entrance retry: a failed first frame keeps an explicit retry affordance',
+    h.state().inside === false && h.state().entryError === true &&
+    !h.element('entryNote').hidden &&
+    h.element('entryNote').textContent.length > 0 &&
+    !h.element('installBtn').disabled);
+  check('entrance retry: focus moves to the compass on failure',
+    h.focused().indexOf(h.element('installBtn')) !== -1);
+  h.element('installBtn').fire('click');
+  await h.wait(20);
+  check('entrance retry: the compass starts another attempt', h.state().inside === true);
+  h.cleanup();
+
+  const still = createAppHarness({ manualEntryReady: true });
+  await still.enter();
+  still.player.onError(still.state().session.clips[0]);
+  await still.wait(10);
+  check('entrance retry: the home remains available after the failure',
+    still.state().inside === false && still.element('installBtn').hidden === false);
+  still.cleanup();
+}
+
+/* -------------------------------------------- slow network and play refusal */
+
+async function auditNetworkResilience() {
+  const first = sceneClip('slow-01');
+  const slow = createPlaybackHarness();
+  const starts = [];
+  slow.ok(first.url1080, 2800, 4, { progressEvery: 120, chunk: 180000 });
+  slow.ok(first.url720, 30);
+  slow.player.onStart = (clip) => starts.push(clip);
+  slow.player.show(first);
+  await slow.wait(2100);
+  check('slow network: a progressing 1080 is not thrown away for 720',
+    slow.player.level() === '1080' && starts.length === 0 &&
+    slow.current() === null,
+    slow.player.level() + ' / ' + String(starts.length));
+  await slow.wait(900);
+  check('slow network: the progressing 1080 starts when it is ready',
+    starts.length === 1 && slow.current() !== null &&
+    slow.current().getAttribute('src') === first.url1080,
+    slow.current() ? slow.current().getAttribute('src') : 'none');
+  slow.cleanup();
+
+  const dry = createPlaybackHarness();
+  dry.ok(first.url1080, 3000, 4);
+  dry.ok(first.url720, 30);
+  dry.player.show(first);
+  await dry.wait(1700);
+  check('slow network: a silent 1080 falls back to the 720 source',
+    dry.current() !== null && dry.current().getAttribute('src') === first.url720 &&
+    dry.player.level() === '720',
+    dry.current() ? dry.current().getAttribute('src') : 'none');
+  dry.cleanup();
+
+  const slowFallback = createPlaybackHarness();
+  slowFallback.fail(first.url1080, 5);
+  slowFallback.ok(first.url720, 2800);
+  slowFallback.player.show(first);
+  await slowFallback.wait(3100);
+  check('slow network: 720p can deliver its first frame after a slow initial response',
+    slowFallback.current() !== null && slowFallback.current().getAttribute('src') === first.url720);
+  slowFallback.cleanup();
+
+  const blocked = createPlaybackHarness();
+  const denial = Object.assign(new Error('blocked'), { name: 'NotAllowedError' });
+  blocked.videos.playerCurrent.play = () => Promise.reject(denial);
+  blocked.videos.playerNext.play = () => Promise.reject(denial);
+  const blockedErrors = [];
+  blocked.player.onError = (clip) => blockedErrors.push(clip);
+  blocked.player.show(first);
+  await blocked.wait(80);
+  check('play refusal: a blocked play() surfaces as a scene error',
+    blockedErrors.length === 1 && blockedErrors[0] === first,
+    String(blockedErrors.length));
+  blocked.cleanup();
+
+  const reuse = createPlaybackHarness();
+  const a = sceneClip('reuse-a');
+  const b = sceneClip('reuse-b');
+  const c = sceneClip('reuse-c');
+  reuse.ok(a.url1080, 8);
+  reuse.ok(b.url1080, 8);
+  reuse.ok(c.url1080, 900);
+  reuse.player.show(a);
+  await reuse.wait(40);
+  reuse.player.show(b);
+  await reuse.wait(30);
+  reuse.player.show(c);
+  await reuse.wait(450);
+  const spare = reuse.player.active() === reuse.videos.playerCurrent
+    ? reuse.videos.playerNext : reuse.videos.playerCurrent;
+  check('stale pause: a reused slot is not paused by an older handoff timer',
+    spare.paused === false, String(spare.paused));
+  await reuse.wait(600);
+  check('stale pause: the last selected scene still wins',
+    reuse.current() !== null && reuse.current().getAttribute('src') === c.url1080,
+    reuse.current() ? reuse.current().getAttribute('src') : 'none');
+  reuse.cleanup();
+}
+
+/* ------------------------------------------------- shell and frame hygiene */
+
+async function auditShellHygiene() {
+  const videoCss = (styleSource.match(/\.player-video \{([\s\S]*?)\}/) || [])[1] || '';
+  check('video: the colour pass never becomes a CSS filter on the frame',
+    videoCss.length > 0 && !/filter:/.test(videoCss) &&
+    !/backdrop-filter:/.test(videoCss) && !/mix-blend-mode:/.test(videoCss));
+
+  const p = createPlaybackHarness();
+  const a = sceneClip('reuse-colour-a');
+  const b = sceneClip('reuse-colour-b');
+  p.ok(a.url1080, 8);
+  p.ok(b.url1080, 8);
+  p.player.show(a);
+  await p.wait(40);
+  p.current().currentTime = 3.4;
+  p.player.show(b);
+  await p.wait(40);
+  p.player.show(a);
+  await p.wait(60);
+  check('video: a reused slot restarts the frame at zero for a different scene',
+    p.current() !== null && p.current().getAttribute('src') === a.url1080 &&
+    p.current().currentTime === 0,
+    p.current() ? String(p.current().currentTime) : 'none');
+  p.cleanup();
+
+  const deep = createAppHarness({ search: '?app=1' });
+  check('app: the installed start URL (?app=1) opens the ordinary entrance',
+    deep.state().inside === false && !deep.element('entry').hidden &&
+    deep.showCalls.length === 0);
+  deep.cleanup();
+
+  const update = createAppHarness();
+  await update.enter();
+  update.state().swUpdatePending = true;
+  update.app().resumeRuntime();
+  await update.wait(20);
+  check('update: a waiting shell never reloads an open session',
+    update.reloads() === 0 && update.state().inside === true,
+    String(update.reloads()));
+  update.app().abortSession('update');
+  await update.wait(20);
+  check('update: the waiting shell reloads only after the session closes',
+    update.reloads() === 1, String(update.reloads()));
+  update.cleanup();
+}
+
+/* ---------------------------------------------------------------- keyboard */
+
+async function auditKeyboard() {
+  const h = createAppHarness();
+  h.key('Enter');
+  await h.wait(20);
+  check('keyboard: Enter opens the session from the entrance',
+    h.state().inside === true && h.state().index === 0);
+  h.player.onReady(h.state().session.clips[0]);
+  await h.wait(20);
+  h.key('ArrowDown');
+  await h.wait(10);
+  check('keyboard: ArrowDown advances one scene', h.state().index === 1, String(h.state().index));
+  h.key('ArrowUp');
+  await h.wait(10);
+  check('keyboard: ArrowUp returns one scene', h.state().index === 0, String(h.state().index));
+  h.key('m');
+  check('keyboard: M reaches the audio mute',
+    h.muteCalls[h.muteCalls.length - 1] === true);
+  h.key(' ');
+  check('keyboard: Space pauses the session',
+    h.pauseCalls[h.pauseCalls.length - 1] === true);
+  h.key('Escape');
+  await h.wait(20);
+  check('keyboard: Escape leaves the session and focuses the entrance',
+    h.state().inside === false && h.focused().indexOf(h.element('installBtn')) !== -1);
+  h.cleanup();
+}
+
+/* --------------------------------------------- service worker (runtime) */
+
+function createServiceWorkerHarness(options) {
+  const opts = options || {};
+  const listeners = {};
+  const stores = new Map();
+  const fetchLog = [];
+  const timeouts = [];
+  const ORIGIN = 'https://yoursanctuary.example/';
+  let skipped = 0;
+  let claimed = 0;
+
+  function normalize(key) {
+    try {
+      return new URL(String(key), ORIGIN).href;
+    } catch (_) {
+      return String(key);
+    }
+  }
+
+  function makeResponse(status, type) {
+    return {
+      status,
+      type: type || 'basic',
+      body: 'cached-shell',
+      headers: { get: () => 'text/html' },
+      clone() { return this; }
+    };
+  }
+
+  function openStore(name) {
+    if (!stores.has(name)) stores.set(name, new Map());
+    return stores.get(name);
+  }
+
+  function cacheApi(name) {
+    const store = openStore(name);
+    return {
+      put(key, value) {
+        store.set(normalize(typeof key === 'string' ? key : key.url), value);
+        return Promise.resolve();
+      },
+      match(request, matchOptions) {
+        const target = new URL(normalize(typeof request === 'string' ? request : request.url));
+        const ignoreSearch = matchOptions && matchOptions.ignoreSearch;
+        for (const [key, value] of store) {
+          const url = new URL(key);
+          if (url.origin !== target.origin) continue;
+          if (ignoreSearch ? url.pathname === target.pathname : url.href === target.href) {
+            return Promise.resolve(value);
+          }
+        }
+        return Promise.resolve(undefined);
+      }
+    };
+  }
+
+  const caches = {
+    open(name) { return Promise.resolve(cacheApi(name)); },
+    keys() { return Promise.resolve(Array.from(stores.keys())); },
+    delete(name) { return Promise.resolve(stores.delete(name)); }
+  };
+
+  const routes = opts.routes || {};
+  function fakeFetch(input) {
+    const url = typeof input === 'string' ? input : (input && input.url ? input.url : String(input));
+    fetchLog.push(url);
+    if (opts.fail && opts.fail(url)) return Promise.resolve(makeResponse(404));
+    const route = routes[url];
+    if (route === undefined) return Promise.resolve(makeResponse(200));
+    if (route === 'throw') return Promise.reject(new Error('offline'));
+    if (route && route.pending) return new Promise(() => {});
+    return Promise.resolve(route);
+  }
+
+  const sandbox = {
+    self: null,
+    caches,
+    fetch: fakeFetch,
+    URL,
+    Promise,
+    console,
+    Error,
+    Response: function Response(body, init) {
+      const response = makeResponse(init && init.status ? init.status : 200, 'basic');
+      response.body = body;
+      return response;
+    },
+    setTimeout(fn, ms) {
+      if (opts.instantTimeout && Number(ms) >= 1000) {
+        timeouts.push(Number(ms));
+        Promise.resolve().then(fn);
+        return 0;
+      }
+      return setTimeout(fn, ms);
+    },
+    clearTimeout(id) {
+      if (id) clearTimeout(id);
+    }
+  };
+  sandbox.self = {
+    location: { origin: 'https://yoursanctuary.example' },
+    addEventListener(type, handler) { listeners[type] = handler; },
+    skipWaiting() { skipped += 1; },
+    clients: { claim() { claimed += 1; } }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(read('sw.js'), sandbox, { filename: 'sw.js' });
+
+  return {
+    listeners,
+    fetchLog,
+    timeouts,
+    skipped: () => skipped,
+    claimed: () => claimed,
+    install() {
+      let promise = null;
+      listeners.install({ waitUntil(value) { promise = value; } });
+      return promise;
+    },
+    activate() {
+      let promise = null;
+      listeners.activate({ waitUntil(value) { promise = value; } });
+      return promise;
+    },
+    seed(cacheName, entries) {
+      const store = openStore(cacheName);
+      entries.forEach(([key, value]) => store.set(normalize(key), value));
+    },
+    cached(cacheName) {
+      return stores.has(cacheName) ? stores.get(cacheName).size : 0;
+    },
+    request(options) {
+      const request = {
+        url: options.url,
+        method: options.method || 'GET',
+        mode: options.mode || 'cors',
+        destination: options.destination || '',
+        headers: { get: () => options.range || null }
+      };
+      const event = {
+        request,
+        responded: null,
+        waited: [],
+        respondWith(value) { this.responded = value; },
+        waitUntil(value) { this.waited.push(value); }
+      };
+      listeners.fetch(event);
+      return event;
+    },
+    response(status) {
+      return makeResponse(status);
+    }
+  };
+}
+
+async function auditServiceWorker() {
+  const full = createServiceWorkerHarness();
+  await full.install();
+  check('sw: a complete shell caches every file and skips waiting',
+    full.skipped() === 1 && full.cached('sanctuary-shell-v' + VERSION) === SHELL.length,
+    full.skipped() + ' / ' + full.cached('sanctuary-shell-v' + VERSION) + ' / ' + SHELL.length);
+
+  const fonts = ['cormorant-garamond-cyrillic', 'cormorant-garamond-latin', 'manrope-cyrillic', 'manrope-latin'];
+  for (const font of fonts) {
+    const before = full.fetchLog.length;
+    const event = full.request({url: 'https://yoursanctuary.example/fonts/' + font + '.woff2', destination: 'font'});
+    const response = await event.responded;
+    check('sw: preinstalled font needs no network: ' + font,
+      response && response.status === 200 && full.fetchLog.length === before);
+  }
+
+  const upgrade = createServiceWorkerHarness();
+  upgrade.seed('sanctuary-shell-v76', [['./index.html?v=76', upgrade.response(200)]]);
+  upgrade.seed('sanctuary-shell-v78', [['./index.html?v=78', upgrade.response(200)]]);
+  await upgrade.activate();
+  check('sw: activation removes the old shell cache and claims the client',
+    upgrade.cached('sanctuary-shell-v76') === 0 &&
+    upgrade.cached('sanctuary-shell-v78') === 0 && upgrade.claimed() === 1,
+    String(upgrade.cached('sanctuary-shell-v76')) + ' / ' + String(upgrade.claimed()));
+
+  const broken = createServiceWorkerHarness({
+    fail: (url) => url.indexOf('app.js') !== -1
+  });
+  let rejected = false;
+  try {
+    await broken.install();
+  } catch (_) {
+    rejected = true;
+  }
+  check('sw: a failed mandatory shell rejects the install and never activates',
+    rejected === true && broken.skipped() === 0,
+    String(rejected) + ' / ' + broken.skipped());
+
+  const bypass = createServiceWorkerHarness();
+  const rangeEvent = bypass.request({
+    url: `https://yoursanctuary.example/app.js?v=${VERSION}`,
+    range: 'bytes=0-1',
+    destination: 'script'
+  });
+  check('sw: Range requests bypass the shell cache', rangeEvent.responded === null);
+  const videoEvent = bypass.request({
+    url: 'https://yoursanctuary.example/media/01.mp4',
+    destination: 'video'
+  });
+  check('sw: video requests bypass the shell cache', videoEvent.responded === null);
+  const remote = bypass.request({ url: 'https://s3.twcstorage.ru/digital-sanctuary/01.mp4' });
+  check('sw: cross-origin media bypasses the shell cache', remote.responded === null);
+
+  const fiveHundred = createServiceWorkerHarness({
+    routes: {
+      'https://yoursanctuary.example/?app=1': {
+        status: 503,
+        type: 'basic',
+        body: 'maintenance',
+        headers: { get: () => 'text/html' },
+        clone() { return this; }
+      }
+    }
+  });
+  fiveHundred.seed(`sanctuary-shell-v${VERSION}`, [[`./index.html?v=${VERSION}`, fiveHundred.response(200)]]);
+  const fiveEvent = fiveHundred.request({
+    url: 'https://yoursanctuary.example/?app=1',
+    mode: 'navigate',
+    destination: 'document'
+  });
+  const fiveResponse = await fiveEvent.responded;
+  check('sw: a 5xx navigation is served from the suitable local shell',
+    fiveResponse && fiveResponse.status === 200 && fiveResponse.body === 'cached-shell',
+    fiveResponse ? String(fiveResponse.status) : 'none');
+
+  const offline = createServiceWorkerHarness({
+    routes: { 'https://yoursanctuary.example/?app=3': 'throw' }
+  });
+  const offlineEvent = offline.request({
+    url: 'https://yoursanctuary.example/?app=3',
+    mode: 'navigate',
+    destination: 'document'
+  });
+  const offlineResponse = await offlineEvent.responded;
+  check('sw: an offline navigation without a shell gets the honest 503 notice',
+    offlineResponse && offlineResponse.status === 503,
+    JSON.stringify(offlineResponse && { status: offlineResponse.status, body: String(offlineResponse.body).slice(0, 40) }));
+
+  const timed = createServiceWorkerHarness({
+    instantTimeout: true,
+    routes: { 'https://yoursanctuary.example/?app=4': { pending: true } }
+  });
+  timed.seed(`sanctuary-shell-v${VERSION}`, [[`./index.html?v=${VERSION}`, timed.response(200)]]);
+  const timedEvent = timed.request({
+    url: 'https://yoursanctuary.example/?app=4',
+    mode: 'navigate',
+    destination: 'document'
+  });
+  const timedResponse = await timedEvent.responded;
+  check('sw: a bounded network wait falls back to the local shell',
+    timedResponse && timedResponse.body === 'cached-shell' &&
+    timed.timeouts.indexOf(4200) !== -1,
+    timed.timeouts.join(','));
+}
+
+async function auditStarsRoute() {
+  const h = createAppHarness();
+  await h.enter();
+  let state = h.state();
+  check('stars: the journey route still opens before the new route',
+    state.route === 'journey' && state.session && state.session.clips.length === 20,
+    state.route + ' / ' + (state.session ? state.session.clips.length : 'none'));
+
+  h.app().abortSession('test-stars');
+  await h.wait(20);
+  h.element('starsBtn').fire('click');
+  state = h.state();
+  const clips = state.session ? state.session.clips : [];
+  check('stars: the third action starts exactly twenty-four scenes',
+    state.route === 'stars' && clips.length === 24,
+    state.route + ' / ' + clips.length);
+  check('stars: the ordered catalogue is not shuffled',
+    clips.length === 24 && clips.every((clip, index) => clip.id === 'stars-' + pad2(index + 1)));
+  check('stars: the audio engine is switched before the first scene',
+    h.routeCalls[h.routeCalls.length - 1] === 'stars',
+    h.routeCalls.join(','));
+  h.player.onReady(clips[0]);
+  h.player.onStart(clips[0]);
+  await h.wait(820);
+  check('stars: the entry dissolves and the zero-UI stage owns the screen',
+    h.element('entry').hidden === true && h.element('stage').classList.contains('is-zero-ui'));
+
+  for (let index = 1; index < clips.length; index += 1) {
+    h.app().showFrame(index);
+    h.player.onStart(clips[index]);
+  }
+  check('stars: forward swipes request scenes 01-24 in order',
+    h.audioCalls.slice(-24).join(',') === Array.from({ length: 24 }, (_, i) => i + 1).join(','),
+    h.audioCalls.slice(-24).join(','));
+
+  h.app().showFrame(17);
+  h.app().nextFrame();
+  check('stars: 18 to 19 uses the 900 ms dissolve',
+    state.index === 18 && h.lastShow().clip.id === 'stars-19' && h.lastShow().options.fadeMs === 900,
+    state.index + ' / ' + (h.lastShow().clip ? h.lastShow().clip.id : 'none') + ' / ' +
+      (h.lastShow().options ? h.lastShow().options.fadeMs : 'none'));
+  h.app().previousFrame();
+  check('stars: 19 back to 18 returns the same 900 ms dissolve',
+    state.index === 17 && h.lastShow().clip.id === 'stars-18' && h.lastShow().options.fadeMs === 900,
+    state.index + ' / ' + (h.lastShow().clip ? h.lastShow().clip.id : 'none'));
+
+  const pairs = [[3, 4], [7, 8], [12, 13], [16, 17]];
+  let reverseOk = true;
+  pairs.forEach(([from, to]) => {
+    h.app().showFrame(to);
+    h.app().previousFrame();
+    if (state.index !== from || h.lastShow().clip.id !== 'stars-' + pad2(from + 1)) reverseOk = false;
+  });
+  check('stars: reverse swipes cross 04↔05, 08↔09, 13↔14 and 17↔18', reverseOk);
+
+  h.app().showFrame(19);
+  check('stars: scene 20 carries the 4.4 second entry point',
+    clips[19].startAt === 4.4 && h.lastShow().clip.startAt === 4.4);
+  h.app().showFrame(23);
+  h.player.onReady(clips[23]);
+  h.player.onEnd(clips[23]);
+  await h.wait(30);
+  check('stars: the twenty-fourth frame holds and opens the Return screen',
+    state.finaleOpen === true && state.stars.ended === true &&
+    h.element('finale').hidden === false && h.element('entry').hidden === true);
+  check('stars: the Return action is visible in the held frame',
+    h.element('restartBtn').textContent === 'Return');
+  h.app().applyLanguage('ru', true);
+  check('stars: the Return action follows the Russian pack',
+    h.element('restartBtn').textContent === 'Вернуться');
+  h.app().applyLanguage('en', true);
+
+  h.element('restartBtn').fire('click');
+  await h.wait(20);
+  check('stars: Return clears the route and restores the entrance',
+    state.inside === false && state.finaleOpen === false && state.route === 'journey' &&
+    h.element('entry').hidden === false && !h.element('stage').classList.contains('is-stars-route'));
+
+  h.element('installBtn').fire('click');
+  check('stars: the journey route still opens after the stars route',
+    state.route === 'journey' && state.session && state.session.clips.length === 20);
+  h.app().abortSession('after-stars-journey');
+  h.element('fateBtn').fire('click');
+  check('stars: the fate route still opens after the stars route',
+    state.route === 'fate' && state.session && state.session.clips.length === 60);
+  h.cleanup();
+}
+
 /* ---------------------------------------------------------------------- run */
 
 (async () => {
@@ -4086,7 +5180,6 @@ async function auditEpisodeRouteAtAppLevel() {
   await auditPlaybackResilience();
   await auditStallRecovery();
   await auditStallPause();
-  await auditNextFrameReadiness();
   await auditThresholdFog();
   await auditProductionAudio();
   await auditProductionRoute();
@@ -4094,12 +5187,26 @@ async function auditEpisodeRouteAtAppLevel() {
   await auditEveryEpisodeBoundary();
   await auditProductionBoundaries();
   await auditStaleAudioLoads();
+  await auditReversibleCrossfade();
+  await auditEvictedScoreReplay();
+  await auditRejectedScoreStart();
   await auditAudioFallback();
   await auditMistAudioDecoupling();
   await auditEpisodeRouteAtAppLevel();
   await auditEntrance();
   await auditFirstFrameContinuity();
   await auditPauseError();
+  await auditProductionWalk();
+  await auditFateMusic();
+  await auditFateRoute();
+  await auditStarsRoute();
+  await auditRouteSegments();
+  await auditExitPaths();
+  await auditEntranceRetry();
+  await auditNetworkResilience();
+  await auditShellHygiene();
+  await auditServiceWorker();
+  await auditKeyboard();
   const total = passed + failures.length;
   if (failures.length) {
     console.log('FAILED ' + failures.length + ' of ' + total);

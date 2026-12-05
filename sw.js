@@ -1,25 +1,30 @@
-/* Yoursanctuary — service worker (sanctuary-shell-v72). */
+/* Yoursanctuary — service worker (sanctuary-shell-v87). */
 'use strict';
 
-const VERSION = '72';
+const VERSION = '87';
 const CACHE = 'sanctuary-shell-v' + VERSION;
 const CACHE_PREFIX = 'sanctuary-shell-';
+const NETWORK_TIMEOUT_MS = 4200;
 
-/* Every shell file carries the same version marker as index.html. */
+/* Every shell file carries the same version marker as index.html. The whole
+   list is mandatory: a partial shell must not activate. */
 const SHELL = [
-  './index.html?v=72',
-  './style.css?v=72',
-  './app.js?v=72',
-  './player.js?v=72',
-  './mist.js?v=72',
-  './rain.js?v=72',
-  './audio.js?v=72',
-  './videos-data.js?v=72',
-  './videos-pexels.js?v=72',
-  './videos-unified.js?v=72',
-  './manifest.json?v=72',
-  './assets/entry-bay.jpg?v=72',
-  './assets/entry-bay-4k.webp?v=72',
+  './index.html?v=87',
+  './style.css?v=87',
+  './app.js?v=87',
+  './player.js?v=87',
+  './mist.js?v=87',
+  './audio.js?v=87',
+  './videos-data.js?v=87',
+  './videos-pexels.js?v=87',
+  './videos-unified.js?v=87',
+  './manifest.json?v=87',
+  './assets/entry-bay.jpg?v=87',
+  './assets/entry-bay-4k.webp?v=87',
+  './fonts/cormorant-garamond-cyrillic.woff2',
+  './fonts/cormorant-garamond-latin.woff2',
+  './fonts/manrope-cyrillic.woff2',
+  './fonts/manrope-latin.woff2',
   './icon-192.png',
   './icon-512.png',
   './icon-512-maskable.png',
@@ -52,7 +57,7 @@ function matchInCurrentCache(request, ignoreSearch) {
 self.addEventListener('install', function (event) {
   event.waitUntil(
     openCache().then(function (cache) {
-      return Promise.allSettled(SHELL.map(function (url) {
+      return Promise.all(SHELL.map(function (url) {
         return fetch(url, { cache: 'reload' }).then(function (response) {
           if (!isCacheable(response)) throw new Error('shell ' + url);
           return cache.put(url, response);
@@ -103,9 +108,8 @@ self.addEventListener('fetch', function (event) {
   if (range) return;
   if (request.destination === 'video' || request.destination === 'audio') return;
 
-  /* Fonts, icons and photographs keep their version marker in the URL, so an
-     exact match is safe: a new release installs a new copy before the old
-     cache is deleted. HTML, scripts and styles stay network-first. */
+  /* Fonts, icons and photographs use exact URL matches in the versioned
+     cache. A new release installs a fresh copy before deleting the old cache. HTML, scripts and styles stay network-first. */
   if (/\/fonts\//.test(url.pathname) || /\.(woff2|png|ico|jpe?g|webp)$/i.test(url.pathname)) {
     event.respondWith(cacheFirst(event, request));
     return;
@@ -128,17 +132,42 @@ function cacheFirst(event, request) {
   });
 }
 
+function cachedFallback(request) {
+  return matchInCurrentCache(request, true).then(function (hit) {
+    if (hit) return hit;
+    if (request.mode !== 'navigate') return Response.error();
+    return matchInCurrentCache('./index.html', true).then(function (shell) {
+      return shell || offlineFallback();
+    });
+  });
+}
+
 function networkFirst(event, request) {
-  return fetch(request).then(function (response) {
-    if (isCacheable(response)) event.waitUntil(stash(request, response.clone()));
-    return response;
-  }).catch(function () {
-    return matchInCurrentCache(request, true).then(function (hit) {
-      if (hit) return hit;
-      if (request.mode !== 'navigate') return Response.error();
-      return matchInCurrentCache('./index.html', true).then(function (shell) {
-        return shell || offlineFallback();
-      });
+  return new Promise(function (resolve) {
+    let settled = false;
+    const timer = setTimeout(function () {
+      if (settled) return;
+      settled = true;
+      cachedFallback(request).then(resolve);
+    }, NETWORK_TIMEOUT_MS);
+
+    fetch(request).then(function (response) {
+      if (settled) return;
+      if (response && response.status >= 500) {
+        settled = true;
+        clearTimeout(timer);
+        cachedFallback(request).then(resolve);
+        return;
+      }
+      settled = true;
+      clearTimeout(timer);
+      if (isCacheable(response)) event.waitUntil(stash(request, response.clone()));
+      resolve(response);
+    }).catch(function () {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      cachedFallback(request).then(resolve);
     });
   });
 }
