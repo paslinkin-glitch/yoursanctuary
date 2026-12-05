@@ -4335,8 +4335,9 @@ async function auditFateMusic() {
     cues.every((name, index) => index === 0 || name !== cues[index - 1]));
   h.audio.play(59);
   await h.wait(10);
+  await h.wait(800);
   check('fate audio: going back restores the cue for the revisited scene',
-    h.sources.at(-1).name === 'dp-14');
+    h.audio.scene() === 59 && h.active().map(source => source.name).join(',') === 'dp-14');
   h.audio.setRoute('journey');
   h.audio.play(1);
   await h.wait(10);
