@@ -13,15 +13,6 @@
   --silk-faint: #989489;
   --serif: 'Cormorant Garamond', Georgia, serif;
   --sans: 'Manrope', sans-serif;
-  --mono: 'Manrope', sans-serif;
-  --surface: #262925;
-  --surface-2: #4A4B45;
-  --neutral: #8A8A82;
-  --paper: #FAF8F4;
-  --ink: #2A2C28;
-  --ink-dim: #5B5C56;
-  --control-bg: rgba(22, 23, 21, 0.32);
-  --control-active: rgba(241, 237, 227, 0.10);
   --control-active-line: rgba(241, 237, 227, 0.34);
   --progress-on: rgba(241, 237, 227, 0.8);
   --progress-off: rgba(241, 237, 227, 0.2);
@@ -30,10 +21,8 @@
   --block: clamp(8px, 1.5dvh, 16px);
   --tap: 48px;
   --measure: 480px;
-  --radius-button: 6px;
   --radius-card: 8px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --fade-duration: 1400ms;
 }
 
 *,
@@ -872,7 +861,7 @@ body.is-finale-open .route-exit {
   inset: 0;
   z-index: 0;
   background-color: var(--void);
-  background-image: url("./assets/entry-bay.jpg?v=86");
+  background-image: url("./assets/entry-bay.jpg?v=87");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -882,12 +871,12 @@ body.is-finale-open .route-exit {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=86") 1x,
-      url("./assets/entry-bay.jpg?v=86") 1x
+      url("./assets/entry-bay-4k.webp?v=87") 1x,
+      url("./assets/entry-bay.jpg?v=87") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=86") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=86") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=87") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=87") type("image/jpeg")
     );
   }
 }
