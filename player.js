@@ -19,7 +19,6 @@
   var LOOP_FADE_MS = 550;
   var RETRY_MS = 120;
   var STALL_MS = 2000;
-  var LIGHT_STREAM_MS = 10 * 60 * 1000;
 
   var current = null;
   var next = null;
@@ -43,7 +42,6 @@
   var loopInFlight = false;
   var frozen = false;
   var manualPaused = false;
-  var lightUntil = 0;
   var stallTimer = 0;
   var stallSeq = 0;
   var stallSrc = '';
@@ -126,39 +124,13 @@
     };
   }
 
-  function isLegacyMobile() {
-    try {
-      if (!isMobileDevice()) return false;
-      var memory = Number(navigator.deviceMemory);
-      if (isFinite(memory) && memory > 0 && memory <= 2) return true;
-      var cores = Number(navigator.hardwareConcurrency);
-      if (isFinite(cores) && cores > 0 && cores <= 2) return true;
-      var ua = String(navigator.userAgent || '');
-      var android = /Android\s+(\d+)/i.exec(ua);
-      if (android && Number(android[1]) < 9) return true;
-      var ios = /(?:iPhone|iPad|iPod).*?OS\s+(\d+)[._]/i.exec(ua);
-      if (ios && Number(ios[1]) < 14) return true;
-    } catch (_) {
-      return false;
-    }
-    return false;
-  }
-
-  function wantsLightStream() {
-    if (Date.now() < lightUntil) return true;
-    var info = connectionInfo();
-    if (info.saveData) return true;
-    if (/^(slow-2g|2g|3g)$/.test(info.effectiveType)) return true;
-    if (isFinite(info.downlink) && info.downlink > 0 && info.downlink < 1.5) return true;
-    if (isFinite(info.rtt) && info.rtt > 400) return true;
-    return isLegacyMobile();
-  }
-
   function pickUrl(clip) {
     if (!clip) return '';
-    if (wantsLightStream()) return clip.url720 || clip.url1080 || clip.url || '';
+    var info = connectionInfo();
+    if (info.saveData || /^(slow-2g|2g)$/.test(info.effectiveType)) {
+      return clip.url720 || clip.url1080 || clip.url || '';
+    }
     if (clip.url4k) {
-      var info = connectionInfo();
       var display = window.screen;
       var pixels = display ? Math.min(display.width, display.height) * (window.devicePixelRatio || 1) : 0;
       if (pixels >= 1200 && info.downlink >= 8 && (!info.rtt || info.rtt <= 160)) return clip.url4k;
@@ -219,7 +191,6 @@
     stallRescue = true;
     if (!fallback) stallRetries += 1;
     clearStallWatch();
-    if (fallback) rememberLightStream();
     window.clearTimeout(warmTimer);
     nextSrc = target;
     spare.classList.remove('is-outgoing');
@@ -281,10 +252,6 @@
     notifyReady();
     if (nextClip) schedulePrewarm(nextClip);
     return true;
-  }
-
-  function rememberLightStream() {
-    lightUntil = Date.now() + LIGHT_STREAM_MS;
   }
 
   function sourceFor(clip) {
@@ -826,7 +793,6 @@
 
   function loadFallback(video, seq, url, fade) {
     if (seq !== showSeq || pending !== video) return;
-    rememberLightStream();
     pendingSrc = url;
     nextSrc = url;
     resetProgress(video);

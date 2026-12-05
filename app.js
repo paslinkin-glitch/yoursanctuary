@@ -111,7 +111,6 @@
     presenceFadeTimer: 0,
     entryTimer: 0,
     entryPending: false,
-    entryAudioDue: false,
     mistTimer: 0,
     mistWait: false,
     mistDueAt: 0,
@@ -1212,7 +1211,6 @@
 
     document.body.classList.add('is-inside');
     state.entryPending = Boolean(el.entry && !el.entry.hidden);
-    state.entryAudioDue = false;
     if (el.entry) el.entry.classList.remove('is-leaving');
     updateEntryControlVisibility();
     renderEntryNote();
@@ -1246,10 +1244,7 @@
       if (state.inside) el.entry.hidden = true;
       updateEntryControlVisibility();
     }, reduce ? 0 : ENTRY_DISSOLVE_MS + 25);
-    if (state.entryAudioDue) {
-      state.entryAudioDue = false;
-      startPendingAudio(currentClip());
-    }
+    startPendingAudio(currentClip());
   }
 
   function startPendingAudio(clip) {
@@ -1259,10 +1254,7 @@
     if (clip && clip !== currentClip()) return;
     var task = state.audioPending;
     if (!task) return;
-    if (state.entryPending) {
-      state.entryAudioDue = true;
-      return;
-    }
+    if (state.entryPending) return;
     state.audioPending = null;
     if (state.muted) return;
     if (window.SanctuaryAudio) window.SanctuaryAudio.play(task.scene);
@@ -1327,7 +1319,6 @@
     track('frame_error', { index: state.index + 1, scene: clip && clip.id });
     if (state.entryPending) {
       state.entryPending = false;
-      state.entryAudioDue = false;
       state.inside = false;
       state.entryError = true;
       state.frameReady = false;
@@ -2315,7 +2306,6 @@
     if (!state.finaleOpen) return;
     state.finaleOpen = false;
     state.entryPending = false;
-    state.entryAudioDue = false;
     state.entryError = false;
     state.session = null;
     state.index = 0;
@@ -2394,7 +2384,6 @@
     state.storyActive = false;
     state.mistPending = false;
     state.entryPending = false;
-    state.entryAudioDue = false;
     state.session = null;
     state.index = 0;
     state.depth = 1;
@@ -2714,7 +2703,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=81').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=82').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

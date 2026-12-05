@@ -1,7 +1,7 @@
-/* Yoursanctuary — service worker (sanctuary-shell-v81). */
+/* Yoursanctuary — service worker (sanctuary-shell-v82). */
 'use strict';
 
-const VERSION = '81';
+const VERSION = '82';
 const CACHE = 'sanctuary-shell-v' + VERSION;
 const CACHE_PREFIX = 'sanctuary-shell-';
 const NETWORK_TIMEOUT_MS = 4200;
@@ -9,18 +9,18 @@ const NETWORK_TIMEOUT_MS = 4200;
 /* Every shell file carries the same version marker as index.html. The whole
    list is mandatory: a partial shell must not activate. */
 const SHELL = [
-  './index.html?v=81',
-  './style.css?v=81',
-  './app.js?v=81',
-  './player.js?v=81',
-  './mist.js?v=81',
-  './audio.js?v=81',
-  './videos-data.js?v=81',
-  './videos-pexels.js?v=81',
-  './videos-unified.js?v=81',
-  './manifest.json?v=81',
-  './assets/entry-bay.jpg?v=81',
-  './assets/entry-bay-4k.webp?v=81',
+  './index.html?v=82',
+  './style.css?v=82',
+  './app.js?v=82',
+  './player.js?v=82',
+  './mist.js?v=82',
+  './audio.js?v=82',
+  './videos-data.js?v=82',
+  './videos-pexels.js?v=82',
+  './videos-unified.js?v=82',
+  './manifest.json?v=82',
+  './assets/entry-bay.jpg?v=82',
+  './assets/entry-bay-4k.webp?v=82',
   './icon-192.png',
   './icon-512.png',
   './icon-512-maskable.png',

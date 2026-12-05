@@ -39,7 +39,7 @@
     5: { file: 'part5-return', level: 0.95, loop: true },
     6: { file: 'the-distant-sun', level: 1, loop: true },
     7: { file: 'undertow', level: 1, loop: true },
-    8: { file: 'aurora', level: 1, loop: true },
+    8: { file: 'aurora', level: 1, loop: true, entry: 2.5 },
     9: { file: 'the-long-dark', level: 1, loop: true },
     10: { file: 'i-walk-with-ghosts', level: 1, loop: true },
     11: { file: 'a-kind-of-hope', level: 1, loop: true },
@@ -646,11 +646,11 @@
       fade = STARS_BOUNDARIES[key] || (previousPart ? 1.2 : 1.4);
     } else {
       fade = enteringStorm ? 2 : (enteringMist ? 1.2 : (PROD_ROUTE ? 0.95 : OUT_FADE));
-      if (PROD_ROUTE && part === 8 && !active) fade = 1.4;
+      if (PROD_ROUTE && part === 8 && !active) fade = 0.75;
     }
     function commitTransition() {
       var previous = active;
-      if (!ensureSource(part, offset || 0, fade)) {
+      if (!ensureSource(part, offset || PARTS[part].entry || 0, fade)) {
         activePart = previous && previous.source ? previous.part : 0;
         fireChange();
         return false;
@@ -782,7 +782,7 @@
     if (muted || !unlocked) return;
     var part = partFor(scene);
     if (!part || buffers[part] || loads[part]) return;
-    if (!ensureContext() || ctx.state !== 'running') return;
+    if (!ensureContext() || (ctx.state !== 'running' && scene !== 1)) return;
     warmPart = part;
     loadPart(part).catch(noop);
   }

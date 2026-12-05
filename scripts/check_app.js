@@ -464,8 +464,8 @@ check('app: mute is hard-gated in the audio engine',
 check('app: audio waits for the player instead of delaying the first frame',
   /window\.SanctuaryPlayer\.show\(clip, following, \{ fadeMs: fadeMs, retry: Boolean\(opts\.retry\) \}\);/.test(appSource) &&
   !/state\.mistPending = mistNow;[\s\S]{0,220}startPendingAudio\(\);/.test(appSource));
-check('player: reads connection and device hints defensively',
-  /navigator\.connection/.test(playerSource) && /deviceMemory/.test(playerSource) && /hardwareConcurrency/.test(playerSource));
+check('player: reads network preferences without device memory or core cutoffs',
+  /navigator\.connection/.test(playerSource) && !/deviceMemory|hardwareConcurrency/.test(playerSource));
 check('player: prefers 1080 with a 720 fallback',
   /return clip\.url1080 \|\| clip\.url720 \|\| clip\.url/.test(playerSource) &&
   /return clip\.url720 \|\| clip\.url1080 \|\| clip\.url/.test(playerSource));
@@ -487,8 +487,8 @@ check('audio: a reverse swipe reuses the fading theme',
   /var REVERSE_FADE = 0\.6;/.test(audioSource) &&
   /function fadingProduction/.test(audioSource) &&
   /function reviveRecord/.test(audioSource));
-check('player: a failed 1080 load switches to 720 with remembered headroom',
-  /function loadFallback/.test(playerSource) && /rememberLightStream/.test(playerSource));
+check('player: a failed 1080 load can switch to 720 for that clip',
+  /function loadFallback/.test(playerSource) && playerSource.includes("fallbackUrl(currentClip, src)"));
 check('player: start waits for real download progress before a fallback',
   /function whenPlayable/.test(playerSource) &&
   /function progressState/.test(playerSource) &&
@@ -824,24 +824,27 @@ function auditQualitySelection() {
     userAgent: 'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'
   }) === CLIP.url1080);
   check('quality: a modern desktop gets 1080', pick(desktop) === CLIP.url1080);
-  check('quality: a 3G phone gets 720', pick({
+  check('quality: a 3G estimate does not rule out 1080', pick({
     mobile: true, connection: { effectiveType: '3g', downlink: 0.8, rtt: 450 }
+  }) === CLIP.url1080);
+  check('quality: an effective 2G connection starts in 720', pick({
+    mobile: true, connection: { effectiveType: '2g', downlink: 0.1, rtt: 1600 }
   }) === CLIP.url720);
   check('quality: Data Saver gets 720', pick({
     mobile: true, connection: { effectiveType: '4g', downlink: 10, rtt: 50, saveData: true }
   }) === CLIP.url720);
-  check('quality: slow 4G downlink gets 720', pick({
+  check('quality: a downlink estimate does not rule out 1080', pick({
     mobile: true, connection: { effectiveType: '4g', downlink: 0.9, rtt: 120 }
-  }) === CLIP.url720);
-  check('quality: a 2 GB phone gets 720', pick({ mobile: true, memory: 2 }) === CLIP.url720);
-  check('quality: a two-core phone gets 720', pick({ mobile: true, cores: 2 }) === CLIP.url720);
-  check('quality: Android 8 gets 720', pick({
+  }) === CLIP.url1080);
+  check('quality: a 2 GB phone tries 1080', pick({ mobile: true, memory: 2 }) === CLIP.url1080);
+  check('quality: a two-core phone tries 1080', pick({ mobile: true, cores: 2 }) === CLIP.url1080);
+  check('quality: Android 8 tries 1080', pick({
     mobile: true,
     userAgent: 'Mozilla/5.0 (Linux; Android 8.1.0; Moto G) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36'
-  }) === CLIP.url720);
-  check('quality: iOS 13 gets 720', pick({
+  }) === CLIP.url1080);
+  check('quality: iOS 13 tries 1080', pick({
     userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 13_7 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'
-  }) === CLIP.url720);
+  }) === CLIP.url1080);
   check('quality: missing 1080 falls back to 720', pick(phone, {
     id: 'no-1080', url: CLIP.url, url720: CLIP.url720
   }) === CLIP.url720);
@@ -1142,6 +1145,8 @@ async function auditPlaybackResilience() {
     fallbackStarts.length === 1 && fallbackReady.length === 1 &&
     fallback.current().classList.contains('is-current'));
   check('player fallback: no error is raised when 720p works', fallbackErrors.length === 0);
+  check('quality: a fallback does not pin the following clip to 720',
+    fallback.player.pickUrl(second) === second.url1080);
   fallback.cleanup();
 
   /* 1b. A slow but healthy 1080p load is not counted as started early. */
@@ -2186,6 +2191,13 @@ async function auditEntrance() {
     h.audioCalls.length === 1 && h.audioCalls[0] === 1, String(h.audioCalls[0]));
   h.cleanup();
 
+  const delayedPlaying = createAppHarness({ manualEntryReady: true });
+  await delayedPlaying.enter();
+  delayedPlaying.player.onReady(delayedPlaying.state().session.clips[0]);
+  check('entrance: the first presented frame starts music even without a playing event',
+    delayedPlaying.audioCalls.length === 1 && delayedPlaying.audioCalls[0] === 1);
+  delayedPlaying.cleanup();
+
   const failedIntro = createAppHarness({ manualEntryReady: true });
   await failedIntro.enter();
   failedIntro.player.onError(failedIntro.state().session.clips[0]);
@@ -3198,6 +3210,19 @@ async function auditSceneLifecycle() {
 /* ---------------------------------------------- production score (runtime) */
 
 async function auditProductionAudio() {
+  const cold = makeAudioHarness({ startRunning: false, resumeDelay: 200, virtualClock: true });
+  cold.audio.unlock();
+  cold.audio.warm(1);
+  await cold.wait(30);
+  check('production audio: the opening theme downloads during context startup',
+    cold.context().state === 'suspended' && cold.fetchLog.some((url) => url.includes('/aurora.')) &&
+    cold.findPart('aurora').length === 0);
+  cold.audio.play(1);
+  await cold.wait(250);
+  check('production audio: the preloaded theme starts once after context startup',
+    cold.findPart('aurora').length === 1 && cold.fetchLog.length === 1);
+  cold.audio.stop(0.1);
+
   const h = makeAudioHarness();
   h.audio.unlock();
   h.audio.play(1);
@@ -3207,9 +3232,9 @@ async function auditProductionAudio() {
   const auroraGain = h.gainForPart(8);
   const auroraAttack = lastLinearTo(auroraGain.gain.events, 1);
   const auroraSet = auroraGain.gain.events[0];
-  check('production audio: Aurora enters on a soft 1.4 s ramp from silence',
+  check('production audio: Aurora enters on a short 0.75 s ramp from silence',
     Boolean(auroraSet) && auroraSet.type === 'set' && auroraSet.value === 0 &&
-    Boolean(auroraAttack) && Math.abs(auroraAttack.at - (auroraSet.at + 1.4)) < 0.06,
+    Boolean(auroraAttack) && Math.abs(auroraAttack.at - (auroraSet.at + 0.75)) < 0.06,
     auroraAttack ? String(auroraAttack.at - auroraSet.at) : 'none');
   check('production audio: the theme comes from the release prefix',
     h.fetchLog.some((url) => url.indexOf('releases/ys-review-v75/audio/webm/aurora.webm') !== -1),
@@ -3217,7 +3242,7 @@ async function auditProductionAudio() {
   const opening = h.findPart('aurora');
   check('production audio: the episode loops inside its boundaries',
     opening.length === 1 && opening[0].loop === true &&
-    opening[0].loopStart === 1 && opening[0].loopEnd > 1,
+    opening[0].loopStart === 1 && opening[0].loopEnd > 1 && opening[0].offset === 2.5,
     opening.length ? String(opening[0].loopStart) + '/' + String(opening[0].loopEnd) : 'none');
   const firstSource = opening[0];
   h.audio.play(2);
@@ -3456,10 +3481,10 @@ async function auditEpisodeContinuity() {
   }
   check('episode forward: twenty scenes run on eight continuous sources',
     forward.sources.length === 8, String(forward.sources.length));
-  check('episode forward: every theme starts at offset zero',
+  check('episode forward: every theme starts at its configured entry point',
     Object.values(PROD_PART_FILE).every((theme) => {
       const source = forward.findPart(theme)[0];
-      return Boolean(source) && source.offset === 0;
+      return Boolean(source) && source.offset === (theme === 'aurora' ? 2.5 : 0);
     }));
 
   const reverse = makeAudioHarness({ virtualClock: true });
@@ -3545,7 +3570,7 @@ async function auditEveryEpisodeBoundary() {
       const label = fromScene + ' → ' + toScene;
       check('boundary ' + label + ': the episode changes once',
         h.audio.current() === 'part' + toPart && h.findPart(toTheme).length === 1 &&
-        Boolean(next) && next.offset === 0,
+        Boolean(next) && next.offset === (toTheme === 'aurora' ? 2.5 : 0),
         h.audio.current() + ' / ' + String(h.findPart(toTheme).length));
       check('boundary ' + label + ': both themes overlap without silence',
         old.playing && next.playing && h.active().length >= 2,
