@@ -176,23 +176,7 @@ button {
   }
 }
 
-.mist-canvas {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  width: 100%;
-  height: 100%;
-  display: block;
-  opacity: 1;
-  touch-action: none;
-  transition: opacity var(--mist-out-ms, 850ms) ease-out;
-  pointer-events: auto;
-}
 
-.mist-canvas.is-dissolving {
-  opacity: 0;
-  pointer-events: none;
-}
 
 .hud {
   position: absolute;
@@ -1643,7 +1627,6 @@ body.is-stars-finale .finale {
   .caption,
   .entry,
   .eq-bar,
-  .mist-canvas,
   .player-video,
   .stage-videos,
   .stage-vignette,

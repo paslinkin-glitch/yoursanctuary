@@ -23,7 +23,7 @@
   var FINAL_FADE_MS = 2.4;
   var TOTAL = 20;
   var ACT_SCENES = 20;
-  var MIST_INDEX = 4;
+  var AUDIO_READY_INDEX = 4;
   var STARS_TOTAL = 24;
   var STARS_JOIN_INDEX = 18;
   var STARS_FADE_MS = 900;
@@ -31,32 +31,22 @@
   var FATE_BOUNDARY = 29;
   var FATE_SECOND = 30;
   var FATE_CIRCLE = 30;
-  var FATE_CLEAR_PAUSE = 1800;
   var FATE_REPEAT_FADE_MS = 320;
   var FATE_FADE_MS = 950;
   var FATE_IDLE_MS = 32000;
   var ROUTE_TRANSITIONS = {
     journey: {
       defaultMs: TRANSITION_MS,
-      fogExitMs: 950,
-      fogBackMs: 320,
-      fogBackIndex: MIST_INDEX + 1,
       finalMs: 900,
       deepMs: DEEP_FADE_MS
     },
     fate: {
       defaultMs: TRANSITION_MS,
-      fogExitMs: FATE_FADE_MS,
-      fogBackMs: FATE_REPEAT_FADE_MS,
-      fogBackIndex: FATE_SECOND,
       finalMs: 900,
       deepMs: DEEP_FADE_MS
     },
     stars: {
       defaultMs: TRANSITION_MS,
-      fogExitMs: TRANSITION_MS,
-      fogBackMs: TRANSITION_MS,
-      fogBackIndex: -1,
       finalMs: STARS_FADE_MS,
       deepMs: TRANSITION_MS
     }
@@ -75,17 +65,13 @@
     finaleOpen: false,
     session: null,
     index: 0,
-    mistIndex: 0,
-    mistDone: false,
     storyActive: false,
-    mistPending: false,
     frameReady: false,
     entryError: false,
     errorOpen: false,
     completed: false,
     historyPushed: false,
     historyReturning: false,
-    mistStartTimer: 0,
     holdStart: 0,
     holdTimer: 0,
     held: false,
@@ -112,10 +98,6 @@
     entryTimer: 0,
     controlsTimer: 0,
     entryPending: false,
-    mistTimer: 0,
-    mistWait: false,
-    mistDueAt: 0,
-    mistRemaining: 0,
     prickTimer: 0,
     prickClassTimer: 0,
     swUpdatePending: false,
@@ -693,7 +675,6 @@
     state.paused = next;
     if (next) {
       endHold(false);
-      pauseMistAdvance();
       window.clearTimeout(state.audioTimer);
       state.audioTimer = 0;
       window.SanctuaryPlayer.pause();
@@ -708,7 +689,6 @@
         }
       } else if (!opts.silent) {
         window.SanctuaryPlayer.resume();
-        resumeMistAdvance();
         if (!state.muted && window.SanctuaryAudio && window.SanctuaryAudio.setPaused) {
           window.SanctuaryAudio.setPaused(false);
           if (state.audioPending) {
@@ -861,21 +841,12 @@
     window.clearTimeout(state.warmTimer);
     window.clearTimeout(state.prickTimer);
     window.clearTimeout(state.prickClassTimer);
-    window.clearTimeout(state.mistStartTimer);
     state.audioTimer = 0;
     state.warmTimer = 0;
     state.prickTimer = 0;
     state.prickClassTimer = 0;
-    state.mistStartTimer = 0;
   }
 
-  function cancelMistAdvance() {
-    window.clearTimeout(state.mistTimer);
-    state.mistTimer = 0;
-    state.mistWait = false;
-    state.mistDueAt = 0;
-    state.mistRemaining = 0;
-  }
 
   function clearFateIdle() {
     window.clearTimeout(state.fate.idleTimer);
@@ -918,43 +889,9 @@
     startFateIdle(wait);
   }
 
-  function pauseMistAdvance() {
-    if (!state.mistTimer || !state.mistWait) return;
-    state.mistRemaining = Math.max(0, state.mistDueAt - nowMs());
-    window.clearTimeout(state.mistTimer);
-    state.mistTimer = 0;
-  }
 
-  function resumeMistAdvance() {
-    if (!state.mistWait || state.mistTimer) return;
-    scheduleMistAdvance(state.mistRemaining);
-  }
 
-  function scheduleMistAdvance(delay) {
-    window.clearTimeout(state.mistTimer);
-    var wait = Math.max(0, Number(delay) || 0);
-    state.mistWait = true;
-    state.mistRemaining = wait;
-    state.mistDueAt = nowMs() + wait;
-    state.mistTimer = 0;
-    if (document.hidden) return;
-    state.mistTimer = window.setTimeout(function () {
-      state.mistTimer = 0;
-      state.mistWait = false;
-      state.mistRemaining = 0;
-      state.mistDueAt = 0;
-      if (!state.inside || state.finaleOpen) return;
-      if (!state.session || state.index !== state.mistIndex) return;
-      state.storyActive = false;
-      if (el.stage) el.stage.classList.remove('is-story-active');
-      nextFrame({ fadeMs: transitionProfile(state.route).fogExitMs });
-      resumeFateIdle();
-    }, wait);
-  }
 
-  function mistActive() {
-    return Boolean(window.SanctuaryMist && typeof window.SanctuaryMist.isActive === 'function' && window.SanctuaryMist.isActive());
-  }
 
   function suspendRuntime() {
     endHold(false);
@@ -963,7 +900,6 @@
     window.clearTimeout(state.warmTimer);
     state.audioTimer = 0;
     state.warmTimer = 0;
-    pauseMistAdvance();
     pauseFateIdle();
     stopPresence();
   }
@@ -981,9 +917,7 @@
         }
       }
     }
-    resumeMistAdvance();
     resumeFateIdle();
-    maybeStartMist();
     if (!state.inside && !state.finaleOpen) startPresence();
     maybeReloadForUpdate();
   }
@@ -1133,7 +1067,6 @@
     var result = first.concat(second);
     var clips = [];
     for (var k = 0; k < result.length; k += 1) clips.push(copyClip(result[k]));
-    state.mistIndex = FATE_BOUNDARY;
     state.fate.maxSeen = 0;
     return clips;
   }
@@ -1159,7 +1092,6 @@
         }
       }
       if (starClips.length !== STARS_TOTAL) return [];
-      state.mistIndex = -1;
       return starClips;
     }
     var list = window.VIDEOS_PROD_02;
@@ -1170,7 +1102,6 @@
       if (clip && clip.url) clips.push(clip);
     }
     if (!clips.length) return [];
-    state.mistIndex = clips.length > MIST_INDEX ? MIST_INDEX : -1;
     return clips;
   }
 
@@ -1182,18 +1113,14 @@
     if (!clips.length) return false;
     state.route = name;
     state.lastAction = name;
-    state.mistIndex = name === 'fate' ? FATE_BOUNDARY : (name === 'stars' ? -1 : (clips.length > MIST_INDEX ? MIST_INDEX : -1));
     state.stars.ended = false;
     state.stars.startedAt = nowMs();
     clearFrameTimers();
-    cancelMistAdvance();
     window.clearTimeout(state.entryTimer);
     state.entryTimer = 0;
     state.session = { route: name, clips: clips };
     state.index = 0;
-    state.mistDone = false;
     state.storyActive = false;
-    state.mistPending = false;
     state.frameReady = false;
     state.pendingFrameError = null;
     state.entryError = false;
@@ -1302,31 +1229,9 @@
     if (!state.inside) return;
     state.frameReady = true;
     revealEntryOnFirstFrame();
-    if (state.route === 'fate' || (PROD_ROUTE && state.index === MIST_INDEX)) startPendingAudio(clip);
-    if (!state.mistPending || state.mistDone) return;
-    window.clearTimeout(state.mistStartTimer);
-    state.mistStartTimer = window.setTimeout(function () {
-      state.mistStartTimer = 0;
-      maybeStartMist();
-    }, 0);
+    if (state.route === 'fate' || (PROD_ROUTE && state.index === AUDIO_READY_INDEX)) startPendingAudio(clip);
   }
 
-  function maybeStartMist() {
-    if (!state.mistPending) return;
-    if (!state.inside || state.finaleOpen || state.paused || document.hidden) return;
-    if (!state.session || state.index !== state.mistIndex || state.mistDone) return;
-    if (!state.frameReady) return;
-    if (mistActive()) {
-      state.mistPending = false;
-      return;
-    }
-    state.mistPending = false;
-    if (!window.SanctuaryMist) {
-      updateCaption(currentClip(), state.index);
-      return;
-    }
-    startMist();
-  }
 
   function handleFrameError(clip) {
     if (state.finaleOpen) return;
@@ -1337,10 +1242,9 @@
       state.pendingFrameError = clip;
       return;
     }
-    if (state.storyActive || mistActive()) return;
+    if (state.storyActive) return;
     clearFrameTimers();
     state.audioPending = null;
-    state.mistPending = false;
     track('frame_error', { index: state.index + 1, scene: clip && clip.id });
     if (state.entryPending) {
       state.entryPending = false;
@@ -1380,9 +1284,7 @@
     state.errorOpen = true;
     state.frameReady = false;
     state.audioPending = null;
-    state.mistPending = false;
     state.storyActive = false;
-    if (window.SanctuaryMist && window.SanctuaryMist.isActive()) window.SanctuaryMist.stop();
     if (el.stage) {
       el.stage.classList.remove('is-story-active', 'is-controls-visible');
       el.stage.classList.add('is-error');
@@ -1422,7 +1324,7 @@
       abortSession('scene-skip');
       return;
     }
-    showFrame(state.index + 1, { fadeMs: 220, skipMist: state.mistDone });
+    showFrame(state.index + 1, { fadeMs: 220 });
     track('scene_skip', { index: state.index });
   }
 
@@ -1430,9 +1332,6 @@
     return ROUTE_TRANSITIONS[route] || ROUTE_TRANSITIONS.journey;
   }
 
-  function isFogReturn(route, index) {
-    return index === transitionProfile(route).fogBackIndex;
-  }
 
   function forwardFadeMs(index, total, clip) {
     var profile = transitionProfile(state.route);
@@ -1446,7 +1345,7 @@
   function backwardFadeMs(index) {
     var profile = transitionProfile(state.route);
     if (state.route === 'stars' && index === STARS_JOIN_INDEX) return STARS_FADE_MS;
-    return isFogReturn(state.route, index) ? profile.fogBackMs : profile.defaultMs;
+    return profile.defaultMs;
   }
 
   function showFrame(index, options) {
@@ -1456,11 +1355,6 @@
     var clips = state.session.clips;
     if (index < 0 || index >= clips.length) return;
     hideSceneError();
-    if (window.SanctuaryMist && index !== state.mistIndex &&
-      typeof window.SanctuaryMist.isActive === 'function' && window.SanctuaryMist.isActive()) {
-      window.SanctuaryMist.stop();
-    }
-    if (state.mistWait && index !== state.mistIndex) cancelMistAdvance();
     if (state.index !== index && state.inside) {
       state.dwell.push(Math.max(0, nowMs() - state.frameStartedAt));
       state.frameStartedAt = nowMs();
@@ -1476,19 +1370,15 @@
     var following = clips[index + 1] || null;
     var fadeMs = opts.fadeMs || forwardFadeMs(index, clips.length, clip);
     setControls(false);
-    var mistNow = false;
 
     window.clearTimeout(state.audioTimer);
     window.clearTimeout(state.warmTimer);
     window.clearTimeout(state.prickTimer);
     window.clearTimeout(state.prickClassTimer);
-    window.clearTimeout(state.mistStartTimer);
     state.audioTimer = 0;
     state.warmTimer = 0;
     state.prickTimer = 0;
     state.prickClassTimer = 0;
-    state.mistStartTimer = 0;
-    state.mistPending = mistNow;
     state.audioPending = state.muted ? null : {
       scene: index + 1
     };
@@ -1503,11 +1393,7 @@
     state.storyActive = false;
     if (el.stage) el.stage.classList.remove('is-story-active');
 
-    if (mistNow) {
-      hideCaption();
-    } else {
-      updateCaption(clip, index);
-    }
+    updateCaption(clip, index);
     updateStageHud(index, clip);
     updateStageAudio(clip);
 
@@ -1596,10 +1482,6 @@
         if (Object.prototype.hasOwnProperty.call(options, key)) nextOptions[key] = options[key];
       }
     }
-    if (!nextOptions.fadeMs && state.route === 'fate' && state.index === FATE_BOUNDARY &&
-      nextIndex === FATE_SECOND && state.mistDone) {
-      nextOptions.fadeMs = FATE_REPEAT_FADE_MS;
-    }
     if (!nextOptions.fadeMs) {
       nextOptions.fadeMs = forwardFadeMs(nextIndex, state.session.clips.length, state.session.clips[nextIndex] || null);
     }
@@ -1611,7 +1493,7 @@
     if (state.storyActive) return;
     if (!state.session) return;
     if (state.index <= 0) return;
-    showFrame(state.index - 1, { skipMist: state.mistDone, fadeMs: backwardFadeMs(state.index) });
+    showFrame(state.index - 1, { fadeMs: backwardFadeMs(state.index) });
   }
 
   function captionForClip(clip, index, lang) {
@@ -1698,67 +1580,12 @@
     el.fateWhisper.hidden = true;
   }
 
-  /* ------------------------------------------------------------------ mist */
 
-  function startMist() {
-    state.storyActive = true;
-    if (state.route === 'fate') {
-      pauseFateIdle();
-      window.clearTimeout(state.prickTimer);
-      state.prickTimer = 0;
-    }
-    setControls(false);
-    if (el.stage) el.stage.classList.add('is-story-active');
-    if (!window.SanctuaryMist) {
-      state.storyActive = false;
-      if (el.stage) el.stage.classList.remove('is-story-active');
-      return;
-    }
-    var started = window.SanctuaryMist.start({
-      onGesturePrime: function () {
-        if (window.SanctuaryAudio) window.SanctuaryAudio.unlock();
-      },
-      onStart: function () {
-        track('mist_start', { frame: state.index + 1 });
-      },
-      onProgress: function () {
-        /* The fog is a visual threshold on the production route. The score
-           keeps its own continuous level while the glass is cleared. */
-      },
-      onCleared: function () {
-        state.mistDone = true;
-        window.SanctuaryMist.dissolve(850);
-        if (state.route === 'fate') {
-          state.fate.boundaryOpened = true;
-          state.fate.whisperPending = true;
-          state.fate.maxSeen = Math.max(state.fate.maxSeen, FATE_SECOND);
-        }
-        if (state.route === 'fate') scheduleMistAdvance(850 + FATE_CLEAR_PAUSE);
-        else scheduleMistAdvance(850 + 1800);
-        track('mist_cleared', { frame: state.index + 1, route: state.route });
-      },
-      onStop: function () {
-        state.storyActive = false;
-        if (el.stage) el.stage.classList.remove('is-story-active');
-        resumeFateIdle();
-      }
-    });
-    if (started === false) {
-      state.storyActive = false;
-      if (el.stage) el.stage.classList.remove('is-story-active');
-      updateCaption(currentClip(), state.index);
-      return;
-    }
-    if (window.SanctuaryAudio) {
-      if (typeof window.SanctuaryAudio.threshold === 'function' && !PROD_ROUTE) window.SanctuaryAudio.threshold();
-      if (typeof window.SanctuaryAudio.warm === 'function') window.SanctuaryAudio.warm(state.index + 2);
-    }
-  }
 
   /* ---------------------------------------------------------------- pulses */
 
   function noteSwipe() {
-    if (state.storyActive || mistActive()) return;
+    if (state.storyActive) return;
     var time = nowMs();
     state.swipeTimes.push(time);
     while (state.swipeTimes.length && time - state.swipeTimes[0] > 1500) state.swipeTimes.shift();
@@ -1838,7 +1665,7 @@
 
     on(el.stage, 'touchstart', function (event) {
       state.lastStageTouch = nowMs();
-      if (!state.inside || state.finaleOpen || state.storyActive || mistActive()) return;
+      if (!state.inside || state.finaleOpen || state.storyActive) return;
       if (!event.touches || event.touches.length !== 1) {
         state.pointer = null;
         endHold(false);
@@ -1872,7 +1699,7 @@
     on(el.stage, 'touchend', function (event) {
       state.lastStageTouch = nowMs();
       if (!state.inside || state.finaleOpen) return;
-      if (state.storyActive || mistActive()) {
+      if (state.storyActive) {
         state.pointer = null;
         return;
       }
@@ -2162,7 +1989,6 @@
     window.SanctuaryPlayer.pause();
     if (window.SanctuaryAudio) window.SanctuaryAudio.stop(PROD_ROUTE ? FINAL_FADE_MS : 4.5);
     clearFrameTimers();
-    cancelMistAdvance();
     hideSceneError();
     state.errorOpen = false;
     state.completed = true;
@@ -2171,11 +1997,9 @@
     state.entryTimer = 0;
     state.audioPending = null;
     state.pendingFrameError = null;
-    state.mistPending = false;
     state.depth = 1;
     clearFateIdle();
     hideFateWhisper();
-    if (window.SanctuaryMist && window.SanctuaryMist.isActive()) window.SanctuaryMist.stop();
 
     if (state.route === 'fate') {
       state.fate.kind = kind;
@@ -2407,14 +2231,11 @@
     endHold(false);
     state.pointer = null;
     clearFrameTimers();
-    cancelMistAdvance();
-    if (window.SanctuaryMist && window.SanctuaryMist.isActive()) window.SanctuaryMist.stop();
     hideSceneError();
     state.inside = false;
     state.finaleOpen = false;
     state.paused = false;
     state.storyActive = false;
-    state.mistPending = false;
     state.entryPending = false;
     state.session = null;
     state.index = 0;
@@ -2735,7 +2556,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=89').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=90').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
