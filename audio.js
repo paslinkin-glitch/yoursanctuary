@@ -22,6 +22,7 @@
   var STOP_FADE = 4.5;
   var PAUSE_FADE = 0.3;
   var RESUME_FADE = 0.9;
+  var REVERSE_FADE = 0.6;
   var THRESHOLD_FADE = 2.0;
   var MASTER_RAMP = 0.6;
   var HOLD_RAMP = 0.3;
@@ -363,21 +364,31 @@
       try { source.disconnect(); gain.disconnect(); } catch (_) {}
       return null;
     }
+    var target = partTarget(part);
+    var attack = fadeIn || (PROD_ROUTE ? 0.7 : IN_FADE);
     try {
       gain.gain.setValueAtTime(0, when);
-      gain.gain.linearRampToValueAtTime(partTarget(part), when + (fadeIn || (PROD_ROUTE ? 0.7 : IN_FADE)));
+      gain.gain.linearRampToValueAtTime(target, when + attack);
     } catch (_) {
-      gain.gain.value = partTarget(part);
+      gain.gain.value = target;
     }
     var record = {
       part: part,
       source: source,
       gain: gain,
       startedAt: when,
-      offset: startAt
+      offset: startAt,
+      live: true,
+      released: false,
+      releaseTimer: 0,
+      env: { from: 0, to: target, start: when, end: when + attack }
     };
     source.onended = function () {
       if (outgoingProduction === record) outgoingProduction = null;
+      window.clearTimeout(record.releaseTimer);
+      record.releaseTimer = 0;
+      record.live = false;
+      record.released = true;
       try { source.disconnect(); gain.disconnect(); } catch (_) {}
       if (active === record) {
         active.source = null;
@@ -391,37 +402,104 @@
 
   function stopActive(seconds) {
     var record = active;
+    var outgoing = outgoingProduction;
     active = null;
+    outgoingProduction = null;
     fadeRecord(record, seconds);
-    if (outgoingProduction) fadeRecord(outgoingProduction, Math.min(seconds || PAUSE_FADE, PAUSE_FADE));
+    if (outgoing && outgoing !== record) {
+      fadeRecord(outgoing, Math.min(seconds || PAUSE_FADE, PAUSE_FADE));
+    }
+  }
+
+  function envelopeLevel(record) {
+    if (!record || !record.env || !ctx) return 0;
+    var env = record.env;
+    var now = ctx.currentTime;
+    if (now <= env.start) return env.from;
+    if (now >= env.end) return env.to;
+    var span = env.end - env.start;
+    if (!(span > 0)) return env.to;
+    return env.from + (env.to - env.from) * ((now - env.start) / span);
+  }
+
+  function clearRelease(record) {
+    if (!record) return;
+    window.clearTimeout(record.releaseTimer);
+    record.releaseTimer = 0;
+  }
+
+  function releaseRecord(record) {
+    if (!record || record.released || record.live) return;
+    record.released = true;
+    if (outgoingProduction === record) outgoingProduction = null;
+    try {
+      if (record.source) record.source.stop();
+    } catch (_) {
+      try { if (record.source) record.source.stop(ctx ? ctx.currentTime : 0); } catch (_) {}
+    }
+  }
+
+  function scheduleRelease(record, seconds) {
+    clearRelease(record);
+    var fade = Math.max(0.02, Number(seconds) || OUT_FADE);
+    record.releaseTimer = window.setTimeout(function () {
+      record.releaseTimer = 0;
+      if (active === record || record.live) return;
+      releaseRecord(record);
+    }, fade * 1000 + 80);
+  }
+
+  function holdGain(record, level) {
+    try {
+      if (typeof record.gain.gain.cancelAndHoldAtTime === 'function') {
+        record.gain.gain.cancelAndHoldAtTime(ctx.currentTime);
+      } else {
+        record.gain.gain.cancelScheduledValues(ctx.currentTime);
+        record.gain.gain.setValueAtTime(level, ctx.currentTime);
+      }
+    } catch (_) {
+      try { record.gain.gain.value = level; } catch (_) {}
+    }
   }
 
   function fadeRecord(record, seconds) {
     if (!record || !record.source) return;
-    window.clearTimeout(record.stopTimer);
     var fade = Math.max(0.02, Number(seconds) || OUT_FADE);
     var now = ctx ? ctx.currentTime : 0;
+    var level = envelopeLevel(record);
+    record.live = false;
+    record.env = { from: level, to: 0, start: now, end: now + fade };
     if (record.gain) {
+      holdGain(record, level);
       try {
-        if (typeof record.gain.gain.cancelAndHoldAtTime === 'function') {
-          record.gain.gain.cancelAndHoldAtTime(now);
-        } else {
-          var level = Number(record.gain.gain.value) || 0;
-          record.gain.gain.cancelScheduledValues(now);
-          record.gain.gain.setValueAtTime(level, now);
-        }
         record.gain.gain.linearRampToValueAtTime(0, now + fade);
       } catch (_) {}
     }
-    if (record.source) {
+    scheduleRelease(record, fade);
+  }
+
+  function reviveRecord(record, target, seconds) {
+    if (!record || !record.source || record.released) return false;
+    var now = ctx ? ctx.currentTime : 0;
+    var level = envelopeLevel(record);
+    var fade = Math.max(0.05, Number(seconds) || REVERSE_FADE);
+    clearRelease(record);
+    record.live = true;
+    record.env = { from: level, to: target, start: now, end: now + fade };
+    if (record.gain) {
+      holdGain(record, level);
       try {
-        record.source.stop(now + fade + 0.02);
-      } catch (_) {
-        record.stopTimer = window.setTimeout(function () {
-          try { record.source.stop(); } catch (_) {}
-        }, fade * 1000 + 80);
-      }
+        record.gain.gain.linearRampToValueAtTime(target, now + fade);
+      } catch (_) {}
     }
+    return true;
+  }
+
+  function fadingProduction(part) {
+    if (!active || !outgoingProduction || outgoingProduction === active) return null;
+    if (outgoingProduction.part !== part || !outgoingProduction.source) return null;
+    if (outgoingProduction.released || outgoingProduction.live) return null;
+    return outgoingProduction;
   }
 
   function position() {
@@ -474,6 +552,29 @@
     /* Same episode, the theme is still in flight: only the scene number moves. */
     if (part === activePart && !buffers[part] && loads[part]) {
       pendingScene = 0;
+      activeScene = scene;
+      fireChange();
+      return true;
+    }
+
+    /* A quick reverse can catch the previous theme while it is still being
+       faded out. Reuse that live source, cancel its release and redirect the
+       ramp instead of restarting the composition from zero. */
+    var fading = fadingProduction(part);
+    if (fading) {
+      ++token;
+      var previousActive = active;
+      pendingScene = 0;
+      if (activePart && activePart !== part) lastPart = activePart;
+      if (previousActive && previousActive.source) {
+        fadeRecord(previousActive, REVERSE_FADE);
+        outgoingProduction = previousActive;
+      } else {
+        outgoingProduction = null;
+      }
+      reviveRecord(fading, partTarget(part), REVERSE_FADE);
+      active = fading;
+      activePart = part;
       activeScene = scene;
       fireChange();
       return true;

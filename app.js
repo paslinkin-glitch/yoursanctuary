@@ -17,6 +17,7 @@
   var PRESENCE_MIN_DELAY = 6000;
   var PRESENCE_MAX_DELAY = 11000;
   var FAST_FRAME_MS = 1800;
+  var TRANSITION_MS = 450;
   var DEEP_FADE_MS = 920;
   var FINAL_FADE_MS = 2.4;
   var TOTAL = 20;
@@ -30,6 +31,24 @@
   var FATE_REPEAT_FADE_MS = 320;
   var FATE_FADE_MS = 950;
   var FATE_IDLE_MS = 32000;
+  var ROUTE_TRANSITIONS = {
+    journey: {
+      defaultMs: TRANSITION_MS,
+      fogExitMs: 950,
+      fogBackMs: 320,
+      fogBackIndex: MIST_INDEX + 1,
+      finalMs: 900,
+      deepMs: DEEP_FADE_MS
+    },
+    fate: {
+      defaultMs: TRANSITION_MS,
+      fogExitMs: FATE_FADE_MS,
+      fogBackMs: FATE_REPEAT_FADE_MS,
+      fogBackIndex: FATE_SECOND,
+      finalMs: 900,
+      deepMs: DEEP_FADE_MS
+    }
+  };
   var PROD_ROUTE = Boolean(window.VIDEOS_PROD_02 && window.VIDEOS_PROD_02.length);
 
   var el = {};
@@ -857,7 +876,7 @@
       if (!state.session || state.index !== state.mistIndex) return;
       state.storyActive = false;
       if (el.stage) el.stage.classList.remove('is-story-active');
-      nextFrame({ fadeMs: state.route === 'fate' ? FATE_FADE_MS : 950 });
+      nextFrame({ fadeMs: transitionProfile(state.route).fogExitMs });
       resumeFateIdle();
     }, wait);
   }
@@ -1323,6 +1342,27 @@
     track('scene_skip', { index: state.index });
   }
 
+  function transitionProfile(route) {
+    return ROUTE_TRANSITIONS[route] || ROUTE_TRANSITIONS.journey;
+  }
+
+  function isFogReturn(route, index) {
+    return index === transitionProfile(route).fogBackIndex;
+  }
+
+  function forwardFadeMs(index, total, clip) {
+    var profile = transitionProfile(state.route);
+    if (PROD_ROUTE && index === total - 1) return profile.finalMs;
+    var quick = state.frameStartedAt > 0 && nowMs() - state.frameStartedAt < FAST_FRAME_MS;
+    if (quick && isViscousFrame(clip)) return profile.deepMs;
+    return profile.defaultMs;
+  }
+
+  function backwardFadeMs(index) {
+    var profile = transitionProfile(state.route);
+    return isFogReturn(state.route, index) ? profile.fogBackMs : profile.defaultMs;
+  }
+
   function showFrame(index, options) {
     var opts = options || {};
     if (!state.session) return;
@@ -1348,7 +1388,7 @@
       el.stage.classList.toggle('is-deep-shadow', isDeepShadowFrame(clip));
     }
     var following = clips[index + 1] || null;
-    var fadeMs = opts.fadeMs || (PROD_ROUTE && index === clips.length - 1 ? 900 : 320);
+    var fadeMs = opts.fadeMs || forwardFadeMs(index, clips.length, clip);
     if (el.stage) el.stage.classList.remove('is-controls-visible');
     var mistNow = index === state.mistIndex && !state.mistDone && !opts.skipMist;
 
@@ -1466,14 +1506,12 @@
         if (Object.prototype.hasOwnProperty.call(options, key)) nextOptions[key] = options[key];
       }
     }
-    if (state.route === 'fate' && state.index === FATE_BOUNDARY && nextIndex === FATE_SECOND && state.mistDone) {
+    if (!nextOptions.fadeMs && state.route === 'fate' && state.index === FATE_BOUNDARY &&
+      nextIndex === FATE_SECOND && state.mistDone) {
       nextOptions.fadeMs = FATE_REPEAT_FADE_MS;
     }
     if (!nextOptions.fadeMs) {
-      var nextClip = state.session.clips[nextIndex] || null;
-      var quick = state.frameStartedAt > 0 && nowMs() - state.frameStartedAt < FAST_FRAME_MS;
-      if (PROD_ROUTE && nextIndex === state.session.clips.length - 1) nextOptions.fadeMs = 900;
-      else if (quick && isViscousFrame(nextClip)) nextOptions.fadeMs = DEEP_FADE_MS;
+      nextOptions.fadeMs = forwardFadeMs(nextIndex, state.session.clips.length, state.session.clips[nextIndex] || null);
     }
     showFrame(nextIndex, nextOptions);
   }
@@ -1483,7 +1521,7 @@
     if (state.storyActive) return;
     if (!state.session) return;
     if (state.index <= 0) return;
-    showFrame(state.index - 1, { skipMist: state.mistDone, fadeMs: 320 });
+    showFrame(state.index - 1, { skipMist: state.mistDone, fadeMs: backwardFadeMs(state.index) });
   }
 
   function captionForClip(clip, index, lang) {
@@ -2627,7 +2665,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=78').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=79').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

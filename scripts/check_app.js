@@ -392,6 +392,24 @@ check('player: reads connection and device hints defensively',
 check('player: prefers 1080 with a 720 fallback',
   /return clip\.url1080 \|\| clip\.url720 \|\| clip\.url/.test(playerSource) &&
   /return clip\.url720 \|\| clip\.url1080 \|\| clip\.url/.test(playerSource));
+check('player: the ordinary handoff starts at 450 ms',
+  /var FADE_MS = 450;/.test(playerSource) && /var FRAME_SETTLE_MS = 900;/.test(playerSource));
+check('player: a handoff waits for seek settle and a presented frame',
+  /function whenFramePresented/.test(playerSource) &&
+  /video\.seeking/.test(playerSource) &&
+  /requestVideoFrameCallback/.test(playerSource));
+check('player: reduced motion cuts directly to the ready frame',
+  /function reducedMotion/.test(playerSource) &&
+  /if \(reducedMotion\(\)\) duration = 0;/.test(playerSource));
+check('app: route transition timings are shared by every route',
+  /var ROUTE_TRANSITIONS = \{/.test(appSource) &&
+  /function transitionProfile/.test(appSource) &&
+  /defaultMs: TRANSITION_MS/.test(appSource) &&
+  /fogExitMs: 950/.test(appSource));
+check('audio: a reverse swipe reuses the fading theme',
+  /var REVERSE_FADE = 0\.6;/.test(audioSource) &&
+  /function fadingProduction/.test(audioSource) &&
+  /function reviveRecord/.test(audioSource));
 check('player: a failed 1080 load switches to 720 with remembered headroom',
   /function loadFallback/.test(playerSource) && /rememberLightStream/.test(playerSource));
 check('player: start waits for real download progress before a fallback',
@@ -786,7 +804,11 @@ class PlaybackVideo {
     this.id = id;
     this.harness = harness;
     this.classList = new FakeClassList();
-    this.style = { setProperty() {}, removeProperty() {} };
+    this.style = {
+      values: {},
+      setProperty(name, value) { this.values[name] = String(value); },
+      removeProperty(name) { delete this.values[name]; }
+    };
     this.dataset = {};
     this.attrs = {};
     this.listeners = {};
@@ -908,7 +930,8 @@ class PlaybackVideo {
   }
 }
 
-function createPlaybackHarness() {
+function createPlaybackHarness(options) {
+  const opts = options || {};
   const plans = new Map();
   const timers = new Set();
   const documentListeners = {};
@@ -976,6 +999,9 @@ function createPlaybackHarness() {
   const sandbox = {
     console, Date, Math, Promise, Number, String, Boolean, isFinite,
     document, navigator, setTimeout, clearTimeout,
+    matchMedia(query) {
+      return { matches: Boolean(opts.reducedMotion) && /prefers-reduced-motion/.test(String(query)) };
+    },
     addEventListener() {},
     removeEventListener() {}
   };
@@ -1130,6 +1156,56 @@ async function auditPlaybackResilience() {
   check('player handoff: the new frame takes over only when ready',
     handoff.current() !== previous && handoff.current().getAttribute('src') === second.url1080);
   handoff.cleanup();
+
+  /* 2b2. The fade waits for the seek to settle and for a real presented
+   * frame, not just for readyState >= 2. */
+  const gate = createPlaybackHarness();
+  gate.ok(first.url1080, 8);
+  gate.ok(second.url1080, 40);
+  gate.player.show(first);
+  await gate.wait(40);
+  const gatePrevious = gate.current();
+  const gateIncoming = gate.inactive();
+  gateIncoming.currentTime = 3.6;
+  gateIncoming.seeking = true;
+  let pendingFrame = null;
+  gateIncoming.requestVideoFrameCallback = (callback) => {
+    pendingFrame = callback;
+    return 7;
+  };
+  gateIncoming.cancelVideoFrameCallback = () => {};
+  gate.player.show(second);
+  await gate.wait(70);
+  check('player frame gate: a seeked frame is not shown while the seek is still open',
+    gate.current() === gatePrevious &&
+    gateIncoming.classList.contains('is-current') === false);
+  gateIncoming.seeking = false;
+  gateIncoming.fire('seeked');
+  await gate.wait(20);
+  check('player frame gate: a ready slot waits for its presented frame callback',
+    gate.current() === gatePrevious && typeof pendingFrame === 'function');
+  pendingFrame();
+  await gate.wait(15);
+  check('player frame gate: the handoff happens only after the frame is presented',
+    gate.current() === gateIncoming &&
+    gateIncoming.getAttribute('src') === second.url1080 &&
+    gateIncoming.style.values['--fade-ms'] === '450ms');
+  gate.cleanup();
+
+  /* 2b3. Reduced motion cuts directly once the incoming frame is ready. */
+  const cut = createPlaybackHarness({ reducedMotion: true });
+  cut.ok(first.url1080, 8);
+  cut.ok(second.url1080, 20);
+  cut.player.show(first);
+  await cut.wait(40);
+  const cutPrevious = cut.current();
+  cut.player.show(second);
+  await cut.wait(50);
+  check('player reduced motion: the ready frame is cut in without an opacity ramp',
+    cut.current() !== cutPrevious &&
+    cut.current().getAttribute('src') === second.url1080 &&
+    cut.current().style.values['--fade-ms'] === '0ms');
+  cut.cleanup();
 
   /* 2c. Fast swipes: a stale load must not show an older scene after the
    * latest swipe. A neighbour that is still loading is overtaken by the newly
@@ -3652,6 +3728,41 @@ async function auditStaleAudioLoads() {
   });
 }
 
+async function auditReversibleCrossfade() {
+  const h = makeAudioHarness({ virtualClock: true });
+  h.audio.unlock();
+  h.audio.play(16);
+  await h.wait(1);
+  const ghosts = h.findPart('undertow')[0];
+  const ghostsStarted = ghosts.started;
+  h.context().currentTime += 1.5;
+  h.audio.play(17);
+  await h.wait(1);
+  const sea = h.findPart('never-dying')[0];
+  check('audio reverse: the 16 → 17 crossfade has two live sources',
+    Boolean(ghosts) && Boolean(sea) && h.active().length >= 2,
+    String(h.active().length));
+
+  h.context().currentTime += 0.5;
+  h.audio.play(16);
+  await h.wait(1);
+  check('audio reverse: a quick reverse reuses the fading source',
+    h.findPart('undertow').length === 1 && h.findPart('undertow')[0] === ghosts &&
+    ghosts.started === ghostsStarted && h.sources.length === 2,
+    String(h.findPart('undertow').length) + ' / ' + String(h.sources.length));
+  check('audio reverse: the returned theme keeps its continuous position',
+    h.audio.current() === 'part7' && h.audio.part() === 7 && h.audio.position() > 1.5,
+    String(h.audio.position()));
+  check('audio reverse: the returned gain is restored to its approved level',
+    Math.abs(h.gainForPart(7).gain.value - PROD_PART_LEVEL[7]) < 0.001,
+    String(h.gainForPart(7).gain.value));
+  await h.wait(2500);
+  check('audio reverse: the old release never silences the revived theme',
+    ghosts.playing === true && sea.playing === false && h.active().length === 1,
+    String(h.active().length));
+  h.audio.stop(0.1);
+}
+
 async function auditEvictedScoreReplay() {
   const harness = makeAudioHarness({ virtualClock: true });
   harness.audio.unlock();
@@ -3948,11 +4059,18 @@ async function auditRouteSegments() {
   const clips = state.session.clips;
 
   h.app().showFrame(1);
+  state.frameStartedAt = Date.now() - 5000;
   await h.wait(4);
   h.app().nextFrame();
   check('route: 02 → 03 advances', state.index === 2, String(state.index));
+  check('route: an ordinary 02 → 03 transition uses 450 ms',
+    h.lastShow().options && h.lastShow().options.fadeMs === 450,
+    String(h.lastShow().options && h.lastShow().options.fadeMs));
   h.app().previousFrame();
   check('route: 03 → 02 returns', state.index === 1, String(state.index));
+  check('route: an ordinary 03 → 02 return uses 450 ms',
+    h.lastShow().options && h.lastShow().options.fadeMs === 450,
+    String(h.lastShow().options && h.lastShow().options.fadeMs));
   h.app().nextFrame();
   h.app().nextFrame();
   check('route: 03 → 04 advances', state.index === 3, String(state.index));
@@ -3961,9 +4079,13 @@ async function auditRouteSegments() {
   h.app().nextFrame();
 
   h.app().showFrame(3);
+  state.frameStartedAt = Date.now() - 5000;
   await h.wait(4);
   h.app().nextFrame();
   check('route: 04 → 05 reaches the interactive fog', state.index === 4, String(state.index));
+  check('route: 04 → 05 uses the ordinary 450 ms transition',
+    h.lastShow().options && h.lastShow().options.fadeMs === 450,
+    String(h.lastShow().options && h.lastShow().options.fadeMs));
   h.player.onReady(clips[4]);
   await h.wait(20);
   check('route: the fog opens only on the ready frame', h.mistState.startCalls === 1);
@@ -3975,6 +4097,9 @@ async function auditRouteSegments() {
   h.player.onStart(clips[4]);
   check('route: 06 → 05 returns without reopening the fog',
     state.index === 4 && h.mistState.startCalls === 1, String(h.mistState.startCalls));
+  check('route: the cleared-fog return keeps its special 320 ms blend',
+    h.lastShow().options && h.lastShow().options.fadeMs === 320,
+    String(h.lastShow().options && h.lastShow().options.fadeMs));
 
   h.app().showFrame(11);
   h.app().nextFrame();
@@ -3996,13 +4121,26 @@ async function auditRouteSegments() {
     h.element('stage').classList.contains('is-controls-visible'));
 
   h.app().showFrame(15);
+  state.frameStartedAt = Date.now() - 5000;
   h.app().nextFrame();
   check('route: 16 → 17 advances', state.index === 16, String(state.index));
+  check('route: an ordinary 16 → 17 transition uses 450 ms',
+    h.lastShow().options && h.lastShow().options.fadeMs === 450,
+    String(h.lastShow().options && h.lastShow().options.fadeMs));
   h.app().previousFrame();
   check('route: 17 → 16 returns', state.index === 15, String(state.index));
+  check('route: an ordinary 17 → 16 return uses 450 ms',
+    h.lastShow().options && h.lastShow().options.fadeMs === 450,
+    String(h.lastShow().options && h.lastShow().options.fadeMs));
   h.app().nextFrame();
 
-  h.app().showFrame(19);
+  h.app().showFrame(18);
+  state.frameStartedAt = Date.now() - 5000;
+  h.app().nextFrame();
+  check('route: 19 → 20 advances into the final scene', state.index === 19, String(state.index));
+  check('route: 19 → 20 keeps its longer 900 ms final blend',
+    h.lastShow().options && h.lastShow().options.fadeMs === 900,
+    String(h.lastShow().options && h.lastShow().options.fadeMs));
   h.player.onStart(clips[19]);
   h.app().nextFrame();
   await h.wait(10);
@@ -4080,6 +4218,9 @@ async function auditFateRoute() {
   options.onCleared();
   await h.wait(3300);
   check('fate: clearing the fog opens scene 31 after the calm pause', state.index === 30);
+  check('fate: the first 30 → 31 after the fog uses the 950 ms fog exit',
+    h.lastShow().options && h.lastShow().options.fadeMs === 950,
+    String(h.lastShow().options && h.lastShow().options.fadeMs));
   check('fate: the first-circle phrase appears exactly once',
     state.fate.whisperShown === true && h.element('fateWhisper').hidden === false);
   check('fate: the clear resumes the fate idle timer',
@@ -4595,8 +4736,8 @@ async function auditServiceWorker() {
   const full = createServiceWorkerHarness();
   await full.install();
   check('sw: a complete shell caches every file and skips waiting',
-    full.skipped() === 1 && full.cached('sanctuary-shell-v78') === SHELL.length,
-    full.skipped() + ' / ' + full.cached('sanctuary-shell-v78') + ' / ' + SHELL.length);
+    full.skipped() === 1 && full.cached('sanctuary-shell-v' + VERSION) === SHELL.length,
+    full.skipped() + ' / ' + full.cached('sanctuary-shell-v' + VERSION) + ' / ' + SHELL.length);
 
   const upgrade = createServiceWorkerHarness();
   upgrade.seed('sanctuary-shell-v76', [['./index.html?v=76', upgrade.response(200)]]);
@@ -4604,7 +4745,7 @@ async function auditServiceWorker() {
   await upgrade.activate();
   check('sw: activation removes the old shell cache and claims the client',
     upgrade.cached('sanctuary-shell-v76') === 0 &&
-    upgrade.cached('sanctuary-shell-v78') === 1 && upgrade.claimed() === 1,
+    upgrade.cached('sanctuary-shell-v78') === 0 && upgrade.claimed() === 1,
     String(upgrade.cached('sanctuary-shell-v76')) + ' / ' + String(upgrade.claimed()));
 
   const broken = createServiceWorkerHarness({
@@ -4622,7 +4763,7 @@ async function auditServiceWorker() {
 
   const bypass = createServiceWorkerHarness();
   const rangeEvent = bypass.request({
-    url: 'https://yoursanctuary.example/app.js?v=78',
+    url: 'https://yoursanctuary.example/app.js?v=79',
     range: 'bytes=0-1',
     destination: 'script'
   });
@@ -4646,7 +4787,7 @@ async function auditServiceWorker() {
       }
     }
   });
-  fiveHundred.seed('sanctuary-shell-v78', [['./index.html?v=78', fiveHundred.response(200)]]);
+  fiveHundred.seed('sanctuary-shell-v79', [['./index.html?v=79', fiveHundred.response(200)]]);
   const fiveEvent = fiveHundred.request({
     url: 'https://yoursanctuary.example/?app=1',
     mode: 'navigate',
@@ -4674,7 +4815,7 @@ async function auditServiceWorker() {
     instantTimeout: true,
     routes: { 'https://yoursanctuary.example/?app=4': { pending: true } }
   });
-  timed.seed('sanctuary-shell-v78', [['./index.html?v=78', timed.response(200)]]);
+  timed.seed('sanctuary-shell-v79', [['./index.html?v=79', timed.response(200)]]);
   const timedEvent = timed.request({
     url: 'https://yoursanctuary.example/?app=4',
     mode: 'navigate',
@@ -4703,6 +4844,7 @@ async function auditServiceWorker() {
   await auditEveryEpisodeBoundary();
   await auditProductionBoundaries();
   await auditStaleAudioLoads();
+  await auditReversibleCrossfade();
   await auditEvictedScoreReplay();
   await auditRejectedScoreStart();
   await auditAudioFallback();
