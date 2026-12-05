@@ -1,0 +1,62 @@
+name: RuStore pipeline self-test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/rustore/**"
+      - ".github/workflows/rustore-*.yml"
+  pull_request:
+    paths:
+      - "scripts/rustore/**"
+      - ".github/workflows/rustore-*.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Offline tests and workflow syntax
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Compile and run unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile \
+            scripts/rustore/*.py \
+            scripts/rustore/tests/*.py
+          python3 -m unittest scripts.rustore.tests.test_rustore
+
+      - name: Validate workflow YAML
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --quiet --disable-pip-version-check "pyyaml>=6,<7"
+          "$RUNNER_TEMP/venv/bin/python" - <<'PY'
+          import glob
+          import sys
+          import yaml
+
+          failed = False
+          for path in sorted(glob.glob(".github/workflows/rustore-*.yml")):
+              try:
+                  with open(path, encoding="utf-8") as stream:
+                      data = yaml.safe_load(stream)
+                  assert isinstance(data, dict), "workflow is not a mapping"
+                  assert data.get("jobs"), "workflow has no jobs"
+                  assert "on" in data, "workflow has no triggers"
+                  print(f"WORKFLOW_OK {path}")
+              except Exception as exc:  # noqa: BLE001 - CI report
+                  failed = True
+                  print(f"WORKFLOW_FAIL {path}: {exc}")
+          sys.exit(1 if failed else 0)
+          PY
