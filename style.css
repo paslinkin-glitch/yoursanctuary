@@ -836,7 +836,7 @@ body.is-finale-open .route-exit {
   inset: 0;
   z-index: 0;
   background-color: var(--void);
-  background-image: url("./assets/entry-bay.jpg?v=98");
+  background-image: url("./assets/entry-bay.jpg?v=99");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -846,12 +846,12 @@ body.is-finale-open .route-exit {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=98") 1x,
-      url("./assets/entry-bay.jpg?v=98") 1x
+      url("./assets/entry-bay-4k.webp?v=99") 1x,
+      url("./assets/entry-bay.jpg?v=99") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=98") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=98") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=99") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=99") type("image/jpeg")
     );
   }
 }
@@ -1797,4 +1797,78 @@ body.is-stars-finale .finale {
   .stage-bottom { padding-bottom:calc(env(safe-area-inset-bottom,0px) + 10px); }
   .stage-caption-row { margin-bottom:10px; }
   .stage-caption-row::before { margin-bottom:8px; }
+}
+
+/* v99 — restrained digital-luxury motion, no extra playback chrome. */
+:root {
+  --motion-ease: cubic-bezier(.22,.78,.23,1);
+  --motion-fast: 180ms;
+  --motion-mid: 400ms;
+  --motion-slow: 850ms;
+}
+.boot-mark {
+  display:block; width:88px; height:88px; object-fit:cover;
+  border-radius:0; animation:mark-arrive 880ms var(--motion-ease) both;
+}
+.boot-splash { background:#44413b; gap:24px; }
+.boot-wordmark { animation:motion-rise 950ms var(--motion-ease) 120ms both; }
+.boot-line { animation:boot-breathe 1.7s ease-in-out infinite alternate; }
+@keyframes mark-arrive {
+  from { opacity:0; transform:scale(.93); }
+  to { opacity:1; transform:scale(1); }
+}
+@keyframes motion-rise {
+  from { opacity:0; transform:translateY(10px); }
+  to { opacity:1; transform:translateY(0); }
+}
+@keyframes caption-arrive {
+  from { opacity:0; transform:translateY(7px); }
+  to { opacity:1; transform:translateY(0); }
+}
+@keyframes line-arrive {
+  from { opacity:0; transform:scaleX(.25); }
+  to { opacity:1; transform:scaleX(1); }
+}
+.entry:not([hidden]):not(.is-leaving) .entry-title { animation:motion-rise 840ms var(--motion-ease) both; }
+.entry:not([hidden]):not(.is-leaving) .entry-hairline { transform-origin:left; animation:line-arrive 720ms var(--motion-ease) 180ms both; }
+.entry:not([hidden]):not(.is-leaving) .entry-subtitle { animation:motion-rise 850ms var(--motion-ease) 180ms both; }
+.entry:not([hidden]):not(.is-leaving) .entry-actions { animation:motion-rise 900ms var(--motion-ease) 240ms both; }
+.entry-action {
+  transition: color var(--motion-mid) var(--motion-ease), opacity var(--motion-fast) ease, transform var(--motion-fast) var(--motion-ease), border-color var(--motion-mid) ease;
+}
+.entry-action::after { transition:transform var(--motion-mid) var(--motion-ease),opacity var(--motion-fast) ease; }
+.entry-action:active { transform:translateX(2px) scale(.985); }
+.entry-action:active::after { transform:translateX(5px) rotate(45deg); opacity:1; }
+.entry-lang-btn::after { transition:opacity var(--motion-mid) ease; }
+.stage:not([inert]) .stage-bottom-bar { animation:motion-rise 650ms var(--motion-ease) 120ms backwards; }
+#caption.is-visible { animation:caption-arrive 650ms var(--motion-ease) both; }
+.stage-caption-row::before { transform-origin:left; }
+.stage-audio,.stage-hold-hint,.stage-exit.route-exit,.finale-restart,.fate-finale-btn {
+  transition:transform var(--motion-fast) var(--motion-ease), color var(--motion-mid) ease, opacity var(--motion-fast) ease,border-color var(--motion-mid) ease,background-color var(--motion-mid) ease;
+}
+.stage-audio:active,.stage-hold-hint:active,.stage-exit.route-exit:active,.finale-restart:active,.fate-finale-btn:active { transform:scale(.9); }
+@keyframes mute-line-arrive { from { opacity:0; transform:rotate(-45deg) scaleX(0); } to { opacity:1; transform:rotate(-45deg) scaleX(1); } }
+.stage-audio.is-muted::after { animation:mute-line-arrive 260ms var(--motion-ease) both; }
+@keyframes play-icon-arrive { from { opacity:.25; } to { opacity:1; } }
+.stage-hold-hint.is-paused::before { animation:play-icon-arrive 260ms var(--motion-ease) both; }
+.fate-finale:not([hidden]) .fate-finale-brand,.fate-finale:not([hidden]) .fate-finale-phrase { animation:motion-rise 850ms var(--motion-ease) 160ms both; }
+.fate-finale:not([hidden]) .fate-card-frame { animation:mark-arrive 1000ms var(--motion-ease) 100ms both; }
+.fate-finale:not([hidden]) .fate-finale-actions,.finale:not([hidden]) .finale-restart { animation:motion-rise 900ms var(--motion-ease) 230ms both; }
+@media(hover:hover) and (pointer:fine) {
+  .entry-action:hover:not(:disabled) { border-bottom-color:var(--champagne); }
+  .entry-action:hover:not(:disabled)::after { transform:translateX(4px) rotate(45deg); opacity:1; }
+  .stage-exit.route-exit:hover,.stage-audio:hover,.stage-hold-hint:hover { color:var(--champagne); }
+}
+@media(prefers-reduced-motion:reduce) {
+  .boot-mark,.boot-wordmark,.boot-line,
+  .entry:not([hidden]):not(.is-leaving) .entry-title,
+  .entry:not([hidden]):not(.is-leaving) .entry-hairline,
+  .entry:not([hidden]):not(.is-leaving) .entry-subtitle,
+  .entry:not([hidden]):not(.is-leaving) .entry-actions,
+  .stage:not([inert]) .stage-bottom-bar,#caption.is-visible,
+  .stage-audio.is-muted::after,.stage-hold-hint.is-paused::before,
+  .fate-finale:not([hidden]) .fate-finale-brand,.fate-finale:not([hidden]) .fate-finale-phrase,
+  .fate-finale:not([hidden]) .fate-card-frame,.fate-finale:not([hidden]) .fate-finale-actions,
+  .finale:not([hidden]) .finale-restart { animation:none !important; }
+  .entry-action,.entry-action::after,.stage-audio,.stage-hold-hint,.stage-exit.route-exit,.finale-restart,.fate-finale-btn { transition:none !important; }
 }

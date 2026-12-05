@@ -620,6 +620,8 @@ check('door: the two-hour lock and re-entry logic are preserved',
   /storageRemove\(LOCK_KEY\)/.test(appSource));
 
 /* styles */
+check('motion: original brand mark is included in the offline shell', /boot-mark.*sanctuary-mark\.png/.test(indexHtml) && shellFiles.has('assets/sanctuary-mark.png') && exists('assets/sanctuary-mark.png'));
+check('motion: caption and route buttons animate while reduced motion is respected', /#caption\.is-visible\s*\{ animation:caption-arrive/.test(styleSource) && /entry-action:active::after/.test(styleSource) && /prefers-reduced-motion:reduce/.test(styleSource) && /animation:none !important/.test(styleSource));
 check('video: one shared dream grade applies to all playback slots', /\.player-video\s*\{[^{}]*filter:\s*brightness\(0\.98\) contrast\(1\.12\) saturate\(0\.68\) sepia\(0\.32\) hue-rotate\(24deg\);/.test(styleSource) && (styleSource.match(/\.player-video[^{}]*\{[^{}]*\bfilter\s*:/gi) || []).length === 1 && !/\.player-video\[data-grade/.test(styleSource));
 check('css: balanced braces', (styleSource.match(/{/g) || []).length === (styleSource.match(/}/g) || []).length);
 const cssUrls = Array.from(styleSource.matchAll(/url\((?:"|')?([^"')]+)(?:"|')?\)/g), (match) => match[1])
