@@ -28,7 +28,7 @@ jobs:
       RUSTORE_KEY_ID: ${{ secrets.RUSTORE_KEY_ID }}
       RUSTORE_PRIVATE_KEY: ${{ secrets.RUSTORE_PRIVATE_KEY }}
       RUSTORE_PACKAGE_NAME: ${{ inputs.package_name }}
-      RUSTORE_API_BASE: https://public-api-m.rustore.ru
+      RUSTORE_API_BASE: https://public-api.rustore.ru
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
     steps:

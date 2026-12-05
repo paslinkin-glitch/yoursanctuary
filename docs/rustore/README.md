@@ -9,7 +9,7 @@ RuStore. Инфраструктура живёт в `main` и не меняет 
 
 | Проверка | Результат |
 | --- | --- |
-| Официальная документация RuStore API | Изучена: `https://public-api-m.rustore.ru`, JWE-авторизация, публикация, модерация, бета-тестирование |
+| Официальная документация RuStore API | Изучена: `https://public-api.rustore.ru` (в документации также указан `public-api-m.rustore.ru`), JWE-авторизация, публикация, модерация, бета-тестирование |
 | Секреты репозитория | `RUSTORE_KEY_ID` и `RUSTORE_PRIVATE_KEY` присутствуют (проверено через GitHub API, значения не читались) |
 | Расположение Android-проекта | Ветка `android/ys-android-00`, каталог `android-app/`, `applicationId = ru.yoursanctuary.android` |
 | Подпись | В проекте не было release-подписи; добавлена конфигурация, читающая постоянный keystore из секретов |
@@ -44,7 +44,15 @@ workflow лежат в `main`, а Android-исходники подтягива�
 
 ## 3. Официальный API: что используется
 
-Хост: `https://public-api-m.rustore.ru`.
+Хост: `https://public-api.rustore.ru`.
+
+Официальная документация указывает `https://public-api-m.rustore.ru`. Этот хост
+отдаёт сертификат `Russian Trusted Sub CA`, которого нет в стандартном
+хранилище Ubuntu на GitHub runner, поэтому pipeline по умолчанию использует
+`https://public-api.rustore.ru`: тот же IP `95.163.61.56` и тот же API, но с
+публично доверенным сертификатом HARICA. Для self-hosted runner в РФ можно
+вернуть `-m` через переменную `RUSTORE_API_BASE`. Отключать проверку TLS
+нельзя.
 
 Авторизация:
 

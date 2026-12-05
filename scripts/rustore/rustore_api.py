@@ -27,7 +27,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
-DEFAULT_BASE_URL = "https://public-api-m.rustore.ru"
+DEFAULT_BASE_URL = "https://public-api.rustore.ru"
 DEFAULT_PACKAGE = "ru.yoursanctuary.android"
 TOKEN_REFRESH_MARGIN_SECONDS = 60
 

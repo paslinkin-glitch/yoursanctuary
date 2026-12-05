@@ -24,7 +24,7 @@ on:
       whats_new:
         description: "Release notes for the RuStore card (max 5000 characters)"
         required: false
-        default: "Р С›Р В±Р Р…Р С•Р Р†Р В»Р ВµР Р…Р С‘Р Вµ YOURSANCTUARY"
+        default: "Обновление YOURSANCTUARY"
       version_name:
         description: "Optional versionName; empty = derived from the build number"
         required: false
@@ -52,7 +52,7 @@ concurrency:
 
 env:
   RUSTORE_PACKAGE_NAME: "ru.yoursanctuary.android"
-  RUSTORE_API_BASE: "https://public-api-m.rustore.ru"
+  RUSTORE_API_BASE: "https://public-api.rustore.ru"
 
 jobs:
   preflight:
