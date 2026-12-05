@@ -565,8 +565,19 @@
     return other;
   }
 
+  function sceneGrade(clip) {
+    if (!clip) return 'neutral';
+    if (clip.palette === 'night' || clip.palette === 'cold') return clip.palette;
+    if (clip.stage === 'threshold' || clip.soundCategory === 'fog') return 'mist';
+    if (clip.stage === 'entry' || clip.stage === 'shadow' || clip.stage === 'trickster_abyss') return 'shadow';
+    if (clip.stage === 'awakening') return 'warm';
+    if (clip.stage === 'horizon' || clip.stage === 'calm') return 'open';
+    return 'neutral';
+  }
+
   function handOver(target, outgoing, fade) {
     if (!target || target.readyState < 2 || target.seeking) return;
+    target.dataset.grade = sceneGrade(currentClip);
     var duration = Number(fade);
     if (!isFinite(duration) || duration < 0) duration = FADE_MS;
     if (reducedMotion()) duration = 0;
@@ -1069,6 +1080,7 @@
     [current, next].forEach(function (video) {
       if (!video) return;
       video.classList.remove('is-current', 'is-outgoing');
+      delete video.dataset.grade;
       if (!video.getAttribute('src')) return;
       video.removeAttribute('src');
       try { video.load(); } catch (_) {}

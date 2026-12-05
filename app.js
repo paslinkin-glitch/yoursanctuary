@@ -11,6 +11,7 @@
   var SWIPE_MIN = 42;
   var ENTRY_SWIPE = -45;
   var ENTRY_DISSOLVE_MS = 760;
+  var CONTROLS_IDLE_MS = 3000;
   var PRESENCE_MIN = 940;
   var PRESENCE_MAX = 1780;
   var PRESENCE_DELTAS = [-3, -2, -1, 1, 2, 3, 4];
@@ -110,6 +111,7 @@
     presenceTimer: 0,
     presenceFadeTimer: 0,
     entryTimer: 0,
+    controlsTimer: 0,
     entryPending: false,
     mistTimer: 0,
     mistWait: false,
@@ -171,7 +173,8 @@
       presence: 'IN SILENCE NOW',
       stageAudio: 'AUDIO • NOCTURNE DREAM',
       stageAudioOff: 'AUDIO • SILENCED',
-      stageAudioAria: 'Mute or unmute ambient sound',
+      mute: 'Mute music',
+      unmute: 'Turn on music',
       stageHold: 'HOLD TO PAUSE',
       stagePaused: 'PAUSED • RESUME',
       fullscreen: 'FULL SCREEN',
@@ -250,7 +253,8 @@
       presence: 'СЕЙЧАС В ТИШИНЕ',
       stageAudio: 'ЗВУК • СУМЕРЕЧНЫЙ ДРИМ',
       stageAudioOff: 'ЗВУК • ОТКЛЮЧЁН',
-      stageAudioAria: 'Выключить или включить звук',
+      mute: 'Выключить музыку',
+      unmute: 'Включить музыку',
       stageHold: 'УДЕРЖИВАЙТЕ ДЛЯ ПАУЗЫ',
       stagePaused: 'ПАУЗА • ПРОДОЛЖИТЬ',
       fullscreen: 'ПОЛНЫЙ ЭКРАН',
@@ -658,7 +662,7 @@
     if (el.stageAudioBtn) {
       el.stageAudioBtn.classList.toggle('is-muted', state.muted);
       el.stageAudioBtn.setAttribute('aria-pressed', state.muted ? 'true' : 'false');
-      el.stageAudioBtn.setAttribute('aria-label', pack.stageAudioAria);
+      el.stageAudioBtn.setAttribute('aria-label', state.muted ? pack.unmute : pack.mute);
     }
   }
 
@@ -667,7 +671,7 @@
     if (el.stageAudioBtn) el.stageAudioBtn.classList.toggle('is-paused', state.paused);
     if (el.stageHoldHint) {
       el.stageHoldHint.textContent = state.paused ? t('stagePaused') : t('stageHold');
-      el.stageHoldHint.setAttribute('aria-label', state.paused ? t('stagePaused') : t('stageHold'));
+      el.stageHoldHint.setAttribute('aria-label', state.paused ? t('stagePaused') : (state.lang === 'ru' ? 'Пауза' : 'Pause'));
       el.stageHoldHint.classList.toggle('is-paused', state.paused);
       el.stageHoldHint.setAttribute('aria-pressed', state.paused ? 'true' : 'false');
     }
@@ -726,6 +730,7 @@
   function toggleStagePause() {
     if (!state.inside || state.finaleOpen) return;
     setPaused(!state.paused);
+    if (!state.storyActive && !state.errorOpen) setControls(true);
     pulse(5);
     track('stage_pause', { paused: state.paused });
   }
@@ -757,6 +762,7 @@
       };
     }
     pulse(5);
+    if (el.stage && el.stage.classList.contains('is-controls-visible')) setControls(true);
     track('audio_toggle', { muted: state.muted });
   }
 
@@ -832,7 +838,26 @@
 
   /* --------------------------------------------------------- runtime guards */
 
+  function clearControlsTimer() {
+    window.clearTimeout(state.controlsTimer);
+    state.controlsTimer = 0;
+  }
+
+  function setControls(visible) {
+    clearControlsTimer();
+    if (!el.stage) return;
+    el.stage.classList.toggle('is-controls-visible', visible);
+    if (!visible || state.paused) return;
+    state.controlsTimer = window.setTimeout(function () {
+      state.controlsTimer = 0;
+      if (!state.paused && !(el.stage.matches && el.stage.matches(':has(button:focus-visible)'))) {
+        el.stage.classList.remove('is-controls-visible');
+      }
+    }, CONTROLS_IDLE_MS);
+  }
+
   function clearFrameTimers() {
+    clearControlsTimer();
     window.clearTimeout(state.audioTimer);
     window.clearTimeout(state.warmTimer);
     window.clearTimeout(state.prickTimer);
@@ -1454,7 +1479,7 @@
     }
     var following = clips[index + 1] || null;
     var fadeMs = opts.fadeMs || forwardFadeMs(index, clips.length, clip);
-    if (el.stage) el.stage.classList.remove('is-controls-visible');
+    setControls(false);
     var mistNow = index === state.mistIndex && !state.mistDone && !opts.skipMist;
 
     window.clearTimeout(state.audioTimer);
@@ -1682,6 +1707,7 @@
       window.clearTimeout(state.prickTimer);
       state.prickTimer = 0;
     }
+    setControls(false);
     if (el.stage) el.stage.classList.add('is-story-active');
     if (!window.SanctuaryMist) {
       state.storyActive = false;
@@ -1872,7 +1898,7 @@
         return;
       }
       if (!start.moved && Math.abs(dx) <= SWIPE_MIN && Math.abs(dy) <= SWIPE_MIN) {
-        if (PROD_ROUTE) el.stage.classList.toggle('is-controls-visible');
+        if (PROD_ROUTE) setControls(state.paused || !el.stage.classList.contains('is-controls-visible'));
       }
     }, { passive: true });
 
@@ -1909,7 +1935,7 @@
         return;
       }
       if (!start.moved && Math.abs(dx) <= SWIPE_MIN && Math.abs(dy) <= SWIPE_MIN) {
-        if (PROD_ROUTE) el.stage.classList.toggle('is-controls-visible');
+        if (PROD_ROUTE) setControls(state.paused || !el.stage.classList.contains('is-controls-visible'));
       }
     });
 
@@ -2026,9 +2052,15 @@
     on(el.fateLockTime, 'dblclick', unlockDoor);
     on(el.fateLockTime, 'touchend', doorDoubleTap, { passive: true });
 
+    on(el.stage, 'focusout', function (event) {
+      if (!el.stage.classList.contains('is-controls-visible')) return;
+      var next = event.relatedTarget;
+      if (!next || !el.stage.contains(next) || !next.matches || !next.matches('button:focus-visible')) setControls(true);
+    });
+
     on(document, 'keydown', function (event) {
       if (event.key === 'Tab' && state.inside && !state.entryPending && !state.errorOpen && el.stage) {
-        el.stage.classList.add('is-controls-visible');
+        setControls(true);
       }
       if (event.key === 'Escape') {
         if (state.finaleOpen) {
@@ -2705,7 +2737,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=83').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=84').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

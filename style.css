@@ -163,6 +163,14 @@ button {
   will-change: opacity;
 }
 
+/* Each slot keeps its own grade through the dissolve. */
+.player-video[data-grade="shadow"] { filter: brightness(1.045) contrast(0.98) saturate(0.92); }
+.player-video[data-grade="mist"] { filter: brightness(1.025) contrast(0.955) saturate(0.87); }
+.player-video[data-grade="warm"] { filter: contrast(1.02) saturate(1.05) sepia(0.045); }
+.player-video[data-grade="open"] { filter: contrast(1.025) saturate(0.98); }
+.player-video[data-grade="night"] { filter: brightness(1.065) contrast(0.97) saturate(0.92); }
+.player-video[data-grade="cold"] { filter: brightness(1.035) contrast(1.025) saturate(0.90); }
+
 .player-video.is-outgoing {
   opacity: 1;
   z-index: 1;
@@ -221,21 +229,32 @@ body:not(.is-inside) .hud {
   display: none;
 }
 
-.stage.is-zero-ui:not(.is-controls-visible) .stage-bottom-bar {
+.stage.is-zero-ui .stage-bottom::before {
+  display: none;
+}
+
+.stage.is-zero-ui .stage-bottom-bar {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  width: max-content;
+  align-self: center;
+  padding: 3px;
+  border: 1px solid rgba(241, 237, 227, 0.18);
+  border-radius: 18px;
+  background: rgba(22, 23, 21, 0.88);
+  transition: opacity 200ms var(--ease), visibility 200ms;
+}
+
+.stage.is-zero-ui:is(.is-story-active, .is-error) .stage-bottom-bar,
+.stage.is-zero-ui:not(.is-controls-visible):not(.is-paused) .stage-bottom-bar {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
 }
 
-.stage.is-zero-ui:not(.is-controls-visible) .stage-bottom::before {
-  opacity: 0;
-}
-
-.stage.is-zero-ui .stage-bottom::before {
-  transition: opacity 260ms var(--ease);
-}
-
-.stage.is-zero-ui:not(.is-controls-visible) .stage-bottom-bar button {
+.stage.is-zero-ui:is(.is-story-active, .is-error) .stage-bottom-bar button,
+.stage.is-zero-ui:not(.is-controls-visible):not(.is-paused) .stage-bottom-bar button {
   pointer-events: none;
 }
 
@@ -325,12 +344,6 @@ body:not(.is-inside) .hud {
 .stage.is-story-active .stage-hold-hint,
 .stage.is-story-active .stage-counter {
   opacity: 0;
-  pointer-events: none;
-}
-
-.stage.is-zero-ui.is-story-active .stage-bottom-bar {
-  opacity: 1;
-  visibility: visible;
   pointer-events: none;
 }
 
@@ -453,11 +466,11 @@ body:not(.is-inside) .hud {
   top: calc(env(safe-area-inset-top, 0px) + 8px);
   right: max(8px, env(safe-area-inset-right, 0px));
   z-index: 6;
-  opacity: 0.52;
-  color: rgba(245, 245, 240, 0.9);
-  background: none;
-  border: 0;
-  border-radius: 0;
+  opacity: 0.92;
+  color: var(--silk);
+  background: rgba(22, 23, 21, 0.86);
+  border: 1px solid rgba(241, 237, 227, 0.18);
+  border-radius: 14px;
   box-shadow: none;
 }
 
@@ -475,7 +488,7 @@ body.is-finale-open .route-exit {
   opacity: 0.78;
 }
 
-.stage.is-stars-route.is-zero-ui:not(.is-controls-visible) .route-exit {
+.stage.is-zero-ui:not(.is-controls-visible, .is-paused, .is-story-active, .is-error) .route-exit {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -859,7 +872,7 @@ body.is-finale-open .route-exit {
   inset: 0;
   z-index: 0;
   background-color: var(--void);
-  background-image: url("./assets/entry-bay.jpg?v=83");
+  background-image: url("./assets/entry-bay.jpg?v=84");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -869,12 +882,12 @@ body.is-finale-open .route-exit {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=83") 1x,
-      url("./assets/entry-bay.jpg?v=83") 1x
+      url("./assets/entry-bay-4k.webp?v=84") 1x,
+      url("./assets/entry-bay.jpg?v=84") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=83") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=83") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=84") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=84") type("image/jpeg")
     );
   }
 }
@@ -912,9 +925,9 @@ body.is-finale-open .route-exit {
       rgba(22, 23, 21, 0.50) 10%,
       rgba(22, 23, 21, 0.20) 22%,
       rgba(22, 23, 21, 0) 36%,
-      rgba(22, 23, 21, 0) 56%,
-      rgba(22, 23, 21, 0.52) 84%,
-      rgba(22, 23, 21, 0.78) 100%),
+      rgba(22, 23, 21, 0.12) 53%,
+      rgba(22, 23, 21, 0.63) 76%,
+      rgba(22, 23, 21, 0.86) 100%),
     linear-gradient(90deg, rgba(22, 23, 21, 0.30) 0%, rgba(22, 23, 21, 0) 44%);
 }
 
@@ -1038,7 +1051,7 @@ body.is-finale-open .route-exit {
 
 .entry-portal {
   position: absolute;
-  top: min(78%, calc(100% - 148px));
+  bottom: clamp(44px, 10dvh, 105px);
   left: 50%;
   z-index: 2;
   display: flex;
@@ -1047,7 +1060,7 @@ body.is-finale-open .route-exit {
   justify-content: center;
   gap: clamp(8px, 1.6dvh, 14px);
   width: min(100%, 420px);
-  transform: translate(-50%, -50%);
+  transform: translateX(-50%);
   text-align: center;
   pointer-events: none;
 }
@@ -1058,7 +1071,7 @@ body.is-finale-open .route-exit {
   align-items: center;
   justify-content: center;
   gap: clamp(0px, 0.8dvh, 6px);
-  width: 100%;
+  width: min(100%, 19rem);
   margin: 0;
   padding: 0;
   pointer-events: auto;
@@ -1068,6 +1081,7 @@ body.is-finale-open .route-exit {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  width: 100%;
   min-width: var(--tap);
   min-height: var(--tap);
   margin: 0;
@@ -1096,7 +1110,7 @@ body.is-finale-open .route-exit {
 
 .entry-action-text {
   display: block;
-  white-space: nowrap;
+  text-wrap: balance;
 }
 
 .entry-action-primary {
@@ -1106,13 +1120,12 @@ body.is-finale-open .route-exit {
 }
 
 .entry-action-secondary {
-  color: rgba(245, 245, 240, 0.74);
+  color: rgba(245, 245, 240, 0.90);
   font-size: clamp(15px, 4.4vw, 20px);
-  opacity: 0.86;
 }
 
 .entry-action-tertiary {
-  color: rgba(245, 245, 240, 0.80);
+  color: rgba(245, 245, 240, 0.87);
   font-size: clamp(14px, 4vw, 18px);
 }
 
@@ -1624,13 +1637,20 @@ body.is-stars-finale .finale {
 }
 
 @media (max-height: 460px) {
+  .entry-head { top: calc(var(--tap) + 12px); }
+  .entry-portal { bottom: 34px; }
+  .entry:has(.entry-fate-lock:not([hidden])) .entry-actions { gap: 0; }
+  .entry:has(.entry-fate-lock:not([hidden])) .entry-head { top: 50px; }
+  .entry:has(.entry-fate-lock:not([hidden])) .entry-hairline,
+  .entry:has(.entry-fate-lock:not([hidden])) .entry-subtitle { display: none; }
   .stage-bottom {
     padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .finale:not([hidden]) { animation: none; }
+  .finale:not([hidden]), .fate-finale:not([hidden]) { animation: none; }
+  .stage.is-zero-ui .stage-bottom-bar { transition: none; }
   .caption,
   .entry,
   .eq-bar,

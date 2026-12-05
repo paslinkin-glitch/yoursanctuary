@@ -281,7 +281,7 @@ check('stars: the 18 to 19 dissolve is 900 ms',
   /state\.route === 'stars' && index === STARS_JOIN_INDEX/.test(appSource));
 check('stars: zero UI is the route class and a tap reveals the shared controls',
   /is-zero-ui/.test(appSource) && /is-stars-route/.test(appSource) &&
-  /classList\.toggle\('is-controls-visible'\)/.test(appSource));
+  /function setControls\(visible\)/.test(appSource));
 check('stars: the final frame holds and opens the Return screen',
   /holdEnd/.test(playerSource) && /notifyEnd/.test(playerSource) &&
   /function handlePlayerEnd/.test(appSource) && /function openStarsFinale/.test(appSource));
@@ -720,9 +720,9 @@ check('entry: a 52 px hairline at 1 px and .35 opacity',
 check('entry: the subtitle is Manrope 400 at 11-14 px',
   /font-family: var\(--sans\);/.test(subtitleBlock) && /font-weight: 400;/.test(subtitleBlock) &&
   /font-size: clamp\(11px, 3vw, 14px\);/.test(subtitleBlock));
-check('entry: the portal centres the two text actions in the lower third',
-  /top: min\(78%, calc\(100% - 148px\)\);/.test(portalBlock) && /left: 50%;/.test(portalBlock) &&
-  /transform: translate\(-50%, -50%\);/.test(portalBlock));
+check('entry: the portal anchors the three text actions to the lower safe area',
+  /bottom: clamp\(44px, 10dvh, 105px\);/.test(portalBlock) && /left: 50%;/.test(portalBlock) &&
+  /transform: translateX\(-50%\);/.test(portalBlock));
 check('entry: both actions are plain text buttons without the compass mark',
   /id="installBtn"/.test(compassHtml) && /id="fateBtn"/.test(indexHtml) &&
   !/compass-ring|compass-needle/.test(indexHtml) &&
@@ -734,7 +734,7 @@ check('entry: the primary action is larger and lighter than the secondary one',
   /\.entry-action-primary \{[\s\S]*?font-size: clamp\(18px, 5\.2vw, 24px\);/.test(styleSource) &&
   /\.entry-action-secondary \{[\s\S]*?font-size: clamp\(15px, 4\.4vw, 20px\);/.test(styleSource) &&
   /\.entry-action-primary \{[\s\S]*?color: #F5F5F0;/.test(styleSource) &&
-  /\.entry-action-secondary \{[\s\S]*?color: rgba\(245, 245, 240, 0\.74\);/.test(styleSource));
+  /\.entry-action-secondary \{[\s\S]*?color: rgba\(245, 245, 240, 0\.90\);/.test(styleSource));
 check('entry: both actions keep a 48 px touch target and no plate',
   /\.entry-action \{[\s\S]*?min-width: var\(--tap\);/.test(styleSource) &&
   /\.entry-action \{[\s\S]*?min-height: var\(--tap\);/.test(styleSource) &&
@@ -1128,8 +1128,8 @@ async function auditPlaybackResilience() {
   fallback.player.onStart = (clip) => fallbackStarts.push(clip);
   fallback.player.onReady = (clip) => fallbackReady.push(clip);
   fallback.player.onError = (clip) => fallbackErrors.push(clip);
-  const first = sceneClip('scene-01');
-  const second = sceneClip('scene-02');
+  const first = { ...sceneClip('scene-01'), stage: 'shadow' };
+  const second = { ...sceneClip('scene-02'), palette: 'cold' };
   fallback.fail(first.url1080, 5);
   fallback.ok(first.url720, 25);
   fallback.player.warm(first);
@@ -1228,6 +1228,7 @@ async function auditPlaybackResilience() {
   handoff.player.show(first);
   await handoff.wait(40);
   const previous = handoff.current();
+  check('video grade: the first clip has its own grade', previous.dataset.grade === 'shadow');
   handoff.player.show(second);
   check('player handoff: the previous frame stays current while the next loads',
     handoff.current() === previous && previous.classList.contains('is-current'));
@@ -1237,6 +1238,8 @@ async function auditPlaybackResilience() {
   await handoff.wait(100);
   check('player handoff: the new frame takes over only when ready',
     handoff.current() !== previous && handoff.current().getAttribute('src') === second.url1080);
+  check('video grade: the outgoing slot keeps its grade during handoff',
+    previous.dataset.grade === 'shadow' && handoff.current().dataset.grade === 'cold');
   handoff.cleanup();
 
   /* 2b2. The fade waits for the seek to settle and for a real presented
@@ -2189,6 +2192,12 @@ async function auditEntrance() {
   h.player.onStart(state.session.clips[0]);
   check('entrance: the score starts with the first visible frame',
     h.audioCalls.length === 1 && h.audioCalls[0] === 1, String(h.audioCalls[0]));
+  check('player controls: visible controls schedule idle dismissal', h.state().controlsTimer !== 0);
+  h.element('stageHoldHint').fire('click');
+  check('player controls: pausing keeps controls visible without an idle timer',
+    h.state().paused && h.element('stage').classList.contains('is-controls-visible') && !h.state().controlsTimer);
+  h.element('stageHoldHint').fire('click');
+  check('player controls: playback resumes the idle timer', !h.state().paused && h.state().controlsTimer !== 0);
   h.cleanup();
 
   const delayedPlaying = createAppHarness({ manualEntryReady: true });
