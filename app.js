@@ -632,6 +632,7 @@
   function stageAudioText(clip) {
     var pack = I18N[state.lang] || I18N.en;
     if (state.muted) return pack.stageAudioOff;
+    if (state.route === 'fate') return state.lang === 'ru' ? 'МУЗЫКА' : 'MUSIC';
     if (state.route === 'stars' && clip) {
       var theme = STARS_THEME_COPY[clip.theme];
       if (theme) {
@@ -744,7 +745,8 @@
       if (window.SanctuaryAudio && !window.SanctuaryAudio.setMuted) {
         window.SanctuaryAudio.stop(0.35);
       }
-    } else if (clip && state.inside && !state.paused && !document.hidden) {
+    } else if (clip && state.inside && !state.paused && !document.hidden &&
+      (state.route !== 'fate' || state.frameReady)) {
       if (window.SanctuaryAudio) {
         window.SanctuaryAudio.unlock();
         window.SanctuaryAudio.play(state.index + 1);
@@ -1254,7 +1256,7 @@
     if (clip && clip !== currentClip()) return;
     var task = state.audioPending;
     if (!task) return;
-    if (state.entryPending) return;
+    if (state.entryPending || (state.route === 'fate' && !state.frameReady)) return;
     state.audioPending = null;
     if (state.muted) return;
     if (window.SanctuaryAudio) window.SanctuaryAudio.play(task.scene);
@@ -1277,7 +1279,7 @@
     if (!state.inside) return;
     state.frameReady = true;
     revealEntryOnFirstFrame();
-    if (PROD_ROUTE && state.index === MIST_INDEX) startPendingAudio(clip);
+    if (state.route === 'fate' || (PROD_ROUTE && state.index === MIST_INDEX)) startPendingAudio(clip);
     if (!state.mistPending || state.mistDone) return;
     window.clearTimeout(state.mistStartTimer);
     state.mistStartTimer = window.setTimeout(function () {
@@ -2703,7 +2705,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=82').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=83').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

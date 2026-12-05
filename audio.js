@@ -5,6 +5,7 @@
   var SCORE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-score-v1/';
   var PROD_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-prod-02/audio/';
   var PROD_INTRO_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-review-v75/audio/';
+  var FATE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/archive/ys-prod-02/audio-dreampop/';
   var STARS_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-stars/audio/';
   var AMBIENCE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-session-v2/';
   var PROD_ROUTE = true;
@@ -51,6 +52,21 @@
     17: { file: 'the-climb', level: 0.95, loop: false },
     18: { file: 'adrift-among-infinite-stars', level: 0.92, loop: true }
   };
+
+  // The archive has fifteen cues for the sixty positions in a Fate session.
+  var FATE_PART = [0];
+  for (var cue = 1; cue <= 15; cue += 1) {
+    PARTS[18 + cue] = {
+      file: 'dp-' + (cue < 10 ? '0' : '') + cue,
+      archive: true,
+      level: 1,
+      loop: true,
+      entry: 1
+    };
+  }
+  for (var scene = 0; scene < 60; scene += 1) {
+    FATE_PART.push(19 + scene % 15);
+  }
 
   /* One continuous theme per production episode; index 0 is unused. */
   var STORY_PART = [
@@ -208,6 +224,7 @@
   }
 
   function routeParts() {
+    if (activeRoute === 'fate') return FATE_PART;
     if (activeRoute === 'stars') return STARS_PART;
     return PROD_ROUTE ? STORY_PART : SCENE_PART;
   }
@@ -323,13 +340,14 @@
     if (!ctx || !PARTS[part]) return Promise.reject(new Error('no context'));
     if (buffers[part]) return Promise.resolve(buffers[part]);
     if (loads[part]) return loads[part];
-    var useWebm = preferredFormat === 'webm';
+    var archived = PARTS[part].archive;
+    var useWebm = !archived && preferredFormat === 'webm';
     var starsPart = activeRoute === 'stars' && part >= 14;
-    var url = starsPart
+    var url = archived ? FATE_ROOT + fileFor(part) + '.m4a' : (starsPart
       ? STARS_ROOT + (useWebm ? 'webm/' : 'm4a/') + fileFor(part) + '.' + (useWebm ? 'webm' : 'm4a')
       : (PROD_ROUTE && part >= 6
         ? (part === 8 ? PROD_INTRO_ROOT : PROD_ROOT) + (useWebm ? 'webm/' : 'm4a/') + fileFor(part) + '.' + (useWebm ? 'webm' : 'm4a')
-        : SCORE_ROOT + fileFor(part) + '.' + (useWebm ? 'webm' : 'm4a'));
+        : SCORE_ROOT + fileFor(part) + '.' + (useWebm ? 'webm' : 'm4a')));
     var request;
     try {
       request = window.fetch(url, { mode: 'cors', credentials: 'omit' });
@@ -641,7 +659,9 @@
     activePart = part;
     activeScene = scene;
     var fade;
-    if (activeRoute === 'stars') {
+    if (activeRoute === 'fate') {
+      fade = 0.45;
+    } else if (activeRoute === 'stars') {
       var key = previousPart + '>' + part;
       fade = STARS_BOUNDARIES[key] || (previousPart ? 1.2 : 1.4);
     } else {
@@ -1024,7 +1044,7 @@
   }
 
   function setRoute(route, options) {
-    var next = route === 'stars' ? 'stars' : 'journey';
+    var next = route === 'stars' || route === 'fate' ? route : 'journey';
     var keepFade = Boolean(options && options.keepFade);
     if (next === activeRoute && !fadingRecords.length && !active && !outgoingProduction) return true;
     if (!keepFade && (active || outgoingProduction || fadingRecords.length)) hardStop();

@@ -4317,6 +4317,33 @@ async function auditRouteSegments() {
   last.cleanup();
 }
 
+async function auditFateMusic() {
+  const h = makeAudioHarness({ virtualClock: true });
+  h.audio.setRoute('fate');
+  h.audio.unlock();
+  for (let scene = 1; scene <= 60; scene += 1) {
+    h.audio.play(scene);
+    await h.wait(600);
+  }
+  const cues = h.sources.map(source => source.name);
+  check('fate audio: each of sixty scenes starts the expected music cue',
+    cues.length === 60 && cues.every((name, index) => name === 'dp-' + pad2(index % 15 + 1)));
+  check('fate audio: all fifteen M4A cues are fetched from the S3 archive',
+    new Set(h.fetchLog).size === 15 &&
+    h.fetchLog.every(url => url.includes('/archive/ys-prod-02/audio-dreampop/') && url.endsWith('.m4a')));
+  check('fate audio: forward playback never keeps the previous scene cue',
+    cues.every((name, index) => index === 0 || name !== cues[index - 1]));
+  h.audio.play(59);
+  await h.wait(10);
+  check('fate audio: going back restores the cue for the revisited scene',
+    h.sources.at(-1).name === 'dp-14');
+  h.audio.setRoute('journey');
+  h.audio.play(1);
+  await h.wait(10);
+  check('fate audio: leaving the route restores Journey music', h.audio.current() === 'part8');
+  h.audio.stop(0.1);
+}
+
 async function auditFateRoute() {
   const h = createAppHarness({ fullscreen: true });
   const state = h.state();
@@ -4342,6 +4369,11 @@ async function auditFateRoute() {
 
   const first = clips[0];
   h.player.onReady(first);
+  h.app().showFrame(1);
+  h.player.onStart(clips[1]);
+  check('fate audio: the incoming cue waits for a presented frame', h.audioCalls.join(',') === '1');
+  h.player.onReady(clips[1]);
+  check('fate audio: the presented frame starts its cue once', h.audioCalls.join(',') === '1,2');
   await h.wait(820);
   check('fate: the home dissolves after the first ready frame', h.element('entry').hidden === true);
 
@@ -5085,6 +5117,7 @@ async function auditStarsRoute() {
   await auditFirstFrameContinuity();
   await auditPauseError();
   await auditProductionWalk();
+  await auditFateMusic();
   await auditFateRoute();
   await auditStarsRoute();
   await auditRouteSegments();
