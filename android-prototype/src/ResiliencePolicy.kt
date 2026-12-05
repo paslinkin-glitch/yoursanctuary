@@ -70,8 +70,8 @@ data class MobilePlaybackProfile(
         fun routeAvailable(hasNetwork:Boolean,hasInternetCapability:Boolean):Boolean =
             hasNetwork && hasInternetCapability
         fun choose(metered:Boolean,cellular:Boolean):MobilePlaybackProfile =
-            if(metered || cellular) MobilePlaybackProfile(3500,9000,700,2000,12*1024*1024,20000,12000)
-            else MobilePlaybackProfile(1500,3500,300,750,8*1024*1024,12000,8000)
+            if(metered || cellular) MobilePlaybackProfile(3500,9000,350,2000,12*1024*1024,20000,12000)
+            else MobilePlaybackProfile(1500,3500,250,750,8*1024*1024,12000,8000)
     }
 }
 
@@ -115,4 +115,52 @@ class LatestPageRequests {
         cancel()
         pool.shutdownNow()
     }
+}
+
+/** One speculative metadata request, never downloads video. A selected page
+ * joins the same in-flight task instead of opening a second connection.
+ * One worker and one latest pending request bound background work. */
+class NextPageWarmup {
+    private val worker=java.util.concurrent.ThreadPoolExecutor(
+        1,1,0L,java.util.concurrent.TimeUnit.MILLISECONDS,
+        java.util.concurrent.ArrayBlockingQueue<Runnable>(1))
+    private var url:String?=null
+    private var pending:java.util.concurrent.FutureTask<Result<String>>?=null
+    private var requestedAtNs=0L
+    @Synchronized fun warm(page:String,resolve:(String)->String):Boolean {
+        if(url==page && pending!=null)return false
+        cancel()
+        val task=java.util.concurrent.FutureTask<Result<String>> { runCatching{resolve(page)} }
+        url=page;pending=task;requestedAtNs=System.nanoTime()
+        worker.execute(task)
+        return true
+    }
+    @Synchronized fun matching(page:String):java.util.concurrent.Future<Result<String>>? =
+        if(url==page && System.nanoTime()-requestedAtNs<60_000_000_000L)pending else null
+    @Synchronized fun cancelExcept(page:String?) {
+        if(url!=page)cancel()
+    }
+    @Synchronized fun cancel(){
+        pending?.cancel(true)
+        pending=null;url=null
+        worker.purge()
+    }
+    @Synchronized fun close(){cancel();worker.shutdownNow()}
+}
+
+/** Page mode combines metadata + media preparation into one hard budget.
+ * A slow page cannot trigger another full period of loading automatically. */
+class PageStartupBudget {
+    companion object {
+        const val PAGE_LOOKUP_MS=8000L
+        fun limit(metered:Boolean,cellular:Boolean)=if(metered||cellular)15000L else 12000L
+    }
+    private var index=-1
+    private var started=0L
+    private var limitMs=0L
+    fun begin(sceneIndex:Int,now:Long,limit:Long){
+        if(index!=sceneIndex){index=sceneIndex;started=now;limitMs=limit}
+    }
+    fun reset(){index=-1;started=0L;limitMs=0L}
+    fun remaining(now:Long)=(limitMs-(now-started).coerceAtLeast(0L)).coerceAtLeast(0L)
 }

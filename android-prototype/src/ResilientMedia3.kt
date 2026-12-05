@@ -28,8 +28,8 @@ import ys.prototype.ResiliencePolicy.Phase
 
 /**
  * Internal test adapter. Main-thread only; no disk cache.
- * A fresh player per attempt isolates late decoder callbacks. Production
- * reuse/preload remains a separate performance task.
+ * A fresh player per attempt isolates late decoder callbacks.
+ * Page mode warms one next metadata request; no speculative media download.
  */
 @UnstableApi
 class ResilientMedia3(
@@ -47,6 +47,9 @@ class ResilientMedia3(
     private val policy = ResiliencePolicy(clips)
     private var player: ExoPlayer? = null
     private val pageRequests = if(resolvePage!=null) LatestPageRequests() else null
+    private val pageWarmup = if(resolvePage!=null) NextPageWarmup() else null
+    private var pageStartedAt=0L
+    private val pageBudget=PageStartupBudget()
     private val resolvedPages = object:LinkedHashMap<String,Pair<Long,String>>(8,0.75f,true){
         override fun removeEldestEntry(eldest:MutableMap.MutableEntry<String,Pair<Long,String>>?)=size>8
     }
@@ -100,6 +103,7 @@ class ResilientMedia3(
         if (!closed) {
             resumeIndex = -1
             resumeMs = 0L
+            pageBudget.reset()
             loadedIndex = -1 // explicit selections always begin at the start
             apply(policy.select(index, online()))
         }
@@ -119,6 +123,8 @@ class ResilientMedia3(
             is Command.WaitNetwork -> command.index
             else -> -1
         }
+        val nextUrl=(command as? Command.Load)?.url
+        pageWarmup?.cancelExcept(nextUrl)
         val old = player
         if (nextIndex != loadedIndex && nextIndex != resumeIndex) {
             resumeIndex = -1; resumeMs = 0L
@@ -128,6 +134,7 @@ class ResilientMedia3(
             resumeMs = old.currentPosition.coerceAtLeast(0L)
             log("CHECKPOINT index="+resumeIndex+" position_ms="+resumeMs)
         }
+        if(firstAt>0 || command is Command.WaitNetwork)pageBudget.reset()
         releasePlayer()
         loadedIndex = -1
         firstAt = 0
@@ -137,6 +144,11 @@ class ResilientMedia3(
         onlineSamples = 0
         when (command) {
             is Command.Load -> {
+                pageStartedAt=SystemClock.elapsedRealtime()
+                if(resolvePage!=null){
+                    val cap=connectivity.activeNetwork?.let{connectivity.getNetworkCapabilities(it)}
+                    pageBudget.begin(command.index,pageStartedAt,PageStartupBudget.limit(connectivity.isActiveNetworkMetered,cap?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)==true))
+                }
                 log("LOAD token="+command.token+" index="+command.index+" delay_ms="+command.delayMs)
                 handler.postDelayed({
                     if (!closed && policy.isCurrent(command.token)) {
@@ -155,6 +167,11 @@ class ResilientMedia3(
     private fun start(c: Command.Load) {
         val resolver=resolvePage
         if(resolver==null){startResolved(c,c.url);return}
+        if(pageBudget.remaining(SystemClock.elapsedRealtime())==0L){
+            log("PAGE_STARTUP_BUDGET_EXHAUSTED token="+c.token)
+            apply(policy.error(c.token,Failure.UNAVAILABLE,online()))
+            return
+        }
         val cached=resolvedPages[c.url]
         if(cached!=null && SystemClock.elapsedRealtime()-cached.first<60000){
             log("PAGE_CACHE_HIT token="+c.token+" index="+c.index)
@@ -163,12 +180,16 @@ class ResilientMedia3(
         resolvedPages.remove(c.url)
         log("PAGE_RESOLVE token="+c.token+" index="+c.index)
         val queuedAt=SystemClock.elapsedRealtime()
+        val warm=pageWarmup?.matching(c.url)
+        if(warm!=null)log("PAGE_WARMUP_JOIN token="+c.token+" index="+c.index+" ready="+warm.isDone)
         pageRequests!!.submit {
             val startedAt=SystemClock.elapsedRealtime()
             handler.post{if(!closed && policy.isCurrent(c.token))log("PAGE_REQUEST_START token="+c.token+" queue_ms="+(startedAt-queuedAt))}
-            val result=runCatching{resolver(c.url)}
+            val result=if(warm!=null)runCatching{warm.get().getOrThrow()} else runCatching{resolver(c.url)}
             handler.post {
                 if(closed || !policy.isCurrent(c.token) || phase!=Phase.LOADING)return@post
+                // A consumed warmup is not a stale future to reuse on retry.
+                pageWarmup?.cancel()
                 if(result.isSuccess){
                     resolvedPages[c.url]=SystemClock.elapsedRealtime() to result.getOrThrow()
                     log("PAGE_RESOLVE_PASS token="+c.token+" index="+c.index+" elapsed_ms="+(SystemClock.elapsedRealtime()-queuedAt))
@@ -179,6 +200,7 @@ class ResilientMedia3(
                     val failure=when(error){
                         is SecurityException -> Failure.ACCESS_DENIED
                         is NoSuchElementException, is IllegalArgumentException -> Failure.UNAVAILABLE
+                        is java.net.SocketTimeoutException -> Failure.UNAVAILABLE
                         else -> Failure.TRANSIENT
                     }
                     apply(policy.error(c.token,failure,online()))
@@ -188,13 +210,21 @@ class ResilientMedia3(
         handler.postDelayed({
             if(!closed && policy.isCurrent(c.token) && phase==Phase.LOADING && player==null){
                 log("PAGE_RESOLVE_TIMEOUT token="+c.token+" elapsed_ms="+(SystemClock.elapsedRealtime()-queuedAt))
-                apply(policy.timeout(c.token,online()))
+                pageWarmup?.cancel()
+                apply(policy.error(c.token,Failure.UNAVAILABLE,online()))
             }
-        },c.deadlineMs)
+        },minOf(c.deadlineMs,PageStartupBudget.PAGE_LOOKUP_MS,pageBudget.remaining(SystemClock.elapsedRealtime())))
     }
     private fun startResolved(c: Command.Load,playbackUrl:String) {
         playbackProfile=currentProfile()
         val profile=playbackProfile
+        val startupDeadline=if(resolvePage==null)profile.startupDeadlineMs else
+            pageBudget.remaining(SystemClock.elapsedRealtime())
+        if(startupDeadline==0L && resolvePage!=null){
+            log("PAGE_STARTUP_BUDGET_EXHAUSTED token="+c.token)
+            apply(policy.error(c.token,Failure.UNAVAILABLE,online()))
+            return
+        }
         val load = DefaultLoadControl.Builder()
             .setBufferDurationsMs(profile.minBufferMs,profile.maxBufferMs,profile.startBufferMs,profile.rebufferMs)
             .setTargetBufferBytes(profile.targetBufferBytes)
@@ -239,7 +269,17 @@ class ResilientMedia3(
                 }
             }
             override fun onVideoSizeChanged(size:VideoSize){
-                if(current(c.token,p))log("VIDEO_SIZE token="+c.token+" "+size.width+"x"+size.height)
+                if(!current(c.token,p))return
+                log("VIDEO_SIZE token="+c.token+" "+size.width+"x"+size.height)
+                // Reject landscape early, before waiting for the first rendered frame.
+                if(size.width>0 && size.height>0 && size.width>=size.height && phase==Phase.LOADING){
+                    handler.post{
+                        if(current(c.token,p) && phase==Phase.LOADING){
+                            log("DIMENSIONS_UNEXPECTED "+size.width+"x"+size.height)
+                            apply(policy.error(c.token,Failure.UNSUPPORTED,online()))
+                        }
+                    }
+                }
             }
             override fun onPlayerError(error: PlaybackException) {
                 if (!current(c.token,p)) return
@@ -271,7 +311,7 @@ class ResilientMedia3(
                 policy.firstFrame(c.token)
                 firstAt = SystemClock.elapsedRealtime()
                 baseline = p.currentPosition
-                log("FRAME token="+c.token+" index="+c.index+" width="+p.videoSize.width+" height="+p.videoSize.height+" start_ms="+attemptStartMs+" position_ms="+p.currentPosition)
+                log("FRAME token="+c.token+" index="+c.index+" width="+p.videoSize.width+" height="+p.videoSize.height+" start_ms="+attemptStartMs+" position_ms="+p.currentPosition+" load_ms="+(SystemClock.elapsedRealtime()-pageStartedAt))
             }
         })
         attemptStartMs = if (resumeIndex == c.index) resumeMs else 0L
@@ -282,8 +322,12 @@ class ResilientMedia3(
         p.prepare()
         p.play()
         handler.postDelayed({
-            if (current(c.token,p) && phase==Phase.LOADING) {log("FIRST_FRAME_TIMEOUT token="+c.token);apply(policy.timeout(c.token,online()))}
-        },profile.startupDeadlineMs)
+            if (current(c.token,p) && phase==Phase.LOADING) {
+                log("FIRST_FRAME_TIMEOUT token="+c.token)
+                if(resolvePage!=null)apply(policy.error(c.token,Failure.UNAVAILABLE,online()))
+                else apply(policy.timeout(c.token,online()))
+            }
+        },startupDeadline)
     }
     private fun current(t:Long,p:ExoPlayer) = !closed && policy.isCurrent(t) && player===p
     private fun observe() {
@@ -309,6 +353,16 @@ class ResilientMedia3(
             stableToken=token
             policy.stablePlayback(token)
             log("STABLE token="+token+" index="+index+" position_ms="+p.currentPosition)
+            // Resolve at most one following public metadata page while playback is stable.
+            // No prefetch during buffering, offline, or control/direct catalog playback.
+            val resolver=resolvePage
+            val next=clips.getOrNull(index+1)?.verifiedUrls?.firstOrNull()
+            if(resolver!=null && next!=null && connected){
+                val cached=resolvedPages[next]
+                if(cached==null || SystemClock.elapsedRealtime()-cached.first>=60000){
+                    if(pageWarmup?.warm(next,resolver)==true)log("PAGE_WARMUP_START index="+(index+1))
+                }
+            }
         }
     }
     fun close() {
@@ -317,6 +371,7 @@ class ResilientMedia3(
         policy.close()
         pageRequests?.cancel()
         pageRequests?.close()
+        pageWarmup?.close()
         resolvedPages.clear()
         handler.removeCallbacksAndMessages(null)
         releasePlayer()

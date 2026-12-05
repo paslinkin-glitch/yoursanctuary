@@ -63,15 +63,15 @@ object PageVideoResolver {
         val started=android.os.SystemClock.elapsedRealtime()
         fun checkDeadline(){
             if(Thread.currentThread().isInterrupted)throw java.io.InterruptedIOException("page_cancelled")
-            if(android.os.SystemClock.elapsedRealtime()-started>=9000)throw java.net.SocketTimeoutException("page_deadline")
+            if(android.os.SystemClock.elapsedRealtime()-started>=7500)throw java.net.SocketTimeoutException("page_deadline")
         }
         checkDeadline()
         val connection=URL(page).openConnection() as HttpsURLConnection
         try {
             connection.instanceFollowRedirects=false
             connection.useCaches=false
-            connection.connectTimeout=4500
-            connection.readTimeout=3500
+            connection.connectTimeout=3500
+            connection.readTimeout=3000
             connection.setRequestProperty("User-Agent","YOURSANCTUARY-internal/0.1 (https://yoursanctuary.ru/)")
             connection.setRequestProperty("Accept","text/html")
             val code=connection.responseCode
