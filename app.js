@@ -1476,7 +1476,7 @@
     var following = clips[index + 1] || null;
     var fadeMs = opts.fadeMs || forwardFadeMs(index, clips.length, clip);
     setControls(false);
-    var mistNow = index === state.mistIndex && !state.mistDone && !opts.skipMist;
+    var mistNow = false;
 
     window.clearTimeout(state.audioTimer);
     window.clearTimeout(state.warmTimer);
@@ -1583,6 +1583,10 @@
     }
     var nextIndex = state.index + 1;
     if (state.route === 'fate') {
+      if (state.index === FATE_BOUNDARY && nextIndex === FATE_SECOND && !state.fate.boundaryOpened) {
+        state.fate.boundaryOpened = true;
+        state.fate.whisperPending = true;
+      }
       adaptFateNext(nextIndex);
       state.fate.maxSeen = Math.max(state.fate.maxSeen, nextIndex);
     }
@@ -2731,7 +2735,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=88').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=89').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -2845,7 +2849,6 @@
         updateStageAudio(currentClip());
       };
     }
-    window.SanctuaryMist.init({});
     bindEntry();
     bindGestures();
     bindCompass();
