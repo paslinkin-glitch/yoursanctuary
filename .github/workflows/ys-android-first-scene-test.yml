@@ -11,21 +11,21 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
-      - name: Fetch version 0.1.4 artifact from its exact build
+      - name: Fetch version 0.1.7 artifact from its exact build
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          run=47373412293
+          run=47464461902
           repo=paslinkin-glitch/yoursanctuary
-          for i in $(seq 1 60); do
+          for i in $(seq 1 120); do
             status="$(gh run view "$run" -R "$repo" --json status --jq .status)"
             if test "$status" = completed; then break; fi
             sleep 5
           done
           test "$(gh run view "$run" -R "$repo" --json conclusion --jq .conclusion)" = success
-          test "$(gh run view "$run" -R "$repo" --json headSha --jq .headSha)" = ce990615ea727d1c6f8f2ce7f6e430668ed62847
+          test "$(gh run view "$run" -R "$repo" --json headSha --jq .headSha)" = fda403b1622ebfa7906ae92b4b3911880e753aca
           mkdir -p "$RUNNER_TEMP/ys-apk"
           gh run download "$run" -R "$repo" -n YOURSANCTUARY-internal-debug -D "$RUNNER_TEMP/ys-apk"
           cd "$RUNNER_TEMP/ys-apk"
@@ -140,7 +140,10 @@ jobs:
             if printf '%s\n' "$output" | grep -E 'LOAD token=[0-9]+ index=[1-9]|STOP reason=|PLAYER_ERROR|DIMENSIONS_UNEXPECTED|PLAYER_INIT_ERROR|FIRST_FRAME_TIMEOUT'; then break; fi
             sleep 0.2
           done
-          "$adb" shell am force-stop ru.yoursanctuary.android.dev
           printf '%s\n' "$output"
           test "$result" = 1
+          wait_log 'FRAME token=[0-9]+ index=0 .*load_ms=[0-9]+'
+          wait_log 'PAGE_WARMUP_START index=1'
+          "$adb" shell am force-stop ru.yoursanctuary.android.dev
           echo "FIRST_WORKBOOK_SCENE_DECODED_PASS"
+          echo "NEXT_PAGE_METADATA_WARMUP_PASS"
