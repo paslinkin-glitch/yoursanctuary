@@ -18,7 +18,7 @@ RuStore. Инфраструктура живёт в `main` и не меняет 
 | Авторизация RuStore API | **OK** (run [47475358474](https://github.com/paslinkin-glitch/yoursanctuary/actions/runs/47475358474), 2026-12-05): JWE получен на GitHub-hosted runner |
 | Карточка приложения | Найдена: `appId=2063796926`, `appName=Yoursanctuary`, `appStatus=NOT_PUBLISHED`, `packageName` пуст, `versionCode=0` |
 | Активная версия в RuStore | **Нет**. Пока нет пакета и активной версии, Public API не может создать черновик |
-| Сборка и подпись CI | **OK** (run [47477283248](https://github.com/paslinkin-glitch/yoursanctuary/actions/runs/47477283248)): unit-тесты, debug APK с `versionCode=1003`, `signingReport` на эфемерном ключе, release-конфиг `ys-ci` |
+| Сборка и подпись CI | **OK** (run [47477283248](https://github.com/paslinkin-glitch/yoursanctuary/actions/runs/47477283248)): unit-тесты, debug APK с `versionCode=1003`, `signingReport` с эфемерным ключом `ys-ci`; production keystore ещё не добавлен |
 | Release gate | **FAIL** в том же run: `Release blocked: require 90 unique, fully approved clips` — публикация остановлена до готовности каталога |
 | Android APK после изменения build.gradle | **OK** (run [47475085379](https://github.com/paslinkin-glitch/yoursanctuary/actions/runs/47475085379)): существующий workflow собрал debug APK |
 
