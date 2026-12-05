@@ -8,6 +8,7 @@
   var FRAME_CALLBACK_MS = 220;
   var READY_TIMEOUT_MS = 550;
   var START_WAIT_MS = 1400;
+  var HD_START_WAIT_MS = 6500;
   var FALLBACK_WAIT_MS = 6500;
   var START_EXTEND_MS = 1400;
   var MAX_WAIT_EXTENDS = 2;
@@ -128,6 +129,12 @@
       downlink: conn ? Number(conn.downlink) : NaN,
       rtt: conn ? Number(conn.rtt) : NaN
     };
+  }
+
+  function preferHDStartup() {
+    var info = connectionInfo();
+    return !info.saveData && !/^(slow-2g|2g|3g)$/.test(info.effectiveType) &&
+      (!isFinite(info.downlink) || info.downlink >= 2);
   }
 
   function pickUrl(clip) {
@@ -771,7 +778,7 @@
   function attemptLoad(video, seq, src, fade, phase, tries) {
     if (seq !== showSeq || pending !== video || pendingSrc !== src) return;
     var lowQuality = currentClip && src === currentClip.url720;
-    var wait = lowQuality ? FALLBACK_WAIT_MS : (tries === 0 ? START_WAIT_MS : START_EXTEND_MS);
+    var wait = lowQuality ? FALLBACK_WAIT_MS : (tries === 0 ? (preferHDStartup() ? HD_START_WAIT_MS : START_WAIT_MS) : START_EXTEND_MS);
     whenPlayable(video, wait).then(function (ready) {
       if (seq !== showSeq || pending !== video || pendingSrc !== src) return;
       if (ready) {
@@ -779,7 +786,7 @@
         return;
       }
       var progress = progressState(video);
-      if (progress.moving && tries < MAX_WAIT_EXTENDS) {
+      if (!video.error && progress.moving && tries < MAX_WAIT_EXTENDS) {
         attemptLoad(video, seq, src, fade, phase, tries + 1);
         return;
       }
