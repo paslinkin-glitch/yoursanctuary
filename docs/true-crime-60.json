@@ -1,0 +1,428 @@
+{
+  "genre": "True Crime",
+  "count": 60,
+  "license_url": "https://pixabay.com/service/license-summary/",
+  "note": "Source pages, not MP3 URLs. Verify each source by Pixabay ID and author before download; do not substitute tracks. License and media availability not verified at download time.",
+  "tracks": [
+    {
+      "id": "tc-001",
+      "pixabay_id": 518906,
+      "author": "KonstantinPazuzuStudio",
+      "source_url": "https://pixabay.com/music/crime-scene-dark-noir-piano-mystery-true-crime-518906/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-002",
+      "pixabay_id": 604093,
+      "author": "leberch",
+      "source_url": "https://pixabay.com/music/crime-scene-grey-shadow-true-crime-604093/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-003",
+      "pixabay_id": 590945,
+      "author": "leberch",
+      "source_url": "https://pixabay.com/music/crime-scene-night-investigation-true-crime-590945/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-004",
+      "pixabay_id": 625090,
+      "author": "leberch",
+      "source_url": "https://pixabay.com/music/crime-scene-true-crime-625090/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-005",
+      "pixabay_id": 590803,
+      "author": "AtlasAudio",
+      "source_url": "https://pixabay.com/music/crime-scene-true-crime-590803/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-006",
+      "pixabay_id": 509812,
+      "author": "AtlasAudio",
+      "source_url": "https://pixabay.com/music/suspense-true-crime-509812/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-007",
+      "pixabay_id": 629624,
+      "author": "Sub_Clair",
+      "source_url": "https://pixabay.com/music/crime-scene-true-crime-629624/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-008",
+      "pixabay_id": 589965,
+      "author": "leberch",
+      "source_url": "https://pixabay.com/music/orchestral-true-crime-589965/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-009",
+      "pixabay_id": 589978,
+      "author": "leberch",
+      "source_url": "https://pixabay.com/music/orchestral-true-crime-music-589978/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-010",
+      "pixabay_id": 589946,
+      "author": "leberch",
+      "source_url": "https://pixabay.com/music/orchestral-true-crime-589946/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-011",
+      "pixabay_id": 589942,
+      "author": "leberch",
+      "source_url": "https://pixabay.com/music/orchestral-true-crime-589942/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-012",
+      "pixabay_id": 257330,
+      "author": "UniqueCreativeAudio",
+      "source_url": "https://pixabay.com/music/crime-scene-calm-mystery-or-true-crime-theme-lite-257330/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-013",
+      "pixabay_id": 254622,
+      "author": "UniqueCreativeAudio",
+      "source_url": "https://pixabay.com/music/crime-scene-calm-mystery-or-true-crime-theme-beat-254622/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-014",
+      "pixabay_id": 153480,
+      "author": "SOUNDSMASH",
+      "source_url": "https://pixabay.com/music/crime-scene-true-crime-podcast-music-x27hard-casex27-153480/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-015",
+      "pixabay_id": 642056,
+      "author": "Sub_Clair",
+      "source_url": "https://pixabay.com/music/suspense-suspense-documentary-642056/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-016",
+      "pixabay_id": 304055,
+      "author": "JoelFazhari",
+      "source_url": "https://pixabay.com/music/crime-scene-smoking-noir-true-crime-and-thriller-music-loopable-304055/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-017",
+      "pixabay_id": 235870,
+      "author": "JoelFazhari",
+      "source_url": "https://pixabay.com/music/crime-scene-dark-mysterious-true-crime-music-loopable-235870/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-018",
+      "pixabay_id": 201624,
+      "author": "JoelFazhari",
+      "source_url": "https://pixabay.com/music/crime-scene-true-crime-mystery-music-loopable-201624/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-019",
+      "pixabay_id": 248652,
+      "author": "JoelFazhari",
+      "source_url": "https://pixabay.com/music/mystery-familyx27s-dark-secret-true-crime-soundtrack-loopable-248652/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-020",
+      "pixabay_id": 441918,
+      "author": "JoelFazhari",
+      "source_url": "https://pixabay.com/music/crime-scene-memory-trigger-thriller-and-true-crime-music-loopable-441918/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-021",
+      "pixabay_id": 324168,
+      "author": "JoelFazhari",
+      "source_url": "https://pixabay.com/music/crime-scene-nocturnal-tailing-true-crime-thriller-cinematic-music-loopable-324168/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-022",
+      "pixabay_id": 473411,
+      "author": "JoelFazhari",
+      "source_url": "https://pixabay.com/music/suspense-fingerprint-algorithm-true-crime-and-thriller-music-loopable-473411/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-023",
+      "pixabay_id": 136588,
+      "author": "JoelFazhari",
+      "source_url": "https://pixabay.com/music/electronic-dark-outro-loopable-true-crime-mystery-music-136588/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-024",
+      "pixabay_id": 204869,
+      "author": "JoelFazhari",
+      "source_url": "https://pixabay.com/music/beats-dark-storytime-true-crime-mystery-background-music-loopable-204869/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-025",
+      "pixabay_id": 269523,
+      "author": "JoelFazhari",
+      "source_url": "https://pixabay.com/music/crime-scene-thrilling-outro-true-crime-detective-music-loopable-269523/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-026",
+      "pixabay_id": 322331,
+      "author": "JoelFazhari",
+      "source_url": "https://pixabay.com/music/crime-scene-the-little-girl-is-gone-true-crime-mystery-thriller-music-loop-322331/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-027",
+      "pixabay_id": 197191,
+      "author": "JoelFazhari",
+      "source_url": "https://pixabay.com/music/mystery-the-killerx27s-riddle-true-crime-and-thriller-music-197191/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-028",
+      "pixabay_id": 447848,
+      "author": "JoelFazhari",
+      "source_url": "https://pixabay.com/music/crime-scene-midnight-suburban-chase-thriller-true-crime-music-loopable-447848/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-029",
+      "pixabay_id": 198242,
+      "author": "JoelFazhari",
+      "source_url": "https://pixabay.com/music/crime-scene-stalking-my-next-victim-cinematic-true-crime-and-detective-music-198242/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-030",
+      "pixabay_id": 446360,
+      "author": "JoelFazhari",
+      "source_url": "https://pixabay.com/music/chase-scene-another-body-was-found-true-crime-thriller-music-loopable-446360/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-031",
+      "pixabay_id": 259996,
+      "author": "DeusLower",
+      "source_url": "https://pixabay.com/music/mystery-dark-ambient-emotions-music-259996/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-032",
+      "pixabay_id": 294460,
+      "author": "ValentinaLópezz",
+      "source_url": "https://pixabay.com/music/ambient-documentary-soundscapes-294460/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-033",
+      "pixabay_id": 294466,
+      "author": "ValentinaLópezz",
+      "source_url": "https://pixabay.com/music/ambient-echoes-of-darkness-294466/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-034",
+      "pixabay_id": 454722,
+      "author": "Ovrsoull",
+      "source_url": "https://pixabay.com/music/ambient-true-crime-investigative-pulse-dark-cinematic-drone-slow-tempo-454722/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-035",
+      "pixabay_id": 454736,
+      "author": "Ovrsoull",
+      "source_url": "https://pixabay.com/music/ambient-eerie-silence-crime-scene-mood-suspenseful-oscillation-minimal-piano-454736/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-036",
+      "pixabay_id": 360771,
+      "author": "Megalix",
+      "source_url": "https://pixabay.com/music/mystery-eerie-ambient-texture-for-true-crime-360771/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-037",
+      "pixabay_id": 360822,
+      "author": "Megalix",
+      "source_url": "https://pixabay.com/music/mystery-tense-ambient-soundscape-360822/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-038",
+      "pixabay_id": 360823,
+      "author": "Megalix",
+      "source_url": "https://pixabay.com/music/mystery-tense-ambient-soundscape-2-360823/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-039",
+      "pixabay_id": 360765,
+      "author": "Megalix",
+      "source_url": "https://pixabay.com/music/mystery-eerie-crime-atmosphere-for-suspense-films-360765/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-040",
+      "pixabay_id": 360846,
+      "author": "Megalix",
+      "source_url": "https://pixabay.com/music/mystery-mysterious-depths-dark-ambient-soundscape-360846/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-041",
+      "pixabay_id": 365192,
+      "author": "Lilliben",
+      "source_url": "https://pixabay.com/music/ambient-cryptic-enigmatic-dark-ambience-365192/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-042",
+      "pixabay_id": 365177,
+      "author": "Lilliben",
+      "source_url": "https://pixabay.com/music/ambient-cinematic-suspense-amp-dramatic-ambience-365177/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-043",
+      "pixabay_id": 230331,
+      "author": "4379051",
+      "source_url": "https://pixabay.com/music/mystery-inside-job-230331/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-044",
+      "pixabay_id": 191758,
+      "author": "Universfield",
+      "source_url": "https://pixabay.com/music/ambient-ominous-crime-atmosphere-191758/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-045",
+      "pixabay_id": 466539,
+      "author": "Abydos_Music",
+      "source_url": "https://pixabay.com/music/ambient-skulk-away-466539/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-046",
+      "pixabay_id": 611639,
+      "author": "leberch",
+      "source_url": "https://pixabay.com/music/crime-scene-investigation-piano-611639/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-047",
+      "pixabay_id": 611753,
+      "author": "leberch",
+      "source_url": "https://pixabay.com/music/solo-piano-motions-to-dark-mystery-611753/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-048",
+      "pixabay_id": 610572,
+      "author": "leberch",
+      "source_url": "https://pixabay.com/music/solo-piano-crime-piano-610572/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-049",
+      "pixabay_id": 611640,
+      "author": "leberch",
+      "source_url": "https://pixabay.com/music/crime-scene-interrogation-611640/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-050",
+      "pixabay_id": 544299,
+      "author": "KonstantinPazuzuStudio",
+      "source_url": "https://pixabay.com/music/modern-classical-interrogation-room-544299/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-051",
+      "pixabay_id": 175502,
+      "author": "Universfield",
+      "source_url": "https://pixabay.com/music/solo-piano-melancholic-piano-for-drama-175502/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-052",
+      "pixabay_id": 111052,
+      "author": "Ashot_Danielyan",
+      "source_url": "https://pixabay.com/music/modern-classical-tense-piano-cinematic-111052/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-053",
+      "pixabay_id": 496941,
+      "author": "everything_is_dead",
+      "source_url": "https://pixabay.com/music/horror-scene-crime-documentary-background-496941/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-054",
+      "pixabay_id": 496938,
+      "author": "everything_is_dead",
+      "source_url": "https://pixabay.com/music/horror-scene-investigation-music-detective-music-496938/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-055",
+      "pixabay_id": 464805,
+      "author": "OpenMindAudio",
+      "source_url": "https://pixabay.com/music/trap-cold-case-dark-investigative-tone-464805/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-056",
+      "pixabay_id": 464806,
+      "author": "OpenMindAudio",
+      "source_url": "https://pixabay.com/music/trap-cold-case-intro-minimal-crime-atmosphere-464806/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-057",
+      "pixabay_id": 602967,
+      "author": "ChestnutMusicStudios",
+      "source_url": "https://pixabay.com/music/ambient-02-didnx27t-come-home-602967/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-058",
+      "pixabay_id": 602971,
+      "author": "ChestnutMusicStudios",
+      "source_url": "https://pixabay.com/music/ambient-07-the-last-known-location-602971/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-059",
+      "pixabay_id": 643603,
+      "author": "ChestnutMusicStudios",
+      "source_url": "https://pixabay.com/music/crime-scene-3-the-familiar-stranger-643603/",
+      "status": "pending_download_and_license_verification"
+    },
+    {
+      "id": "tc-060",
+      "pixabay_id": 602956,
+      "author": "ChestnutMusicStudios",
+      "source_url": "https://pixabay.com/music/ambient-13-think-carefully-602956/",
+      "status": "pending_download_and_license_verification"
+    }
+  ]
+}
