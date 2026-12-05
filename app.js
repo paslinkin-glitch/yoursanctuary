@@ -79,13 +79,12 @@
     storyActive: false,
     mistPending: false,
     frameReady: false,
-    previewing: false,
-    firstFrameReady: false,
     entryError: false,
     errorOpen: false,
     errorClip: null,
     completed: false,
     historyPushed: false,
+    historyReturning: false,
     mistStartTimer: 0,
     holdStart: 0,
     holdTimer: 0,
@@ -213,6 +212,7 @@
       giftLine: 'Someone passed you 3 minutes of silence.',
       giftNote: 'The door is open. The gift is already yours.',
       openNow: 'The door is open.',
+      entryLoading: 'Opening the first scene…',
       entryError: 'The first scene did not load. Choose a route to try again.',
       sceneError: 'This scene did not load. Try again or skip it.',
       retry: 'Try again',
@@ -291,6 +291,7 @@
       giftLine: 'Тебе передали 3 минуты тишины.',
       giftNote: 'Дверь открыта. Подарок уже твой.',
       openNow: 'Дверь открыта.',
+      entryLoading: 'Открываем первую сцену…',
       entryError: 'Первая сцена не загрузилась. Выберите маршрут, чтобы попробовать снова.',
       sceneError: 'Сцена не загрузилась. Повторите или пропустите её.',
       retry: 'Повторить',
@@ -529,9 +530,9 @@
   function renderEntryNote() {
     if (!el.entryNote) return;
     var pack = I18N[state.lang] || I18N.en;
-    var text = state.entryError ? pack.entryError : (state.gift ? pack.giftLine : '');
+    var text = state.entryPending ? pack.entryLoading :
+      (state.entryError ? pack.entryError : (state.gift && !state.inside ? pack.giftLine : ''));
     el.entryNote.textContent = text;
-    el.entryNote.hidden = !text;
   }
 
   /* --------------------------------------------------------------- session */
@@ -1163,7 +1164,6 @@
     cancelMistAdvance();
     window.clearTimeout(state.entryTimer);
     state.entryTimer = 0;
-    state.previewing = false;
     state.session = { route: name, clips: clips };
     state.index = 0;
     state.mistDone = false;
@@ -1210,15 +1210,14 @@
     stopPresence();
     pushHistory();
 
-    document.body.classList.remove('is-first-frame');
     document.body.classList.add('is-inside');
     state.entryPending = Boolean(el.entry && !el.entry.hidden);
     state.entryAudioDue = false;
     if (el.entry) el.entry.classList.remove('is-leaving');
     updateEntryControlVisibility();
+    renderEntryNote();
     if ((PROD_ROUTE || state.route === 'fate') && el.stage) el.stage.classList.add('is-zero-ui');
     window.SanctuaryPlayer.init();
-    window.SanctuaryPlayer.warm(clips[0]);
     if (window.SanctuaryAudio) {
       if (typeof window.SanctuaryAudio.setRoute === 'function') window.SanctuaryAudio.setRoute(name);
       window.SanctuaryAudio.unlock();
@@ -1234,6 +1233,12 @@
   function revealEntryOnFirstFrame() {
     if (!state.entryPending || !state.frameReady || !state.inside || document.hidden) return;
     state.entryPending = false;
+    renderEntryNote();
+    el.entry.inert = true;
+    if (el.stage) {
+      el.stage.inert = false;
+      el.stage.focus({ preventScroll: true });
+    }
     el.entry.classList.add('is-leaving');
     var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     state.entryTimer = window.setTimeout(function () {
@@ -1277,16 +1282,7 @@
 
   function handleFrameReady(clip) {
     if (!clip || clip !== currentClip()) return;
-    if (!state.inside) {
-      if (!state.previewing) return;
-      state.firstFrameReady = true;
-      window.SanctuaryPlayer.pause();
-      var preview = window.SanctuaryPlayer.active();
-      if (preview && preview.currentTime > 0) {
-        try { preview.currentTime = 0; } catch (_) {}
-      }
-      return;
-    }
+    if (!state.inside) return;
     state.frameReady = true;
     revealEntryOnFirstFrame();
     if (PROD_ROUTE && state.index === MIST_INDEX) startPendingAudio(clip);
@@ -1317,17 +1313,7 @@
 
   function handleFrameError(clip) {
     if (state.finaleOpen) return;
-    if (!state.inside) {
-      if (!state.previewing) return;
-      state.previewing = false;
-      state.firstFrameReady = false;
-      state.entryError = true;
-      renderEntryNote();
-      updateEntryControlVisibility();
-      focusEntry();
-      dropHistory();
-      return;
-    }
+    if (!state.inside) return;
     if (!clip || clip !== currentClip()) return;
     if (state.errorOpen) return;
     if (state.paused) {
@@ -1343,11 +1329,11 @@
       state.entryPending = false;
       state.entryAudioDue = false;
       state.inside = false;
-      state.previewing = false;
       state.entryError = true;
       state.frameReady = false;
       document.body.classList.remove('is-inside');
-      window.SanctuaryPlayer.pause();
+      window.SanctuaryPlayer.reset();
+      if (window.SanctuaryAudio) window.SanctuaryAudio.stop(0.15);
       updateEntryControlVisibility();
       renderEntryNote();
       startPresence();
@@ -1359,7 +1345,7 @@
   }
 
   function handlePlayerEnd(clip) {
-    if (!state.inside || state.finaleOpen) return;
+    if (!state.inside || state.finaleOpen || state.entryPending) return;
     if (state.route !== 'stars' || !state.session) return;
     if (state.index !== state.session.clips.length - 1) return;
     if (clip && clip !== currentClip()) return;
@@ -2048,6 +2034,9 @@
     on(el.fateLockTime, 'touchend', doorDoubleTap, { passive: true });
 
     on(document, 'keydown', function (event) {
+      if (event.key === 'Tab' && state.inside && !state.entryPending && !state.errorOpen && el.stage) {
+        el.stage.classList.add('is-controls-visible');
+      }
       if (event.key === 'Escape') {
         if (state.finaleOpen) {
           returnToEntry();
@@ -2075,6 +2064,11 @@
     });
 
     on(window, 'popstate', function () {
+      if (state.historyReturning) {
+        state.historyReturning = false;
+        if (state.inside || state.finaleOpen) pushHistory();
+        return;
+      }
       state.historyPushed = false;
       if (state.finaleOpen) {
         returnToEntry();
@@ -2134,6 +2128,7 @@
     else if (state.quickSwipes >= 2 || average < 2400) kind = 'quick';
     state.inside = false;
     state.finaleOpen = true;
+    if (el.stage) el.stage.inert = true;
     state.paused = false;
     applyPausedState();
     if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding', 'is-story-active', 'is-prick');
@@ -2211,6 +2206,7 @@
     updateLockText();
     window.clearInterval(state.lockTimer);
     state.lockTimer = 0;
+    if (el.restartBtn) el.restartBtn.focus({ preventScroll: true });
   }
 
   function wrapCanvasText(ctx, text, maxWidth) {
@@ -2334,6 +2330,7 @@
     document.body.classList.remove('is-inside');
     if (el.entry) {
       el.entry.hidden = false;
+      el.entry.inert = false;
       el.entry.classList.remove('is-leaving');
     }
     if (el.entryHead) el.entryHead.hidden = false;
@@ -2347,7 +2344,8 @@
     updateEntryControlVisibility();
     startPresence();
     renderLanguage();
-    prepareEntrance();
+    window.SanctuaryPlayer.reset();
+    if (el.stage) el.stage.inert = true;
     dropHistory();
     focusEntry();
     maybeReloadForUpdate();
@@ -2362,7 +2360,7 @@
   }
 
   function pushHistory() {
-    if (state.historyPushed) return;
+    if (state.historyPushed || state.historyReturning) return;
     try {
       if (!window.history || typeof window.history.pushState !== 'function') return;
       window.history.pushState({ sanctuary: true }, '');
@@ -2374,8 +2372,12 @@
     if (!state.historyPushed) return;
     state.historyPushed = false;
     try {
-      if (window.history && typeof window.history.back === 'function') window.history.back();
-    } catch (_) {}
+      if (!window.history || typeof window.history.back !== 'function') return;
+      state.historyReturning = true;
+      window.history.back();
+    } catch (_) {
+      state.historyReturning = false;
+    }
   }
 
   function abortSession(reason) {
@@ -2400,7 +2402,6 @@
     hideFateWhisper();
     window.clearTimeout(state.entryTimer);
     state.entryTimer = 0;
-    window.SanctuaryPlayer.pause();
     if (window.SanctuaryAudio) window.SanctuaryAudio.stop(1.2);
     resetStarsRoute();
     state.route = 'journey';
@@ -2413,6 +2414,7 @@
     document.body.classList.remove('is-inside');
     if (el.entry) {
       el.entry.hidden = false;
+      el.entry.inert = false;
       el.entry.classList.remove('is-leaving');
     }
     if (el.entryHead) el.entryHead.hidden = false;
@@ -2422,7 +2424,8 @@
     updateEntryControlVisibility();
     startPresence();
     renderLanguage();
-    prepareEntrance();
+    window.SanctuaryPlayer.reset();
+    if (el.stage) el.stage.inert = true;
     dropHistory();
     focusEntry();
     maybeReloadForUpdate();
@@ -2469,46 +2472,11 @@
   function unlockDoor() {
     window.clearInterval(state.lockTimer);
     state.lockTimer = 0;
-    endHold(false);
-    clearFrameTimers();
-    cancelMistAdvance();
-    window.clearTimeout(state.entryTimer);
-    state.entryTimer = 0;
-    state.pointer = null;
-    state.audioPending = null;
-    state.session = null;
-    state.index = 0;
-    state.storyActive = false;
-    state.mistPending = false;
-    if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding', 'is-story-active', 'is-prick');
-    if (window.SanctuaryMist && window.SanctuaryMist.isActive()) window.SanctuaryMist.stop();
-    if (window.SanctuaryAudio) window.SanctuaryAudio.stop(0.7);
     storageRemove(LOCK_KEY);
     state.locked = false;
     state.lockUntil = 0;
-    if (el.entryLock) el.entryLock.hidden = true;
-    if (el.entryHead) el.entryHead.hidden = false;
-    if (state.finaleOpen) {
-      state.finaleOpen = false;
-      state.inside = false;
-      if (el.finale) el.finale.hidden = true;
-      if (el.fateFinale) el.fateFinale.hidden = true;
-      document.body.classList.remove('is-finale-open', 'is-fate-finale');
-      document.body.classList.remove('is-inside');
-      if (el.entry) {
-        el.entry.hidden = false;
-        el.entry.classList.remove('is-leaving');
-      }
-      window.SanctuaryPlayer.pause();
-    }
-    state.paused = false;
-    applyPausedState();
-    updateEntryControlVisibility();
-    startPresence();
-    renderLanguage();
-    prepareEntrance();
-    focusEntry();
-    maybeReloadForUpdate();
+    renderFateLock();
+    if (state.finaleOpen && state.route === 'fate') returnToEntry();
     track('door_open', {});
   }
 
@@ -2656,35 +2624,6 @@
     on(document, 'webkitfullscreenchange', handleFullscreenChange);
   }
 
-  function previewFirstFrame() {
-    if (state.inside) return false;
-    var clips = state.session && state.session.clips ? state.session.clips : null;
-    if (!clips || !clips.length) return false;
-    var player = window.SanctuaryPlayer;
-    if (!player || typeof player.show !== 'function') return false;
-    state.firstFrameReady = false;
-    if (document.body && document.body.classList) document.body.classList.remove('is-first-frame');
-    state.previewing = true;
-    player.init();
-    player.warm(clips[0]);
-    player.show(clips[0], null, { fadeMs: 1 });
-    return true;
-  }
-
-  function prepareEntrance() {
-    if (state.inside) return false;
-    var clips = buildSession('journey');
-    if (!clips.length) return false;
-    state.route = 'journey';
-    state.session = { route: 'journey', clips: clips };
-    state.index = 0;
-    state.mistIndex = clips.length > MIST_INDEX ? MIST_INDEX : -1;
-    state.frameReady = false;
-    state.firstFrameReady = false;
-    updateStageHud(0, clips[0]);
-    return previewFirstFrame();
-  }
-
   function enter(route) {
     var name = routeName(route);
     if (state.inside) return;
@@ -2698,7 +2637,6 @@
     if (!startSession(name)) {
       // Keep the entrance usable instead of a black screen.
       state.inside = false;
-      state.previewing = false;
       state.entryError = true;
       state.route = state.session && state.session.route ? state.session.route : 'journey';
       renderEntryNote();
@@ -2712,21 +2650,7 @@
     track('enter', { route: name });
   }
 
-  function primeEntryAudio() {
-    if (!window.SanctuaryAudio) return;
-    if (typeof window.SanctuaryAudio.unlock === 'function') window.SanctuaryAudio.unlock();
-    var session = state.session;
-    var first = session && session.clips && session.clips[0];
-    if (!first) return;
-    if (typeof window.SanctuaryAudio.warm === 'function') {
-      window.SanctuaryAudio.warm(1);
-    }
-  }
-
   function bindEntry() {
-    on(el.entry, 'touchstart', primeEntryAudio, { passive: true });
-    on(el.entry, 'pointerdown', primeEntryAudio, { passive: true });
-
     on(el.lang, 'click', function (event) {
       var button = event.target.closest ? event.target.closest('[data-lang]') : null;
       if (!button) return;
@@ -2790,7 +2714,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=80').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=81').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -2939,7 +2863,6 @@
     } else {
       if (el.entryLock) el.entryLock.hidden = true;
       if (el.entryHead) el.entryHead.hidden = false;
-      prepareEntrance();
     }
 
     track('boot', { lang: state.lang, gift: state.gift, locked: state.locked });

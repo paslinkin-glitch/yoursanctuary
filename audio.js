@@ -636,7 +636,7 @@
     var enteringMist = PROD_ROUTE && activeRoute === 'journey' && part === 9 && active && active.part === 12;
     var enteringStorm = PROD_ROUTE && activeRoute === 'journey' && part === 13 && active && active.part === 7;
     if (activePart && activePart !== part) lastPart = activePart;
-    var previousPart = activePart;
+    var previousPart = active && active.source ? active.part : 0;
     pendingScene = 0;
     activePart = part;
     activeScene = scene;

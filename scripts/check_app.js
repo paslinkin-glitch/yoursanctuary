@@ -771,8 +771,8 @@ check('entry: the bilingual subtitle is wired through I18N',
   /el\.entrySubtitle\.textContent = pack\.subtitle/.test(appSource) &&
   /subtitle: 'A journey back to yourself'/.test(appSource) &&
   /subtitle: 'Путешествие к себе'/.test(appSource));
-check('entry: the entrance previews the first clip without a third video',
-  /function previewFirstFrame/.test(appSource) && /player\.show\(clips\[0\], null/.test(appSource) &&
+check('entry: media is loaded through two video slots after route selection',
+  !/function previewFirstFrame/.test(appSource) &&
   (indexHtml.match(/<video\b/g) || []).length === 2);
 
 /* ------------------------------------------------- quality selection (runtime) */
@@ -1269,6 +1269,19 @@ async function auditPlaybackResilience() {
     gateIncoming.style.values['--fade-ms'] === '450ms');
   gate.cleanup();
 
+  const leaving = createPlaybackHarness();
+  leaving.ok(first.url1080, 40);
+  let callbacksAfterExit = 0;
+  leaving.player.onReady = () => { callbacksAfterExit += 1; };
+  leaving.player.onError = () => { callbacksAfterExit += 1; };
+  leaving.player.show(first);
+  leaving.player.reset();
+  await leaving.wait(70);
+  check('player reset: exiting releases both video sources and invalidates the pending load',
+    callbacksAfterExit === 0 && !leaving.player.snapshot().pending &&
+    !leaving.player.active().getAttribute('src') && !leaving.inactive().getAttribute('src'));
+  leaving.cleanup();
+
   /* 2b3. Reduced motion cuts directly once the incoming frame is ready. */
   const cut = createPlaybackHarness({ reducedMotion: true });
   cut.ok(first.url1080, 8);
@@ -1700,7 +1713,8 @@ function createAppHarness(options) {
     replaceState() {},
     back() {
       historyCalls.backs += 1;
-      dispatchWindow('popstate');
+      if (opts.asyncHistory) later(() => dispatchWindow('popstate'), 20);
+      else dispatchWindow('popstate');
     }
   };
 
@@ -1720,6 +1734,7 @@ function createAppHarness(options) {
     },
     setRate() {},
     pause() {},
+    reset() {},
     resume() {
       resumeCalls.push(Date.now());
     },
@@ -1841,9 +1856,9 @@ function createAppHarness(options) {
     'setPaused: setPaused, resumeRuntime: resumeRuntime, endSession: endSession, ' +
     'toggleMute: toggleMute, nextFrame: nextFrame, previousFrame: previousFrame, ' +
     'captionForClip: captionForClip, updateCaption: updateCaption, ' +
-    'enter: enter, startSession: startSession, prepareEntrance: prepareEntrance, ' +
+    'enter: enter, startSession: startSession, unlockDoor: unlockDoor, ' +
     'applyLanguage: applyLanguage, ' +
-    'previewFirstFrame: previewFirstFrame, abortSession: abortSession, retryScene: retryScene, ' +
+    'abortSession: abortSession, retryScene: retryScene, ' +
     'skipScene: skipScene, showSceneError: showSceneError, exitSession: abortSession, ' +
     'suspendRuntime: suspendRuntime };\n})();'
   );
@@ -2138,34 +2153,34 @@ const waitMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function auditEntrance() {
   const h = createAppHarness({ manualEntryReady: true });
   const state = h.state();
-  check('entrance: the first forest frame is previewed before entry',
-    h.showCalls.length === 1 && Boolean(h.showCalls[0]) &&
-    h.showCalls[0].clip === state.session.clips[0] && state.inside === false,
-    String(h.showCalls.length));
+  check('entrance: the home screen downloads neither route video nor audio',
+    h.showCalls.length === 0 && h.warmCalls.length === 0 && h.audioWarmCalls.length === 0);
   check('entrance: nothing is heard before the visitor enters',
     h.audioCalls.length === 0 && h.state().inside === false);
   check('entrance: the entrance is open and the compass is available',
     h.element('entryHead').hidden === false && h.element('installBtn').hidden === false);
-
-  h.player.onReady(state.session.clips[0]);
-  check('entrance: a ready first frame marks the entrance',
-    state.firstFrameReady === true && state.previewing === true);
 
   await h.enter();
   check('entrance: a click enters the session on scene 1',
     state.inside === true && state.index === 0 && state.session.clips.length === 20);
   check('entrance: the photo stays visible while scene 1 buffers',
     state.entryPending && !h.element('entry').hidden && !h.element('entry').classList.contains('is-leaving'));
+  check('entrance: a pending route announces loading',
+    /Opening the first scene/.test(h.element('entryNote').textContent));
   h.player.onStart(state.session.clips[0]);
   check('entrance: a start signal alone does not uncover the player or start music',
     state.entryPending && h.audioCalls.length === 0);
   h.player.onReady(state.session.clips[0]);
   check('entrance: a ready first frame starts the dissolve and the music',
     !state.entryPending && h.element('entry').classList.contains('is-leaving') && h.audioCalls.length === 1);
-  check('entrance: entering continues the previewed frame',
+  check('entrance: entering requests the selected route’s first frame',
     Boolean(h.lastShow()) && h.lastShow().clip === state.session.clips[0]);
   await h.wait(820);
   check('entrance: the entrance is gone after the fade', h.element('entry').hidden === true);
+  check('entrance: controls remain hidden when focus moves to the stage',
+    h.element('stage').focused && !h.element('stage').classList.contains('is-controls-visible'));
+  h.key('Tab');
+  check('entrance: Tab reveals keyboard controls', h.element('stage').classList.contains('is-controls-visible'));
   h.player.onStart(state.session.clips[0]);
   check('entrance: the score starts with the first visible frame',
     h.audioCalls.length === 1 && h.audioCalls[0] === 1, String(h.audioCalls[0]));
@@ -2178,6 +2193,21 @@ async function auditEntrance() {
     !failedIntro.state().inside && !failedIntro.element('entry').hidden &&
     !failedIntro.element('installBtn').disabled && failedIntro.audioCalls.length === 0);
   failedIntro.cleanup();
+
+  const rapid = createAppHarness({ manualEntryReady: true, asyncHistory: true });
+  await rapid.enter();
+  rapid.app().abortSession('exit');
+  rapid.state().locked = true;
+  rapid.state().lockUntil = Date.now() + 10000;
+  rapid.element('installBtn').fire('click');
+  await rapid.wait(30);
+  const activeSession = rapid.state().session;
+  check('entrance: asynchronous Back cannot cancel a newly opened route',
+    rapid.state().inside && Boolean(activeSession) && rapid.history.pushes === 2);
+  rapid.app().unlockDoor();
+  check('fate lock: expiry leaves an active journey and its media running',
+    !rapid.state().locked && rapid.state().inside && rapid.state().session === activeSession);
+  rapid.cleanup();
 
   const touch = createAppHarness();
   const touchEntry = touch.element('entry');
@@ -2233,9 +2263,9 @@ async function auditEntrance() {
   door.fire('touchstart', { touches: [{ clientX: 100, clientY: 400 }] });
   door.fire('touchend', { changedTouches: [{ clientX: 220, clientY: 400 }] });
   await swipe.wait(20);
-  check('door: a horizontal swipe opens the fate door and keeps the entrance previewed',
+  check('door: a horizontal swipe opens the fate door without downloading media',
     swipe.state().locked === false && swipe.element('fateLock').hidden === true &&
-    swipe.showCalls.length >= 1);
+    swipe.showCalls.length === 0);
   swipe.cleanup();
 
   const lang = createAppHarness();
@@ -2270,7 +2300,7 @@ async function auditEntrance() {
   noApi.element('installBtn').fire('click');
   await noApi.wait(10);
   check('compass: without the Fullscreen API the ordinary entry still runs',
-    noApi.state().inside === true && noApi.showCalls.length >= 2);
+    noApi.state().inside === true && noApi.showCalls.length === 1);
   noApi.cleanup();
 
   const standalone = createAppHarness({ standalone: true, fullscreen: true });
@@ -4513,8 +4543,8 @@ async function auditEntranceRetry() {
   await still.enter();
   still.player.onError(still.state().session.clips[0]);
   await still.wait(10);
-  check('entrance retry: the preview failure also offers the same retry',
-    still.state().previewing === false && still.element('installBtn').hidden === false);
+  check('entrance retry: the home remains available after the failure',
+    still.state().inside === false && still.element('installBtn').hidden === false);
   still.cleanup();
 }
 
@@ -4617,7 +4647,7 @@ async function auditShellHygiene() {
   const deep = createAppHarness({ search: '?app=1' });
   check('app: the installed start URL (?app=1) opens the ordinary entrance',
     deep.state().inside === false && !deep.element('entry').hidden &&
-    deep.showCalls.length === 1);
+    deep.showCalls.length === 0);
   deep.cleanup();
 
   const update = createAppHarness();

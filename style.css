@@ -239,9 +239,8 @@ body:not(.is-inside) .hud {
   pointer-events: none;
 }
 
-.stage.is-zero-ui:focus-within .stage-bottom-bar {
-  opacity: 1;
-  visibility: visible;
+.stage:focus {
+  outline: none;
 }
 
 .stage.is-zero-ui .stage-bottom-bar {
@@ -860,7 +859,7 @@ body.is-finale-open .route-exit {
   inset: 0;
   z-index: 0;
   background-color: var(--void);
-  background-image: url("./assets/entry-bay.jpg?v=80");
+  background-image: url("./assets/entry-bay.jpg?v=81");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -870,12 +869,12 @@ body.is-finale-open .route-exit {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=80") 1x,
-      url("./assets/entry-bay.jpg?v=80") 1x
+      url("./assets/entry-bay-4k.webp?v=81") 1x,
+      url("./assets/entry-bay.jpg?v=81") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=80") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=80") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=81") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=81") type("image/jpeg")
     );
   }
 }
@@ -1113,9 +1112,8 @@ body.is-finale-open .route-exit {
 }
 
 .entry-action-tertiary {
-  color: rgba(245, 245, 240, 0.58);
+  color: rgba(245, 245, 240, 0.80);
   font-size: clamp(14px, 4vw, 18px);
-  opacity: 0.78;
 }
 
 .entry-action:hover,
@@ -1285,8 +1283,8 @@ body.is-finale-open .route-exit {
 .entry-note {
   position: absolute;
   left: 50%;
-  bottom: 0;
-  width: min(100%, 34ch);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+  width: min(90%, 34ch);
   max-width: 34ch;
   margin: 0;
   color: var(--champagne);
