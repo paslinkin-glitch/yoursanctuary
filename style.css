@@ -196,7 +196,6 @@ body:not(.is-inside) .hud {
 }
 
 .stage.is-zero-ui .stage-top,
-.stage.is-zero-ui .stage-caption-row,
 .stage.is-zero-ui .stage-progress,
 .stage.is-zero-ui .stage-counter {
   display: none;
@@ -219,15 +218,13 @@ body:not(.is-inside) .hud {
   transition: opacity 200ms var(--ease), visibility 200ms;
 }
 
-.stage.is-zero-ui:is(.is-story-active, .is-error) .stage-bottom-bar,
-.stage.is-zero-ui:not(.is-controls-visible):not(.is-paused) .stage-bottom-bar {
+.stage.is-zero-ui:is(.is-story-active, .is-error) .stage-bottom-bar {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
 }
 
-.stage.is-zero-ui:is(.is-story-active, .is-error) .stage-bottom-bar button,
-.stage.is-zero-ui:not(.is-controls-visible):not(.is-paused) .stage-bottom-bar button {
+.stage.is-zero-ui:is(.is-story-active, .is-error) .stage-bottom-bar button {
   pointer-events: none;
 }
 
@@ -845,7 +842,7 @@ body.is-finale-open .route-exit {
   inset: 0;
   z-index: 0;
   background-color: var(--void);
-  background-image: url("./assets/entry-bay.jpg?v=93");
+  background-image: url("./assets/entry-bay.jpg?v=94");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -855,12 +852,12 @@ body.is-finale-open .route-exit {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=93") 1x,
-      url("./assets/entry-bay.jpg?v=93") 1x
+      url("./assets/entry-bay-4k.webp?v=94") 1x,
+      url("./assets/entry-bay.jpg?v=94") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=93") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=93") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=94") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=94") type("image/jpeg")
     );
   }
 }
@@ -1658,3 +1655,29 @@ body.is-stars-finale .finale {
 
 }
 
+
+/* Mobile release: retain the cinematic layout, make essential controls discoverable. */
+.boot-splash { position: fixed; inset: 0; z-index: 10000; display: grid; place-content: center; justify-items: center; gap: 22px; background: #161715; color: #f1ede3; transition: opacity 480ms ease, visibility 480ms; }
+.boot-wordmark { font-family: var(--serif), Georgia, serif; font-size: clamp(20px, 6vw, 32px); letter-spacing: .12em; }
+.boot-line { width: 72px; height: 1px; background: currentColor; animation: boot-breathe 1.2s ease-in-out infinite alternate; }
+@keyframes boot-breathe { from { opacity: .2; transform: scaleX(.5); } to { opacity: .8; transform: scaleX(1); } }
+.boot-splash.is-ready { opacity: 0; visibility: hidden; pointer-events: none; }
+.stage.is-zero-ui .stage-bottom { margin-top: auto; }
+.stage.is-zero-ui .stage-caption-row { display: flex; }
+.stage.is-zero-ui .stage-bottom::before { display: block; height: clamp(10rem, 35dvh, 21rem); background: linear-gradient(transparent, rgba(22,23,21,.68)); }
+.stage.is-zero-ui .stage-counter { display: none; }
+.stage.is-zero-ui:not(.is-story-active, .is-error) .stage-bottom-bar { opacity: 1; visibility: visible; background: transparent; border: 0; padding: 0; align-self: flex-end; }
+.stage.is-zero-ui:not(.is-story-active, .is-error) .stage-bottom-bar button { pointer-events: auto; }
+.stage.is-zero-ui:not(.is-story-active, .is-error) .route-exit { opacity: .92; visibility: visible; pointer-events: auto; }
+#caption:not(.is-visible) { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .boot-line { animation: none; } .boot-splash { transition: none; } }
+
+/* Distinct, restrained cinematic looks; each slot retains its own look during a dissolve. */
+.player-video[data-grade="neutral"] { filter: brightness(1.025) contrast(1.06) saturate(.94); }
+.player-video[data-grade="shadow"] { filter: brightness(1.035) contrast(1.12) saturate(.78) sepia(.035); }
+.player-video[data-grade="mist"] { filter: brightness(1.065) contrast(.97) saturate(.72); }
+.player-video[data-grade="warm"] { filter: brightness(1.035) contrast(1.08) saturate(1.12) sepia(.12); }
+.player-video[data-grade="open"] { filter: brightness(1.035) contrast(1.09) saturate(1.02); }
+.player-video[data-grade="night"] { filter: brightness(1.12) contrast(1.08) saturate(.82); }
+.player-video[data-grade="cold"] { filter: brightness(1.055) contrast(1.09) saturate(.8); }
+.stage.is-zero-ui .stage-bottom-bar { align-self: flex-end; transition: opacity 180ms ease; }

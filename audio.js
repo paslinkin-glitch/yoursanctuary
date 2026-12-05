@@ -660,12 +660,12 @@
     activeScene = scene;
     var fade;
     if (activeRoute === 'fate') {
-      fade = 0.45;
+      fade = 1.2;
     } else if (activeRoute === 'stars') {
       var key = previousPart + '>' + part;
       fade = STARS_BOUNDARIES[key] || (previousPart ? 1.2 : 1.4);
     } else {
-      fade = enteringStorm ? 2 : (enteringMist ? 1.2 : (PROD_ROUTE ? 0.95 : OUT_FADE));
+      fade = enteringStorm ? 2 : (enteringMist ? 1.2 : (PROD_ROUTE ? 1.25 : OUT_FADE));
       if (PROD_ROUTE && part === 8 && !active) fade = 0.75;
     }
     function commitTransition() {

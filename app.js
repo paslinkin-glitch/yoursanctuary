@@ -18,7 +18,7 @@
   var PRESENCE_MIN_DELAY = 6000;
   var PRESENCE_MAX_DELAY = 11000;
   var FAST_FRAME_MS = 1800;
-  var TRANSITION_MS = 450;
+  var TRANSITION_MS = 750;
   var DEEP_FADE_MS = 920;
   var FINAL_FADE_MS = 2.4;
   var TOTAL = 20;
@@ -2360,7 +2360,7 @@
   }
 
   function requestFullscreen() {
-    if (isStandalone()) return;
+    if (isStandalone() && !/Android/i.test(navigator.userAgent || '')) return;
     if (fullscreenElement()) return;
     var root = document.documentElement;
     var body = document.body;
@@ -2556,7 +2556,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=93').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=94').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -2706,6 +2706,13 @@
       if (el.entryHead) el.entryHead.hidden = false;
     }
 
+    var splash = byId('bootSplash');
+    if (splash) {
+      var finishSplash = function () { splash.classList.add('is-ready'); };
+      if (document.readyState === 'complete') finishSplash();
+      else window.addEventListener('load', finishSplash, { once: true });
+      window.setTimeout(finishSplash, 2500);
+    }
     track('boot', { lang: state.lang, gift: state.gift, locked: state.locked });
   }
 

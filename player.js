@@ -427,6 +427,7 @@
 
   function play(video) {
     if (!video) return;
+    if (video === current && endedSeq === showSeq && !pending) return;
     if (document.hidden || isSuspended() || manualPaused || frozen) return;
     prepare(video);
     video.playbackRate = playbackRate;
@@ -731,6 +732,7 @@
   function handOver(target, outgoing, fade) {
     if (!target || target.readyState < 2 || target.seeking) return;
     target.dataset.grade = sceneGrade(currentClip);
+    target.loop = false;
     var duration = Number(fade);
     if (!isFinite(duration) || duration < 0) duration = FADE_MS;
     if (reducedMotion()) duration = 0;
@@ -1058,39 +1060,22 @@
       if (video === current) clearStallWatch();
     });
 
-    video.addEventListener('ended', function () {
-      if (video !== current || !currentClip) return;
-      if (holdAtEnd(currentClip)) {
-        try {
-          video.pause();
-          if (video.duration > 0) video.currentTime = Math.max(0, video.duration - 0.05);
-        } catch (_) {}
-        notifyEnd();
-        return;
-      }
-      if (currentClip.id !== 'p02-01') return;
+    function finishClip() {
+      if (video !== current || !currentClip || pending || endedSeq === showSeq) return;
+      cancelHiRes();
+      clearStallWatch();
       try {
         video.pause();
         if (video.duration > 0) video.currentTime = Math.max(0, video.duration - 0.05);
       } catch (_) {}
-    });
-
+      notifyEnd();
+    }
+    video.addEventListener('ended', function () { finishClip(); });
     video.addEventListener('timeupdate', function () {
       if (video === current && stallTimer && video.currentTime > stallAt + 0.2) clearStallWatch();
-      if (video !== current || !currentClip || pending || frozen || loopInFlight) return;
+      if (video !== current || !currentClip || pending || frozen) return;
       var total = video.duration;
-      if (!isFinite(total) || total <= 0) return;
-      if (currentClip.id === 'p02-01') return;
-      if (holdAtEnd(currentClip)) {
-        if (video.currentTime < total - 0.05) return;
-        try { video.pause(); } catch (_) {}
-        try { video.currentTime = Math.max(0, total - 0.05); } catch (_) {}
-        notifyEnd();
-        return;
-      }
-      if (video.currentTime < total - LOOP_EDGE) return;
-      loopInFlight = true;
-      loopIntoSecondSlot(video);
+      if (isFinite(total) && total > 0 && video.currentTime >= total - 0.05) finishClip();
     });
   }
 

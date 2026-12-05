@@ -407,7 +407,7 @@ check('audio: the master keeps three overlapping voices and ambience below full 
 check('audio: the louder production masters still sit under the 0.95 ceiling',
   [1, 0.91, 0.88, 0.83].every((level) => musicGain * level <= 0.95));
 check('audio: the fog and storm have their own longer transitions',
-  audioSource.includes('enteringStorm ? 2 : (enteringMist ? 1.2 : (PROD_ROUTE ? 0.95 : OUT_FADE))') &&
+  audioSource.includes('enteringStorm ? 2 : (enteringMist ? 1.2 : (PROD_ROUTE ? 1.25 : OUT_FADE))') &&
   audioSource.includes('fadeIn || (PROD_ROUTE ? 0.7 : IN_FADE)'));
 check('audio: the oldest crossfading voice is released over 0.35 s, never cut in 80 ms',
   audioSource.indexOf('fadeRecord(outgoingProduction, 0.35)') !== -1 &&
@@ -486,8 +486,8 @@ check('player: a hovered 720p gets a bounded reload instead of an endless loop',
 check('player: a visible stall retries the same clip in 720p through the spare slot',
   /var STALL_MS = 2000/.test(playerSource) && /function rescueStalled/.test(playerSource) &&
   /addEventListener\('waiting'/.test(playerSource) && /addEventListener\('stalled'/.test(playerSource));
-check('player: the opening scene is the only one that never loops itself',
-  /currentClip\.id === 'p02-01'/.test(playerSource) &&
+check('player: all scenes play once',
+  /target\.loop = false/.test(playerSource) &&
   /addEventListener\('ended'/.test(playerSource) &&
   /video\.duration - 0\.05/.test(playerSource));
 check('audio: the production loop boundaries are smoothed before the jump',
@@ -1253,15 +1253,17 @@ async function auditPlaybackResilience() {
   const nextLoads = preloaded.loads;
   const nextSource = preloaded.getAttribute('src');
   const playing = loop.current();
-  playing.currentTime = 6.9;
+  playing.currentTime = playing.duration - 0.01;
   playing.fire('timeupdate');
   await loop.wait(40);
   check('player loop: the repeat keeps the already loaded following clip',
     preloaded.getAttribute('src') === nextSource && preloaded.loads === nextLoads,
     String(preloaded.loads) + ' / ' + String(nextLoads));
-  check('player loop: the current clip restarts in place without a blank frame',
+  check('player: the current clip holds its last frame without looping',
     loop.current() === playing && playing.classList.contains('is-current') &&
-    playing.currentTime < 0.2 && loops.length === 1);
+    playing.currentTime >= playing.duration - 0.051 && playing.paused && loops.length === 0);
+  loop.player.resume();
+  check('player: resume does not replay a completed scene', playing.paused && loops.length === 0);
   loop.cleanup();
 
   const opening = createPlaybackHarness();
@@ -3548,7 +3550,7 @@ async function auditEveryEpisodeBoundary() {
       const old = h.findPart(fromTheme)[0];
       const oldGain = h.gainForPart(fromPart);
       const oldEvents = oldGain.gain.events.length;
-      const duration = fromScene === 4 && toScene === 5 ? 1.2 : fromScene === 16 && toScene === 17 ? 2 : 0.95;
+      const duration = fromScene === 4 && toScene === 5 ? 1.2 : fromScene === 16 && toScene === 17 ? 2 : 1.25;
       const startedAt = h.context().currentTime;
       h.audio.play(toScene);
       await h.wait(1);
@@ -3633,11 +3635,11 @@ async function auditProductionBoundaries() {
   const darkFade = lastLinearAfter(darkGain.gain.events, beforeHope, 0);
   const hopeAttack = lastLinearTo(h.gainForPart(11).gain.events, PROD_PART_LEVEL[11]);
   check('boundary 6 → 7: The Long Dark and A Kind of Hope overlap', dark.playing && hope.playing);
-  check('boundary 6 → 7: the old theme fades in 0.95 s',
-    Boolean(darkFade) && Math.abs((darkFade.at - t2) - 0.95) < 0.03,
+  check('boundary 6 → 7: the old theme fades in 1.25 s',
+    Boolean(darkFade) && Math.abs((darkFade.at - t2) - 1.25) < 0.03,
     darkFade ? String(darkFade.at - t2) : 'none');
-  check('boundary 6 → 7: the new theme attacks in 0.95 s',
-    Boolean(hopeAttack) && Math.abs((hopeAttack.at - (t2 + 0.03)) - 0.95) < 0.03,
+  check('boundary 6 → 7: the new theme attacks in 1.25 s',
+    Boolean(hopeAttack) && Math.abs((hopeAttack.at - (t2 + 0.03)) - 1.25) < 0.03,
     hopeAttack ? String(hopeAttack.at - (t2 + 0.03)) : 'none');
   check('boundary 6 → 7: the master gain is untouched',
     h.master().gain.events.length === masterEvents);
@@ -3708,10 +3710,10 @@ async function auditProductionBoundaries() {
   const sun = finale.findPart('the-distant-sun')[0];
   const stormFade = lastLinearTo(finale.gainForPart(13).gain.events, 0);
   const sunAttack = lastLinearTo(finale.gainForPart(6).gain.events, PROD_PART_LEVEL[6]);
-  check('boundary 19 → 20: the storm hands over to the sun in the normal 0.95 s with no master step',
+  check('boundary 19 → 20: the storm hands over to the sun in the normal 1.25 s with no master step',
     Boolean(stormFade) && Boolean(sunAttack) &&
-    Math.abs((stormFade.at - t20) - 0.95) < 0.03 &&
-    Math.abs((sunAttack.at - (t20 + 0.03)) - 0.95) < 0.03 &&
+    Math.abs((stormFade.at - t20) - 1.25) < 0.03 &&
+    Math.abs((sunAttack.at - (t20 + 0.03)) - 1.25) < 0.03 &&
     Math.abs(finale.gainForPart(13).gain.value) < 0.001,
     stormFade ? String(stormFade.at - t20) : 'none');
   check('boundary 19 → 20: The Distant Sun starts exactly once',
@@ -4126,13 +4128,13 @@ async function auditRouteSegments() {
   await h.wait(4);
   h.app().nextFrame();
   check('route: 02 → 03 advances', state.index === 2, String(state.index));
-  check('route: an ordinary 02 → 03 transition uses 450 ms',
-    h.lastShow().options && h.lastShow().options.fadeMs === 450,
+  check('route: an ordinary 02 → 03 transition uses 750 ms',
+    h.lastShow().options && h.lastShow().options.fadeMs === 750,
     String(h.lastShow().options && h.lastShow().options.fadeMs));
   h.app().previousFrame();
   check('route: 03 → 02 returns', state.index === 1, String(state.index));
-  check('route: an ordinary 03 → 02 return uses 450 ms',
-    h.lastShow().options && h.lastShow().options.fadeMs === 450,
+  check('route: an ordinary 03 → 02 return uses 750 ms',
+    h.lastShow().options && h.lastShow().options.fadeMs === 750,
     String(h.lastShow().options && h.lastShow().options.fadeMs));
   h.app().nextFrame();
   h.app().nextFrame();
@@ -4146,8 +4148,8 @@ async function auditRouteSegments() {
   await h.wait(4);
   h.app().nextFrame();
   check('route: 04 → 05 reaches the interactive fog', state.index === 4, String(state.index));
-  check('route: 04 → 05 uses the ordinary 450 ms transition',
-    h.lastShow().options && h.lastShow().options.fadeMs === 450,
+  check('route: 04 → 05 uses the ordinary 750 ms transition',
+    h.lastShow().options && h.lastShow().options.fadeMs === 750,
     String(h.lastShow().options && h.lastShow().options.fadeMs));
   h.player.onReady(clips[4]);
   await h.wait(20);
@@ -4184,13 +4186,13 @@ async function auditRouteSegments() {
   state.frameStartedAt = Date.now() - 5000;
   h.app().nextFrame();
   check('route: 16 → 17 advances', state.index === 16, String(state.index));
-  check('route: an ordinary 16 → 17 transition uses 450 ms',
-    h.lastShow().options && h.lastShow().options.fadeMs === 450,
+  check('route: an ordinary 16 → 17 transition uses 750 ms',
+    h.lastShow().options && h.lastShow().options.fadeMs === 750,
     String(h.lastShow().options && h.lastShow().options.fadeMs));
   h.app().previousFrame();
   check('route: 17 → 16 returns', state.index === 15, String(state.index));
-  check('route: an ordinary 17 → 16 return uses 450 ms',
-    h.lastShow().options && h.lastShow().options.fadeMs === 450,
+  check('route: an ordinary 17 → 16 return uses 750 ms',
+    h.lastShow().options && h.lastShow().options.fadeMs === 750,
     String(h.lastShow().options && h.lastShow().options.fadeMs));
   h.app().nextFrame();
 
