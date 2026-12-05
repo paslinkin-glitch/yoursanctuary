@@ -780,7 +780,7 @@
   }
 
   function renderEntryFooter() {
-    if (!el.entryFooter) return;
+    if (!el.entryFooter || el.entryFooter.hidden) return;
     var pack = I18N[state.lang] || I18N.en;
     if (!state.presence) state.presence = presenceCount();
     el.entryFooter.textContent = pack.presence + ' • ';
@@ -826,6 +826,7 @@
   }
 
   function startPresence() {
+    if (!el.entryFooter || el.entryFooter.hidden) return;
     if (!state.presence) state.presence = presenceCount();
     renderEntryFooter();
     schedulePresence();
@@ -2737,7 +2738,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=84').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=85').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

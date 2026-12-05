@@ -763,9 +763,10 @@ check('entry: the journey action stays available while the fate door rests',
   !/state\.locked/.test((appSource.match(/function enterFromCompass\(event\) \{([\s\S]*?)\n  \}/) || [])[1] || ''));
 check('entry: no Fullscreen API still reaches enter()',
   !/supportsFullscreen/.test((appSource.match(/function enterFromCompass\(event\) \{([\s\S]*?)\n  \}/) || [])[1] || ''));
-check('entry: the presence footer is visually hidden but stays in the DOM',
+check('entry: the hidden simulated presence footer is excluded from accessibility and timers',
   /clip: rect\(0 0 0 0\);/.test(footerBlock) && /width: 1px;/.test(footerBlock) &&
-  /<p class="entry-footer" id="entryFooter">/.test(indexHtml));
+  /<p class="entry-footer" id="entryFooter" hidden aria-hidden="true"><\/p>/.test(indexHtml) &&
+  /function startPresence\(\) \{\s*if \(!el\.entryFooter \|\| el\.entryFooter\.hidden\) return;/.test(appSource));
 check('entry: the bilingual subtitle is wired through I18N',
   /id="entrySubtitle"/.test(indexHtml) && /el\.entrySubtitle = byId\('entrySubtitle'\)/.test(appSource) &&
   /el\.entrySubtitle\.textContent = pack\.subtitle/.test(appSource) &&
@@ -1147,6 +1148,12 @@ async function auditPlaybackResilience() {
   check('player fallback: no error is raised when 720p works', fallbackErrors.length === 0);
   check('quality: a fallback does not pin the following clip to 720',
     fallback.player.pickUrl(second) === second.url1080);
+  fallback.ok(second.url1080, 25);
+  fallback.player.show(second);
+  await fallback.wait(120);
+  check('quality: the following scene actually becomes current in 1080 after fallback',
+    fallback.player.level() === '1080' && fallback.current() !== null &&
+    fallback.current().getAttribute('src') === second.url1080 && fallbackStarts.length === 2);
   fallback.cleanup();
 
   /* 1b. A slow but healthy 1080p load is not counted as started early. */
