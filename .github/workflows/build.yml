@@ -43,6 +43,7 @@ jobs:
           S3_BUCKET="${S3_BUCKET:-digital-sanctuary}"
           S3_ENDPOINT="${S3_ENDPOINT:-https://s3.twcstorage.ru}"
           S3_ENDPOINT="${S3_ENDPOINT%/}"
+          aws configure set default.s3.addressing_style path
           prefix=releases/ys-stars/video
           work="$(mktemp -d "$RUNNER_TEMP/ys-stars.XXXXXX")"
           trap 'rm -rf -- "$work"' EXIT
@@ -79,26 +80,25 @@ jobs:
               [[ "$actual" == "h264,$width,$frames_high" ]]
               bytes=$(stat -c %s "$out")
               public_url="$S3_ENDPOINT/$S3_BUCKET/$key"
-              status=$(curl -sS -o /dev/null -w '%{http_code}' -I --retry 3 --max-time 15 "$public_url")
-              case "$status" in
-                404)
-                  aws --endpoint-url "$S3_ENDPOINT" s3api put-object --bucket "$S3_BUCKET" \
-                    --key "$key" --body "$out" --content-type video/mp4 \
-                    --metadata "pexels-id=$id" --if-none-match '*' >/dev/null
-                  ;;
-                200)
-                  read -r old_id old_size < <(aws --endpoint-url "$S3_ENDPOINT" s3api head-object \
-                    --bucket "$S3_BUCKET" --key "$key" --query '[Metadata."pexels-id",ContentLength]' --output text)
-                  [[ "$old_id" == "$id" && "$old_size" == "$bytes" ]] || {
-                    echo "::error::Object exists with different contents: $key"
-                    exit 1
-                  }
-                  ;;
-                *)
-                  echo "::error::Unexpected response $status for $key"
+              head_error="$work/head-error"
+              if head=$(aws --endpoint-url "$S3_ENDPOINT" s3api head-object \
+                --bucket "$S3_BUCKET" --key "$key" --query '[Metadata."pexels-id",ContentLength]' \
+                --output text 2>"$head_error"); then
+                read -r old_id old_size <<< "$head"
+                [[ "$old_id" == "$id" && "$old_size" == "$bytes" ]] || {
+                  echo "::error::Object exists with different contents: $key"
                   exit 1
-                  ;;
-              esac
+                }
+              elif grep -Eq '\(404\)|Not Found|NoSuchKey' "$head_error"; then
+                aws --endpoint-url "$S3_ENDPOINT" s3api put-object --bucket "$S3_BUCKET" \
+                  --key "$key" --body "$out" --content-type video/mp4 --acl public-read \
+                  --cache-control 'public,max-age=31536000,immutable' \
+                  --metadata "pexels-id=$id" --if-none-match '*' >/dev/null
+              else
+                cat "$head_error" >&2
+                echo "::error::Unable to verify whether $key already exists"
+                exit 1
+              fi
               check=$(curl --fail --silent --show-error --retry 4 --max-time 20 \
                 --header 'Range: bytes=0-0' -o /dev/null -w '%{http_code} %{content_type} %{size_download}' "$public_url")
               [[ "$check" == '206 video/mp4 1' ]]
