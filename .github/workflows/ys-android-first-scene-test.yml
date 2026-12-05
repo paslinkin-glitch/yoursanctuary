@@ -129,7 +129,8 @@ jobs:
             printf '%s\n' "$output"; return 1
           }
           # The owner already exercised this internal page-mode consent on device.
-          # Test only the first scene; never scrape the catalog or save source video.
+          # Test only two adjacent scenes already exercised by the owner.
+          # Do not scrape the catalog or save source video.
           click_label "Начать путь"
           click_label "__checkbox__"
           click_label "Начать проверку"
@@ -144,6 +145,13 @@ jobs:
           test "$result" = 1
           wait_log 'FRAME token=[0-9]+ index=0 .*load_ms=[0-9]+'
           wait_log 'PAGE_WARMUP_START index=1'
-          "$adb" shell am force-stop ru.yoursanctuary.android.dev
           echo "FIRST_WORKBOOK_SCENE_DECODED_PASS"
           echo "NEXT_PAGE_METADATA_WARMUP_PASS"
+          # Allow the first scene to play while the single next metadata lookup runs.
+          sleep 3
+          "$adb" shell input swipe 540 1850 540 550 450
+          wait_log 'PAGE_WARMUP_JOIN token=[0-9]+ index=1'
+          wait_log 'STABLE token=[0-9]+ index=1 '
+          wait_log 'FRAME token=[0-9]+ index=1 .*load_ms=[0-9]+'
+          "$adb" shell am force-stop ru.yoursanctuary.android.dev
+          echo "WARMED_NEXT_SCENE_DECODED_PASS"
