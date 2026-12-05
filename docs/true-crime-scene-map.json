@@ -1,0 +1,643 @@
+{
+  "base_commit": "e8bab7d59aa0e796eb4ff4e506f55a4c453794c4",
+  "catalog": "docs/true-crime-60.json",
+  "selection_basis": "Editorial assignment based on video titles, stages and track metadata; audiovisual audition pending.",
+  "binding": "route + actual clip.id; never bind by shuffled position. Preserve mapping on replay. Reuse across different routes is intentional.",
+  "counts": {
+    "fate": 60,
+    "journey": 20,
+    "stars": 24
+  },
+  "routes": {
+    "fate": [
+      {
+        "video_id": "u-01",
+        "video_title": "Dusk Between the Tall Pines",
+        "stage": "entry",
+        "track_id": "tc-002"
+      },
+      {
+        "video_id": "u-02",
+        "video_title": "Misty forest with lush greenery",
+        "stage": "entry",
+        "track_id": "tc-036"
+      },
+      {
+        "video_id": "u-03",
+        "video_title": "Dark Trunks in the Silent Forest",
+        "stage": "entry",
+        "track_id": "tc-041"
+      },
+      {
+        "video_id": "u-04",
+        "video_title": "Peaceful misty forest in morning light",
+        "stage": "entry",
+        "track_id": "tc-012"
+      },
+      {
+        "video_id": "u-05",
+        "video_title": "Moss Keeps the Dark Forest Quiet",
+        "stage": "entry",
+        "track_id": "tc-031"
+      },
+      {
+        "video_id": "u-06",
+        "video_title": "Raindrops on pine branches in tranquil forest",
+        "stage": "entry",
+        "track_id": "tc-048"
+      },
+      {
+        "video_id": "u-07",
+        "video_title": "Rain Falling Through Black Spruce",
+        "stage": "shadow",
+        "track_id": "tc-051"
+      },
+      {
+        "video_id": "u-08",
+        "video_title": "Low Fog Under Dark Pines",
+        "stage": "shadow",
+        "track_id": "tc-017"
+      },
+      {
+        "video_id": "u-09",
+        "video_title": "Cloud Over the Dark Spruce",
+        "stage": "shadow",
+        "track_id": "tc-038"
+      },
+      {
+        "video_id": "u-10",
+        "video_title": "A foggy forest with trees and fog",
+        "stage": "shadow",
+        "track_id": "tc-039"
+      },
+      {
+        "video_id": "u-11",
+        "video_title": "Aerial drone footage of misty forest landscape",
+        "stage": "shadow",
+        "track_id": "tc-021"
+      },
+      {
+        "video_id": "u-12",
+        "video_title": "Light Cuts Through the Dark Canopy",
+        "stage": "shadow",
+        "track_id": "tc-046"
+      },
+      {
+        "video_id": "u-13",
+        "video_title": "Eerie misty landscape with fog and trees",
+        "stage": "shadow",
+        "track_id": "tc-057"
+      },
+      {
+        "video_id": "u-14",
+        "video_title": "Blue Mist in the Twilight Woods",
+        "stage": "shadow",
+        "track_id": "tc-040"
+      },
+      {
+        "video_id": "u-15",
+        "video_title": "A rocky river in a forest",
+        "stage": "shadow",
+        "track_id": "tc-022"
+      },
+      {
+        "video_id": "u-16",
+        "video_title": "The Gorge Breathes Mist and Thunder",
+        "stage": "shadow",
+        "track_id": "tc-034"
+      },
+      {
+        "video_id": "u-17",
+        "video_title": "The beach is covered in rocks and pebbles",
+        "stage": "shadow",
+        "track_id": "tc-027"
+      },
+      {
+        "video_id": "u-18",
+        "video_title": "Power of nature",
+        "stage": "abyss",
+        "track_id": "tc-008"
+      },
+      {
+        "video_id": "u-19",
+        "video_title": "Waterfall in green forest",
+        "stage": "abyss",
+        "track_id": "tc-016"
+      },
+      {
+        "video_id": "u-20",
+        "video_title": "Vertical video of a waterfalls",
+        "stage": "abyss",
+        "track_id": "tc-009"
+      },
+      {
+        "video_id": "u-21",
+        "video_title": "A Waterfall Falls Into the Canyon",
+        "stage": "abyss",
+        "track_id": "tc-010"
+      },
+      {
+        "video_id": "u-22",
+        "video_title": "Niagara",
+        "stage": "abyss",
+        "track_id": "tc-011"
+      },
+      {
+        "video_id": "u-23",
+        "video_title": "Waves Break Against Black Cliffs",
+        "stage": "abyss",
+        "track_id": "tc-028"
+      },
+      {
+        "video_id": "u-24",
+        "video_title": "Dynamic ocean waves at sea",
+        "stage": "abyss",
+        "track_id": "tc-030"
+      },
+      {
+        "video_id": "u-25",
+        "video_title": "The Horizon Opens at First Light",
+        "stage": "abyss",
+        "track_id": "tc-045"
+      },
+      {
+        "video_id": "u-26",
+        "video_title": "Water Falls Through the Dark Forest",
+        "stage": "abyss",
+        "track_id": "tc-018"
+      },
+      {
+        "video_id": "u-27",
+        "video_title": "Storm Light Trembles on the Water",
+        "stage": "abyss",
+        "track_id": "tc-006"
+      },
+      {
+        "video_id": "u-28",
+        "video_title": "Aerial view of ocean waves crashing on rocks",
+        "stage": "abyss",
+        "track_id": "tc-029"
+      },
+      {
+        "video_id": "u-29",
+        "video_title": "Dynamic aerial view of ocean waves crashing on rocks",
+        "stage": "abyss",
+        "track_id": "tc-025"
+      },
+      {
+        "video_id": "u-30",
+        "video_title": "Serene foggy forest path in autumn woods",
+        "stage": "threshold",
+        "track_id": "tc-001"
+      },
+      {
+        "video_id": "u-31",
+        "video_title": "Morning Fog Rests on the Water",
+        "stage": "awakening",
+        "track_id": "tc-032"
+      },
+      {
+        "video_id": "u-32",
+        "video_title": "Serene lake at sunrise in tranquil forest",
+        "stage": "awakening",
+        "track_id": "tc-033"
+      },
+      {
+        "video_id": "u-33",
+        "video_title": "Still Water Accepts the Grey Sky",
+        "stage": "awakening",
+        "track_id": "tc-035"
+      },
+      {
+        "video_id": "u-34",
+        "video_title": "The Forest Repeats Itself in Water",
+        "stage": "awakening",
+        "track_id": "tc-037"
+      },
+      {
+        "video_id": "u-35",
+        "video_title": "Serene misty forest view through leaves",
+        "stage": "awakening",
+        "track_id": "tc-042"
+      },
+      {
+        "video_id": "u-36",
+        "video_title": "The Lake Holds the Whole Mountain",
+        "stage": "awakening",
+        "track_id": "tc-047"
+      },
+      {
+        "video_id": "u-37",
+        "video_title": "Breathtaking mountain lake scenic view",
+        "stage": "awakening",
+        "track_id": "tc-052"
+      },
+      {
+        "video_id": "u-38",
+        "video_title": "Grey Clouds Without Any Sound",
+        "stage": "awakening",
+        "track_id": "tc-044"
+      },
+      {
+        "video_id": "u-39",
+        "video_title": "Fog Drifts Through Dark Woods",
+        "stage": "integration",
+        "track_id": "tc-019"
+      },
+      {
+        "video_id": "u-40",
+        "video_title": "Misty forest with sunlight filtering through trees",
+        "stage": "integration",
+        "track_id": "tc-020"
+      },
+      {
+        "video_id": "u-41",
+        "video_title": "Breathtaking misty forest at sunrise",
+        "stage": "integration",
+        "track_id": "tc-050"
+      },
+      {
+        "video_id": "u-42",
+        "video_title": "Moss Keeps the Forest Floor",
+        "stage": "integration",
+        "track_id": "tc-043"
+      },
+      {
+        "video_id": "u-43",
+        "video_title": "A Wild River Cuts the Stone",
+        "stage": "integration",
+        "track_id": "tc-056"
+      },
+      {
+        "video_id": "u-44",
+        "video_title": "Serene ocean waves along rocky coastline",
+        "stage": "integration",
+        "track_id": "tc-023"
+      },
+      {
+        "video_id": "u-45",
+        "video_title": "Dawn Opens Over the Valley",
+        "stage": "integration",
+        "track_id": "tc-013"
+      },
+      {
+        "video_id": "u-46",
+        "video_title": "Serene ocean sunset with tranquil waves",
+        "stage": "integration",
+        "track_id": "tc-024"
+      },
+      {
+        "video_id": "u-47",
+        "video_title": "A Narrow Trail Enters the Forest",
+        "stage": "path",
+        "track_id": "tc-003"
+      },
+      {
+        "video_id": "u-48",
+        "video_title": "Serene autumn forest pathway",
+        "stage": "path",
+        "track_id": "tc-014"
+      },
+      {
+        "video_id": "u-49",
+        "video_title": "Autumn forest pathway in tranquil woodland",
+        "stage": "path",
+        "track_id": "tc-026"
+      },
+      {
+        "video_id": "u-50",
+        "video_title": "A Narrow Road Enters the Trees",
+        "stage": "path",
+        "track_id": "tc-055"
+      },
+      {
+        "video_id": "u-51",
+        "video_title": "A foggy forest with trees and fog",
+        "stage": "path",
+        "track_id": "tc-053"
+      },
+      {
+        "video_id": "u-52",
+        "video_title": "The Path Fades Into the Fog",
+        "stage": "path",
+        "track_id": "tc-054"
+      },
+      {
+        "video_id": "u-53",
+        "video_title": "A Mountain Valley Opens Into Cloud",
+        "stage": "path",
+        "track_id": "tc-049"
+      },
+      {
+        "video_id": "u-54",
+        "video_title": "A person walking on a trail in the mountains",
+        "stage": "path",
+        "track_id": "tc-059"
+      },
+      {
+        "video_id": "u-55",
+        "video_title": "Sunrise Fills the Wide Valley",
+        "stage": "horizon",
+        "track_id": "tc-058"
+      },
+      {
+        "video_id": "u-56",
+        "video_title": "Fog Between the Silent Spruces",
+        "stage": "horizon",
+        "track_id": "tc-004"
+      },
+      {
+        "video_id": "u-57",
+        "video_title": "The sun is setting over a river and a mountain",
+        "stage": "horizon",
+        "track_id": "tc-060"
+      },
+      {
+        "video_id": "u-58",
+        "video_title": "The Dark Ocean Rises",
+        "stage": "horizon",
+        "track_id": "tc-005"
+      },
+      {
+        "video_id": "u-59",
+        "video_title": "Aerial view of serene ocean and beach coastline",
+        "stage": "horizon",
+        "track_id": "tc-015"
+      },
+      {
+        "video_id": "u-60",
+        "video_title": "Seagulls soaring over serene ocean waters",
+        "stage": "horizon",
+        "track_id": "tc-007"
+      }
+    ],
+    "journey": [
+      {
+        "video_id": "p02-01",
+        "video_title": "Forest seen from a dark cave",
+        "stage": "entry",
+        "track_id": "tc-001"
+      },
+      {
+        "video_id": "p02-02",
+        "video_title": "A trail between a boulder and a leaning trunk",
+        "stage": "entry",
+        "track_id": "tc-003"
+      },
+      {
+        "video_id": "p02-03",
+        "video_title": "Forest trail",
+        "stage": "shadow",
+        "track_id": "tc-046"
+      },
+      {
+        "video_id": "p02-04",
+        "video_title": "Dark trail with fog ahead",
+        "stage": "shadow",
+        "track_id": "tc-017"
+      },
+      {
+        "video_id": "p02-05",
+        "video_title": "Serene foggy forest path in autumn woods",
+        "stage": "threshold",
+        "track_id": "tc-012"
+      },
+      {
+        "video_id": "p02-06",
+        "video_title": "Eerie misty landscape with fog and trees",
+        "stage": "shadow",
+        "track_id": "tc-036"
+      },
+      {
+        "video_id": "p02-07",
+        "video_title": "Light Falling Through the Canopy",
+        "stage": "awakening",
+        "track_id": "tc-047"
+      },
+      {
+        "video_id": "p02-08",
+        "video_title": "The sun is setting over a river and a mountain",
+        "stage": "awakening",
+        "track_id": "tc-032"
+      },
+      {
+        "video_id": "p02-09",
+        "video_title": "Light Cuts Through the Dark Canopy",
+        "stage": "awakening",
+        "track_id": "tc-031"
+      },
+      {
+        "video_id": "p02-10",
+        "video_title": "Grey Clouds Without Any Sound",
+        "stage": "awakening",
+        "track_id": "tc-038"
+      },
+      {
+        "video_id": "p02-11",
+        "video_title": "Misty forest with lush greenery",
+        "stage": "awakening",
+        "track_id": "tc-039"
+      },
+      {
+        "video_id": "p02-12",
+        "video_title": "A foggy forest with trees and fog",
+        "stage": "awakening",
+        "track_id": "tc-040"
+      },
+      {
+        "video_id": "p02-13",
+        "video_title": "Rain Falling Through Black Spruce",
+        "stage": "awakening",
+        "track_id": "tc-051"
+      },
+      {
+        "video_id": "p02-14",
+        "video_title": "A rocky river in a forest",
+        "stage": "awakening",
+        "track_id": "tc-022"
+      },
+      {
+        "video_id": "p02-15",
+        "video_title": "Fog Drifts Through Dark Woods",
+        "stage": "awakening",
+        "track_id": "tc-021"
+      },
+      {
+        "video_id": "p02-16",
+        "video_title": "Caucasus valley",
+        "stage": "path",
+        "track_id": "tc-033"
+      },
+      {
+        "video_id": "p02-17",
+        "video_title": "Coastal cliffs under a cloudy sky",
+        "stage": "horizon",
+        "track_id": "tc-034"
+      },
+      {
+        "video_id": "p02-18",
+        "video_title": "Storm beach from the air",
+        "stage": "horizon",
+        "track_id": "tc-028"
+      },
+      {
+        "video_id": "p02-19",
+        "video_title": "A powerful wave",
+        "stage": "horizon",
+        "track_id": "tc-009"
+      },
+      {
+        "video_id": "p02-20",
+        "video_title": "Niagara",
+        "stage": "horizon",
+        "track_id": "tc-042"
+      }
+    ],
+    "stars": [
+      {
+        "video_id": "stars-01",
+        "video_title": "First step into the dark",
+        "stage": "approach",
+        "track_id": "tc-002"
+      },
+      {
+        "video_id": "stars-02",
+        "video_title": "Eyes on the sky",
+        "stage": "approach",
+        "track_id": "tc-041"
+      },
+      {
+        "video_id": "stars-03",
+        "video_title": "Cold light above",
+        "stage": "approach",
+        "track_id": "tc-035"
+      },
+      {
+        "video_id": "stars-04",
+        "video_title": "The first star",
+        "stage": "approach",
+        "track_id": "tc-046"
+      },
+      {
+        "video_id": "stars-05",
+        "video_title": "Thin air",
+        "stage": "ascent",
+        "track_id": "tc-021"
+      },
+      {
+        "video_id": "stars-06",
+        "video_title": "Visible breath",
+        "stage": "ascent",
+        "track_id": "tc-034"
+      },
+      {
+        "video_id": "stars-07",
+        "video_title": "The ridge",
+        "stage": "ascent",
+        "track_id": "tc-016"
+      },
+      {
+        "video_id": "stars-08",
+        "video_title": "The climb",
+        "stage": "ascent",
+        "track_id": "tc-008"
+      },
+      {
+        "video_id": "stars-09",
+        "video_title": "Quiet distances",
+        "stage": "stars",
+        "track_id": "tc-032"
+      },
+      {
+        "video_id": "stars-10",
+        "video_title": "No more counting",
+        "stage": "stars",
+        "track_id": "tc-033"
+      },
+      {
+        "video_id": "stars-11",
+        "video_title": "A star in the hand",
+        "stage": "stars",
+        "track_id": "tc-047"
+      },
+      {
+        "video_id": "stars-12",
+        "video_title": "Gentle cold",
+        "stage": "stars",
+        "track_id": "tc-050"
+      },
+      {
+        "video_id": "stars-13",
+        "video_title": "Small and relieved",
+        "stage": "stars",
+        "track_id": "tc-031"
+      },
+      {
+        "video_id": "stars-14",
+        "video_title": "One more step",
+        "stage": "climb",
+        "track_id": "tc-028"
+      },
+      {
+        "video_id": "stars-15",
+        "video_title": "Without looking down",
+        "stage": "climb",
+        "track_id": "tc-022"
+      },
+      {
+        "video_id": "stars-16",
+        "video_title": "The last of the day",
+        "stage": "climb",
+        "track_id": "tc-009"
+      },
+      {
+        "video_id": "stars-17",
+        "video_title": "Above the clouds",
+        "stage": "climb",
+        "track_id": "tc-042"
+      },
+      {
+        "video_id": "stars-18",
+        "video_title": "The early stars",
+        "stage": "snow",
+        "track_id": "tc-037"
+      },
+      {
+        "video_id": "stars-19",
+        "video_title": "Blue, then silver",
+        "stage": "snow",
+        "track_id": "tc-040"
+      },
+      {
+        "video_id": "stars-20",
+        "video_title": "Snow trail",
+        "stage": "snow",
+        "track_id": "tc-048"
+      },
+      {
+        "video_id": "stars-21",
+        "video_title": "Footprints of starlight",
+        "stage": "snow",
+        "track_id": "tc-052"
+      },
+      {
+        "video_id": "stars-22",
+        "video_title": "The silence of cold",
+        "stage": "snow",
+        "track_id": "tc-012"
+      },
+      {
+        "video_id": "stars-23",
+        "video_title": "Among the stars",
+        "stage": "snow",
+        "track_id": "tc-013"
+      },
+      {
+        "video_id": "stars-24",
+        "video_title": "The last frame",
+        "stage": "snow",
+        "track_id": "tc-023"
+      }
+    ]
+  }
+}
