@@ -2342,7 +2342,7 @@
     resetStarsRoute();
     state.route = 'journey';
     if (window.SanctuaryAudio && typeof window.SanctuaryAudio.setRoute === 'function') {
-      window.SanctuaryAudio.setRoute('journey');
+      window.SanctuaryAudio.setRoute('journey', { keepFade: true });
     }
     updateEntryControlVisibility();
     startPresence();
@@ -2405,7 +2405,7 @@
     resetStarsRoute();
     state.route = 'journey';
     if (window.SanctuaryAudio && typeof window.SanctuaryAudio.setRoute === 'function') {
-      window.SanctuaryAudio.setRoute('journey');
+      window.SanctuaryAudio.setRoute('journey', { keepFade: true });
     }
     if (el.finale) el.finale.hidden = true;
     if (el.fateFinale) el.fateFinale.hidden = true;

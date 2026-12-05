@@ -296,7 +296,7 @@ check('stars: the four episode crossfades are 2.0 / 2.4 / 1.8 / 2.8 seconds',
   /'14>15': 2\.0/.test(audioSource) && /'15>16': 2\.4/.test(audioSource) &&
   /'16>17': 1\.8/.test(audioSource) && /'17>18': 2\.8/.test(audioSource));
 check('stars: route switching resets the audio engine before a new session',
-  /setRoute: setRoute/.test(audioSource) && /function setRoute\(route\)/.test(audioSource) &&
+  /setRoute: setRoute/.test(audioSource) && /function setRoute\(route, options\)/.test(audioSource) &&
   /hardStop\(\)/.test(audioSource) && /SanctuaryAudio\.setRoute\(name\)/.test(appSource));
 check('stars: The Climb is not looped past its pre-chorus excerpt',
   /17: \{ file: 'the-climb', level: 0\.95, loop: false \}/.test(audioSource));

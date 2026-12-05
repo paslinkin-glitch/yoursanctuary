@@ -120,6 +120,7 @@
   var toneFilter = null;
   var active = null;
   var outgoingProduction = null;
+  var fadingRecords = [];
   var activeRoute = 'journey';
   var activePart = 0;
   var activeScene = 0;
@@ -422,6 +423,7 @@
     };
     source.onended = function () {
       if (outgoingProduction === record) outgoingProduction = null;
+      removeFading(record);
       window.clearTimeout(record.releaseTimer);
       record.releaseTimer = 0;
       record.live = false;
@@ -465,9 +467,20 @@
     record.releaseTimer = 0;
   }
 
+  function addFading(record) {
+    if (!record || fadingRecords.indexOf(record) !== -1) return;
+    fadingRecords.push(record);
+  }
+
+  function removeFading(record) {
+    var index = fadingRecords.indexOf(record);
+    if (index !== -1) fadingRecords.splice(index, 1);
+  }
+
   function releaseRecord(record) {
     if (!record || record.released || record.live) return;
     record.released = true;
+    removeFading(record);
     if (outgoingProduction === record) outgoingProduction = null;
     try {
       if (record.source) record.source.stop();
@@ -505,6 +518,7 @@
     var now = ctx ? ctx.currentTime : 0;
     var level = envelopeLevel(record);
     record.live = false;
+    addFading(record);
     record.env = { from: level, to: 0, start: now, end: now + fade };
     if (record.gain) {
       holdGain(record, level);
@@ -521,6 +535,7 @@
     var level = envelopeLevel(record);
     var fade = Math.max(0.05, Number(seconds) || REVERSE_FADE);
     clearRelease(record);
+    removeFading(record);
     record.live = true;
     record.env = { from: level, to: target, start: now, end: now + fade };
     if (record.gain) {
@@ -983,9 +998,12 @@
   function hardStop() {
     ++token;
     pendingScene = 0;
-    var records = [active, outgoingProduction];
+    var records = fadingRecords.slice();
+    if (active && records.indexOf(active) === -1) records.push(active);
+    if (outgoingProduction && records.indexOf(outgoingProduction) === -1) records.push(outgoingProduction);
     active = null;
     outgoingProduction = null;
+    fadingRecords = [];
     for (var i = 0; i < records.length; i += 1) {
       var record = records[i];
       if (!record) continue;
@@ -1005,10 +1023,11 @@
     stopped = true;
   }
 
-  function setRoute(route) {
+  function setRoute(route, options) {
     var next = route === 'stars' ? 'stars' : 'journey';
-    if (next === activeRoute) return true;
-    if (active || outgoingProduction) hardStop();
+    var keepFade = Boolean(options && options.keepFade);
+    if (next === activeRoute && !fadingRecords.length && !active && !outgoingProduction) return true;
+    if (!keepFade && (active || outgoingProduction || fadingRecords.length)) hardStop();
     activeRoute = next;
     pendingScene = 0;
     activePart = 0;
