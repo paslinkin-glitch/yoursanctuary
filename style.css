@@ -144,6 +144,8 @@ button {
   height: 100%;
   object-fit: cover;
   object-position: center;
+  /* One restrained dream grade for both playback slots and every scene. */
+  filter: brightness(0.98) contrast(1.12) saturate(0.68) sepia(0.32) hue-rotate(24deg);
   background: var(--void);
   opacity: 0;
   z-index: 1;
@@ -834,7 +836,7 @@ body.is-finale-open .route-exit {
   inset: 0;
   z-index: 0;
   background-color: var(--void);
-  background-image: url("./assets/entry-bay.jpg?v=97");
+  background-image: url("./assets/entry-bay.jpg?v=98");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -844,12 +846,12 @@ body.is-finale-open .route-exit {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=97") 1x,
-      url("./assets/entry-bay.jpg?v=97") 1x
+      url("./assets/entry-bay-4k.webp?v=98") 1x,
+      url("./assets/entry-bay.jpg?v=98") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=97") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=97") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=98") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=98") type("image/jpeg")
     );
   }
 }

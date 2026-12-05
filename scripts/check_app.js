@@ -620,7 +620,7 @@ check('door: the two-hour lock and re-entry logic are preserved',
   /storageRemove\(LOCK_KEY\)/.test(appSource));
 
 /* styles */
-check('video: no CSS color filters are applied to the player slots', !/\.player-video[^{}]*\{[^{}]*\bfilter\s*:/i.test(styleSource));
+check('video: one shared dream grade applies to all playback slots', /\.player-video\s*\{[^{}]*filter:\s*brightness\(0\.98\) contrast\(1\.12\) saturate\(0\.68\) sepia\(0\.32\) hue-rotate\(24deg\);/.test(styleSource) && (styleSource.match(/\.player-video[^{}]*\{[^{}]*\bfilter\s*:/gi) || []).length === 1 && !/\.player-video\[data-grade/.test(styleSource));
 check('css: balanced braces', (styleSource.match(/{/g) || []).length === (styleSource.match(/}/g) || []).length);
 const cssUrls = Array.from(styleSource.matchAll(/url\((?:"|')?([^"')]+)(?:"|')?\)/g), (match) => match[1])
   .filter((ref) => !/^(?:https?:|data:)/.test(ref));
@@ -4608,8 +4608,8 @@ async function auditNetworkResilience() {
 
 async function auditShellHygiene() {
   const videoCss = (styleSource.match(/\.player-video \{([\s\S]*?)\}/) || [])[1] || '';
-  check('video: the colour pass never becomes a CSS filter on the frame',
-    videoCss.length > 0 && !/filter:/.test(videoCss) &&
+  check('video: shared colour pass avoids backdrop effects and blending',
+    videoCss.length > 0 && /filter: brightness/.test(videoCss) &&
     !/backdrop-filter:/.test(videoCss) && !/mix-blend-mode:/.test(videoCss));
 
   const p = createPlaybackHarness();
