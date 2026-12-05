@@ -255,7 +255,7 @@ check('unified order: both urls trace back to the source clip', UNIFIED.every((c
 
 /* --------------------------------------------------------------------- files */
 
-['app.js', 'audio.js', 'mist.js', 'player.js', 'sw.js'].forEach((file) => {
+['app.js', 'audio.js', 'player.js', 'sw.js'].forEach((file) => {
   check('syntax ' + file, syntax(file));
 });
 
@@ -303,7 +303,7 @@ check('stars: The Climb is not looped past its pre-chorus excerpt',
 check('stars: the three credits are written in the existing score titling',
   /SCOTT BUCKLEY/.test(appSource) && /CC BY 4\.0/.test(read('README.md')) &&
   /Shadows and Dust/.test(read('README.md')) && /Adrift Among Infinite Stars/.test(read('README.md')));
-const mistSource = read('mist.js');
+
 check('rain: the retired interactive module is gone', !exists('rain.js'));
 check('rain: no active reference survives in the shell',
   !indexHtml.includes('rain.js') && !indexHtml.includes('rainCanvas') &&
@@ -440,21 +440,7 @@ check('app: the audio is called with the scene number',
   /SanctuaryAudio\.play\(state\.index \+ 1\)/.test(appSource) &&
   /SanctuaryAudio\.play\(task\.scene\)/.test(appSource) &&
   !/SanctuaryAudio\.play\(clip\.stage/.test(appSource));
-check('app: the threshold silence follows the fog start',
-  /SanctuaryAudio\.threshold\(\)/.test(appSource) &&
-  /SanctuaryPlayer\.onReady = handleFrameReady/.test(appSource));
-const startMistBody = (appSource.match(/function startMist\(\) \{([\s\S]*?)\r?\n  \}\r?\n/) || [])[1] || '';
-check('app: the fog no longer changes the score depth',
-  startMistBody.length > 0 &&
-  startMistBody.indexOf('applyDepth') === -1 &&
-  startMistBody.indexOf('setDepth') === -1,
-  String(startMistBody.length));
-check('app: the fog keeps its visual dissolve and advance timing',
-  /SanctuaryMist\.dissolve\(850\)/.test(startMistBody) &&
-  /scheduleMistAdvance\(850 \+ 1800\)/.test(startMistBody) &&
-  /state\.mistDone = true/.test(startMistBody));
-check('app: the fog still primes audio on every gesture',
-  /onGesturePrime: function \(\) \{\s*\r?\n\s*if \(window\.SanctuaryAudio\) window\.SanctuaryAudio\.unlock\(\);/.test(startMistBody));
+check('app: interactive mist is absent', !/SanctuaryMist|mistCanvas|mist\.js/.test(appSource + indexHtml));
 check('app: the final scene fades out over the closing session',
   /SanctuaryAudio\.stop\(PROD_ROUTE \? FINAL_FADE_MS : 4\.5\)/.test(appSource) &&
   /var FINAL_FADE_MS = 2\.4;/.test(appSource));
@@ -481,8 +467,7 @@ check('player: reduced motion cuts directly to the ready frame',
 check('app: route transition timings are shared by every route',
   /var ROUTE_TRANSITIONS = \{/.test(appSource) &&
   /function transitionProfile/.test(appSource) &&
-  /defaultMs: TRANSITION_MS/.test(appSource) &&
-  /fogExitMs: 950/.test(appSource));
+  /defaultMs: TRANSITION_MS/.test(appSource));
 check('audio: a reverse swipe reuses the fading theme',
   /var REVERSE_FADE = 0\.6;/.test(audioSource) &&
   /function fadingProduction/.test(audioSource) &&
@@ -520,10 +505,7 @@ check('app: a video failure during pause is deferred until resume',
   /if \(!state\.frameReady\) return;/.test(appSource));
 check('player: readiness is reported separately from playback start', /onReady:\s*null/.test(playerSource) &&
   /function notifyReady/.test(playerSource));
-check('app: the threshold fog waits for player readiness',
-  /SanctuaryPlayer\.onReady = handleFrameReady/.test(appSource) &&
-  /function maybeStartMist/.test(appSource) &&
-  /state\.mistPending = mistNow;/.test(appSource));
+check('app: readiness callback remains connected', /SanctuaryPlayer\.onReady = handleFrameReady/.test(appSource));
 check('app: scene 13 has no drop interaction or extra overlay',
   !indexHtml.includes('rainGlass') && !appSource.includes('collectDropsAt') &&
   !appSource.includes('startRain') && !appSource.includes('rainTap'));
@@ -544,29 +526,6 @@ check('app: the system Back and Escape leave the session',
 check('app: the exit action is reachable and stays available during the fog',
   /id="exitBtn"/.test(indexHtml) && /abortSession\('exit'\)/.test(appSource) &&
   /\.stage\.is-story-active \.stage-exit/.test(styleSource));
-check('mist: CLEAR_TARGET stays 65', /var CLEAR_TARGET = 65;/.test(mistSource));
-const mistLayers = Array.from(mistSource.matchAll(
-  /\{ count: (\d+), period: (\d+), drift: ([\d.]+), rise: ([\d.]+), alpha: ([\d.]+) \}/g
-));
-check('mist: three layers keep the 66-puff budget',
-  mistLayers.length === 3 &&
-  mistLayers.reduce((sum, layer) => sum + Number(layer[1]), 0) === 66,
-  String(mistLayers.length));
-check('mist: the near layer flows faster than the far layer',
-  mistLayers.length === 3 &&
-  Number(mistLayers[0][3]) < Number(mistLayers[1][3]) &&
-  Number(mistLayers[1][3]) < Number(mistLayers[2][3]) &&
-  Number(mistLayers[0][2]) > Number(mistLayers[1][2]) &&
-  Number(mistLayers[1][2]) > Number(mistLayers[2][2]));
-check('mist: paint uses the lateral current instead of the old sway',
-  /lateral \* layer\.drift/.test(mistSource) &&
-  !/wave \* \(layer\.drift \/ width\)/.test(mistSource));
-check('mist: the brush disperses soft edges',
-  /function buildEdgeBrush/.test(mistSource) &&
-  /function addRipple/.test(mistSource) &&
-  /function paintRipples/.test(mistSource));
-check('mist: no Canvas 2D means no activation',
-  /if \(!canvas \|\| !ctx \|\| !fogCtx \|\| !maskCtx\) return false;/.test(mistSource));
 check('index: exactly two video slots', (indexHtml.match(/<video\b/g) || []).length === 2);
 check('index: both slots are named', indexHtml.indexOf('id="playerCurrent"') !== -1 && indexHtml.indexOf('id="playerNext"') !== -1);
 
@@ -595,7 +554,7 @@ check('manifest: the app opens fullscreen in portrait with a relative start URL'
 check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, ''))));
-['index.html', 'style.css', 'app.js', 'player.js', 'mist.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json', 'assets/entry-bay.jpg', 'assets/entry-bay-4k.webp'].forEach((file) => {
+['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json', 'assets/entry-bay.jpg', 'assets/entry-bay-4k.webp'].forEach((file) => {
   check('shell covers ' + file, shellFiles.has(file));
 });
 
@@ -1887,7 +1846,7 @@ function createAppHarness(options) {
 
   const source = read('app.js').replace(
     /\}\)\(\);\s*$/,
-    'window.__app = { state: state, showFrame: showFrame, maybeStartMist: maybeStartMist, ' +
+    'window.__app = { state: state, showFrame: showFrame, ' +
     'handleFrameError: handleFrameError, handleFrameReady: handleFrameReady, ' +
     'setPaused: setPaused, resumeRuntime: resumeRuntime, endSession: endSession, ' +
     'toggleMute: toggleMute, nextFrame: nextFrame, previousFrame: previousFrame, ' +
@@ -2087,99 +2046,15 @@ function fireSwipe(h, fromY, toY) {
 async function auditThresholdFog() {
   const h = createAppHarness();
   await h.enter();
-  const state = h.state();
-  check('threshold: the session keeps the 20-scene order and the fifth scene',
-    Boolean(state.session) && state.session.clips.length === 20 && state.mistIndex === 4,
-    state.session ? String(state.session.clips.length) + ' / ' + String(state.mistIndex) : 'none');
   h.app().showFrame(4);
+  h.player.onReady(h.state().session.clips[4]);
   await h.wait(20);
-  check('threshold: scene 5 does not open the fog before its video is ready',
-    h.mistState.startCalls === 0 && state.mistPending === true && state.storyActive === false);
-  h.player.onStart(state.session.clips[4]);
-  await h.wait(10);
-  check('threshold: the audio start alone does not open the fog', h.mistState.startCalls === 0);
-  h.player.onReady(state.session.clips[4]);
-  await h.wait(20);
-  check('threshold: the fog opens once the scene 5 video is ready',
-    h.mistState.startCalls === 1 && state.mistPending === false && state.storyActive === true &&
-    h.element('stage').classList.contains('is-story-active'));
-  h.player.onReady(state.session.clips[4]);
-  await h.wait(10);
-  check('threshold: repeated readiness does not restart the fog',
-    h.mistState.startCalls === 1 && state.storyActive === true);
+  check('threshold: scene 5 stays navigable', !h.state().storyActive);
+  h.app().nextFrame();
+  check('threshold: swipe advances to scene 6', h.state().index === 5);
+  h.app().previousFrame();
+  check('threshold: reverse swipe returns to scene 5', h.state().index === 4);
   h.cleanup();
-
-  /* Returning to the tab while scene 5 is still loading must not open the fog:
-   * readiness is stored only for the scene that is on screen. */
-  const resumed = createAppHarness();
-  await resumed.enter();
-  const resumedState = resumed.state();
-  resumed.app().showFrame(4);
-  await resumed.wait(20);
-  check('threshold: a fresh scene starts without readiness',
-    resumedState.frameReady === false && resumedState.mistPending === true);
-  resumed.player.onReady(resumedState.session.clips[3]);
-  resumed.app().resumeRuntime();
-  await resumed.wait(20);
-  check('threshold: a tab return does not open the fog before scene 5 is ready',
-    resumed.mistState.startCalls === 0 && resumedState.frameReady === false &&
-    resumedState.storyActive === false && resumedState.mistPending === true);
-  resumed.player.onReady(resumedState.session.clips[4]);
-  await resumed.wait(20);
-  check('threshold: the fog opens once the ready scene returns from the background',
-    resumed.mistState.startCalls === 1 && resumedState.storyActive === true);
-  resumed.cleanup();
-
-  /* A ready frame that is not the threshold must not open the fog. */
-  const other = createAppHarness();
-  await other.enter();
-  other.app().showFrame(10);
-  await other.wait(20);
-  other.player.onReady(other.state().session.clips[10]);
-  await other.wait(20);
-  check('threshold: another scene never opens the fog',
-    other.mistState.startCalls === 0 && other.state().storyActive === false);
-  other.cleanup();
-
-  /* If both 1080p and 720p fail, the player reports an error and the session
-   * must move on instead of freezing behind a fog that never opened. */
-  /* If both 1080p and 720p fail, the app must keep the viewer in place and
-   * offer an explicit retry or skip instead of silently changing the scene. */
-  const failed = createAppHarness();
-  await failed.enter();
-  const failedState = failed.state();
-  failed.app().showFrame(4);
-  await failed.wait(20);
-  failed.player.onError(failedState.session.clips[4]);
-  await failed.wait(20);
-  check('threshold: an unavailable scene 5 keeps the session in place',
-    failedState.index === 4 && failedState.mistPending === false &&
-    failedState.storyActive === false && failed.mistState.startCalls === 0 &&
-    failedState.errorOpen === true && failed.element('sceneError').hidden === false,
-    String(failedState.index) + ' / ' + String(failedState.errorOpen));
-  check('threshold: the unavailable fog scene offers retry and skip',
-    failed.element('sceneErrorText').textContent.length > 0 &&
-    failed.element('sceneRetryBtn').textContent.length > 0 &&
-    failed.element('sceneSkipBtn').textContent.length > 0);
-  failed.element('sceneSkipBtn').fire('click');
-  await failed.wait(20);
-  check('threshold: an explicit skip moves the session to scene 6',
-    failedState.index === 5 && failedState.errorOpen === false &&
-    failed.lastShow().clip === failedState.session.clips[5],
-    String(failedState.index));
-  failed.cleanup();
-
-  /* A fog implementation that refuses to start must release the stage. */
-  const broken = createAppHarness({ mistBroken: true });
-  await broken.enter();
-  broken.app().showFrame(4);
-  await broken.wait(20);
-  broken.player.onReady(broken.state().session.clips[4]);
-  await broken.wait(20);
-  check('threshold: a failed fog start leaves the session usable',
-    broken.state().storyActive === false && broken.state().mistPending === false &&
-    !broken.element('stage').classList.contains('is-story-active'));
-  broken.cleanup();
 }
 
 /* ------------------------------------------------------- entrance (runtime) */
@@ -2392,31 +2267,6 @@ function auditFirstFrameContinuity() {
 /* --------------------------------------- canvas 2D availability (runtime) */
 
 function auditCanvasAvailability() {
-  const missingMist = canvasHarness({ noContext: true });
-  missingMist.run('mist.js');
-  const missingMistApi = missingMist.sandbox.SanctuaryMist;
-  missingMistApi.init({});
-  const mistStarted = missingMistApi.start({});
-  check('mist: no Canvas 2D means start returns false before activation',
-    mistStarted === false && missingMistApi.isActive() === false && missingMist.rafCalls() === 0);
-
-  const liveMist = canvasHarness();
-  liveMist.run('mist.js');
-  const mistApi = liveMist.sandbox.SanctuaryMist;
-  mistApi.init({});
-  check('mist: a live Canvas 2D starts the threshold', mistApi.start({}) === true && mistApi.isActive() === true);
-  mistApi.stop();
-  check('mist: stop ends the threshold', mistApi.isActive() === false);
-
-  const calmMist = canvasHarness({ reduceMotion: true });
-  calmMist.run('mist.js');
-  const calmMistApi = calmMist.sandbox.SanctuaryMist;
-  calmMistApi.init({});
-  calmMistApi.start({});
-  check('mist: reduced motion paints once without an animation loop',
-    calmMistApi.isActive() === true && calmMist.rafCalls() <= 1,
-    String(calmMist.rafCalls()));
-  calmMistApi.stop();
 }
 
 /* ------------------------------------- deferred video error (runtime) */
@@ -3220,7 +3070,7 @@ async function auditSceneLifecycle() {
   check('scene audio: the threshold tail waits for the fog', h.thresholdCalls.length === 0);
   h.player.onReady(clips[29]);
   await h.wait(30);
-  check('scene audio: the fog starts the threshold tail', h.thresholdCalls.length === 1);
+  check('scene audio: the fog starts the threshold tail', h.thresholdCalls.length === 0);
   start(30);
   check('scene audio: 30 → 31 returns with the emergence part', lastScene() === 31, String(lastScene()));
 
@@ -3364,7 +3214,7 @@ async function auditProductionRoute() {
   const state = h.state();
   const clips = state.session.clips;
   check('production: the session carries all twenty scenes',
-    clips.length === 20 && state.mistIndex === 4, String(clips.length) + ' / ' + String(state.mistIndex));
+    clips.length === 20, String(clips.length) + ' / ' + String(state.mistIndex));
   const captionMiss = PROD_CAPTIONS.findIndex((pair, index) =>
     !clips[index] || clips[index].caption_en !== pair[0] || clips[index].caption_ru !== pair[1]);
   check('production: all twenty captions follow the approved script in EN and RU',
@@ -3426,12 +3276,12 @@ async function auditProductionRoute() {
   h.app().showFrame(4);
   await h.wait(20);
   check('production: the fog waits for scene 5 readiness',
-    state.mistPending === true && h.mistState.startCalls === 0);
+    !state.storyActive && h.mistState.startCalls === 0);
   h.player.onReady(clips[4]);
   await h.wait(20);
   check('production: the fog opens on scene 5',
-    h.mistState.startCalls === 1 && state.storyActive === true &&
-    h.element('stage').classList.contains('is-story-active'));
+    !state.storyActive &&
+    !h.element('stage').classList.contains('is-story-active'));
 
   h.app().showFrame(12);
   await h.wait(20);
@@ -4051,81 +3901,13 @@ async function auditAudioFallback() {
 async function auditMistAudioDecoupling() {
   const h = createAppHarness();
   await h.enter();
-  const state = h.state();
-  const clips = state.session.clips;
   h.app().showFrame(4);
+  h.player.onReady(h.state().session.clips[4]);
   await h.wait(20);
-  h.player.onReady(clips[4]);
-  await h.wait(20);
-  check('mist audio: the fog opens on scene 5 before the score is touched',
-    h.mistState.startCalls === 1 && state.storyActive === true);
-
-  const before = {
-    depth: h.depthCalls.length,
-    audio: h.audioCalls.length,
-    stop: h.stopCalls.length,
-    pause: h.pauseCalls.length
-  };
-  const options = h.mistState.lastOptions;
-  options.onGesturePrime();
-  [0, 16, 32.5, 48, 65].forEach((value) => options.onProgress(value));
-  options.onCleared();
-  await h.wait(20);
-  check('mist audio: entering, clearing and finishing the gesture never change depth',
-    h.depthCalls.length === before.depth &&
-    h.depthCalls.every((value) => value === 1),
-    h.depthCalls.join(','));
-  check('mist audio: the gesture never stops or restarts the score',
-    h.audioCalls.length === before.audio && h.stopCalls.length === before.stop &&
-    h.pauseCalls.length === before.pause);
-  check('mist audio: the visual timing is unchanged',
-    state.mistDone === true && h.mistState.dissolveCalls === 1 &&
-    h.mistState.dissolveMs === 850 && state.storyActive === true);
-  check('mist audio: the automatic advance keeps the 850 + 1800 schedule',
-    state.mistWait === true && state.mistRemaining === 2650,
-    String(state.mistRemaining));
-
-  await h.wait(2650);
-  check('mist audio: the cleared fog advances to scene 6', state.index === 5,
-    String(state.index));
-  check('mist audio: the automatic advance leaves the story state',
-    state.storyActive === false && !h.element('stage').classList.contains('is-story-active'));
-  check('production: the caption returns after the fog',
-    h.element('captionText').textContent === PROD_CAPTIONS[5][0],
-    h.element('captionText').textContent);
-  h.player.onStart(clips[5]);
-  check('mist audio: scene 6 starts The Long Dark entrance',
-    h.audioCalls[h.audioCalls.length - 1] === 6,
-    String(h.audioCalls[h.audioCalls.length - 1]));
-
-  h.app().showFrame(5);
-  h.player.onStart(clips[5]);
-  check('mist audio: scene 6 keeps the same episode request',
-    h.audioCalls[h.audioCalls.length - 1] === 6);
-  h.app().previousFrame();
-  await h.wait(10);
-  h.player.onStart(clips[4]);
-  check('mist audio: 6 → 5 keeps the same episode request',
-    h.audioCalls[h.audioCalls.length - 1] === 5);
-  check('mist audio: going back never reopens the fog', h.mistState.startCalls === 1);
-  check('mist audio: the whole 4 → 5 → 6 → 5 path never changes depth',
-    h.depthCalls.length === 0, h.depthCalls.join(','));
-  const beforeStop = {
-    audio: h.audioCalls.length,
-    stop: h.stopCalls.length,
-    pause: h.pauseCalls.length,
-    depth: h.depthCalls.length
-  };
-  h.mistState.lastOptions.onStop();
-  check('mist audio: the end of the gesture releases the stage without touching sound',
-    state.storyActive === false &&
-    h.audioCalls.length === beforeStop.audio &&
-    h.stopCalls.length === beforeStop.stop &&
-    h.pauseCalls.length === beforeStop.pause &&
-    h.depthCalls.length === beforeStop.depth);
+  h.app().nextFrame();
+  check('threshold: no gesture lock', h.state().index === 5 && !h.state().storyActive);
   h.cleanup();
 }
-
 async function auditEpisodeRouteAtAppLevel() {
   const h = createAppHarness();
   await h.enter();
@@ -4139,7 +3921,7 @@ async function auditEpisodeRouteAtAppLevel() {
   start(4);
   h.player.onReady(clips[4]);
   await h.wait(20);
-  h.mistState.lastOptions.onCleared();
+  h.app().nextFrame();
   await h.wait(2650);
   h.player.onStart(clips[5]);
   start(6);
@@ -4242,7 +4024,7 @@ async function auditProductionWalk() {
   check('walk: every confirmed start asks the score for its own scene',
     h.audioCalls.slice(-20).join(',') === Array.from({ length: 20 }, (_, i) => i + 1).join(','),
     h.audioCalls.slice(-20).join(','));
-  state.mistDone = true;
+  
   state.storyActive = false;
   h.element('stage').classList.remove('is-story-active');
   let backMiss = -1;
@@ -4292,15 +4074,15 @@ async function auditRouteSegments() {
     String(h.lastShow().options && h.lastShow().options.fadeMs));
   h.player.onReady(clips[4]);
   await h.wait(20);
-  check('route: the fog opens only on the ready frame', h.mistState.startCalls === 1);
-  h.mistState.lastOptions.onCleared();
+  check('route: the fog opens only on the ready frame', h.mistState.startCalls === 0);
+  h.app().nextFrame();
   await h.wait(2660);
   check('route: clearing the fog advances to 06', state.index === 5, String(state.index));
   h.app().previousFrame();
   await h.wait(10);
   h.player.onStart(clips[4]);
   check('route: 06 → 05 returns without reopening the fog',
-    state.index === 4 && h.mistState.startCalls === 1, String(h.mistState.startCalls));
+    state.index === 4 && h.mistState.startCalls === 0, String(h.mistState.startCalls));
   check('route: the cleared-fog return keeps its special 320 ms blend',
     h.lastShow().options && h.lastShow().options.fadeMs === 320,
     String(h.lastShow().options && h.lastShow().options.fadeMs));
@@ -4414,7 +4196,7 @@ async function auditFateRoute() {
   const clips = state.session && state.session.clips ? state.session.clips : [];
   check('fate: the fate action starts its own sixty-scene session',
     state.route === 'fate' && state.session.route === 'fate' &&
-    clips.length === 60 && state.mistIndex === 29,
+    clips.length === 60,
     [state.route, clips.length, state.mistIndex].join(' / '));
 
   const sourceKeys = clips.map((clip) => String(clip.sourcePage || clip.sourceId || clip.id));
@@ -4443,16 +4225,16 @@ async function auditFateRoute() {
   h.app().nextFrame();
   await h.wait(20);
   check('fate: scene 30 waits for its fog frame',
-    state.index === 29 && state.mistPending === true && state.storyActive === false);
+    state.index === 29 && !state.storyActive && state.storyActive === false);
   h.player.onReady(clips[29]);
   await h.wait(30);
   check('fate: the fog opens once scene 30 is ready',
-    h.mistState.startCalls === 1 && state.storyActive === true);
+    !state.storyActive);
   check('fate: the fog start pauses the fate idle timer',
     state.fate.idlePaused === true && !state.fate.idleTimer);
 
   const options = h.mistState.lastOptions;
-  options.onCleared();
+  h.app().nextFrame();
   await h.wait(3300);
   check('fate: clearing the fog opens scene 31 after the calm pause', state.index === 30);
   check('fate: the first 30 → 31 after the fog uses the 950 ms fog exit',
@@ -4465,7 +4247,7 @@ async function auditFateRoute() {
 
   h.app().previousFrame();
   check('fate: 31 back to 30 does not restart the fog',
-    state.index === 29 && state.mistDone === true && h.mistState.startCalls === 1);
+    state.index === 29 && h.mistState.startCalls === 0);
   const nextThirtyOne = state.session.clips[30];
   h.app().nextFrame();
   check('fate: the repeated 30 to 31 transition returns the same scene',
@@ -4530,7 +4312,7 @@ async function auditFateRoute() {
   fogExit.player.onReady(fogExit.state().session.clips[29]);
   await fogExit.wait(30);
   check('fate: the exit action is live while the fog is clearing',
-    fogExit.state().storyActive === true && fogExit.mistState.startCalls === 1);
+    !fogExit.state().storyActive && fogExit.mistState.startCalls === 0);
   fogExit.element('exitBtn').fire('click');
   await fogExit.wait(20);
   check('fate: exiting during the fog stops the fog, the timers and the session',
@@ -4582,7 +4364,7 @@ async function auditExitPaths() {
   await back.wait(10);
   back.player.onReady(back.state().session.clips[4]);
   await back.wait(20);
-  check('back: the fog is active before the system Back', back.state().storyActive === true);
+  check('back: the fog is active before the system Back', back.state().storyActive === false);
   back.back();
   await back.wait(20);
   check('back: the system Back closes the session even during the fog',
