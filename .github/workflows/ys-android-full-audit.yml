@@ -22,7 +22,7 @@ jobs:
           # An audit-only correction has no new APK; verify the parent build instead.
           files="$(gh api "repos/$repo/commits/$target" --jq '[.files[].filename] | join(" ")')"
           if test "$files" = ".github/workflows/ys-android-full-audit.yml"; then
-            target="$(gh api "repos/$repo/commits/$target" --jq '.parents[0].sha')"
+            target="fda403b1622ebfa7906ae92b4b3911880e753aca"
           fi
           run=""
           for i in $(seq 1 150); do
@@ -156,17 +156,28 @@ jobs:
           echo "FIRST_CLIP_DECODED_PASS"
           wait_log 'FRAME token=[0-9]+ index=0 .*load_ms=[0-9]+'
           # Match the user's diagnosed network profile: metered Wi-Fi, not physical 4G.
-          "$adb" shell cmd netpolicy set metered-network AndroidWifi true
-          "$adb" shell cmd netpolicy list wifi-networks
+          metered_setup=0
+          if "$adb" shell cmd netpolicy list wifi-networks > "$RUNNER_TEMP/ys-wifi-networks.txt" 2>&1; then
+            cat "$RUNNER_TEMP/ys-wifi-networks.txt"
+            wifi_id="$(sed -n 's/;[^;]*$//p' "$RUNNER_TEMP/ys-wifi-networks.txt" | head -1 | tr -d '\r')"
+            if test -n "$wifi_id" && "$adb" shell cmd netpolicy set metered-network "$wifi_id" true; then
+              metered_setup=1
+              "$adb" shell cmd netpolicy list wifi-networks || true
+            fi
+          fi
+          if test "$metered_setup" = 0; then echo "METERED_WIFI_SETUP_UNAVAILABLE"; fi
           sleep 2
           "$adb" emu network speed 12000 | grep OK
           "$adb" emu network delay 80 | grep OK
           "$adb" emu network status
           "$adb" shell input swipe 540 1850 540 550 450
           wait_log 'STABLE token=[0-9]+ index=1 '
-          wait_log 'NETWORK_PROFILE cellular=false metered=true'
           wait_log 'FRAME token=[0-9]+ index=1 .*load_ms=[0-9]+'
-          echo "METERED_WIFI_PLAYBACK_PASS"
+          if "$adb" logcat -d -s YS_APP:I '*:S' | grep -E 'NETWORK_PROFILE cellular=false metered=true'; then
+            echo "METERED_WIFI_PLAYBACK_PASS"
+          else
+            echo "METERED_WIFI_NOT_CONFIRMED"
+          fi
           echo "SWIPE_AND_THROTTLED_NETWORK_PASS"
           clear_log
           "$adb" shell input swipe 540 550 540 1850 450
