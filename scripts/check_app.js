@@ -620,6 +620,7 @@ check('door: the two-hour lock and re-entry logic are preserved',
   /storageRemove\(LOCK_KEY\)/.test(appSource));
 
 /* styles */
+check('video: no CSS color filters are applied to the player slots', !/\.player-video[^{}]*\{[^{}]*\bfilter\s*:/i.test(styleSource));
 check('css: balanced braces', (styleSource.match(/{/g) || []).length === (styleSource.match(/}/g) || []).length);
 const cssUrls = Array.from(styleSource.matchAll(/url\((?:"|')?([^"')]+)(?:"|')?\)/g), (match) => match[1])
   .filter((ref) => !/^(?:https?:|data:)/.test(ref));

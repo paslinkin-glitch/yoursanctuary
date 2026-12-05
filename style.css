@@ -152,13 +152,6 @@ button {
   will-change: opacity;
 }
 
-/* Each slot keeps its own grade through the dissolve. */
-.player-video[data-grade="shadow"] { filter: brightness(1.045) contrast(0.98) saturate(0.92); }
-.player-video[data-grade="mist"] { filter: brightness(1.025) contrast(0.955) saturate(0.87); }
-.player-video[data-grade="warm"] { filter: contrast(1.02) saturate(1.05) sepia(0.045); }
-.player-video[data-grade="open"] { filter: contrast(1.025) saturate(0.98); }
-.player-video[data-grade="night"] { filter: brightness(1.065) contrast(0.97) saturate(0.92); }
-.player-video[data-grade="cold"] { filter: brightness(1.035) contrast(1.025) saturate(0.90); }
 
 .player-video.is-outgoing {
   opacity: 1;
@@ -175,7 +168,6 @@ button {
     transition-duration: 0ms !important;
   }
 }
-
 
 
 .hud {
@@ -842,7 +834,7 @@ body.is-finale-open .route-exit {
   inset: 0;
   z-index: 0;
   background-color: var(--void);
-  background-image: url("./assets/entry-bay.jpg?v=96");
+  background-image: url("./assets/entry-bay.jpg?v=97");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -852,12 +844,12 @@ body.is-finale-open .route-exit {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=96") 1x,
-      url("./assets/entry-bay.jpg?v=96") 1x
+      url("./assets/entry-bay-4k.webp?v=97") 1x,
+      url("./assets/entry-bay.jpg?v=97") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=96") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=96") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=97") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=97") type("image/jpeg")
     );
   }
 }
@@ -1672,14 +1664,7 @@ body.is-stars-finale .finale {
 #caption:not(.is-visible) { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .boot-line { animation: none; } .boot-splash { transition: none; } }
 
-/* Distinct, restrained cinematic looks; each slot retains its own look during a dissolve. */
-.player-video[data-grade="neutral"] { filter: brightness(1.025) contrast(1.06) saturate(.94); }
-.player-video[data-grade="shadow"] { filter: brightness(1.035) contrast(1.12) saturate(.78) sepia(.035); }
-.player-video[data-grade="mist"] { filter: brightness(1.065) contrast(.97) saturate(.72); }
-.player-video[data-grade="warm"] { filter: brightness(1.035) contrast(1.08) saturate(1.12) sepia(.12); }
-.player-video[data-grade="open"] { filter: brightness(1.035) contrast(1.09) saturate(1.02); }
-.player-video[data-grade="night"] { filter: brightness(1.12) contrast(1.08) saturate(.82); }
-.player-video[data-grade="cold"] { filter: brightness(1.055) contrast(1.09) saturate(.8); }
+
 .stage.is-zero-ui .stage-bottom-bar { align-self: flex-end; transition: opacity 180ms ease; }
 
 /* v95 — editorial luxury. The landscape is the hero, not the interface. */
