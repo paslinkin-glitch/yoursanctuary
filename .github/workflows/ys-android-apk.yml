@@ -3,6 +3,9 @@ on:
   push:
     branches: [android/ys-android-00]
     paths: ['.github/workflows/ys-android-apk.yml','android-app/**','android-prototype/src/**']
+  pull_request:
+    branches: [android/ys-android-00]
+    paths: [".github/workflows/ys-android-apk.yml","android-app/**","android-prototype/src/**"]
   workflow_dispatch:
 concurrency:
   group: ys-android-apk-build
