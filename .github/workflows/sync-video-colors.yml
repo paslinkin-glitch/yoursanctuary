@@ -1,4 +1,4 @@
-name: Sync video colors
+name: Sync video colors and 4K
 on:
   push:
     branches: [main]
@@ -10,7 +10,7 @@ on:
         required: false
         default: ''
       mode:
-        description: 'dry_run = 20 journey previews; full = upload to color_synced/'
+        description: 'dry_run = 20 journey previews; full = upload to color_synced_4k/'
         type: choice
         options:
           - dry_run
@@ -32,7 +32,7 @@ jobs:
       S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
       S3_REGION: ${{ secrets.S3_REGION }}
       PREFIX: ${{ inputs.prefix || 'mp4-1080-new/' }}
-      MODE: ${{ inputs.mode || 'dry_run' }}
+      MODE: ${{ inputs.mode || 'full' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -43,7 +43,7 @@ jobs:
           sudo apt-get install -y ffmpeg
           python -m pip install boto3
           python -m py_compile scripts/sync_video_colors.py
-      - run: python scripts/sync_video_colors.py --journey20 --mode "$MODE"
+      - run: python scripts/sync_video_colors.py --journey20 --upscale4k --mode "$MODE"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
