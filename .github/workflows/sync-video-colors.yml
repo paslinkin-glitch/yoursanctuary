@@ -18,11 +18,15 @@ on:
         default: dry_run
 permissions:
   contents: read
-concurrency:
-  group: sync-video-colors
-  cancel-in-progress: false
 jobs:
   sync:
+    strategy:
+      fail-fast: false
+      matrix:
+        batch: [journey20, journey-rest]
+    concurrency:
+      group: color-4k-${{ matrix.batch }}
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     env:
@@ -43,11 +47,11 @@ jobs:
           sudo apt-get install -y ffmpeg
           python -m pip install boto3
           python -m py_compile scripts/sync_video_colors.py
-      - run: python scripts/sync_video_colors.py --journey20 --upscale4k --mode "$MODE"
+      - run: python scripts/sync_video_colors.py --${{ matrix.batch }} --upscale4k --mode "$MODE"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: color-sync-results
+          name: color-sync-results-${{ matrix.batch }}
           path: |
             color-report.json
             color-preview/
