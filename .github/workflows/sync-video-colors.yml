@@ -1,5 +1,8 @@
 name: Sync video colors
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/sync-video-colors.yml']
   workflow_dispatch:
     inputs:
       prefix:
@@ -28,8 +31,8 @@ jobs:
       S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
       S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
       S3_REGION: ${{ secrets.S3_REGION }}
-      PREFIX: ${{ inputs.prefix }}
-      MODE: ${{ inputs.mode }}
+      PREFIX: ${{ inputs.prefix || 'mp4-1080-new/' }}
+      MODE: ${{ inputs.mode || 'dry_run' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
