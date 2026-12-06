@@ -460,6 +460,7 @@
 
   function renderLanguage() {
     var pack = I18N[state.lang] || I18N.en;
+    var feedback = byId('entryFeedback'); if (feedback) feedback.textContent = state.lang === 'ru' ? 'Обратная связь' : 'Feedback';
     if (el.lang) {
       Array.prototype.forEach.call(el.lang.querySelectorAll('[data-lang]'), function (node) {
         var active = node.getAttribute('data-lang') === state.lang;
@@ -2556,7 +2557,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=101').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=102').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
