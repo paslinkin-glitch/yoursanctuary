@@ -1,6 +1,8 @@
 name: Web checks
 
 on:
+  push:
+    branches: ['ys/pwa-release-01']
   pull_request:
   workflow_dispatch:
 
@@ -45,3 +47,19 @@ jobs:
           node-version: '22'
       - name: Verify mobile shell in Chromium
         run: node scripts/check_mobile_shell.js
+
+  package-pwa:
+    needs: [check-web, check-mobile-shell, check-media-metadata]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package static PWA
+        run: |
+          mkdir -p dist
+          cp index.html *.js style.css manifest.json config.json *.png favicon.ico dist/
+          cp -r assets fonts dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yoursanctuary-pwa
+          path: dist/
+          if-no-files-found: error
