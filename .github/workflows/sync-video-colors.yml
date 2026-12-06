@@ -1,0 +1,52 @@
+name: Sync video colors
+on:
+  workflow_dispatch:
+    inputs:
+      prefix:
+        description: 'S3 source prefix (empty = entire bucket)'
+        required: false
+        default: ''
+      mode:
+        description: 'dry_run = 3 local previews; full = upload to color_synced/'
+        type: choice
+        options:
+          - dry_run
+          - full
+        default: dry_run
+permissions:
+  contents: read
+concurrency:
+  group: sync-video-colors
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    env:
+      S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
+      S3_BUCKET: ${{ secrets.S3_BUCKET }}
+      S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+      S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+      S3_REGION: ${{ secrets.S3_REGION }}
+      PREFIX: ${{ inputs.prefix }}
+      MODE: ${{ inputs.mode }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install boto3
+          python -m py_compile scripts/sync_video_colors.py
+      - run: python scripts/sync_video_colors.py --prefix "$PREFIX" --mode "$MODE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: color-sync-results
+          path: |
+            color-report.json
+            color-preview/
+          retention-days: 7
+          if-no-files-found: warn
