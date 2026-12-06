@@ -55,6 +55,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--prefix", default="")
     ap.add_argument("--journey20", action="store_true")
+    ap.add_argument("--journey-rest", action="store_true")
     ap.add_argument("--upscale4k", action="store_true")
     ap.add_argument("--mode", choices=["dry_run", "full"], default="dry_run")
     args = ap.parse_args()
@@ -66,11 +67,13 @@ def main():
     count = failed = skipped = 0
     report = []
     keys = ["mp4-1080-new/sc-05.mp4","mp4-1080-pexels/px-01-28716851.mp4","mp4-1080-new/sc-10.mp4","mp4-1080-pexels/px-17-35319003.mp4","mp4-1080-new/sc-09.mp4","mp4-1080-pexels/px-03-30682768.mp4","mp4-1080-new/sc-03.mp4","mp4-1080-new/sc-02.mp4","mp4-1080-new/sc-07.mp4","mp4-1080-pexels/px-04-28462206.mp4","mp4-1080-pexels/px-16-32039323.mp4","mp4-1080-new/sc-16.mp4","mp4-1080-pexels/px-02-38839630.mp4","mp4-1080-new/sc-08.mp4","mp4-1080-pexels/px-05-5873218.mp4","mp4-1080-new/sc-18.mp4","mp4-1080-pexels/px-19-16193169.mp4","mp4-1080-pexels/px-06-27692774.mp4","mp4-1080-pexels/px-18-16546157.mp4","mp4-1080-pexels/px-08-8859850.mp4"]
+    if args.journey_rest:
+        keys = ["mp4-1080-new/sc-14.mp4","mp4-1080-pexels/px-21-20545943.mp4","mp4-1080-new/sc-12.mp4","mp4-1080-pexels/px-09-28992162.mp4","mp4-1080-new/sc-28.mp4","mp4-1080-new/sc-15.mp4","mp4-1080-new/sc-17.mp4","mp4-1080-pexels/px-22-40384693.mp4","mp4-1080-pexels/px-24-32282066.mp4","mp4-1080-pexels/px-15-36687354.mp4","mp4-1080-new/sc-21.mp4","mp4-1080-pexels/px-10-38952301.mp4","mp4-1080-new/sc-24.mp4","mp4-1080-new/sc-20.mp4","mp4-1080-pexels/px-11-40323728.mp4","mp4-1080-new/sc-19.mp4","mp4-1080-pexels/px-25-32043628.mp4","mp4-1080-new/sc-22.mp4","mp4-1080-new/sc-06.mp4","mp4-1080-pexels/px-07-36805605.mp4","mp4-1080-pexels/px-12-28903256.mp4","mp4-1080-new/sc-04.mp4","mp4-1080-new/sc-13.mp4","mp4-1080-pexels/px-26-40346192.mp4","mp4-1080-new/sc-23.mp4","mp4-1080-pexels/px-27-30830800.mp4","mp4-1080-new/sc-25.mp4","mp4-1080-pexels/px-20-34461995.mp4","mp4-1080-pexels/px-13-31862745.mp4","mp4-1080-new/sc-26.mp4","mp4-1080-pexels/px-29-27977624.mp4","mp4-1080-new/sc-29.mp4","mp4-1080-new/sc-27.mp4","mp4-1080-pexels/px-28-26974682.mp4","mp4-1080-new/sc-30.mp4","mp4-1080-new/sc-01.mp4","mp4-1080-pexels/px-14-17701266.mp4","mp4-1080-new/sc-11.mp4","mp4-1080-pexels/px-23-32995163.mp4","mp4-1080-pexels/px-30-38391515.mp4"]
     def selected():
         for k in keys:
             obj = client.head_object(Bucket=bucket, Key=k)
             yield {"Contents": [dict(obj, Key=k, Size=obj["ContentLength"])]}
-    pages = selected() if args.journey20 else client.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=args.prefix)
+    pages = selected() if (args.journey20 or args.journey_rest) else client.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=args.prefix)
     for page in pages:
         for obj in page.get("Contents", []):
             key = obj["Key"]
@@ -125,7 +128,7 @@ def main():
             except Exception as exc:
                 failed += 1
                 print("FAILED", repr(key), str(exc), flush=True)
-            if args.mode == "dry_run" and count >= (20 if args.journey20 else 3):
+            if args.mode == "dry_run" and count >= (40 if args.journey_rest else 20 if args.journey20 else 3):
                 break
         if args.mode == "dry_run" and count >= (20 if args.journey20 else 3):
             break
