@@ -1882,3 +1882,14 @@ body.is-stars-finale .finale {
   .stage-videos,.stage.is-holding .stage-videos { transform:none; transition:none; }
 }
 @media (prefers-reduced-motion:reduce) { #caption.is-visible { animation:none; } }
+
+/* v104 — entrance typography, coastal ivory and sage. */
+.entry { --silk:#F5F2E9; --champagne:#DCE4D9; --hairline-soft:rgba(220,228,217,.28); }
+.entry-title { font-family:var(--serif); font-weight:500; font-size:clamp(24px,7vw,42px); letter-spacing:.045em; text-shadow:0 2px 16px #14232188; }
+.entry-subtitle { font-family:var(--sans); font-weight:500; font-size:clamp(13px,3.6vw,16px); letter-spacing:.01em; color:#E0E9DF; text-shadow:0 1px 8px #142321; }
+.entry-action,.entry-action-primary { font-family:var(--sans); font-weight:500; font-size:clamp(15px,4.2vw,19px); letter-spacing:0; color:#E1E8DE; text-shadow:0 1px 8px #142321; }
+.entry-action-primary { font-size:clamp(17px,4.7vw,22px); color:#FFF8EA; }
+.entry-hairline,.entry-lang-btn.is-active::after { background:#C5D6C8; }
+.entry-lang-btn { color:#DCE4D9; }
+#entryFeedback { position:absolute; bottom:0; right:0; font-family:var(--sans); font-size:11px; color:#DCE4D9; text-decoration:none; opacity:.85; padding:8px 0; }
+.entry-portal { bottom:clamp(40px,7dvh,80px); }

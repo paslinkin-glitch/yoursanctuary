@@ -8,7 +8,7 @@
   var FATE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/archive/ys-prod-02/audio-dreampop/';
   var STARS_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-stars/audio/';
   var AMBIENCE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-session-v2/';
-  var PROD_ROUTE = true;
+  var PROD_ROUTE = Boolean(window.VIDEOS_PROD_02 && window.VIDEOS_PROD_02.length);
   var SCORE_LOOP_START = 1;
   var SCORE_LOOP_TAIL = 1.2;
   var SCORE_LOOP_BLEND = 0.03;
@@ -777,10 +777,7 @@
       rampActiveLevel();
     }
     if (number === 30) {
-      if (!thresholdDone) {
-        pendingScene = 0;
-        return true;
-      }
+      if (!thresholdDone) return threshold();
       enterThresholdSilence();
       updateAmbience(30);
       return true;
