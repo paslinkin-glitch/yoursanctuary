@@ -55,10 +55,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--prefix", default="")
     ap.add_argument("--journey20", action="store_true")
+    ap.add_argument("--upscale4k", action="store_true")
     ap.add_argument("--mode", choices=["dry_run", "full"], default="dry_run")
     args = ap.parse_args()
     bucket = os.environ["S3_BUCKET"]
     client = boto3.client("s3", endpoint_url=os.getenv("S3_ENDPOINT") or "https://s3.twcstorage.ru", region_name=os.getenv("S3_REGION") or "ru-1", aws_access_key_id=os.environ["S3_ACCESS_KEY"], aws_secret_access_key=os.environ["S3_SECRET_KEY"])
+    dest = "color_synced_4k/" if args.upscale4k else DEST
     lut = ROOT / "color.cube"
     recipe = hashlib.sha256(Path(__file__).read_bytes() + (lut.read_bytes() if lut.exists() else b"")).hexdigest()
     count = failed = skipped = 0
@@ -72,10 +74,10 @@ def main():
     for page in pages:
         for obj in page.get("Contents", []):
             key = obj["Key"]
-            if key.startswith(DEST) or Path(key).suffix.lower() not in EXT:
+            if key.startswith((DEST, "color_synced_4k/")) or Path(key).suffix.lower() not in EXT:
                 continue
             # Preserve MP4 paths; append .mp4 to other extensions to avoid collisions.
-            target = DEST + key + ("" if key.lower().endswith(".mp4") else ".mp4")
+            target = dest + key + ("" if key.lower().endswith(".mp4") else ".mp4")
             identity = hashlib.sha256((key + obj["ETag"] + str(obj["Size"]) + str(obj["LastModified"])).encode()).hexdigest()
             try:
                 if args.mode == "full":
@@ -100,9 +102,15 @@ def main():
                     if lut.exists():
                         shutil.copyfile(lut, Path(tmp) / "color.cube")
                         vf += ",format=gbrp,lut3d=file=color.cube"
+                    if args.upscale4k:
+                        if (s["width"], s["height"]) != (1080, 1920):
+                            raise ValueError("Expected native vertical 1080p source")
+                        vf += ",scale=2160:3840:flags=lanczos,unsharp=5:5:0.25:5:5:0.0"
                     vf += ",pad=ceil(iw/2)*2:ceil(ih/2)*2,format=yuv420p"
-                    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-filter_threads", "1", "-i", str(src), "-map", f"0:{s['index']}", "-map", "0:a?", "-vf", vf, "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-maxrate", "8M" if min(s["width"], s["height"]) > 720 else "3M", "-bufsize", "16M" if min(s["width"], s["height"]) > 720 else "6M", "-c:a", "aac", "-b:a", "128k", "-pix_fmt", "yuv420p", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-color_range", "tv", "-movflags", "+faststart", "-map_metadata", "-1", str(out)], cwd=tmp, check=True)
+                    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-filter_threads", "1", "-i", str(src), "-map", f"0:{s['index']}", "-map", "0:a?", "-vf", vf, "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-maxrate", "24M" if args.upscale4k else "8M" if min(s["width"], s["height"]) > 720 else "3M", "-bufsize", "48M" if args.upscale4k else "16M" if min(s["width"], s["height"]) > 720 else "6M", "-c:a", "aac", "-b:a", "128k", "-pix_fmt", "yuv420p", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-color_range", "tv", "-movflags", "+faststart", "-map_metadata", "-1", str(out)], cwd=tmp, check=True)
                     check = probe(out)
+                    if args.upscale4k and (check["width"], check["height"]) != (2160, 3840):
+                        raise RuntimeError("4K dimension validation failed")
                     expected = {"codec_name":"h264","pix_fmt":"yuv420p","color_space":"bt709","color_transfer":"bt709","color_primaries":"bt709","color_range":"tv"}
                     if any(check.get(k) != v for k,v in expected.items()):
                         raise RuntimeError("Output metadata validation failed")
