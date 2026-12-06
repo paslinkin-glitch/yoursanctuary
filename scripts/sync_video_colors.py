@@ -47,13 +47,14 @@ def grade(src, base):
         vals = re.findall(r"lavfi.signalstats." + name + r"=([0-9.]+)", result)
         return statistics.median(map(float, vals))
     avg, low, high = median("YAVG"), median("YLOW"), median("YHIGH")
-    brightness = max(-0.045, min(0.045, (105-avg)/219 * 0.35))
+    brightness = max(-0.045, min(0.045, (105-avg)/219 * 0.15))
     contrast = max(0.92, min(1.08, 1 + (135-(high-low))/400))
-    return f"eq=brightness={brightness:.5f}:contrast={contrast:.5f}:saturation=1.0"
+    return f"eq=brightness={brightness:.5f}:contrast={contrast:.5f}:saturation=0.98"
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--prefix", default="")
+    ap.add_argument("--journey20", action="store_true")
     ap.add_argument("--mode", choices=["dry_run", "full"], default="dry_run")
     args = ap.parse_args()
     bucket = os.environ["S3_BUCKET"]
@@ -62,7 +63,13 @@ def main():
     recipe = hashlib.sha256(Path(__file__).read_bytes() + (lut.read_bytes() if lut.exists() else b"")).hexdigest()
     count = failed = skipped = 0
     report = []
-    for page in client.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=args.prefix):
+    keys = ["mp4-1080-new/sc-05.mp4","mp4-1080-pexels/px-01-28716851.mp4","mp4-1080-new/sc-10.mp4","mp4-1080-pexels/px-17-35319003.mp4","mp4-1080-new/sc-09.mp4","mp4-1080-pexels/px-03-30682768.mp4","mp4-1080-new/sc-03.mp4","mp4-1080-new/sc-02.mp4","mp4-1080-new/sc-07.mp4","mp4-1080-pexels/px-04-28462206.mp4","mp4-1080-pexels/px-16-32039323.mp4","mp4-1080-new/sc-16.mp4","mp4-1080-pexels/px-02-38839630.mp4","mp4-1080-new/sc-08.mp4","mp4-1080-pexels/px-05-5873218.mp4","mp4-1080-new/sc-18.mp4","mp4-1080-pexels/px-19-16193169.mp4","mp4-1080-pexels/px-06-27692774.mp4","mp4-1080-pexels/px-18-16546157.mp4","mp4-1080-pexels/px-08-8859850.mp4"]
+    def selected():
+        for k in keys:
+            obj = client.head_object(Bucket=bucket, Key=k)
+            yield {"Contents": [dict(obj, Key=k, Size=obj["ContentLength"])]}
+    pages = selected() if args.journey20 else client.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=args.prefix)
+    for page in pages:
         for obj in page.get("Contents", []):
             key = obj["Key"]
             if key.startswith(DEST) or Path(key).suffix.lower() not in EXT:
@@ -110,9 +117,9 @@ def main():
             except Exception as exc:
                 failed += 1
                 print("FAILED", repr(key), str(exc), flush=True)
-            if args.mode == "dry_run" and count >= 3:
+            if args.mode == "dry_run" and count >= (20 if args.journey20 else 3):
                 break
-        if args.mode == "dry_run" and count >= 3:
+        if args.mode == "dry_run" and count >= (20 if args.journey20 else 3):
             break
     Path("color-report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2))
     print(f"attempted={count} skipped={skipped} failed={failed}")
