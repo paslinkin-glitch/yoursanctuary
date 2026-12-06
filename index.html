@@ -96,8 +96,8 @@
 @media(max-height:500px){.copy h1{font-size:clamp(26px,6vh,38px);margin-bottom:8px}.desc{margin-bottom:12px}}
 
 @media(prefers-reduced-motion:no-preference){
-.cta::before{animation:buttonLight 8s cubic-bezier(.22,1,.36,1) infinite 1.8s}
-.cta .arrow{animation:inviteArrow 8s ease-in-out infinite 1.8s}
+.cta::before{animation:buttonLight 4s cubic-bezier(.22,1,.36,1) infinite 1.8s}
+.cta .arrow{animation:inviteArrow 4s ease-in-out infinite 1.8s}
 @keyframes inviteArrow{0%,72%,100%{transform:translateX(0)}82%{transform:translateX(4px)}}
 .cta:hover .arrow,.cta:focus-visible .arrow{animation:none;transform:translateX(4px)}
 .cta:hover::before,.cta:focus-visible::before{animation-play-state:paused}
