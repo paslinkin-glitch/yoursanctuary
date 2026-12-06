@@ -1230,7 +1230,7 @@
     if (!state.inside) return;
     state.frameReady = true;
     revealEntryOnFirstFrame();
-    if (state.route === 'fate' || (PROD_ROUTE && state.index === AUDIO_READY_INDEX)) startPendingAudio(clip);
+    if ((state.route === 'journey' && !PROD_ROUTE) || state.route === 'fate' || (PROD_ROUTE && state.index === AUDIO_READY_INDEX)) startPendingAudio(clip);
   }
 
 
