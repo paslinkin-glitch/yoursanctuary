@@ -1,8 +1,8 @@
 {
   "name": "Yoursanctuary",
   "short_name": "Yoursanctuary",
-  "description": "A quiet vertical space to slow down when thoughts won't stop.",
-  "lang": "en",
+  "description": "Пространство, где можно замедлиться и побыть собой.",
+  "lang": "ru",
   "dir": "ltr",
   "start_url": "./?app=1",
   "scope": "./",

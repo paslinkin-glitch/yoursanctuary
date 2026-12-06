@@ -55,7 +55,7 @@
 
   var el = {};
   var state = {
-    lang: 'en',
+    lang: 'ru',
     gift: false,
     route: 'journey',
     lastAction: 'journey',
@@ -448,7 +448,7 @@
   function readLanguage() {
     var saved = storageGet(LANG_KEY);
     if (saved === 'ru' || saved === 'en') return saved;
-    return 'en';
+    return 'ru';
   }
 
   function applyLanguage(lang, persist) {
@@ -2556,7 +2556,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=100').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=101').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
