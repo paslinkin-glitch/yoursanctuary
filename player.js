@@ -146,9 +146,17 @@
     };
   }
 
+  function constrainedLink() {
+    var info = connectionInfo();
+    if (info.saveData || /^(slow-2g|2g|3g)$/.test(info.effectiveType)) return true;
+    if (info.type === 'cellular') return true;
+    if (info.type === 'wifi' || info.type === 'ethernet') return false;
+    return isMobileDevice() || (isFinite(info.downlink) && info.downlink < 4);
+  }
+
   function preferHDStartup() {
     var info = connectionInfo();
-    return !info.saveData && (info.type === 'wifi' || info.type === 'ethernet' ||
+    return !constrainedLink() && !info.saveData && (info.type === 'wifi' || info.type === 'ethernet' ||
       (!/^(slow-2g|2g|3g)$/.test(info.effectiveType) &&
       (!isFinite(info.downlink) || info.downlink >= 2)));
   }
@@ -156,10 +164,10 @@
   function pickUrl(clip) {
     if (!clip) return '';
     var info = connectionInfo();
-    if (info.saveData || ((info.type !== 'wifi' && info.type !== 'ethernet') && /^(slow-2g|2g)$/.test(info.effectiveType))) {
+    if (constrainedLink()) {
       return clip.url720 || clip.url1080 || clip.url || '';
     }
-    if (clip.url4k) {
+    if (clip.url4k && (info.type === 'wifi' || info.type === 'ethernet')) {
       var display = window.screen;
       var pixels = display ? Math.min(display.width, display.height) * (window.devicePixelRatio || 1) : 0;
       if (pixels >= 1200 && info.downlink >= 8 && (!info.rtt || info.rtt <= 160)) return clip.url4k;
@@ -181,20 +189,20 @@
   }
 
   function hiResAllowed(clip) {
-    if (!clip || !clip.url2160) return false;
+    if (!clip || !clip.url2160 || constrainedLink()) return false;
     if (renderedTallPx() < HI_RES_MIN_TALL_PX) return false;
     var info = connectionInfo();
     if (info.saveData) return false;
     if (/^(slow-2g|2g|3g)$/.test(info.effectiveType)) return false;
     if (info.type === 'wifi' || info.type === 'ethernet') return true;
     if (isFinite(info.downlink) && info.downlink >= 9 && (!info.rtt || info.rtt <= 120)) return true;
-    return fastLink;
+    return false;
   }
 
   function noteLinkSpeed() {
     if (fastLink) return;
     if (!current || current.readyState < 2) return;
-    if (bufferedEnd(current) >= 2.5) fastLink = true;
+    if (!constrainedLink() && bufferedEnd(current) - (Number(current.currentTime) || 0) >= 5) fastLink = true;
   }
 
   function cancelHiRes() {
@@ -337,6 +345,7 @@
     if (!fallback) stallRetries += 1;
     clearStallWatch();
     window.clearTimeout(warmTimer);
+    cancelHiRes();
     nextSrc = target;
     spare.classList.remove('is-outgoing');
     spare.classList.remove('is-current');
@@ -892,6 +901,15 @@
     if (hiResPending) return;
     if (!current || !next || next === current || pending) return;
     if (!clip) return;
+    if (constrainedLink()) {
+      var remaining = Math.max(0, (Number(current.duration) || Infinity) - (Number(current.currentTime) || 0));
+      var ahead = bufferedEnd(current) - (Number(current.currentTime) || 0);
+      if (!current.ended && (current.readyState < 3 || ahead + 0.05 < Math.min(3, remaining))) {
+        window.clearTimeout(warmTimer);
+        warmTimer = window.setTimeout(function () { prewarm(clip); }, 500);
+        return;
+      }
+    }
     if (!(current.readyState >= 3 || (!current.paused && current.readyState >= 2))) return;
     if (next.classList.contains('is-outgoing')) {
       window.clearTimeout(warmTimer);
