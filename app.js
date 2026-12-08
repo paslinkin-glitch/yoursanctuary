@@ -1173,7 +1173,7 @@
       if (typeof window.SanctuaryAudio.setRoute === 'function') window.SanctuaryAudio.setRoute(name);
       window.SanctuaryAudio.unlock();
       if (window.SanctuaryAudio.setPaused) window.SanctuaryAudio.setPaused(false);
-      window.SanctuaryAudio.warm(1);
+      // Start audio after the first video frame, not during its initial download.
     }
     showFrame(0, { fadeMs: 1, silent: true });
     if (state.route === 'fate') startFateIdle(FATE_IDLE_MS);
@@ -1219,7 +1219,15 @@
     if (!following) return;
     var player = window.SanctuaryPlayer;
     var active = player && typeof player.active === 'function' ? player.active() : null;
-    if (!active || active.readyState < 2) return;
+    if (!active || active.readyState < 3) return;
+    try {
+      var at = active.currentTime;
+      var safe = false;
+      for (var i = 0; i < active.buffered.length; i++) {
+        if (active.buffered.start(i) <= at && active.buffered.end(i) - at >= Math.min(3, Math.max(0, active.duration - at))) safe = true;
+      }
+      if (!safe && active.readyState < 4) return;
+    } catch (_) { return; }
     if (window.SanctuaryAudio && typeof window.SanctuaryAudio.warm === 'function') {
       window.SanctuaryAudio.warm(state.index + 2);
     }
@@ -2557,7 +2565,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=105').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=106').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
