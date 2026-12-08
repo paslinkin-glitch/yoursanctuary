@@ -518,7 +518,7 @@
     }
     el.addEventListener('timeupdate', checkLoop);
     el.addEventListener('playing', function () {
-      if (trimmedLoop && !loopTimer) loopTimer = window.setInterval(checkLoop, 50);
+      if (trimmedLoop && !loopTimer) loopTimer = window.setInterval(checkLoop, 150);
     });
     el.addEventListener('pause', function () {
       window.clearInterval(loopTimer);
@@ -545,6 +545,9 @@
       abandoned.live = false;
       releaseRecord(abandoned);
     }
+    fadingRecords.slice().forEach(function (old) {
+      if (old !== previous) releaseRecord(old);
+    });
     var now = ctx.currentTime;
     var target = partTarget(part);
     var attack = fadeIn || IN_FADE;
@@ -563,10 +566,12 @@
       record.env = { from: 0, to: target, start: at, end: at + attack };
       smoothGain(gain.gain, 0, target, at, attack);
       record.streamReady = true;
+      record.previousStream = null;
       if (previous && previous.source && !previous.released) {
         outgoingProduction = previous;
         fadeRecord(previous, attack);
       }
+      previous = null;
     }, { once: true });
     function failed() {
       window.clearTimeout(startupTimer);
@@ -579,19 +584,21 @@
         fireChange();
       }
     }
-    el.addEventListener('error', function () {
-      if (!record.released && /\.webm$/.test(el.src) && !record.retried) {
+    function retryStream() {
+      if (record.released) return;
+      if (/\.webm$/.test(el.src) && !record.retried) {
         record.retried = true;
         el.src = url.replace('/webm/', '/m4a/').replace(/\.webm$/, '.m4a');
         try { var retry = el.play(); if (retry && retry.catch) retry.catch(failed); } catch (_) { failed(); }
       } else failed();
-    });
+    }
+    el.addEventListener('error', retryStream);
     el.addEventListener('ended', failed);
     active = record;
     pausedPart = 0;
     startupTimer = window.setTimeout(failed, 20000);
     el.src = url;
-    try { var attempt = el.play(); if (attempt && attempt.catch) attempt.catch(failed); } catch (_) { failed(); }
+    try { var attempt = el.play(); if (attempt && attempt.catch) attempt.catch(function (error) { if (error && error.name === 'AbortError') return; retryStream(); }); } catch (_) { retryStream(); }
     return record;
   }
 
