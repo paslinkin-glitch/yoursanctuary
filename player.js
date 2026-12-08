@@ -16,7 +16,7 @@
   var MAX_WAIT_EXTENDS = 2;
   var PROGRESS_STALL_MS = 650;
   var MAX_720_RELOADS = 2;
-  var WARM_DELAY_MS = 360;
+  var WARM_DELAY_MS = 120;
   var HI_RES_WAIT_MS = 15000;
   var HI_RES_SWAP_MS = 260;
   var HI_RES_POLL_MS = 80;
@@ -935,13 +935,16 @@
     if (constrainedLink()) {
       var remaining = Math.max(0, (Number(current.duration) || Infinity) - (Number(current.currentTime) || 0));
       var ahead = bufferedAhead(current);
-      if (!current.ended && (current.readyState < 3 || ahead + 0.05 < Math.min(3, remaining))) {
+      if (!current.ended && (current.readyState < 3 || ahead + 0.05 < Math.min(2.5, remaining))) {
         window.clearTimeout(warmTimer);
-        warmTimer = window.setTimeout(function () { prewarm(clip); }, 500);
+        warmTimer = window.setTimeout(function () { prewarm(clip); }, 200);
         return;
       }
     }
-    if (!(current.readyState >= 3 || (!current.paused && current.readyState >= 2))) return;
+    if (!(current.readyState >= 3 || (!current.paused && current.readyState >= 2))) {
+      warmTimer = window.setTimeout(function () { prewarm(clip); }, 200);
+      return;
+    }
     if (next.classList.contains('is-outgoing')) {
       window.clearTimeout(warmTimer);
       warmTimer = window.setTimeout(function () { prewarm(clip); }, RETRY_MS);
