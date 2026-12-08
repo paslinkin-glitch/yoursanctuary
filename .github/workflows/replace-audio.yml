@@ -6,12 +6,15 @@ name: Replace the 30 S3 audio files
 # s3://digital-sanctuary/audio/. No synthetic noise generator is involved.
 
 on:
+  push:
+    branches: [ys/audio-library-v60]
+    paths: ['scripts/replace_s3_audio.py', 'scripts/fate-audio-v30.json', '.github/workflows/replace-audio.yml']
   workflow_dispatch:
     inputs:
       dry_run:
         description: "true = render only, never touch the bucket"
         required: true
-        default: false
+        default: true
         type: boolean
 
 concurrency:
@@ -31,7 +34,7 @@ jobs:
       - name: Check out the repository
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Set up Python
@@ -61,7 +64,11 @@ jobs:
           S3_BUCKET: ${{ secrets.S3_BUCKET }}
           S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
         run: |
-          if [ "${{ inputs.dry_run }}" = "true" ]; then
+          if [ ! -f scripts/fate-audio-v30.json ]; then
+            echo 'Approved track manifest missing; no S3 writes performed.'
+            exit 1
+          fi
+          if [ "${{ github.event_name }}" = "push" ] || [ "${{ inputs.dry_run }}" = "true" ]; then
             python scripts/replace_s3_audio.py --dry-run
           else
             python scripts/replace_s3_audio.py --execute
