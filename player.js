@@ -115,6 +115,7 @@
     duration: duration,
     level: level,
     pickUrl: pickUrl,
+    canWarmAudio: canWarmAudio,
     snapshot: snapshot
   };
   window.SanctuaryPlayer = api;
@@ -532,6 +533,13 @@
     return 0;
   }
 
+  function canWarmAudio() {
+    if (!current || pending || stallTimer || stallRescue || stallPending || hiResPending || hiResSwap || manualPaused || frozen || isSuspended() || document.hidden) return false;
+    if (!constrainedLink()) return true;
+    // On cellular, reserve bandwidth for playback and the next video.
+    return false;
+  }
+
   function startupReady(video) {
     if (!video || video.readyState < 2) return false;
     if (!constrainedLink()) return true;
@@ -921,7 +929,7 @@
 
   function prewarm(clip) {
     if (document.hidden || manualPaused || frozen || isSuspended() || clip !== nextClip) return;
-    if (hiResPending || hiResSwap || stallRescue || stallPending) return;
+    if (hiResPending || hiResSwap || stallTimer || stallRescue || stallPending) return;
     if (!current || !next || next === current || pending) return;
     if (!clip) return;
     if (constrainedLink()) {
@@ -1115,7 +1123,10 @@
     }
     video.addEventListener('ended', function () { finishClip(); });
     video.addEventListener('timeupdate', function () {
-      if (video === current && stallTimer && video.currentTime > stallAt + 0.2) clearStallWatch();
+      if (video === current && stallTimer && video.currentTime > stallAt + 0.2) {
+        clearStallWatch();
+        schedulePrewarm(nextClip);
+      }
       if (video !== current || !currentClip || pending || frozen) return;
       var total = video.duration;
       if (isFinite(total) && total > 0 && video.currentTime >= total - 0.05) finishClip();
