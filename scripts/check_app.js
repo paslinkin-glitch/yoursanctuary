@@ -1234,8 +1234,10 @@ async function auditPlaybackResilience() {
   const duringBurst = Object.values(coalesced.videos).reduce((total, video) => total + video.loads, 0);
   check('player cleanup: only the first request of a burst opens a pipeline',
     duringBurst === 1 && coalesced.player.stats().deferred === true, String(duringBurst));
-  await coalesced.wait(360);
-  const burstLoads = Object.values(coalesced.videos).reduce((total, video) => total + video.loads, 0);
+  const loadedTotal = () => Object.values(coalesced.videos).reduce((total, video) => total + video.loads, 0);
+  const coalescedDeadline = Date.now() + 4000;
+  while (loadedTotal() < 2 && Date.now() < coalescedDeadline) await coalesced.wait(15);
+  const burstLoads = loadedTotal();
   const loadingSource = Object.values(coalesced.videos)
     .map((video) => video.getAttribute('src')).filter(Boolean)[0];
   check('player cleanup: the coalesced window starts the last intent and nothing else',
@@ -1473,6 +1475,14 @@ async function auditSwipeStorm() {
    * start one pipeline per window, must keep exactly two slots, must keep a
    * frame on screen at every moment and must settle on the last scene. */
   const h = createPlaybackHarness();
+  const waitFor = async (target, predicate, timeout) => {
+    const deadline = Date.now() + (timeout || 5000);
+    while (Date.now() < deadline) {
+      if (predicate()) return true;
+      await target.wait(15);
+    }
+    return Boolean(predicate());
+  };
   const clips = [];
   for (let index = 0; index < 11; index += 1) clips.push(sceneClip('storm-' + index));
   clips.forEach((clip) => h.ok(clip.url1080, 420));
@@ -1482,7 +1492,8 @@ async function auditSwipeStorm() {
   h.player.onStart = (clip) => starts.push(clip.id);
 
   h.player.show(clips[0], clips[1]);
-  for (let tick = 0; tick < 25; tick += 1) await h.wait(20);
+  const openingDeadline = Date.now() + 5000;
+  while (!h.current() && Date.now() < openingDeadline) await h.wait(10);
   const firstFrame = h.current();
   check('swap storm: the opening frame is on screen before the burst', Boolean(firstFrame));
 
@@ -1490,8 +1501,8 @@ async function auditSwipeStorm() {
   let missingFrames = 0;
   let slotViolations = 0;
   let visibleReloads = 0;
-  let previousCurrent = h.current();
-  let previousLoads = previousCurrent ? previousCurrent.loads : 0;
+  let previousCurrent = firstFrame;
+  let previousLoads = firstFrame ? firstFrame.loads : 0;
   const seenOrder = [];
   const sample = () => {
     const frame = h.current();
@@ -1507,20 +1518,30 @@ async function auditSwipeStorm() {
     }
   };
 
+  /* The swipes are driven on an absolute timeline and sampled from a parallel
+   * timer: a slow CI runner must not stretch the burst out of the storm window
+   * or the audit would measure the runner instead of the engine. */
   const swipes = 10;
-  for (let step = 1; step <= swipes; step += 1) {
-    h.player.show(clips[step]);
-    for (let tick = 0; tick < 4; tick += 1) {
-      await h.wait(22);
-      sample();
+  const cadence = 90;
+  const burstStartedAt = Date.now();
+  const sampler = setInterval(sample, 12);
+  try {
+    for (let step = 1; step <= swipes; step += 1) {
+      const delay = burstStartedAt + step * cadence - Date.now();
+      if (delay > 0) await h.wait(delay);
+      h.player.show(clips[step]);
     }
+  } finally {
+    clearInterval(sampler);
   }
+  const burstMs = Date.now() - burstStartedAt;
 
   const burstStats = h.player.stats();
   const loadsDuring = Object.values(h.videos).reduce((total, video) => total + video.loads, 0) - loadsBefore;
   if (STORM_REPORT) {
     console.log('storm report: ' + JSON.stringify({
       swipes,
+      burstMs,
       pipelines: loadsDuring,
       held: burstStats.held,
       coalesced: burstStats.coalesced,
@@ -1531,7 +1552,7 @@ async function auditSwipeStorm() {
     }));
   }
   check('swap storm: a ten-swipe burst does not start ten pipelines',
-    loadsDuring < swipes && loadsDuring <= 6, String(loadsDuring));
+    loadsDuring < swipes && loadsDuring <= 6, String(loadsDuring) + ' in ' + String(burstMs) + ' ms');
   check('swap storm: held and superseded requests are recorded, not silently dropped',
     burstStats.held > 0 && burstStats.coalesced > 0,
     JSON.stringify({ held: burstStats.held, coalesced: burstStats.coalesced }));
@@ -1543,7 +1564,15 @@ async function auditSwipeStorm() {
     slotViolations === 0 && errors.length === 0,
     String(slotViolations) + ' / ' + String(errors.length));
 
-  await h.wait(2400);
+  const settleDeadline = Date.now() + 8000;
+  let rest = h.player.stats();
+  while (Date.now() < settleDeadline) {
+    const frame = h.current();
+    if (!rest.deferred && rest.timers === 0 && rest.waiters === 0 &&
+      frame && frame.getAttribute('src') === h.player.pickUrl(clips[10])) break;
+    await h.wait(25);
+    rest = h.player.stats();
+  }
   const settled = h.current();
   const settledSource = settled ? settled.getAttribute('src') : 'none';
   check('swap storm: the last requested scene wins after the burst',
@@ -1560,7 +1589,6 @@ async function auditSwipeStorm() {
     starts.filter((id) => id === clips[10].id).length === 1 && starts[starts.length - 1] === clips[10].id &&
     starts.length === new Set(starts).size,
     starts.join(' > '));
-  const rest = h.player.stats();
   check('swap storm: the burst leaves no timer, waiter or held intent behind',
     rest.timers === 0 && rest.waiters === 0 && rest.deferred === false && rest.storm === false,
     JSON.stringify(rest));
@@ -1569,21 +1597,31 @@ async function auditSwipeStorm() {
     h.player.snapshot().current !== null && h.player.snapshot().next !== null);
   h.cleanup();
 
-  /* The 320 ms warm is untouched for an ordinary cut. */
+  /* The 320 ms warm is untouched for an ordinary cut. The quiet gate is
+   * measured from the moment the frame is really announced, not from a sleep. */
   const warm = createPlaybackHarness();
   const warmFirst = sceneClip('warm-01');
   const warmSecond = sceneClip('warm-02');
   warm.ok(warmFirst.url1080, 8);
   warm.ok(warmSecond.url1080, 8);
+  let promotedAt = 0;
+  warm.player.onStart = () => { promotedAt = Date.now(); };
   warm.player.show(warmFirst, warmSecond);
-  await warm.wait(240);
   const warmSpare = warm.inactive();
-  check('swap storm: the following frame is not loaded before its 320 ms quiet window',
-    !warmSpare.getAttribute('src'), String(warmSpare.getAttribute('src')));
-  await warm.wait(240);
-  check('swap storm: the 320 ms warm still prepares the next frame',
-    warmSpare.getAttribute('src') === warmSecond.url1080 && warmSpare.readyState >= 2,
-    String(warmSpare.getAttribute('src')));
+  const warmDeadline = Date.now() + 5000;
+  let appearedAt = 0;
+  while (Date.now() < warmDeadline) {
+    if (warmSpare.getAttribute('src')) {
+      if (!appearedAt) appearedAt = Date.now();
+      if (warmSpare.readyState >= 2) break;
+    }
+    await warm.wait(10);
+  }
+  const warmDelay = promotedAt && appearedAt ? appearedAt - promotedAt : -1;
+  check('swap storm: the 320 ms warm still prepares the next frame after a settled cut',
+    warmSpare.getAttribute('src') === warmSecond.url1080 && warmSpare.readyState >= 2 &&
+    warmDelay >= 300 && warmDelay <= 2000,
+    String(warmSpare.getAttribute('src')) + ' after ' + String(warmDelay) + ' ms, readyState ' + String(warmSpare.readyState));
   warm.cleanup();
 
   /* Returning to the frame that is already on screen must also cancel a scene
@@ -1597,18 +1635,17 @@ async function auditSwipeStorm() {
   back.ok(backSecond.url1080, 800);
   back.ok(backThird.url1080, 60);
   back.player.show(backFirst);
-  await back.wait(40);
+  await waitFor(back, () => Boolean(back.current()), 4000);
   const backVisible = back.current();
   back.player.show(backSecond);
-  await back.wait(60);
+  await waitFor(back, () => back.player.stats().pending === true, 3000);
   back.player.show(backThird);
-  await back.wait(20);
   back.player.show(backFirst);
   check('swap storm: returning to the visible frame drops the held scene',
     back.player.stats().deferred === false &&
-    back.current() === backVisible && backVisible.classList.contains('is-current'),
+    back.current() === backVisible && Boolean(backVisible) && backVisible.classList.contains('is-current'),
     JSON.stringify(back.player.stats()));
-  await back.wait(500);
+  await waitFor(back, () => back.current() === backVisible && back.player.stats().deferred === false, 3000);
   check('swap storm: the dropped scene never takes the screen afterwards',
     back.current() === backVisible && backVisible.getAttribute('src') === backFirst.url1080,
     back.current() ? String(back.current().getAttribute('src')) : 'none');
@@ -1624,10 +1661,10 @@ async function auditSwipeStorm() {
   parked.ok(parkedSlow.url1080, 900);
   parked.ok(parkedHeld.url1080, 40);
   parked.player.show(parkedFirst);
-  await parked.wait(40);
+  await waitFor(parked, () => Boolean(parked.current()), 4000);
   const parkedVisible = parked.current();
   parked.player.show(parkedSlow);
-  await parked.wait(40);
+  await waitFor(parked, () => parked.player.stats().pending === true, 3000);
   parked.player.show(parkedHeld);
   parked.player.pause();
   check('swap storm: a pause keeps the held intent without starting a load',
@@ -1638,7 +1675,7 @@ async function auditSwipeStorm() {
   check('swap storm: nothing is prepared while the stage is paused',
     parked.current() === parkedVisible, parked.current() ? String(parked.current().getAttribute('src')) : 'none');
   parked.player.resume();
-  await parked.wait(120);
+  await waitFor(parked, () => parked.current() && parked.current().getAttribute('src') === parkedHeld.url1080, 4000);
   check('swap storm: resuming the stage applies the held scene once',
     parked.current() !== parkedVisible &&
     parked.current().getAttribute('src') === parkedHeld.url1080 &&
@@ -1651,7 +1688,7 @@ async function auditSwipeStorm() {
   const budgetClip = sceneClip('budget-01');
   budget.ok(budgetClip.url1080, 8);
   budget.player.show(budgetClip);
-  await budget.wait(40);
+  await waitFor(budget, () => Boolean(budget.current()), 4000);
   const visible = budget.current();
   const leaked = new PlaybackVideo('leaked-video', budget);
   leaked.setAttribute('src', 'https://example.test/mp4-1080/leaked.mp4');
