@@ -1,0 +1,49 @@
+name: Ambient Commons audit
+on:
+  push:
+    branches: [ys/ambient-link-audit]
+    paths: ['.github/workflows/ambient-commons.yml']
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          python - <<'PY'
+          import requests,json,re,subprocess,tempfile,os
+          s=requests.Session()
+          s.headers['User-Agent']='YoursanctuaryAudioAudit/1.0 (https://github.com/paslinkin-glitch/yoursanctuary)'
+          api='https://commons.wikimedia.org/w/api.php'
+          found={}
+          for term in ['ambient music','space ambient music','ambient instrumental music','ambient drone music']:
+              p=dict(action='query',generator='search',gsrsearch=term+' filetype:audio',gsrnamespace=6,gsrlimit=50,prop='imageinfo',iiprop='url|mime|extmetadata',format='json')
+              r=s.get(api,params=p,timeout=40);r.raise_for_status()
+              for x in r.json().get('query',{}).get('pages',{}).values():
+                  i=x.get('imageinfo',[{}])[0];m=i.get('extmetadata',{})
+                  def val(k):return m.get(k,{}).get('value','')
+                  lic=val('LicenseShortName')
+                  if not re.fullmatch(r'CC BY [234]\.0|CC0|Public domain',lic,re.I):continue
+                  if not i.get('mime','').startswith('audio/'):continue
+                  found[x['title']]=dict(title=x['title'],url=i['url'],page=i.get('descriptionurl'),license=lic,license_url=val('LicenseUrl'),artist=val('Artist'),description=val('ImageDescription'))
+          results=[]
+          for x in list(found.values())[:60]:
+              try:
+                  with tempfile.NamedTemporaryFile() as f:
+                      with s.get(x['url'],stream=True,timeout=60) as r:
+                          r.raise_for_status()
+                          for b in r.iter_content(65536):f.write(b)
+                      f.flush()
+                      p=subprocess.run(['ffprobe','-v','error','-show_entries','format=duration','-of','default=nw=1:nk=1',f.name],capture_output=True,text=True)
+                      x['duration']=float(p.stdout.strip())
+                      if x['duration']<60:continue
+                      x['decoded']=subprocess.run(['ffmpeg','-v','error','-xerror','-i',f.name,'-f','null','-'],capture_output=True,timeout=90).returncode==0
+                      if x['decoded']:results.append(x)
+              except Exception as e: print('SKIP',x['title'],str(e))
+              if len(results)>=30:break
+          print(json.dumps(results,ensure_ascii=False,indent=2))
+          print('DECODED CANDIDATES',len(results))
+          with open('commons-ambient.json','w') as f:json.dump(results,f,ensure_ascii=False,indent=2)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: commons-ambient
+          path: commons-ambient.json
