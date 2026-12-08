@@ -1,0 +1,45 @@
+name: Ambient catalog
+on:
+  push:
+    branches: [ys/ambient-link-audit]
+    paths: ['.github/workflows/ambient-catalog.yml']
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pip install requests beautifulsoup4
+      - run: |
+          python - <<'PY'
+          import requests, re, json, concurrent.futures
+          from bs4 import BeautifulSoup
+          from urllib.parse import urljoin, unquote
+          base='https://incompetech.com/music/royalty-free/'
+          pages=[base+'index.html?genre=Ambient',base+'index.html?genre=Electronica',base+'index.html?feels=Relaxed',base+'index.html?feels=Mysterious']
+          candidates={}
+          for page in pages:
+              r=requests.get(page,timeout=40)
+              soup=BeautifulSoup(r.text,'html.parser')
+              print('CATALOG',r.status_code,page)
+              for a in soup.select('a[href]'):
+                  href=urljoin(r.url,a['href'])
+                  if '.mp3' not in href.lower() or 'incompetech.com/' not in href: continue
+                  title=unquote(href.split('/')[-1].split('?')[0]).removesuffix('.mp3')
+                  row=a.find_parent('tr') or a.parent
+                  candidates[href]={'title':title,'url':href,'catalog':page,'context':row.get_text(' ',strip=True)[:1500]}
+          def check(item):
+              try:
+                  with requests.get(item['url'],headers={'Range':'bytes=0-4095'},stream=True,timeout=20) as r:
+                      b=next(r.iter_content(4096),b'')
+                      item['status']=r.status_code
+                      item['valid']=r.status_code in (200,206) and (b.startswith(b'ID3') or len(b)>1 and b[0]==255 and b[1]&224==224)
+              except Exception as e: item['error']=str(e)
+              return item
+          with concurrent.futures.ThreadPoolExecutor(max_workers=5) as p: results=list(p.map(check,list(candidates.values())[:100]))
+          print(json.dumps(results,ensure_ascii=False,indent=2))
+          print('VALID',sum(x.get('valid',False) for x in results))
+          with open('ambient-catalog.json','w') as f: json.dump(results,f,indent=2)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ambient-catalog
+          path: ambient-catalog.json
