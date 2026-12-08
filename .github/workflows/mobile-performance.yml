@@ -1,7 +1,7 @@
 name: Mobile performance A-B
 on:
   push:
-    branches: [ys/media-priority-v108]
+    branches: [ys/prewarm-v111]
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,11 +15,11 @@ jobs:
           fetch-depth: 0
       - name: Serve both revisions
         run: |
-          mkdir -p /tmp/ys-bench/107 /tmp/ys-bench/108
-          git archive be0bc91c63d2d94bdd6f088835661870e232b8a7 | tar -x -C /tmp/ys-bench/107
-          git archive HEAD | tar -x -C /tmp/ys-bench/108
+          mkdir -p /tmp/ys-bench/110 /tmp/ys-bench/111
+          git archive f083644b4c5261a5d280f573cb0743ca0e3b8173 | tar -x -C /tmp/ys-bench/110
+          git archive HEAD | tar -x -C /tmp/ys-bench/111
           python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/ys-bench > /tmp/ys-http.log 2>&1 &
-          curl --retry 5 --retry-connrefused --fail http://127.0.0.1:8765/107/index.html -o /dev/null
+          curl --retry 5 --retry-connrefused --fail http://127.0.0.1:8765/110/index.html -o /dev/null
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -33,7 +33,7 @@ jobs:
             const browser = await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']});
             const results = [];
             try {
-              for (const [version,sha] of [['107','be0bc91c63d2d94bdd6f088835661870e232b8a7'],['108','HEAD']]) {
+              for (const [version,sha] of [['110','f083644b4c5261a5d280f573cb0743ca0e3b8173'],['111','HEAD']]) {
                 for(let trial=0;trial<3;trial++){
                   const context=await browser.newContext({...devices['Pixel 7'],serviceWorkers:'block'});
                   const page=await context.newPage();
@@ -72,7 +72,7 @@ jobs:
             }finally{await browser.close();}
             require('fs').writeFileSync('performance.json',JSON.stringify(results,null,2));
             console.log(JSON.stringify(results,null,2));
-            if(results.some(r=>r.error))process.exitCode=1;
+            if(results.some(r=>r.error || r.swipe.some(v=>v===null)))process.exitCode=1;
           })().catch(e=>{console.error(e);process.exitCode=1});
           EOF
           node benchmark.cjs
