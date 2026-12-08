@@ -42,6 +42,7 @@
   var pendingSrc = '';
   var promotingSeq = 0;
   var cancelPlayable = null;
+  var readyWaiters = [];
   var activeFade = FADE_MS;
   var showSeq = 0;
   var startedSeq = 0;
@@ -371,6 +372,7 @@
       if (seq !== showSeq || video !== current || currentSrc !== src || pending) return;
       stallRescue = false;
       if (!ready) {
+        try { spare.pause(); spare.removeAttribute('src'); spare.load(); } catch (_) {}
         nextSrc = '';
         if (typeof api.onError === 'function') {
           try { api.onError(clip); } catch (_) {}
@@ -479,6 +481,10 @@
     }
   }
 
+  function cancelReadyWaiters() {
+    readyWaiters.slice().forEach(function (cancel) { cancel(); });
+  }
+
   function whenReady(video, timeout) {
     if (!video) return Promise.resolve(false);
     if (video.readyState >= 2) return Promise.resolve(true);
@@ -494,6 +500,8 @@
         video.removeEventListener('loadeddata', onReady);
         video.removeEventListener('canplay', onReady);
         video.removeEventListener('error', onError);
+        var index = readyWaiters.indexOf(cancel);
+        if (index !== -1) readyWaiters.splice(index, 1);
         resolve(value && expectedSeq === showSeq && expectedSrc === video.getAttribute('src'));
       }
       function onReady() {
@@ -503,6 +511,8 @@
       function onError() {
         finish(false);
       }
+      function cancel() { finish(false); }
+      readyWaiters.push(cancel);
       video.addEventListener('loadeddata', onReady);
       video.addEventListener('canplay', onReady);
       video.addEventListener('error', onError);
@@ -1215,6 +1225,7 @@
     if (!src) return false;
 
     var seq = ++showSeq;
+    cancelReadyWaiters();
     if (cancelPresentation) cancelPresentation();
     frameAskedAt = Date.now();
     if (cancelPlayable) cancelPlayable();
