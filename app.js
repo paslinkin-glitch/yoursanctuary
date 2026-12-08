@@ -1220,6 +1220,7 @@
     var player = window.SanctuaryPlayer;
     var active = player && typeof player.active === 'function' ? player.active() : null;
     if (!active || active.readyState < 3) return;
+    if (typeof player.canWarmAudio === 'function' && !player.canWarmAudio()) return;
     try {
       var at = active.currentTime;
       var safe = false;
@@ -2565,7 +2566,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=107').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=108').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
