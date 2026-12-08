@@ -17,6 +17,9 @@ Thumbs.db
 
 cleanup-report.json
 audio-audit-report.json
+transcode-report.json
+ready_720p/
+.transcode-work/
 
 # Video pipeline: working media and CSV reports never belong in the repository
 work/
