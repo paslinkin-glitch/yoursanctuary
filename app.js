@@ -1471,6 +1471,7 @@
 
   function nextFrame(options) {
     if (state.paused || state.entryPending || state.errorOpen) return;
+    if (!state.frameReady) return;
     if (state.storyActive) return;
     if (!state.session) return;
     if (state.index >= state.session.clips.length - 1) {
@@ -1500,6 +1501,7 @@
 
   function previousFrame() {
     if (state.paused || state.entryPending || state.errorOpen) return;
+    if (!state.frameReady) return;
     if (state.storyActive) return;
     if (!state.session) return;
     if (state.index <= 0) return;
@@ -2572,7 +2574,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=115').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=116').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
