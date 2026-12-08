@@ -1,7 +1,9 @@
 name: Rapid swipe stress
 on:
   push:
-    branches: [ys/swipe-stress-v115]
+    branches: [main, ys/swipe-stress-v115]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
