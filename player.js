@@ -98,6 +98,11 @@
   var stormQuietTimer = 0;
   var showTimes = [];
   var warmWanted = false;
+  var warmClip = null;
+  var intentClip = null;
+  var previousClip = null;
+  var travel = 'forward';
+  var resets = 0;
   var frameGuard = 0;
   var frameGuardKind = '';
   var heldShows = 0;
@@ -143,6 +148,8 @@
     onEnd: null,
     init: init,
     warm: warm,
+    intend: intend,
+    abandonIntent: abandonIntent,
     show: show,
     setRate: setRate,
     pause: pause,
@@ -984,9 +991,11 @@
 
   /* The spare slot is only rewritten once the new frame is comfortable, so the
      pipeline rebuild never lands on top of the first frames of the cut. */
-  function schedulePrewarm(clip) {
+  function schedulePrewarm(forward) {
     window.clearTimeout(warmTimer);
     warmTimer = 0;
+    var clip = warmTargetFor(forward);
+    warmClip = clip;
     if (!clip) {
       warmWanted = false;
       return;
@@ -1000,7 +1009,7 @@
     var tries = 0;
     function attempt() {
       warmTimer = 0;
-      if (!clip || clip !== nextClip) return;
+      if (!clip || clip !== warmClip) return;
       if (document.hidden || manualPaused || frozen || isSuspended()) return;
       if (!canPrewarm()) {
         tries += 1;
@@ -1015,6 +1024,16 @@
     warmTimer = window.setTimeout(attempt, PREWARM_QUIET_MS);
   }
 
+  /* The spare follows the viewer, not the catalogue. After a step forward it
+     holds the following frame; after a step back it holds the frame before
+     the one on screen, so the next step back is a cut instead of a reload.
+     The two neighbours are never needed at once, and only one spare exists. */
+  function warmTargetFor(forward) {
+    if (travel !== 'back') return forward || null;
+    if (previousClip && previousClip.id !== (forward && forward.id)) return previousClip;
+    return forward || null;
+  }
+
   function canPrewarm() {
     if (!current || !next || next === current || pending) return false;
     if (loopInFlight || stallTimer || stallRescue || stallPending || hiResPending || hiResSwap) return false;
@@ -1024,7 +1043,7 @@
   }
 
   function prewarm(clip) {
-    if (document.hidden || manualPaused || frozen || isSuspended() || clip !== nextClip) return;
+    if (document.hidden || manualPaused || frozen || isSuspended() || clip !== warmClip) return;
     if (hiResPending || hiResSwap || stallTimer || stallRescue || stallPending) return;
     if (!current || !next || next === current || pending) return;
     if (!clip) return;
@@ -1035,6 +1054,36 @@
     next.classList.remove('is-current');
     prepare(next);
     loadSource(next, src);
+  }
+
+  /* A gesture hint, not a request: the drag has committed in direction but not
+     in distance, so the spare starts the target pipeline before the finger
+     lifts. The visible slot is never touched, and a real show() supersedes the
+     hint. Without it the first step back can only start after the swipe. */
+  function intend(clip) {
+    if (!clip || !initiated || !current || !next) return false;
+    if (document.hidden || manualPaused || frozen || isSuspended()) return false;
+    if (stormActive || deferredShow || pending) return false;
+    if (!canPrewarm()) return false;
+    if (next === current || next.classList.contains('is-current') || next.classList.contains('is-outgoing')) return false;
+    var src = sourceFor(clip);
+    if (!src || src === currentSrc) return false;
+    intentClip = clip;
+    warmClip = clip;
+    if (next.getAttribute('src') === src) return true;
+    nextSrc = src;
+    prepare(next);
+    loadSource(next, src);
+    return true;
+  }
+
+  /* The drag ended without crossing the swipe threshold: give the spare back
+     to the direction the viewer actually stayed in. */
+  function abandonIntent() {
+    if (!intentClip) return false;
+    intentClip = null;
+    if (!pending) schedulePrewarm(nextClip);
+    return true;
   }
 
   function failPending(seq, src) {
@@ -1337,7 +1386,7 @@
        frames are still arriving in a burst. */
     requestFrameGuard(function () {
       if (stormActive) return;
-      if (!warmWanted || !nextClip) return;
+      if (!warmWanted) return;
       warmWanted = false;
       schedulePrewarm(nextClip);
     });
@@ -1465,6 +1514,7 @@
   }
 
   function resetTransition() {
+    resets += 1;
     if (cancelPlayable) cancelPlayable();
     if (cancelPresentation) cancelPresentation();
     cancelReadyWaiters();
@@ -1496,7 +1546,12 @@
     if (!src) return false;
     var fade = opts && Number(opts.fadeMs);
     if (!isFinite(fade) || fade < 0) fade = FADE_MS;
-    var request = { fadeMs: fade, retry: Boolean(opts && opts.retry) };
+    var request = {
+      fadeMs: fade,
+      retry: Boolean(opts && opts.retry),
+      backward: Boolean(opts && opts.backward),
+      previous: opts && opts.previous ? opts.previous : null
+    };
     var now = Date.now();
     noteShowRequest(now);
 
@@ -1527,9 +1582,11 @@
       showSeq += 1;
       resetTransition();
       currentClip = clip;
+      if (opts && opts.previous && opts.previous.id !== clip.id) previousClip = opts.previous;
       nextClip = following && following !== clip ? following : null;
       pending = null;
       pendingSrc = '';
+      intentClip = null;
       displayedClip = clip;
       lastShowAt = Date.now();
       if (next && next !== current && next.getAttribute('src') && next.getAttribute('src') !== src) {
@@ -1545,6 +1602,8 @@
     }
 
     var seq = ++showSeq;
+    var sameFrame = Boolean(currentClip && currentClip.id === clip.id);
+    var backward = Boolean(opts && opts.backward);
     resetTransition();
     stallRetries = 0;
     frozen = false;
@@ -1553,7 +1612,10 @@
     frameAskedAt = Date.now();
     lastShowAt = frameAskedAt;
     currentClip = clip;
+    previousClip = opts && opts.previous && clip && opts.previous.id !== clip.id ? opts.previous : null;
     nextClip = following && following !== clip ? following : null;
+    if (!sameFrame) travel = backward ? 'back' : 'forward';
+    intentClip = null;
 
     if (opts && opts.retry) {
       var retrySlot = next && next !== current ? next : current;
@@ -1613,6 +1675,7 @@
     clearStorm();
     currentClip = null;
     nextClip = null;
+    previousClip = null;
     displayedClip = null;
     currentSrc = '';
     nextSrc = '';
@@ -1621,6 +1684,9 @@
     pendingSrc = '';
     pendingAt = 0;
     lastStartAt = 0;
+    warmClip = null;
+    intentClip = null;
+    travel = 'forward';
     window.clearTimeout(warmTimer);
     warmTimer = 0;
     [current, next].forEach(releaseSlot);
@@ -1708,7 +1774,11 @@
       storm: stormActive,
       deferred: Boolean(deferredShow),
       kills: slotKills,
-      transitionMs: lastTransitionMs
+      transitionMs: lastTransitionMs,
+      resets: resets,
+      direction: travel,
+      warm: warmClip ? warmClip.id : null,
+      intent: Boolean(intentClip)
     };
   }
 

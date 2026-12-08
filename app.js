@@ -9,6 +9,7 @@
   var MUTE_KEY = 'sanctuary.muted';
   var HOLD_DELAY_MS = 250;
   var SWIPE_MIN = 42;
+  var SWIPE_INTENT_MIN = 22;
   var ENTRY_SWIPE = -45;
   var ENTRY_DISSOLVE_MS = 760;
   var CONTROLS_IDLE_MS = 3000;
@@ -1364,6 +1365,7 @@
     if (state.held) endHold(false);
     var clips = state.session.clips;
     if (index < 0 || index >= clips.length) return;
+    var fromIndex = state.index;
     hideSceneError();
     if (state.index !== index && state.inside) {
       state.dwell.push(Math.max(0, nowMs() - state.frameStartedAt));
@@ -1392,7 +1394,12 @@
     state.audioPending = state.muted ? null : {
       scene: index + 1
     };
-    window.SanctuaryPlayer.show(clip, following, { fadeMs: fadeMs, retry: Boolean(opts.retry) });
+    window.SanctuaryPlayer.show(clip, following, {
+      fadeMs: fadeMs,
+      retry: Boolean(opts.retry),
+      backward: index < fromIndex,
+      previous: clips[index - 1] || null
+    });
     if (window.SanctuaryAudio && window.SanctuaryAudio.unlock) window.SanctuaryAudio.unlock();
     state.warmTimer = window.setTimeout(function () {
       state.warmTimer = 0;
@@ -1504,6 +1511,30 @@
     if (!state.session) return;
     if (state.index <= 0) return;
     showFrame(state.index - 1, { fadeMs: backwardFadeMs(state.index) });
+  }
+
+  /* The engine warms the spare as soon as a drag clearly runs in one direction,
+     not when the finger lifts: the frame the viewer is heading to gets the same
+     head start forward and back. It is a hint only; the committed swipe decides.
+     A drag that ends without a swipe hands the spare back to the frame on screen. */
+  function intendSwipe(direction) {
+    if (!state.session || !state.inside || state.paused || state.finaleOpen || state.storyActive) return;
+    var player = window.SanctuaryPlayer;
+    if (!player || typeof player.intend !== 'function') return;
+    var clip = state.session.clips[state.index + direction];
+    if (clip) player.intend(clip);
+  }
+
+  function dropSwipeIntent() {
+    var player = window.SanctuaryPlayer;
+    if (player && typeof player.abandonIntent === 'function') player.abandonIntent();
+  }
+
+  function noteSwipeIntent(dx, dy) {
+    if (!state.pointer || state.pointer.intent) return;
+    if (Math.abs(dy) < SWIPE_INTENT_MIN || Math.abs(dy) <= Math.abs(dx)) return;
+    state.pointer.intent = dy < 0 ? 1 : -1;
+    intendSwipe(state.pointer.intent);
   }
 
   function captionForClip(clip, index, lang) {
@@ -1700,13 +1731,17 @@
         endHold(false);
         return;
       }
-      if (Math.abs(touch.clientY - state.pointer.y) > 8 || Math.abs(touch.clientX - state.pointer.x) > 8) {
+      var dy = touch.clientY - state.pointer.y;
+      var dx = touch.clientX - state.pointer.x;
+      if (Math.abs(dy) > 8 || Math.abs(dx) > 8) {
         state.pointer.moved = true;
         endHold(false);
       }
+      noteSwipeIntent(dx, dy);
     }, { passive: true });
 
     on(el.stage, 'touchcancel', function () {
+      if (state.pointer && state.pointer.intent) dropSwipeIntent();
       state.pointer = null;
       state.lastStageTouch = nowMs();
       endHold(false);
@@ -1724,11 +1759,15 @@
       var start = state.pointer;
       state.pointer = null;
       var held = endHold(true);
-      if (!end || end.identifier !== start.id) return;
+      if (!end || end.identifier !== start.id) {
+        if (start.intent) dropSwipeIntent();
+        return;
+      }
       var dy = end.clientY - start.y;
       var dx = end.clientX - start.x;
       var dt = nowMs() - start.at;
       if (held) {
+        if (start.intent) dropSwipeIntent();
         return;
       }
       if (!state.paused && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > SWIPE_MIN && dt < 1200) {
@@ -1740,6 +1779,7 @@
         }
         return;
       }
+      if (start.intent) dropSwipeIntent();
       if (!start.moved && Math.abs(dx) <= SWIPE_MIN && Math.abs(dy) <= SWIPE_MIN) {
         if (PROD_ROUTE) setControls(state.paused || !el.stage.classList.contains('is-controls-visible'));
       }
@@ -1754,10 +1794,13 @@
 
     on(el.stage, 'mousemove', function (event) {
       if (!state.pointer) return;
-      if (Math.abs(event.clientY - state.pointer.y) > 8 || Math.abs(event.clientX - state.pointer.x) > 8) {
+      var dy = event.clientY - state.pointer.y;
+      var dx = event.clientX - state.pointer.x;
+      if (Math.abs(dy) > 8 || Math.abs(dx) > 8) {
         state.pointer.moved = true;
         endHold(false);
       }
+      noteSwipeIntent(dx, dy);
     });
 
     on(el.stage, 'mouseup', function (event) {
@@ -1767,7 +1810,10 @@
       var held = endHold(true);
       var dy = event.clientY - start.y;
       var dx = event.clientX - start.x;
-      if (held) return;
+      if (held) {
+        if (start.intent) dropSwipeIntent();
+        return;
+      }
       if (!state.paused && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > SWIPE_MIN) {
         if (dy < 0) {
           noteSwipe();
@@ -1777,6 +1823,7 @@
         }
         return;
       }
+      if (start.intent) dropSwipeIntent();
       if (!start.moved && Math.abs(dx) <= SWIPE_MIN && Math.abs(dy) <= SWIPE_MIN) {
         if (PROD_ROUTE) setControls(state.paused || !el.stage.classList.contains('is-controls-visible'));
       }
@@ -2572,7 +2619,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=121', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=122', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

@@ -18,6 +18,7 @@ const vm = require('vm');
 const ROOT = path.resolve(__dirname, '..');
 const ONLINE = process.argv.indexOf('--online') !== -1;
 const STORM_REPORT = process.argv.indexOf('--storm-report') !== -1;
+const BACKWARD_REPORT = process.argv.indexOf('--backward-report') !== -1;
 const IN_ACTIONS = process.env.GITHUB_ACTIONS === 'true';
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const exists = (file) => fs.existsSync(path.join(ROOT, file));
@@ -462,7 +463,7 @@ check('app: mute is hard-gated in the audio engine',
   /SanctuaryAudio\.setMuted\(state\.muted\)/.test(appSource) &&
   /if \(state\.muted\) return;/.test(appSource));
 check('app: audio waits for the player instead of delaying the first frame',
-  /window\.SanctuaryPlayer\.show\(clip, following, \{ fadeMs: fadeMs, retry: Boolean\(opts\.retry\) \}\);/.test(appSource) &&
+  /window\.SanctuaryPlayer\.show\(clip, following, \{[^}]*fadeMs: fadeMs[^}]*retry: Boolean\(opts\.retry\)[^}]*\}\);/.test(appSource) &&
   !/state\.mistPending = mistNow;[\s\S]{0,220}startPendingAudio\(\);/.test(appSource));
 check('player: reads network preferences without device memory or core cutoffs',
   /navigator\.connection/.test(playerSource) && !/deviceMemory|hardwareConcurrency/.test(playerSource));
@@ -1720,6 +1721,190 @@ async function auditSwipeStorm() {
     visible.classList.contains('is-current') && budget.player.stats().kills === 1,
     visible ? String(visible.getAttribute('src')) : 'none');
   budget.cleanup();
+}
+
+/* ------------------------------------- swipe backward latency (runtime) */
+
+async function auditBackwardSwipe() {
+  /* The reported lag: a forward frame is warm because the spare holds the next
+   * scene, while a frame reached backwards has its pipeline rebuilt under the
+   * swipe. The engine now points the spare at the frame *before* the visible
+   * one after a backward step, and starts that pipeline during the drag.
+   *
+   * Every path below is timed on the same fake network: a forward cut, a
+   * backward step with nothing prepared, a second backward step warmed by the
+   * direction of travel, and a backward step primed by the drag before the
+   * finger lifts. */
+  const h = createPlaybackHarness();
+  const waitUntil = async (predicate, timeout) => {
+    const deadline = Date.now() + (timeout || 6000);
+    while (Date.now() < deadline) {
+      if (predicate()) return true;
+      await h.wait(5);
+    }
+    return Boolean(predicate());
+  };
+  const clips = [];
+  for (let index = 0; index < 5; index += 1) {
+    clips.push({ ...sceneClip('back-' + index), stage: 'shadow' });
+  }
+  /* A rebuilt pipeline (media-cache read + demux + first frame) is the delay
+   * the owner reports; 320 ms is deliberately inside the noticeable range. */
+  clips.forEach((clip) => h.ok(clip.url1080, 320));
+  const srcOf = (clip) => h.player.pickUrl(clip);
+  const onScreen = (clip) => {
+    const video = h.current();
+    return Boolean(video) && video.getAttribute('src') === srcOf(clip) &&
+      video.readyState >= 2 && video.classList.contains('is-current');
+  };
+  const warm = (clip) => {
+    const video = h.inactive();
+    return Boolean(video) && video.getAttribute('src') === srcOf(clip) && video.readyState >= 2;
+  };
+  const measure = async (act, done) => {
+    const at = Date.now();
+    act();
+    const presented = await waitUntil(done, 6000);
+    return { ms: Date.now() - at, presented: presented && Boolean(done()) };
+  };
+  const swiped = (backward, previous) => ({
+    fadeMs: 320,
+    backward: Boolean(backward),
+    previous: previous || null
+  });
+  const errors = [];
+  h.player.onError = (clip) => errors.push(clip);
+
+  /* Walk forward once so the spare really holds the following scene. */
+  h.player.show(clips[0], clips[1], swiped(false, null));
+  const opened = await waitUntil(() => onScreen(clips[0]));
+  await waitUntil(() => warm(clips[1]));
+  const forward = await measure(
+    () => h.player.show(clips[1], clips[2], swiped(false, clips[0])),
+    () => onScreen(clips[1]));
+  await waitUntil(() => warm(clips[2]));
+  const forwardAgain = await measure(
+    () => h.player.show(clips[2], clips[3], swiped(false, clips[1])),
+    () => onScreen(clips[2]));
+  await waitUntil(() => warm(clips[3]));
+
+  /* First step back: nothing can be prepared for it, the spare still holds the
+   * following scene. This is the frame the owner feels. */
+  const coldBack = await measure(
+    () => h.player.show(clips[1], clips[2], swiped(true, clips[0])),
+    () => onScreen(clips[1]));
+  const coldDirection = h.player.stats().direction;
+  const coldWarmId = h.player.stats().warm;
+  const backPrimed = await waitUntil(() => warm(clips[0]));
+
+  /* The viewer keeps going back. The spare was primed with the frame before
+   * the visible one by the direction of travel, so this is a cut. */
+  const visibleBack = h.current();
+  visibleBack._buffered = 4096;
+  const visibleBackLoads = visibleBack.loads;
+  const resetsBefore = h.player.stats().resets;
+  const warmBack = await measure(
+    () => h.player.show(clips[0], clips[1], swiped(true, null)),
+    () => onScreen(clips[0]));
+  const resetsAfter = h.player.stats().resets;
+  const visibleBufferKept = visibleBack._buffered === 4096 && visibleBack.loads === visibleBackLoads;
+
+  /* Return forward, then the reported case again: from the second scene to the
+   * first with a downward drag. The drag primes the spare before the lift. */
+  await measure(
+    () => h.player.show(clips[1], clips[2], swiped(false, clips[0])),
+    () => onScreen(clips[1]));
+  await waitUntil(() => warm(clips[2]));
+  const visibleIntent = h.current();
+  const visibleIntentLoads = visibleIntent.loads;
+  const primed = h.inactive();
+  const primedLoads = primed.loads;
+  const accepted = h.player.intend(clips[0]);
+  const primedSrc = primed.getAttribute('src');
+  const primedLoadsNow = primed.loads;
+  const untouched = h.current() === visibleIntent && visibleIntent.loads === visibleIntentLoads &&
+    visibleIntent.classList.contains('is-current');
+  await h.wait(120);
+  const intentBack = await measure(
+    () => h.player.show(clips[0], clips[1], swiped(true, null)),
+    () => onScreen(clips[0]));
+  await waitUntil(() => warm(clips[1]));
+  const afterIntentWarm = h.player.stats().warm;
+
+  /* A drag that never becomes a swipe must hand the spare back to the frame
+   * the viewer stayed on instead of parking the hinted scene in it. */
+  await measure(
+    () => h.player.show(clips[1], clips[2], swiped(false, clips[0])),
+    () => onScreen(clips[1]));
+  await waitUntil(() => warm(clips[2]));
+  const droppedVisible = h.current();
+  const dropped = h.player.intend(clips[0]);
+  const parkedSrc = h.inactive().getAttribute('src');
+  const released = h.player.abandonIntent();
+  const droppedWarmId = h.player.stats().warm;
+  const restored = await waitUntil(() => warm(clips[2]));
+  const droppedKept = h.current() === droppedVisible && droppedVisible.classList.contains('is-current') &&
+    droppedVisible.getAttribute('src') === srcOf(clips[1]);
+
+  const idle = h.player.stats();
+  const liveVideos = Object.values(h.videos).filter((video) => video.getAttribute('src'));
+  const saved = coldBack.ms - intentBack.ms;
+  const report = {
+    forwardMs: forward.ms,
+    forwardAgainMs: forwardAgain.ms,
+    coldBackMs: coldBack.ms,
+    warmBackMs: warmBack.ms,
+    intentBackMs: intentBack.ms,
+    gestureLeadMs: 120,
+    savedByDragMs: saved,
+    resets: resetsAfter - resetsBefore,
+    direction: coldDirection,
+    warm: coldWarmId,
+    afterIntentWarm,
+    droppedWarmId,
+    opened,
+    backPrimed,
+    presented: forward.presented && forwardAgain.presented && coldBack.presented &&
+      warmBack.presented && intentBack.presented
+  };
+  if (BACKWARD_REPORT) console.log('Swipe Backward Latency: ' + JSON.stringify(report));
+
+  check('swipe back latency: the opening frame and the forward cuts are ready',
+    opened && forward.presented && forwardAgain.presented &&
+    forward.ms <= 150 && forwardAgain.ms <= 150,
+    JSON.stringify({ forwardMs: forward.ms, forwardAgainMs: forwardAgain.ms, errors: errors.length }));
+  check('swipe back latency: a first step back really has no prepared pipeline',
+    coldBack.presented && coldBack.ms >= 250,
+    String(coldBack.ms) + ' ms');
+  check('swipe back latency: the direction of travel primes the frame before the visible one',
+    coldDirection === 'back' && coldWarmId === clips[0].id && backPrimed,
+    JSON.stringify({ direction: coldDirection, warm: coldWarmId, primed: backPrimed }));
+  check('swipe back latency: a second step back is a cut, not a reload',
+    warmBack.presented && warmBack.ms <= forward.ms + 80,
+    String(warmBack.ms) + ' ms vs forward ' + String(forward.ms) + ' ms');
+  check('swipe back latency: the visible slot is never rebuilt by a backward step',
+    visibleBufferKept && idle.pending === false,
+    JSON.stringify({ buffered: visibleBack._buffered, loads: visibleBack.loads - visibleBackLoads }));
+  check('swipe back latency: a settled backward step resets the transition exactly once',
+    resetsAfter - resetsBefore === 1, String(resetsAfter - resetsBefore));
+  check('swipe back latency: a drag primes the backward frame before the finger lifts',
+    accepted === true && primedSrc === srcOf(clips[0]) && primedLoadsNow === primedLoads + 1 && untouched,
+    JSON.stringify({ accepted, primedSrc, loads: primedLoadsNow - primedLoads, untouched }));
+  check('swipe back latency: the primed frame is presented inside the drag budget',
+    intentBack.presented && saved >= 80 && intentBack.ms <= coldBack.ms - 80,
+    JSON.stringify({ coldBackMs: coldBack.ms, intentBackMs: intentBack.ms, saved }));
+  check('swipe back latency: an abandoned drag hands the spare back',
+    dropped === true && parkedSrc === srcOf(clips[0]) && released === true &&
+    droppedWarmId === clips[2].id && restored && droppedKept,
+    JSON.stringify({ dropped, parkedSrc, droppedWarmId, restored, droppedKept }));
+  check('swipe back latency: two slots survive every backward step',
+    liveVideos.length === 2 && h.player.enforceSlots() === 0 &&
+    h.player.snapshot().current !== null && h.player.snapshot().next !== null,
+    String(liveVideos.length));
+  check('swipe back latency: the backward path leaves no timer, waiter or pending frame',
+    idle.timers === 0 && idle.waiters === 0 && idle.pending === false && idle.deferred === false,
+    JSON.stringify(idle));
+  h.cleanup();
 }
 
 /* ------------------------------------- stalled playback (runtime) */
@@ -5359,6 +5544,7 @@ async function auditStarsRoute() {
   auditCanvasAvailability();
   await auditPlaybackResilience();
   await auditSwipeStorm();
+  await auditBackwardSwipe();
   await auditStallRecovery();
   await auditStallPause();
   await auditThresholdFog();
