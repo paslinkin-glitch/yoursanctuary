@@ -163,7 +163,7 @@
   window.VIDEOS_UNIFIED_TOTAL = unified.length;
 
   /* YS-PROD-02: the approved twenty-scene production route. */
-  var PROD_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/videos/v2/';
+  var PROD_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/';
   var PROD_02 = [
     {
       id: 'p02-01', order: 1, kind: 'ys-prod-02', sourceId: 'ys14-01-17360918', sourcePage: 'https://www.pexels.com/video/17360918/',

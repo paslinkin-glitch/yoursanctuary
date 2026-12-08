@@ -834,7 +834,7 @@ body.is-finale-open .route-exit {
   inset: 0;
   z-index: 0;
   background-color: var(--void);
-  background-image: url("./assets/entry-bay.jpg?v=123");
+  background-image: url("./assets/entry-bay.jpg?v=124");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -844,12 +844,12 @@ body.is-finale-open .route-exit {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=123") 1x,
-      url("./assets/entry-bay.jpg?v=123") 1x
+      url("./assets/entry-bay-4k.webp?v=124") 1x,
+      url("./assets/entry-bay.jpg?v=124") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=123") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=123") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=124") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=124") type("image/jpeg")
     );
   }
 }

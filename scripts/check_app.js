@@ -136,7 +136,7 @@ check('production: the finale is Niagara', Boolean(PROD02) && PROD02[19].title =
 check('production: fog sits on scene 5', Boolean(PROD02) && PROD02[4].sourceId === 'px-15-36687354');
 check('production: scene 13 is a normal video scene', Boolean(PROD02) && !PROD02[12].effect);
 check('production: all scenes carry the v2 720p source',
-  Boolean(PROD02) && PROD02.every((clip) => clip.url1080 && clip.url720 && /\/videos\/v2\//.test(clip.url1080)));
+  Boolean(PROD02) && PROD02.every((clip) => clip.url1080 && clip.url720 && /\/new_relise_v2\/story%201\//.test(clip.url1080)));
 check('production: every scene has RU and EN captions',
   Boolean(PROD02) && PROD02.every((clip) => clip.caption_en && clip.caption_ru));
 const STARS_IDS = [
