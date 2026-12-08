@@ -5,7 +5,7 @@
   var SCORE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-score-v1/';
   var PROD_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-prod-02/audio/';
   var PROD_INTRO_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-review-v75/audio/';
-  var FATE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/archive/ys-prod-02/audio-dreampop/';
+  var FATE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-audio-v60/m4a/';
   var STARS_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-stars/audio/';
   var AMBIENCE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-session-v2/';
   var PROD_ROUTE = Boolean(window.VIDEOS_PROD_02 && window.VIDEOS_PROD_02.length);
@@ -53,11 +53,11 @@
     18: { file: 'adrift-among-infinite-stars', level: 0.92, loop: true }
   };
 
-  // The archive has fifteen cues for the sixty positions in a Fate session.
+  // Fate: sixty distinct cues, one per scene.
   var FATE_PART = [0];
-  for (var cue = 1; cue <= 15; cue += 1) {
+  for (var cue = 1; cue <= 60; cue += 1) {
     PARTS[18 + cue] = {
-      file: 'dp-' + (cue < 10 ? '0' : '') + cue,
+      file: 'fate-' + (cue < 10 ? '0' : '') + cue,
       archive: true,
       level: 1,
       loop: true,
@@ -65,7 +65,7 @@
     };
   }
   for (var scene = 0; scene < 60; scene += 1) {
-    FATE_PART.push(19 + scene % 15);
+    FATE_PART.push(19 + scene);
   }
 
   /* One continuous theme per production episode; index 0 is unused. */
