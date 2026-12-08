@@ -321,7 +321,7 @@ check('service worker: cache name follows the version', /const CACHE = 'sanctuar
 check('service worker: removes older shell caches', /CACHE_PREFIX/.test(swSource) && /caches\.delete/.test(swSource));
 check('service worker: installs a fresh shell', /cache: 'reload'/.test(swSource));
 check('service worker: never caches partial responses', /status === 200/.test(swSource));
-check('app: registers the versioned worker', new RegExp("register\\('./sw\\.js\\?v=" + VERSION + "'\\)").test(appSource));
+check('app: registers the versioned worker without HTTP cache', appSource.includes("register('./sw.js?v=" + VERSION + "', { updateViaCache: 'none' })"));
 check('audio: the score lives in its own free versioned S3 folder',
   /SCORE_ROOT = 'https:\/\/s3\.twcstorage\.ru\/digital-sanctuary\/audio-score-v1\/'/.test(audioSource));
 check('audio: five compatible score parts are declared',
@@ -1384,10 +1384,9 @@ async function auditPlaybackResilience() {
   swipe.player.show(first);
   await swipe.wait(5);
   const neighbour = swipe.inactive();
-  check('player swipe: the neighbour is loading before the fast swipes',
-    neighbour.getAttribute('src') === second.url1080 && neighbour.readyState < 2,
-    (neighbour.getAttribute('src') || 'none') + ' / ' + String(neighbour.readyState) + ' / ' +
-    String(swipe.current() && swipe.current().id));
+  check('player swipe: returning to current scene releases the superseded neighbour',
+    !neighbour.getAttribute('src') && !swipe.player.snapshot().pending &&
+    swipe.current().getAttribute('src') === first.url1080);
   swipe.player.show(second, third);
   await swipe.wait(5);
   swipe.player.show(third);

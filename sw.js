@@ -1,7 +1,7 @@
-/* Yoursanctuary — service worker (sanctuary-shell-v105). */
+/* Yoursanctuary — service worker (sanctuary-shell-v117). */
 'use strict';
 
-const VERSION = '116';
+const VERSION = '117';
 const CACHE = 'sanctuary-shell-v' + VERSION;
 const CACHE_PREFIX = 'sanctuary-shell-';
 const NETWORK_TIMEOUT_MS = 4200;
@@ -9,18 +9,19 @@ const NETWORK_TIMEOUT_MS = 4200;
 /* Every shell file carries the same version marker as index.html. The whole
    list is mandatory: a partial shell must not activate. */
 const SHELL = [
-  './index.html?v=116',
-  './style.css?v=116',
-  './app.js?v=116',
-  './player.js?v=116',
-  './audio.js?v=116',
-  './videos-data.js?v=116',
-  './videos-pexels.js?v=116',
-  './videos-unified.js?v=116',
-  './manifest.json?v=116',
-  './assets/sanctuary-mark.png?v=116',
-  './assets/entry-bay.jpg?v=116',
-  './assets/entry-bay-4k.webp?v=116',
+  './index.html?v=117',
+  './style.css?v=117',
+  './app.js?v=117',
+  './diagnostics.js?v=117',
+  './player.js?v=117',
+  './audio.js?v=117',
+  './videos-data.js?v=117',
+  './videos-pexels.js?v=117',
+  './videos-unified.js?v=117',
+  './manifest.json?v=117',
+  './assets/sanctuary-mark.png?v=117',
+  './assets/entry-bay.jpg?v=117',
+  './assets/entry-bay-4k.webp?v=117',
   './fonts/cormorant-garamond-cyrillic.woff2',
   './fonts/cormorant-garamond-latin.woff2',
   './fonts/manrope-cyrillic.woff2',
@@ -133,7 +134,7 @@ function cacheFirst(event, request) {
 }
 
 function cachedFallback(request) {
-  return matchInCurrentCache(request, true).then(function (hit) {
+  return matchInCurrentCache(request, false).then(function (hit) {
     if (hit) return hit;
     if (request.mode !== 'navigate') return Response.error();
     return matchInCurrentCache('./index.html', true).then(function (shell) {
@@ -153,7 +154,7 @@ function networkFirst(event, request) {
       cachedFallback(request).then(resolve);
     }, NETWORK_TIMEOUT_MS);
 
-    fetch(request, controller ? { signal: controller.signal } : {}).then(function (response) {
+    fetch(request, controller ? { signal: controller.signal, cache: 'no-store' } : { cache: 'no-store' }).then(function (response) {
       if (settled) return;
       if (response && response.status >= 500) {
         settled = true;
