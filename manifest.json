@@ -7,20 +7,13 @@
   "start_url": "./?app=1",
   "scope": "./",
   "id": "./",
-  "display": "standalone",
-  "display_override": [
-    "standalone",
-    "minimal-ui"
-  ],
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone", "minimal-ui"],
   "orientation": "portrait",
   "background_color": "#161715",
   "theme_color": "#161715",
   "prefer_related_applications": false,
-  "categories": [
-    "lifestyle",
-    "health",
-    "photo"
-  ],
+  "categories": ["lifestyle", "health", "photo"],
   "icons": [
     {
       "src": "./icon-192.png",
