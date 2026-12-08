@@ -1116,8 +1116,13 @@
 
     function finishClip() {
       if (video !== current || !currentClip || pending || endedSeq === showSeq) return;
+      if (frozen || manualPaused || isSuspended() || document.hidden) return;
       cancelHiRes();
       clearStallWatch();
+      if (!holdAtEnd(currentClip)) {
+        restartSameSlot(video);
+        return;
+      }
       try {
         video.pause();
         if (video.duration > 0) video.currentTime = Math.max(0, video.duration - 0.05);
