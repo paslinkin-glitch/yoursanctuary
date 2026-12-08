@@ -506,6 +506,24 @@
     el.crossOrigin = 'anonymous';
     el.preload = 'none';
     el.loop = activeRoute === 'stars' ? PARTS[part].loop !== false : (PROD_ROUTE || Boolean(PARTS[part].loop));
+    // Native looping avoids a second network stream. Preserve the authored
+    // trimmed loop region where supported by the media timeline.
+    var trimmedLoop = el.loop && (PROD_ROUTE || activeRoute === 'stars');
+    var loopTimer = 0;
+    function checkLoop() {
+      if (!trimmedLoop || el.paused || !isFinite(el.duration) || el.duration < 5) return;
+      if (el.currentTime >= el.duration - SCORE_LOOP_TAIL) {
+        try { el.currentTime = SCORE_LOOP_START; } catch (_) {}
+      }
+    }
+    el.addEventListener('timeupdate', checkLoop);
+    el.addEventListener('playing', function () {
+      if (trimmedLoop && !loopTimer) loopTimer = window.setInterval(checkLoop, 50);
+    });
+    el.addEventListener('pause', function () {
+      window.clearInterval(loopTimer);
+      loopTimer = 0;
+    });
     var node, gain;
     try {
       node = ctx.createMediaElementSource(el);
@@ -517,7 +535,7 @@
     var startupTimer = 0;
     var source = {
       element: el,
-      stop: function () { window.clearTimeout(startupTimer); el.pause(); el.removeAttribute('src'); el.load(); node.disconnect(); gain.disconnect(); },
+      stop: function () { window.clearTimeout(startupTimer); window.clearInterval(loopTimer); loopTimer = 0; el.pause(); el.removeAttribute('src'); el.load(); node.disconnect(); gain.disconnect(); },
       disconnect: function () { node.disconnect(); }
     };
     var previous = active;
