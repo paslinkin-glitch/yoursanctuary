@@ -1634,10 +1634,15 @@
 
   /* ------------------------------------------------------------- gestures */
 
+  function isSystemBottomTouch(touch) {
+    return !!touch && touch.clientY >= document.documentElement.clientHeight - 24;
+  }
+
   function bindGestures() {
     on(el.entry, 'touchstart', function (event) {
       if (!state.locked) return;
       if (!event.touches || !event.touches.length) return;
+      if (isSystemBottomTouch(event.touches[0])) { state.pointer = null; return; }
       state.pointer = { x: event.touches[0].clientX, y: event.touches[0].clientY, at: nowMs() };
     }, { passive: true });
 
@@ -1682,6 +1687,7 @@
         return;
       }
       var touch = event.touches[0];
+      if (isSystemBottomTouch(touch)) { state.pointer = null; endHold(false); return; }
       state.pointer = { x: touch.clientX, y: touch.clientY, at: nowMs(), moved: false, id: touch.identifier };
       beginHold();
     }, { passive: true });
@@ -2370,7 +2376,7 @@
   }
 
   function requestFullscreen() {
-    if (isStandalone() && !/Android/i.test(navigator.userAgent || '')) return;
+    if (isStandalone() || /Android/i.test(navigator.userAgent || '')) return;
     if (fullscreenElement()) return;
     var root = document.documentElement;
     var body = document.body;
@@ -2566,7 +2572,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=112').then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=113').then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
