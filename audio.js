@@ -519,12 +519,20 @@
       stop: function () { el.pause(); el.removeAttribute('src'); el.load(); node.disconnect(); gain.disconnect(); },
       disconnect: function () { node.disconnect(); }
     };
+    var previous = active;
+    if (previous && previous.source && previous.source.element && !previous.streamReady) {
+      var abandoned = previous;
+      previous = abandoned.previousStream || null;
+      abandoned.live = false;
+      releaseRecord(abandoned);
+    }
     var now = ctx.currentTime;
     var target = partTarget(part);
     var attack = fadeIn || IN_FADE;
     var record = { part: part, source: source, gain: gain, startedAt: now, offset: offset || 0,
       live: true, released: false, releaseTimer: 0,
       env: { from: 0, to: target, start: now, end: now + attack } };
+    record.previousStream = previous;
     el.addEventListener('loadedmetadata', function () {
       if (record.released) return;
       try { el.currentTime = Math.min(record.offset, Math.max(0, el.duration - 0.1)); } catch (_) {}
@@ -534,14 +542,29 @@
       var at = ctx.currentTime;
       record.env = { from: 0, to: target, start: at, end: at + attack };
       smoothGain(gain.gain, 0, target, at, attack);
+      record.streamReady = true;
+      if (previous && previous.source && !previous.released) {
+        outgoingProduction = previous;
+        fadeRecord(previous, attack);
+      }
     }, { once: true });
     function failed() {
       if (record.released) return;
       record.live = false;
       releaseRecord(record);
-      if (active === record) { active = null; activePart = 0; fireChange(); }
+      if (active === record) {
+        active = previous && previous.live && !previous.released ? previous : null;
+        activePart = active ? active.part : 0;
+        fireChange();
+      }
     }
-    el.addEventListener('error', failed);
+    el.addEventListener('error', function () {
+      if (!record.released && /\.webm$/.test(el.src) && !record.retried) {
+        record.retried = true;
+        el.src = url.replace('/webm/', '/m4a/').replace(/\.webm$/, '.m4a');
+        try { var retry = el.play(); if (retry && retry.catch) retry.catch(failed); } catch (_) { failed(); }
+      } else failed();
+    });
     el.addEventListener('ended', failed);
     active = record;
     pausedPart = 0;
@@ -556,6 +579,7 @@
     active = null;
     outgoingProduction = null;
     fadeRecord(record, seconds);
+    if (record && record.previousStream && !record.streamReady && record.previousStream !== outgoing) fadeRecord(record.previousStream, seconds);
     if (outgoing && outgoing !== record) {
       fadeRecord(outgoing, Math.min(seconds || PAUSE_FADE, PAUSE_FADE));
     }
@@ -770,7 +794,7 @@
         fireChange();
         return false;
       }
-      if (previous && previous.source) {
+      if (previous && previous.source && !(active && active.source && active.source.element)) {
         if (PROD_ROUTE || activeRoute === 'stars') {
           if (outgoingProduction) fadeRecord(outgoingProduction, 0.65);
           outgoingProduction = previous;
