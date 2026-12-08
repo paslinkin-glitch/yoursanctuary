@@ -145,6 +145,12 @@
   var pausedPart = 0;
   var buffers = {};
   var loads = {};
+  var requests = {};
+  function cancelDownloadsExcept(part) {
+    Object.keys(requests).forEach(function (key) {
+      if (Number(key) !== part) requests[key].abort();
+    });
+  }
   var triedM4A = {};
   var warmPart = 0;
   var lastPart = 0;
@@ -351,11 +357,13 @@
     var request;
     var controller = typeof window.AbortController === 'function' ? new window.AbortController() : null;
     var timeout = 0;
+    if (controller) requests[part] = controller;
     try {
       var options = { mode: 'cors', credentials: 'omit' };
       if (controller) options.signal = controller.signal;
       request = window.fetch(url, options);
     } catch (error) {
+      delete requests[part];
       return Promise.reject(error);
     }
     var download = request.then(function (response) {
@@ -370,8 +378,11 @@
     });
     loads[part] = Promise.race([download, deadline]).then(function (bytes) {
       window.clearTimeout(timeout);
+      if (controller && controller.signal.aborted) throw new Error('score cancelled');
       return decode(bytes);
     }).then(function (buffer) {
+      if (controller && controller.signal.aborted) throw new Error('score cancelled');
+      delete requests[part];
       if (!buffer || !buffer.duration) throw new Error('score decode');
       if (PROD_ROUTE) smoothScoreLoop(buffer);
       buffers[part] = buffer;
@@ -381,6 +392,8 @@
     }).catch(function (error) {
       window.clearTimeout(timeout);
       delete loads[part];
+      delete requests[part];
+      if (controller && controller.signal.aborted) throw error;
       /* A failure of one WebM must not poison a concurrent M4A retry:
          each part keeps its own fallback state. */
       if (useWebm && !triedM4A[part]) {
@@ -675,6 +688,7 @@
       return true;
     }
 
+    cancelDownloadsExcept(part);
     var my = ++token;
     var enteringMist = PROD_ROUTE && activeRoute === 'journey' && part === 9 && active && active.part === 12;
     var enteringStorm = PROD_ROUTE && activeRoute === 'journey' && part === 13 && active && active.part === 7;
@@ -821,7 +835,7 @@
   }
 
   function warm(scene) {
-    if (muted || !unlocked) return;
+    if (muted || !unlocked || Object.keys(loads).length) return;
     var part = partFor(scene);
     if (!part || buffers[part] || loads[part]) return;
     if (!ensureContext() || (ctx.state !== 'running' && scene !== 1)) return;
@@ -1014,6 +1028,7 @@
   function setMuted(value) {
     muted = Boolean(value);
     if (!muted) return;
+    cancelDownloadsExcept(0);
     pendingScene = 0;
     positionAtPause = 0;
     pausedPart = 0;
@@ -1038,6 +1053,7 @@
   }
 
   function hardStop() {
+    cancelDownloadsExcept(0);
     ++token;
     pendingScene = 0;
     var records = fadingRecords.slice();
@@ -1079,6 +1095,7 @@
   }
 
   function stop(seconds) {
+    cancelDownloadsExcept(0);
     stopped = true;
     pendingScene = 0;
     positionAtPause = 0;
