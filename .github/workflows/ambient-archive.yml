@@ -1,0 +1,56 @@
+name: Ambient Archive audit
+on:
+  push:
+    branches: [ys/ambient-link-audit]
+    paths: ['.github/workflows/ambient-archive.yml']
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: |
+          python - <<'PY'
+          import requests,json,re,subprocess,tempfile,hashlib
+          from urllib.parse import quote
+          s=requests.Session()
+          q='mediatype:audio AND (subject:ambient OR subject:"space ambient") AND (subject:instrumental OR description:instrumental) AND (licenseurl:*creativecommons.org/licenses/by/* OR licenseurl:*creativecommons.org/publicdomain/zero/*)'
+          r=s.get('https://archive.org/advancedsearch.php',params={'q':q,'fl[]':['identifier','title'],'rows':100,'output':'json'},timeout=60)
+          r.raise_for_status()
+          docs=r.json().get('response',{}).get('docs',[])
+          print('ITEMS',len(docs))
+          results=[];seen=set()
+          for d in docs:
+              try:
+                  ident=d['identifier']
+                  m=s.get('https://archive.org/metadata/'+quote(ident),timeout=40).json()
+                  meta=m.get('metadata',{})
+                  lic=meta.get('licenseurl','')
+                  if not isinstance(lic,str) or not re.fullmatch(r'https?://creativecommons\.org/(licenses/by/[234]\.0|publicdomain/zero/1\.0)/?',lic):continue
+                  desc=str(meta.get('description',''))+' '+str(meta.get('subject',''))
+                  if not re.search(r'instrumental',desc,re.I):continue
+                  if re.search(r'non.instrumental|not instrumental',desc,re.I):continue
+                  for f in m.get('files',[]):
+                      if not f.get('name','').lower().endswith('.mp3'):continue
+                      if int(f.get('size',0))>50000000:continue
+                      url='https://archive.org/download/'+quote(ident)+'/'+quote(f['name'])
+                      with tempfile.NamedTemporaryFile() as tmp:
+                          a=s.get(url,timeout=90);a.raise_for_status();tmp.write(a.content);tmp.flush()
+                          digest=hashlib.sha256(a.content).hexdigest()
+                          if digest in seen:continue
+                          p=subprocess.run(['ffprobe','-v','error','-show_entries','format=duration','-of','default=nw=1:nk=1',tmp.name],capture_output=True,text=True)
+                          dur=float(p.stdout.strip())
+                          if dur<60 or dur>1800:continue
+                          if subprocess.run(['ffmpeg','-v','error','-xerror','-i',tmp.name,'-f','null','-'],capture_output=True,timeout=90).returncode:continue
+                          seen.add(digest)
+                          results.append(dict(title=f.get('title',f['name']),artist=meta.get('creator'),page='https://archive.org/details/'+ident,url=url,license=lic,duration=dur,sha256=digest,decoded=True,vocal_review='pending',description=desc[:1000]))
+                      if len(results)>=40:break
+              except Exception as e:print('SKIP',d.get('identifier'),str(e))
+              if len(results)>=40:break
+          print(json.dumps(results,ensure_ascii=False,indent=2))
+          print('DECODED',len(results))
+          with open('archive-ambient.json','w') as f:json.dump(results,f,ensure_ascii=False,indent=2)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archive-ambient
+          path: archive-ambient.json
