@@ -487,10 +487,11 @@ check('player: a hovered 720p gets a bounded reload instead of an endless loop',
 check('player: a visible stall retries the same clip in 720p through the spare slot',
   /var STALL_MS = 2000/.test(playerSource) && /function rescueStalled/.test(playerSource) &&
   /addEventListener\('waiting'/.test(playerSource) && /addEventListener\('stalled'/.test(playerSource));
-check('player: all scenes play once',
+check('player: ordinary scenes repeat and explicit finales hold',
   /target\.loop = false/.test(playerSource) &&
   /addEventListener\('ended'/.test(playerSource) &&
-  /video\.duration - 0\.05/.test(playerSource));
+  /video\.duration - 0\.05/.test(playerSource) &&
+  /if \(!holdAtEnd\(currentClip\)\)/.test(playerSource));
 check('audio: the production loop boundaries are smoothed before the jump',
   /SCORE_LOOP_START = 1;/.test(audioSource) &&
   /SCORE_LOOP_TAIL = 1\.2;/.test(audioSource) &&
@@ -1263,11 +1264,12 @@ async function auditPlaybackResilience() {
   check('player loop: the repeat keeps the already loaded following clip',
     preloaded.getAttribute('src') === nextSource && preloaded.loads === nextLoads,
     String(preloaded.loads) + ' / ' + String(nextLoads));
-  check('player: the current clip holds its last frame without looping',
+  check('player: the current clip restarts without replacing its slot',
     loop.current() === playing && playing.classList.contains('is-current') &&
-    playing.currentTime >= playing.duration - 0.051 && playing.paused && loops.length === 0);
-  loop.player.resume();
-  check('player: resume does not replay a completed scene', playing.paused && loops.length === 0);
+    playing.currentTime < 0.5 && !playing.paused && loops.length === 1);
+  playing.currentTime = playing.duration;
+  playing.fire('ended');
+  check('player: ended event repeats the current clip again', playing.currentTime < 0.5 && !playing.paused && loops.length === 2);
   loop.cleanup();
 
   const opening = createPlaybackHarness();
