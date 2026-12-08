@@ -18,10 +18,22 @@ const vm = require('vm');
 const ROOT = path.resolve(__dirname, '..');
 const ONLINE = process.argv.indexOf('--online') !== -1;
 const STORM_REPORT = process.argv.indexOf('--storm-report') !== -1;
+const IN_ACTIONS = process.env.GITHUB_ACTIONS === 'true';
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const exists = (file) => fs.existsSync(path.join(ROOT, file));
 const SW_SOURCE = read('sw.js');
 const VERSION = (SW_SOURCE.match(/const VERSION = '(\d+)'/) || [])[1] || '48';
+
+/* A run that dies silently is worse than a red check: name the cause. In
+   Actions the name also becomes an annotation, readable from the checks API. */
+function reportCrash(kind, detail) {
+  const text = String(detail && detail.stack ? detail.stack : detail).replace(/[\r\n]+/g, ' | ').slice(0, 350);
+  console.error(kind + ': ' + text);
+  if (IN_ACTIONS) console.log('::error title=' + kind + '::' + text.replace(/%/g, '%25'));
+  process.exitCode = 1;
+}
+process.on('unhandledRejection', (reason) => reportCrash('unhandled rejection', reason));
+process.on('uncaughtException', (error) => reportCrash('uncaught exception', error));
 
 let passed = 0;
 const failures = [];
@@ -5374,11 +5386,23 @@ async function auditStarsRoute() {
   await auditKeyboard();
   const total = passed + failures.length;
   if (failures.length) {
-    console.log('FAILED ' + failures.length + ' of ' + total);
-    failures.slice(0, 40).forEach((failure) => console.log('  - ' + failure));
+    const summary = 'FAILED ' + failures.length + ' of ' + total;
+    console.log(summary);
+    if (IN_ACTIONS) console.log('::notice title=audit summary::' + summary);
+    failures.slice(0, 40).forEach((failure) => {
+      console.log('  - ' + failure);
+      /* Inside Actions the name also becomes an annotation: the run page shows
+         it next to the failing step and the checks API exposes it. */
+      if (IN_ACTIONS) {
+        const line = String(failure).replace(/[\r\n]+/g, ' ').replace(/%/g, '%25').slice(0, 350);
+        console.log('::error title=audit check::' + line);
+      }
+    });
     if (failures.length > 40) console.log('  … and ' + (failures.length - 40) + ' more');
     process.exitCode = 1;
   } else {
-    console.log('OK ' + passed + ' checks' + (ONLINE ? ' (including the online media pass)' : ''));
+    const summary = 'OK ' + passed + ' checks' + (ONLINE ? ' (including the online media pass)' : '');
+    console.log(summary);
+    if (IN_ACTIONS) console.log('::notice title=audit summary::' + summary);
   }
 })();
