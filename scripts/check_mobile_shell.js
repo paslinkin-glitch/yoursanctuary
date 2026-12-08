@@ -49,17 +49,20 @@ async function run() {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const origin = 'http://127.0.0.1:' + server.address().port;
   chrome = spawn(process.env.CHROME_BIN || 'google-chrome', [
-    '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-background-networking',
+    '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--disable-background-networking',
     '--no-first-run', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'
-  ], { stdio: 'ignore' });
+  ], { stdio: ['ignore', 'ignore', 'pipe'] });
+  let chromeLog = '';
+  chrome.stderr.on('data', chunk => { chromeLog = (chromeLog + chunk).slice(-12000); });
   let launchError;
   chrome.on('error', error => { launchError = error; });
   const portFile = path.join(profile, 'DevToolsActivePort');
-  for (let i = 0; i < 100 && !fs.existsSync(portFile); i++) {
+  for (let i = 0; i < 300 && !fs.existsSync(portFile); i++) {
     if (launchError) throw launchError;
+    if (chrome.exitCode !== null) throw new Error('Chromium exited: ' + chrome.exitCode + '\n' + chromeLog);
     await delay(100);
   }
-  assert(fs.existsSync(portFile), 'Chromium failed to start');
+  assert(fs.existsSync(portFile), 'Chromium failed to start: ' + chromeLog);
   const port = fs.readFileSync(portFile, 'utf8').split('\n')[0];
   const targets = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json();
   const page = targets.find(target => target.type === 'page');
