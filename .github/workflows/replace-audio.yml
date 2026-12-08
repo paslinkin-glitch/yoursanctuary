@@ -68,7 +68,8 @@ jobs:
                   try:
                       subprocess.run(["curl","--fail","--location","--retry","2","--max-time","120","--max-filesize","104857600","-o",target,url],check=True)
                       subprocess.run(["ffprobe","-v","error","-select_streams","a:0","-show_entries","stream=codec_name","-of","json",target],check=True)
-                      result["status"] = "downloaded"
+                      subprocess.run(["ffmpeg","-nostdin","-v","error","-xerror","-i",target,"-map","0:a:0","-f","null","-"],check=True)
+                      result["status"] = "decoded"
                   except subprocess.CalledProcessError:
                       result["status"] = "failed"
                       pathlib.Path(target).unlink(missing_ok=True)
