@@ -2376,7 +2376,7 @@
   }
 
   function requestFullscreen() {
-    if (isStandalone() || /Android/i.test(navigator.userAgent || '')) return;
+    if (isStandalone() && !/Android/i.test(navigator.userAgent || '')) return;
     if (fullscreenElement()) return;
     var root = document.documentElement;
     var body = document.body;
