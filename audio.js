@@ -514,9 +514,10 @@
       node.connect(gain);
       gain.connect(master);
     } catch (_) { return null; }
+    var startupTimer = 0;
     var source = {
       element: el,
-      stop: function () { el.pause(); el.removeAttribute('src'); el.load(); node.disconnect(); gain.disconnect(); },
+      stop: function () { window.clearTimeout(startupTimer); el.pause(); el.removeAttribute('src'); el.load(); node.disconnect(); gain.disconnect(); },
       disconnect: function () { node.disconnect(); }
     };
     var previous = active;
@@ -539,6 +540,7 @@
     }, { once: true });
     el.addEventListener('playing', function () {
       if (!record.live || record.released) return;
+      window.clearTimeout(startupTimer);
       var at = ctx.currentTime;
       record.env = { from: 0, to: target, start: at, end: at + attack };
       smoothGain(gain.gain, 0, target, at, attack);
@@ -549,6 +551,7 @@
       }
     }, { once: true });
     function failed() {
+      window.clearTimeout(startupTimer);
       if (record.released) return;
       record.live = false;
       releaseRecord(record);
@@ -568,6 +571,7 @@
     el.addEventListener('ended', failed);
     active = record;
     pausedPart = 0;
+    startupTimer = window.setTimeout(failed, 20000);
     el.src = url;
     try { var attempt = el.play(); if (attempt && attempt.catch) attempt.catch(failed); } catch (_) { failed(); }
     return record;
@@ -1138,6 +1142,7 @@
     pendingScene = 0;
     var records = fadingRecords.slice();
     if (active && records.indexOf(active) === -1) records.push(active);
+    if (active && active.previousStream && records.indexOf(active.previousStream) === -1) records.push(active.previousStream);
     if (outgoingProduction && records.indexOf(outgoingProduction) === -1) records.push(outgoingProduction);
     active = null;
     outgoingProduction = null;
@@ -1147,6 +1152,7 @@
       if (!record) continue;
       clearRelease(record);
       record.live = false;
+      record.released = true;
       try { if (record.source) record.source.stop(); } catch (_) {}
       try {
         if (record.source) record.source.disconnect();
