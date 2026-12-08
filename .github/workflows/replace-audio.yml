@@ -1,10 +1,6 @@
 name: Replace the 30 S3 audio files
 
-# Manual, cloud-only. The runner downloads real openly published recordings
-# from the Internet Archive, cuts thirty click-free 22.0 s loops, removes the
-# low-frequency bed with FFmpeg and overwrites the exact keys in
-# s3://digital-sanctuary/audio/. No synthetic noise generator is involved.
-
+# Fate v30: preflight downloads and explicit production upload.
 on:
   push:
     branches: [ys/audio-library-v60]
@@ -57,7 +53,37 @@ jobs:
       - name: Verify the script compiles
         run: python -m py_compile scripts/replace_s3_audio.py
 
+      - name: Download and probe available approved sources
+        run: |
+          mkdir -p audio-preflight
+          python - <<'PY'
+          import json, subprocess, pathlib
+          rows = json.loads(pathlib.Path("scripts/fate-audio-v30.json").read_text())
+          report = []
+          for i, row in enumerate(rows, 1):
+              url = row.get("download_url")
+              result = {"track": i, "title": row["title"], "status": "missing_url"}
+              if url and url.startswith("https://"):
+                  target = f"audio-preflight/fate-{i:02d}.source"
+                  try:
+                      subprocess.run(["curl","--fail","--location","--retry","2","--max-time","120","--max-filesize","104857600","-o",target,url],check=True)
+                      subprocess.run(["ffprobe","-v","error","-select_streams","a:0","-show_entries","stream=codec_name","-of","json",target],check=True)
+                      result["status"] = "downloaded"
+                  except subprocess.CalledProcessError:
+                      result["status"] = "failed"
+                      pathlib.Path(target).unlink(missing_ok=True)
+              report.append(result)
+          pathlib.Path("audio-preflight/report.json").write_text(json.dumps(report,indent=2))
+          print(json.dumps(report,indent=2))
+          PY
+      - name: Preserve preflight report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fate-v30-preflight
+          path: audio-preflight/report.json
       - name: Replace the thirty files in S3
+        if: github.event_name == 'workflow_dispatch'
         env:
           S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
           S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
@@ -78,7 +104,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: audio-replace-v20
+          name: audio-replace-v30
           path: audio-replace-report.json
           if-no-files-found: warn
           retention-days: 30
