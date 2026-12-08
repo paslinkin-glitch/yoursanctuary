@@ -1,0 +1,35 @@
+name: Pixabay ambient discovery
+on:
+  push:
+    branches: [ys/ambient-link-audit]
+    paths: ['.github/workflows/ambient-pixabay.yml']
+jobs:
+  discovery:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pip install beautifulsoup4 requests
+      - run: |
+          python - <<'PY'
+          import requests,json,re
+          from bs4 import BeautifulSoup
+          from urllib.parse import urljoin
+          base='https://pixabay.com'
+          results={}
+          for term in ['ambient','space ambient','deep ambient','cinematic ambient']:
+              url=base+'/music/search/'+requests.utils.quote(term)+'/'
+              r=requests.get(url,timeout=30)
+              print('SEARCH',url,r.status_code)
+              if r.status_code!=200:continue
+              soup=BeautifulSoup(r.text,'html.parser')
+              for a in soup.select('a[href]'):
+                  u=urljoin(base,a['href'])
+                  if re.search(r'/music/[^/]+-\d+/?$',u):
+                      results[u]={'page':u,'title':a.get_text(' ',strip=True),'query':term,'license_review_required':True}
+          print(json.dumps(list(results.values()),ensure_ascii=False,indent=2))
+          print('CANDIDATES',len(results))
+          with open('pixabay-candidates.json','w') as f:json.dump(list(results.values()),f,indent=2)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pixabay-candidates
+          path: pixabay-candidates.json
