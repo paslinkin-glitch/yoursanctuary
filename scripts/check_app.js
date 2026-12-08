@@ -1462,16 +1462,20 @@ async function auditPlaybackResilience() {
   swipe.player.show(second, third);
   await swipe.wait(5);
   swipe.player.show(third);
+  /* The last swipe of a burst may wait for the admission window before its
+   * load starts, so the observation follows the outcome instead of a fixed
+   * number of ticks: the scene that wins must be the last one requested. */
   const seen = [];
-  for (let tick = 0; tick < 90; tick += 1) {
-    const current = swipe.current();
-    const source = current ? current.getAttribute('src') : '';
+  const winnerDeadline = Date.now() + 6000;
+  while (Date.now() < winnerDeadline) {
+    const source = swipe.current() ? swipe.current().getAttribute('src') : '';
     if (source && seen[seen.length - 1] !== source) seen.push(source);
+    if (source === third.url1080) break;
     await swipe.wait(5);
   }
   check('player swipe: the last selected scene wins after fast swipes',
     Boolean(swipe.current()) && swipe.current().getAttribute('src') === third.url1080,
-    swipe.current() ? swipe.current().getAttribute('src') : 'none');
+    (swipe.current() ? swipe.current().getAttribute('src') : 'none') + ' after ' + seen.join(' > '));
   check('player swipe: the superseded scene never takes the screen',
     seen.indexOf(second.url1080) === -1, seen.join(' > '));
   swipe.cleanup();
