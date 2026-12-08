@@ -553,14 +553,14 @@
     var attack = fadeIn || IN_FADE;
     var record = { part: part, source: source, gain: gain, startedAt: now, offset: offset || 0,
       live: true, released: false, releaseTimer: 0,
-      env: { from: 0, to: target, start: now, end: now + attack } };
+      env: { from: 0, to: 0, start: now, end: now } };
     record.previousStream = previous;
     el.addEventListener('loadedmetadata', function () {
       if (record.released) return;
       try { el.currentTime = Math.min(record.offset, Math.max(0, el.duration - 0.1)); } catch (_) {}
     }, { once: true });
     el.addEventListener('playing', function () {
-      if (!record.live || record.released) return;
+      if (!record.live || record.released || active !== record) return;
       window.clearTimeout(startupTimer);
       var at = ctx.currentTime;
       record.env = { from: 0, to: target, start: at, end: at + attack };
@@ -585,7 +585,7 @@
       }
     }
     function retryStream() {
-      if (record.released) return;
+      if (record.released || !record.live || active !== record) return;
       if (/\.webm$/.test(el.src) && !record.retried) {
         record.retried = true;
         el.src = url.replace('/webm/', '/m4a/').replace(/\.webm$/, '.m4a');
