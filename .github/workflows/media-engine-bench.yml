@@ -1,7 +1,5 @@
 name: Media engine benchmark
 on:
-  push:
-    branches: [ys/media-engine-v120]
   workflow_dispatch:
     inputs:
       base_sha:
