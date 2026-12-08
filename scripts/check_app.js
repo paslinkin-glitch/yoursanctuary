@@ -783,33 +783,33 @@ function auditQualitySelection() {
   const phone = { mobile: true, connection: { effectiveType: '4g', downlink: 10, rtt: 50 } };
   const desktop = { connection: { effectiveType: '4g', downlink: 10, rtt: 50 } };
 
-  check('quality: a modern 4G phone gets 1080', pick(phone) === CLIP.url1080, pick(phone));
-  check('quality: a modern Wi-Fi phone gets 1080', pick({ mobile: true }) === CLIP.url1080);
-  check('quality: a tablet gets 1080', pick({
+  check('quality: a modern 4G phone gets 720', pick(phone) === CLIP.url720, pick(phone));
+  check('quality: a modern Wi-Fi phone gets 1080', pick({ mobile: true, connection: { type: 'wifi' } }) === CLIP.url1080);
+  check('quality: a tablet with unknown network gets 720', pick({
     userAgent: 'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'
-  }) === CLIP.url1080);
+  }) === CLIP.url720);
   check('quality: a modern desktop gets 1080', pick(desktop) === CLIP.url1080);
-  check('quality: a 3G estimate does not rule out 1080', pick({
+  check('quality: a 3G estimate starts in 720', pick({
     mobile: true, connection: { effectiveType: '3g', downlink: 0.8, rtt: 450 }
-  }) === CLIP.url1080);
+  }) === CLIP.url720);
   check('quality: an effective 2G connection starts in 720', pick({
     mobile: true, connection: { effectiveType: '2g', downlink: 0.1, rtt: 1600 }
   }) === CLIP.url720);
   check('quality: Data Saver gets 720', pick({
     mobile: true, connection: { effectiveType: '4g', downlink: 10, rtt: 50, saveData: true }
   }) === CLIP.url720);
-  check('quality: a downlink estimate does not rule out 1080', pick({
+  check('quality: a low downlink starts in 720', pick({
     mobile: true, connection: { effectiveType: '4g', downlink: 0.9, rtt: 120 }
-  }) === CLIP.url1080);
-  check('quality: a 2 GB phone tries 1080', pick({ mobile: true, memory: 2 }) === CLIP.url1080);
-  check('quality: a two-core phone tries 1080', pick({ mobile: true, cores: 2 }) === CLIP.url1080);
-  check('quality: Android 8 tries 1080', pick({
+  }) === CLIP.url720);
+  check('quality: a 2 GB phone with unknown network starts in 720', pick({ mobile: true, memory: 2 }) === CLIP.url720);
+  check('quality: a two-core phone with unknown network starts in 720', pick({ mobile: true, cores: 2 }) === CLIP.url720);
+  check('quality: Android 8 with unknown network starts in 720', pick({
     mobile: true,
     userAgent: 'Mozilla/5.0 (Linux; Android 8.1.0; Moto G) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36'
-  }) === CLIP.url1080);
-  check('quality: iOS 13 tries 1080', pick({
+  }) === CLIP.url720);
+  check('quality: iOS 13 with unknown network starts in 720', pick({
     userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 13_7 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'
-  }) === CLIP.url1080);
+  }) === CLIP.url720);
   check('quality: missing 1080 falls back to 720', pick(phone, {
     id: 'no-1080', url: CLIP.url, url720: CLIP.url720
   }) === CLIP.url720);
@@ -820,7 +820,7 @@ function auditQualitySelection() {
     id: 'bare', url: CLIP.url
   }) === CLIP.url);
   const HI = { ...CLIP, id: 'quality-hi', url2160: 'https://example.test/2160.mp4' };
-  check('quality: a hi-res tier never replaces the 1080 start', pick(phone, HI) === CLIP.url1080, pick(phone, HI));
+  check('quality: a hi-res tier never replaces the cellular 720 start', pick(phone, HI) === CLIP.url720, pick(phone, HI));
   check('quality: Data Saver never reaches the hi-res tier', pick({
     mobile: true, connection: { effectiveType: '4g', downlink: 40, rtt: 30, saveData: true }
   }, HI) === CLIP.url720);
@@ -850,15 +850,15 @@ async function auditHiResTier() {
 
   await h.wait(1600);
   const upgraded = h.current();
-  check('hi-res: the spare slot takes the 2160p file of the same scene',
-    Boolean(upgraded) && upgraded !== first && upgraded.getAttribute('src') === clip.url2160,
+  check('hi-res: the current scene stays in 1080 while the next scene has priority',
+    Boolean(upgraded) && upgraded === first && upgraded.getAttribute('src') === clip.url1080,
     upgraded ? String(upgraded.getAttribute('src')) : 'none');
-  check('hi-res: the swap reports 2160', h.player.level() === '2160', h.player.level());
+  check('hi-res: the active quality stays 1080', h.player.level() === '1080', h.player.level());
   check('hi-res: the swap never announces the scene a second time', starts.length === 1 && starts[0] === clip, String(starts.length));
-  check('hi-res: the outgoing 1080p frame is off screen',
-    first.classList.contains('is-current') === false);
+  check('hi-res: the current 1080p frame stays on screen',
+    first.classList.contains('is-current') === true);
   await h.wait(1400);
-  check('hi-res: the following scene is still preloaded after the swap',
+  check('hi-res: the following scene is preloaded without a quality swap',
     h.inactive().getAttribute('src') === following.url1080,
     String(h.inactive().getAttribute('src')));
   h.cleanup();
@@ -873,16 +873,16 @@ async function auditHiResTier() {
     small.player.level() === '1080' && small.current().getAttribute('src') === clip.url1080);
   small.cleanup();
 
-  /* A slow link keeps 1080p too. */
+  /* A slow link starts in 720p. */
   const slow = createPlaybackHarness({
     ...tall, connection: { effectiveType: '3g', downlink: 1.2, rtt: 400 }
   });
-  slow.ok(clip.url1080, 8);
+  slow.ok(clip.url720, 8);
   slow.ok(clip.url2160, 60);
   slow.player.show(clip);
   await slow.wait(900);
   check('hi-res: a slow link never loads the 2160p file',
-    slow.player.level() === '1080' && slow.current().getAttribute('src') === clip.url1080);
+    slow.player.level() === '720' && slow.current().getAttribute('src') === clip.url720);
   slow.cleanup();
 }
 
@@ -939,7 +939,7 @@ class PlaybackVideo {
   }
   get buffered() {
     const self = this;
-    return { length: this._buffered > 0 ? 1 : 0, end: () => self._buffered };
+    return { length: this._buffered > 0 ? 1 : 0, start: () => 0, end: () => self._buffered };
   }
   getAttribute(name) {
     if (name === 'src') return this._src || null;
