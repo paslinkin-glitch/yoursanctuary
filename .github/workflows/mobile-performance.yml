@@ -1,0 +1,72 @@
+name: Mobile performance A-B
+on:
+  push:
+    branches: [ys/media-priority-v108]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Compare mobile playback
+        run: |
+          cat > benchmark.cjs <<'EOF'
+          const { chromium, devices } = require('playwright');
+          (async () => {
+            const browser = await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']});
+            const results = [];
+            try {
+              for (const [version,sha] of [['107','be0bc91c63d2d94bdd6f088835661870e232b8a7'],['108','046e526241e1ba9bfe79cd3c614b0c57a5f4c6d6']]) {
+                for(let trial=0;trial<3;trial++){
+                  const context=await browser.newContext({...devices['Pixel 7'],serviceWorkers:'block'});
+                  const page=await context.newPage();
+                  const cdp=await context.newCDPSession(page);
+                  await cdp.send('Network.enable');
+                  await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:100,downloadThroughput:375000,uploadThroughput:93750,connectionType:'cellular4g'});
+                  await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
+                  await page.addInitScript(()=>{
+                    window.metrics={frames:0,dropped:0,waiting:0,playing:0,longTasks:0,events:[]};
+                    new PerformanceObserver(l=>{window.metrics.longTasks+=l.getEntries().length}).observe({entryTypes:['longtask']});
+                    for(const type of ['waiting','playing','stalled'])document.addEventListener(type,e=>{if(e.target.tagName==='VIDEO'){window.metrics.events.push({type,t:performance.now(),src:e.target.currentSrc});if(type==='waiting')window.metrics.waiting++;if(type==='playing')window.metrics.playing++;}},true);
+                  });
+                  try {
+                    await page.goto('https://raw.githack.com/paslinkin-glitch/yoursanctuary/'+sha+'/index.html',{waitUntil:'domcontentloaded',timeout:60000});
+                    const start=Date.now();
+                    await page.locator('#fateBtn').click({timeout:30000});
+                    await page.waitForFunction(()=>[...document.querySelectorAll('video')].some(v=>!v.paused&&v.currentTime>0.1),{},{timeout:45000});
+                    const firstFrameMs=Date.now()-start;
+                    const swipe=[];
+                    for(let i=0;i<5;i++){
+                      await page.waitForTimeout(3000);
+                      const before=await page.evaluate(()=>[...document.querySelectorAll('video')].find(v=>!v.paused)?.currentSrc);
+                      const t=Date.now();
+                      await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:180,y:650}]});
+                      for(let j=1;j<=8;j++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:180,y:650-j*60}]});
+                      await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+                      try{await page.waitForFunction(old=>[...document.querySelectorAll('video')].some(v=>!v.paused&&v.currentSrc!==old&&v.currentTime>0.1),before,{timeout:20000});swipe.push(Date.now()-t);}catch{swipe.push(null);}
+                    }
+                    const metrics=await page.evaluate(()=>({...window.metrics,quality:[...document.querySelectorAll('video')].map(v=>{const q=v.getVideoPlaybackQuality();return {total:q.totalVideoFrames,dropped:q.droppedVideoFrames};})}));
+                    results.push({version,trial,firstFrameMs,swipe,metrics});
+                  }catch(e){results.push({version,trial,error:String(e)});}
+                  await context.close();
+                }
+              }
+            }finally{await browser.close();}
+            require('fs').writeFileSync('performance.json',JSON.stringify(results,null,2));
+            console.log(JSON.stringify(results,null,2));
+            if(results.some(r=>r.error))process.exitCode=1;
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          EOF
+          node benchmark.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-performance
+          path: performance.json
