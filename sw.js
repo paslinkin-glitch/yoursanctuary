@@ -145,13 +145,15 @@ function cachedFallback(request) {
 function networkFirst(event, request) {
   return new Promise(function (resolve) {
     let settled = false;
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
     const timer = setTimeout(function () {
       if (settled) return;
       settled = true;
+      if (controller) controller.abort();
       cachedFallback(request).then(resolve);
     }, NETWORK_TIMEOUT_MS);
 
-    fetch(request).then(function (response) {
+    fetch(request, controller ? { signal: controller.signal } : {}).then(function (response) {
       if (settled) return;
       if (response && response.status >= 500) {
         settled = true;
