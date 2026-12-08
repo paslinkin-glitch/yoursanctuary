@@ -354,6 +354,11 @@
       : (PROD_ROUTE && part >= 6
         ? (part === 8 ? PROD_INTRO_ROOT : PROD_ROOT) + (useWebm ? 'webm/' : 'm4a/') + fileFor(part) + '.' + (useWebm ? 'webm' : 'm4a')
         : SCORE_ROOT + fileFor(part) + '.' + (useWebm ? 'webm' : 'm4a')));
+    if (ctx.createMediaElementSource && typeof window.HTMLAudioElement === 'function') {
+      buffers[part] = { streamUrl: url, duration: Infinity };
+      evict(part);
+      return Promise.resolve(buffers[part]);
+    }
     var request;
     var controller = typeof window.AbortController === 'function' ? new window.AbortController() : null;
     var timeout = 0;
@@ -435,6 +440,7 @@
   function ensureSource(part, offset, fadeIn) {
     if (!ctx || !buffers[part] || muted || stopped) return null;
     var buffer = buffers[part];
+    if (buffer.streamUrl) return ensureStreamSource(part, offset, fadeIn, buffer.streamUrl);
     var source = ctx.createBufferSource();
     source.buffer = buffer;
     source.loop = activeRoute === 'stars'
@@ -492,6 +498,55 @@
     };
     active = record;
     pausedPart = 0;
+    return record;
+  }
+
+  function ensureStreamSource(part, offset, fadeIn, url) {
+    var el = document.createElement('audio');
+    el.crossOrigin = 'anonymous';
+    el.preload = 'none';
+    el.loop = activeRoute === 'stars' ? PARTS[part].loop !== false : (PROD_ROUTE || Boolean(PARTS[part].loop));
+    var node, gain;
+    try {
+      node = ctx.createMediaElementSource(el);
+      gain = ctx.createGain();
+      gain.gain.value = 0;
+      node.connect(gain);
+      gain.connect(master);
+    } catch (_) { return null; }
+    var source = {
+      element: el,
+      stop: function () { el.pause(); el.removeAttribute('src'); el.load(); node.disconnect(); gain.disconnect(); },
+      disconnect: function () { node.disconnect(); }
+    };
+    var now = ctx.currentTime;
+    var target = partTarget(part);
+    var attack = fadeIn || IN_FADE;
+    var record = { part: part, source: source, gain: gain, startedAt: now, offset: offset || 0,
+      live: true, released: false, releaseTimer: 0,
+      env: { from: 0, to: target, start: now, end: now + attack } };
+    el.addEventListener('loadedmetadata', function () {
+      if (record.released) return;
+      try { el.currentTime = Math.min(record.offset, Math.max(0, el.duration - 0.1)); } catch (_) {}
+    }, { once: true });
+    el.addEventListener('playing', function () {
+      if (!record.live || record.released) return;
+      var at = ctx.currentTime;
+      record.env = { from: 0, to: target, start: at, end: at + attack };
+      smoothGain(gain.gain, 0, target, at, attack);
+    }, { once: true });
+    function failed() {
+      if (record.released) return;
+      record.live = false;
+      releaseRecord(record);
+      if (active === record) { active = null; activePart = 0; fireChange(); }
+    }
+    el.addEventListener('error', failed);
+    el.addEventListener('ended', failed);
+    active = record;
+    pausedPart = 0;
+    el.src = url;
+    try { var attempt = el.play(); if (attempt && attempt.catch) attempt.catch(failed); } catch (_) { failed(); }
     return record;
   }
 
@@ -611,6 +666,7 @@
   }
 
   function position() {
+    if (active && active.source && active.source.element) return Number(active.source.element.currentTime) || 0;
     if (!active || !active.source || !active.source.buffer || !ctx) return positionAtPause;
     var duration = Number(active.source.buffer.duration) || 0;
     if (!(duration > 0)) return positionAtPause;
