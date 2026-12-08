@@ -2492,7 +2492,7 @@ function makeAudioHarness(options) {
     return clock ? clock.clearTimeout(id) : clearTimeout(id);
   }
   async function settle() {
-    for (let tick = 0; tick < 8; tick += 1) await Promise.resolve();
+    for (let tick = 0; tick < 24; tick += 1) await Promise.resolve();
   }
 
   function node() {
@@ -2654,6 +2654,7 @@ function makeAudioHarness(options) {
     setTimeout: scheduleTimer, clearTimeout: unscheduleTimer
   };
   sandbox.window = sandbox;
+  if (opts.production !== false) sandbox.VIDEOS_PROD_02 = PROD02;
   sandbox.AudioContext = Ctx;
   sandbox.Audio = FakeAudio;
   sandbox.fetch = function (url) {
@@ -2714,7 +2715,7 @@ function makeAudioHarness(options) {
 }
 
 async function auditAudioScore() {
-  const h = makeAudioHarness();
+  const h = makeAudioHarness({ production: false });
   h.audio.unlock();
   h.audio.play(1);
   await h.wait(40);
@@ -2844,7 +2845,7 @@ async function auditAudioScore() {
     h.gains.filter((gain) => gain.__part || gain.__key)
       .every((gain) => gain.gain.value < 0.001));
 
-  const mute = makeAudioHarness();
+  const mute = makeAudioHarness({ production: false });
   mute.audio.unlock();
   mute.audio.play(20);
   await mute.wait(40);
@@ -2862,7 +2863,7 @@ async function auditAudioScore() {
   check('audio mute: the next explicit play returns only after unmute',
     mute.audio.current() === 'part2');
 
-  const paused = makeAudioHarness();
+  const paused = makeAudioHarness({ production: false });
   paused.audio.unlock();
   paused.audio.play(4);
   await paused.wait(40);
@@ -2877,7 +2878,7 @@ async function auditAudioScore() {
   check('audio pause: resuming continues from the stored position',
     paused.sources.length > pausedSources && resumed.offset > 1, String(resumed.offset));
 
-  const tab = makeAudioHarness();
+  const tab = makeAudioHarness({ production: false });
   tab.audio.unlock();
   tab.audio.play(5);
   await tab.wait(40);
@@ -2888,7 +2889,7 @@ async function auditAudioScore() {
   check('audio tab: returning to the tab resumes the score',
     tab.audio.current() === 'part1' && tab.audio.snapshot().playing === true);
 
-  const late = makeAudioHarness({ decodeDelay: { 'part1-entry': 60, 'part2-descent': 5 } });
+  const late = makeAudioHarness({ production: false, decodeDelay: { 'part1-entry': 60, 'part2-descent': 5 } });
   late.audio.unlock();
   late.audio.play(1);
   await late.wait(5);
@@ -2898,7 +2899,7 @@ async function auditAudioScore() {
     late.audio.current() === 'part2' && late.findPart('part1-entry').length === 0,
     late.audio.current() + ' / ' + String(late.findPart('part1-entry').length));
 
-  const fallback = makeAudioHarness({ failWebm: true });
+  const fallback = makeAudioHarness({ production: false, failWebm: true });
   fallback.audio.unlock();
   fallback.audio.play(1);
   await fallback.wait(60);
@@ -2909,7 +2910,7 @@ async function auditAudioScore() {
     fallback.audio.format());
   check('audio fallback: the M4A part still plays', fallback.audio.current() === 'part1');
 
-  const noWebm = makeAudioHarness({ webm: false });
+  const noWebm = makeAudioHarness({ production: false, webm: false });
   noWebm.audio.unlock();
   noWebm.audio.play(1);
   await noWebm.wait(40);
