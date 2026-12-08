@@ -37,6 +37,16 @@
   var STALL_MS = 2000;
   var STALL_QUIET_MS = 700;
 
+  /* Event storm: a swipe may start a new pipeline at most once per window, and
+     a sustained burst is coalesced to the last requested frame. The engine is
+     never asked to rebuild the spare decoder faster than it can settle. */
+  var SWIPE_LOCK_MS = 180;
+  var STORM_LOCK_MS = 280;
+  var STORM_WINDOW_MS = 900;
+  var STORM_BURST = 4;
+  var STORM_QUIET_MS = 520;
+  var SETTLE_FRAME_MS = 16;
+
   var current = null;
   var next = null;
   var currentSrc = '';
@@ -80,6 +90,19 @@
   var lastShowAt = 0;
   var loads = 0;
   var cuts = 0;
+  var lastStartAt = 0;
+  var lastTransitionMs = 0;
+  var deferTimer = 0;
+  var deferredShow = null;
+  var stormActive = false;
+  var stormQuietTimer = 0;
+  var showTimes = [];
+  var warmWanted = false;
+  var frameGuard = 0;
+  var frameGuardKind = '';
+  var heldShows = 0;
+  var coalescedShows = 0;
+  var slotKills = 0;
   var suspended = { hidden: false, blur: false, pagehide: false };
 
   function isSuspended() {
@@ -105,6 +128,7 @@
 
   function resumeVideos() {
     if (isSuspended() || manualPaused || frozen || document.hidden) return;
+    if (deferredShow && !deferTimer) deferTimer = window.setTimeout(flushDeferred, SETTLE_FRAME_MS);
     applyStallHandover();
     if (pending && pending.paused && (promotingSeq === showSeq || startupReady(pending))) play(pending);
     if (current && current !== pending && current.classList.contains('is-current') && current.paused) play(current);
@@ -131,7 +155,8 @@
     pickUrl: pickUrl,
     canWarmAudio: canWarmAudio,
     snapshot: snapshot,
-    stats: stats
+    stats: stats,
+    enforceSlots: reapSurplusSlots
   };
   window.SanctuaryPlayer = api;
 
@@ -235,6 +260,7 @@
   }
 
   function startHiResUpgrade(clip) {
+    if (stormActive) return false;
     if (hiResPending || hiResSwap || nextClip || !hiResAllowed(clip)) return false;
     if (!current || !next || next === current || pending) return false;
     if (document.hidden || isSuspended() || manualPaused || frozen) return false;
@@ -817,6 +843,7 @@
     if (reducedMotion()) duration = 0;
     activeFade = duration;
     cuts += 1;
+    lastTransitionMs = lastStartAt ? Math.max(0, Date.now() - lastStartAt) : 0;
     if (target.style) target.style.setProperty('--fade-ms', duration + 'ms');
     if (outgoing && outgoing !== target && outgoing.style) {
       outgoing.style.setProperty('--fade-ms', duration + 'ms');
@@ -960,7 +987,16 @@
   function schedulePrewarm(clip) {
     window.clearTimeout(warmTimer);
     warmTimer = 0;
-    if (!clip) return;
+    if (!clip) {
+      warmWanted = false;
+      return;
+    }
+    if (stormActive) {
+      /* One warm after the burst, not five warms inside it. */
+      warmWanted = true;
+      return;
+    }
+    warmWanted = false;
     var tries = 0;
     function attempt() {
       warmTimer = 0;
@@ -1234,6 +1270,7 @@
     bind(next);
     initiated = true;
     api.ready = true;
+    reapSurplusSlots();
     return api;
   }
 
@@ -1268,11 +1305,171 @@
     return Boolean(lastPromotedClipId && lastPromotedClipId !== clip.id);
   }
 
+  /* ---- Event-storm control -------------------------------------------- */
+
+  /* Every accepted or held request bumps `showSeq`; that counter is the
+     generation id every async callback is checked against. Nothing else may
+     start a decoder while an earlier generation is still settling. */
+  function admissionLock() {
+    return stormActive ? STORM_LOCK_MS : SWIPE_LOCK_MS;
+  }
+
+  function noteShowRequest(now) {
+    showTimes.push(now);
+    while (showTimes.length && now - showTimes[0] > STORM_WINDOW_MS) showTimes.shift();
+    if (!stormActive && showTimes.length >= STORM_BURST) {
+      stormActive = true;
+      reapSurplusSlots();
+    }
+    if (stormActive) {
+      window.clearTimeout(stormQuietTimer);
+      stormQuietTimer = window.setTimeout(exitStorm, STORM_QUIET_MS);
+    }
+  }
+
+  function exitStorm() {
+    stormQuietTimer = 0;
+    if (!stormActive) return;
+    stormActive = false;
+    showTimes = [];
+    reapSurplusSlots();
+    /* The 320 ms warm is kept for a settled cut; it is only postponed while
+       frames are still arriving in a burst. */
+    requestFrameGuard(function () {
+      if (stormActive) return;
+      if (!warmWanted || !nextClip) return;
+      warmWanted = false;
+      schedulePrewarm(nextClip);
+    });
+  }
+
+  function requestFrameGuard(callback) {
+    cancelFrameGuard();
+    if (typeof window.requestAnimationFrame === 'function') {
+      frameGuardKind = 'frame';
+      frameGuard = window.requestAnimationFrame(function () {
+        frameGuard = 0;
+        frameGuardKind = '';
+        callback();
+      });
+      return;
+    }
+    frameGuardKind = 'timer';
+    frameGuard = window.setTimeout(function () {
+      frameGuard = 0;
+      frameGuardKind = '';
+      callback();
+    }, SETTLE_FRAME_MS);
+  }
+
+  function cancelFrameGuard() {
+    if (!frameGuard) return;
+    if (frameGuardKind === 'frame' && typeof window.cancelAnimationFrame === 'function') {
+      try { window.cancelAnimationFrame(frameGuard); } catch (_) {}
+    } else {
+      window.clearTimeout(frameGuard);
+    }
+    frameGuard = 0;
+    frameGuardKind = '';
+  }
+
+  /* Two and only two slots may own a decoder. Anything else is a leak from an
+     older build or an extension, and is destroyed rather than muted. */
+  function reapSurplusSlots() {
+    var nodes = null;
+    try {
+      if (document && typeof document.querySelectorAll === 'function') nodes = document.querySelectorAll('video');
+    } catch (_) {
+      nodes = null;
+    }
+    if (!nodes || !nodes.length) return 0;
+    var removed = 0;
+    for (var index = 0; index < nodes.length; index += 1) {
+      var node = nodes[index];
+      if (!node || node === current || node === next) continue;
+      if (node.classList && (node.classList.contains('is-current') || node.classList.contains('is-outgoing'))) continue;
+      hardKill(node);
+      removed += 1;
+    }
+    return removed;
+  }
+
+  function hardKill(video) {
+    if (!video) return;
+    try { video.pause(); } catch (_) {}
+    try { video.removeAttribute('src'); } catch (_) {}
+    try { video.load(); } catch (_) {}
+    try {
+      if (video.parentNode && typeof video.parentNode.removeChild === 'function') video.parentNode.removeChild(video);
+      else if (typeof video.remove === 'function') video.remove();
+    } catch (_) {}
+    slotKills += 1;
+  }
+
+  function shouldHoldShow(now) {
+    if (deferredShow) return true;
+    if (!lastStartAt) return false;
+    if (now - lastStartAt >= admissionLock()) return false;
+    /* Only real pressure holds a request: an idle engine never makes a swipe
+       feel late, a decoder that is still settling always does. */
+    return Boolean(pending || promotingSeq || loopInFlight || hiResPending || hiResSwap);
+  }
+
+  /* The request is kept, not dropped: the caption already moved, so the last
+     intent must win once the window opens. Aborting the superseded attempt
+     here is what keeps a stale frame from flashing on screen. */
+  function holdDeferred(clip, following, opts, now) {
+    heldShows += 1;
+    if (deferredShow) coalescedShows += 1;
+    deferredShow = { clip: clip, following: following, opts: opts };
+    showSeq += 1;
+    resetTransition();
+    /* The superseded spare stops decoding at once; its request is replaced
+       when the window opens. The visible slot is never touched. */
+    if (pending && pending !== current) {
+      try { pending.pause(); } catch (_) {}
+    }
+    pending = null;
+    pendingSrc = '';
+    pendingAt = 0;
+    if (deferTimer) return;
+    var wait = Math.max(0, admissionLock() - (now - lastStartAt));
+    deferTimer = window.setTimeout(flushDeferred, wait);
+  }
+
+  function flushDeferred() {
+    deferTimer = 0;
+    var record = deferredShow;
+    deferredShow = null;
+    if (!record || !initiated || !current || !next) return;
+    if (document.hidden || manualPaused || frozen || isSuspended()) {
+      /* The intent is not lost, only postponed: resume re-arms the window. */
+      deferredShow = record;
+      return;
+    }
+    applyShow(record.clip, record.following, record.opts);
+  }
+
+  function discardDeferred() {
+    deferredShow = null;
+    window.clearTimeout(deferTimer);
+    deferTimer = 0;
+  }
+
+  function clearStorm() {
+    window.clearTimeout(stormQuietTimer);
+    stormQuietTimer = 0;
+    stormActive = false;
+    showTimes = [];
+    warmWanted = false;
+  }
+
   function resetTransition() {
     if (cancelPlayable) cancelPlayable();
     if (cancelPresentation) cancelPresentation();
     cancelReadyWaiters();
     clearPauseTimers();
+    cancelFrameGuard();
     window.clearTimeout(warmTimer);
     window.clearTimeout(hiResTimer);
     window.clearTimeout(hiResSwap);
@@ -1288,6 +1485,9 @@
     promotingSeq = 0;
   }
 
+  /* Admission gate. A frame that is already on screen never waits; a first
+     request never waits; anything that would start a second decoder while the
+     previous one is still settling is held and coalesced to the latest intent. */
   function show(clip, following, opts) {
     if (!clip) return false;
     init();
@@ -1296,6 +1496,31 @@
     if (!src) return false;
     var fade = opts && Number(opts.fadeMs);
     if (!isFinite(fade) || fade < 0) fade = FADE_MS;
+    var request = { fadeMs: fade, retry: Boolean(opts && opts.retry) };
+    var now = Date.now();
+    noteShowRequest(now);
+
+    if (request.retry) return applyShow(clip, following, request);
+    if (currentSrc === src && current.getAttribute('src') === src && !needsRefresh(current, clip)) {
+      return applyShow(clip, following, request);
+    }
+    if (!lastStartAt) return applyShow(clip, following, request);
+    if (shouldHoldShow(now)) {
+      holdDeferred(clip, following, request, now);
+      return true;
+    }
+    return applyShow(clip, following, request);
+  }
+
+  function applyShow(clip, following, opts) {
+    var src = sourceFor(clip);
+    if (!src) return false;
+    var fade = opts && Number(opts.fadeMs);
+    if (!isFinite(fade) || fade < 0) fade = FADE_MS;
+    lastStartAt = Date.now();
+    /* Whatever is applied now is the latest intent: a held scene must never
+       come back over it. */
+    discardDeferred();
 
     if (currentSrc === src && current.getAttribute('src') === src && !needsRefresh(current, clip)) {
       /* Same frame requested again: no pipeline work at all. */
@@ -1374,6 +1599,9 @@
 
   function pause() {
     manualPaused = true;
+    /* Keep the last intent, but start nothing while the stage is paused. */
+    window.clearTimeout(deferTimer);
+    deferTimer = 0;
     clearStallWatch();
     pauseVideos();
   }
@@ -1381,6 +1609,8 @@
   function reset() {
     ++showSeq;
     resetTransition();
+    discardDeferred();
+    clearStorm();
     currentClip = null;
     nextClip = null;
     displayedClip = null;
@@ -1390,6 +1620,7 @@
     pending = null;
     pendingSrc = '';
     pendingAt = 0;
+    lastStartAt = 0;
     window.clearTimeout(warmTimer);
     warmTimer = 0;
     [current, next].forEach(releaseSlot);
@@ -1402,6 +1633,8 @@
 
   function freezeForFinale() {
     manualPaused = true;
+    discardDeferred();
+    clearStorm();
     resetTransition();
     pending = null;
     pendingSrc = '';
@@ -1467,8 +1700,15 @@
       cuts: cuts,
       pending: Boolean(pending),
       pendingMs: pendingAt ? Date.now() - pendingAt : 0,
-      timers: (warmTimer ? 1 : 0) + (stallTimer ? 1 : 0) + (hiResTimer ? 1 : 0) + (hiResSwap ? 1 : 0) + handedOff.length,
-      waiters: readyWaiters.length
+      timers: (warmTimer ? 1 : 0) + (stallTimer ? 1 : 0) + (hiResTimer ? 1 : 0) + (hiResSwap ? 1 : 0) +
+        handedOff.length + (deferTimer ? 1 : 0) + (stormQuietTimer ? 1 : 0) + (frameGuard ? 1 : 0),
+      waiters: readyWaiters.length,
+      held: heldShows,
+      coalesced: coalescedShows,
+      storm: stormActive,
+      deferred: Boolean(deferredShow),
+      kills: slotKills,
+      transitionMs: lastTransitionMs
     };
   }
 

@@ -17,6 +17,7 @@ const vm = require('vm');
 
 const ROOT = path.resolve(__dirname, '..');
 const ONLINE = process.argv.indexOf('--online') !== -1;
+const STORM_REPORT = process.argv.indexOf('--storm-report') !== -1;
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const exists = (file) => fs.existsSync(path.join(ROOT, file));
 const SW_SOURCE = read('sw.js');
@@ -1059,6 +1060,7 @@ function createPlaybackHarness(options) {
   const harness = {
     timers,
     later,
+    extraVideos: [],
     planFor(url) {
       return plans.get(url) || { error: false, delay: 8, readyState: 4 };
     },
@@ -1095,6 +1097,10 @@ function createPlaybackHarness(options) {
     removeEventListener() {},
     getElementById(id) {
       return videos[id] || null;
+    },
+    querySelectorAll(selector) {
+      if (!/^video$/i.test(String(selector))) return [];
+      return Object.keys(videos).map((id) => videos[id]).concat(harness.extraVideos);
     }
   };
 
@@ -1189,7 +1195,9 @@ async function auditPlaybackResilience() {
     fallback.current().getAttribute('src') === second.url1080 && fallbackStarts.length === 2);
   fallback.cleanup();
 
-  /* Abandoned loading attempts must release their listeners immediately. */
+  /* Abandoned loading attempts must release their listeners immediately. A
+   * burst of twenty requests inside one window is coalesced to the latest one:
+   * nothing in flight is left behind while the engine waits for the window. */
   const abandoned = createPlaybackHarness();
   const listenerCount = () => Object.values(abandoned.videos).reduce((total, video) =>
     total + Object.values(video.listeners).reduce((sum, list) => sum + list.length, 0), 0);
@@ -1201,14 +1209,39 @@ async function auditPlaybackResilience() {
     abandoned.ok(clip.url1080, 5000);
     abandoned.player.show(clip);
   }
-  check('player cleanup: rapid navigation retains only one temporary readiness listener set',
-    listenerCount() === baselineListeners + 4, String(listenerCount() - baselineListeners));
+  check('player cleanup: a request burst leaves no readiness listeners in flight',
+    listenerCount() === baselineListeners && abandoned.player.stats().coalesced > 0,
+    String(listenerCount() - baselineListeners));
+  check('player cleanup: the burst keeps only the last intent, not twenty',
+    abandoned.player.stats().deferred === true);
   abandoned.player.reset();
   await abandoned.wait(10);
   check('player cleanup: reset immediately releases temporary readiness listeners',
     listenerCount() === baselineListeners, String(listenerCount() - baselineListeners));
+  check('player cleanup: reset also drops the held intent and its timer',
+    abandoned.player.stats().deferred === false && abandoned.player.stats().timers === 0,
+    JSON.stringify(abandoned.player.stats()));
   check('player cleanup: cancellation does not report a stale playback error', abandonedErrors.length === 0);
   abandoned.cleanup();
+
+  const coalesced = createPlaybackHarness();
+  const lastClip = sceneClip('coalesce-19');
+  for (let index = 0; index < 20; index += 1) {
+    const clip = index === 19 ? lastClip : sceneClip('coalesce-' + index);
+    coalesced.ok(clip.url1080, 5000);
+    coalesced.player.show(clip);
+  }
+  const duringBurst = Object.values(coalesced.videos).reduce((total, video) => total + video.loads, 0);
+  check('player cleanup: only the first request of a burst opens a pipeline',
+    duringBurst === 1 && coalesced.player.stats().deferred === true, String(duringBurst));
+  await coalesced.wait(360);
+  const burstLoads = Object.values(coalesced.videos).reduce((total, video) => total + video.loads, 0);
+  const loadingSource = Object.values(coalesced.videos)
+    .map((video) => video.getAttribute('src')).filter(Boolean)[0];
+  check('player cleanup: the coalesced window starts the last intent and nothing else',
+    burstLoads === 2 && loadingSource === lastClip.url1080,
+    String(burstLoads) + ' / ' + String(loadingSource));
+  coalesced.cleanup();
 
   /* 1a2. The core swipe contract: a prepared neighbour takes the screen
    * without a second pipeline rebuild, and nothing is left ticking. */
@@ -1430,6 +1463,211 @@ async function auditPlaybackResilience() {
   swipe.cleanup();
 }
 
+
+/* ---------------------------------------- swipe storms (runtime) */
+
+async function auditSwipeStorm() {
+  /* Eleven frames requested about ninety milliseconds apart while every load
+   * takes 420 ms is the reported failure: more than two decoders wanted at
+   * once, stale loads piling up, warm timers firing in a batch. The engine may
+   * start one pipeline per window, must keep exactly two slots, must keep a
+   * frame on screen at every moment and must settle on the last scene. */
+  const h = createPlaybackHarness();
+  const clips = [];
+  for (let index = 0; index < 11; index += 1) clips.push(sceneClip('storm-' + index));
+  clips.forEach((clip) => h.ok(clip.url1080, 420));
+  const errors = [];
+  const starts = [];
+  h.player.onError = (clip) => errors.push(clip);
+  h.player.onStart = (clip) => starts.push(clip.id);
+
+  h.player.show(clips[0], clips[1]);
+  for (let tick = 0; tick < 25; tick += 1) await h.wait(20);
+  const firstFrame = h.current();
+  check('swap storm: the opening frame is on screen before the burst', Boolean(firstFrame));
+
+  const loadsBefore = Object.values(h.videos).reduce((total, video) => total + video.loads, 0);
+  let missingFrames = 0;
+  let slotViolations = 0;
+  let visibleReloads = 0;
+  let previousCurrent = h.current();
+  let previousLoads = previousCurrent ? previousCurrent.loads : 0;
+  const seenOrder = [];
+  const sample = () => {
+    const frame = h.current();
+    if (!frame) missingFrames += 1;
+    if (frame && frame === previousCurrent && frame.loads > previousLoads) visibleReloads += 1;
+    previousCurrent = frame;
+    previousLoads = frame ? frame.loads : 0;
+    const live = Object.values(h.videos).filter((video) => video.getAttribute('src'));
+    if (live.length > 2) slotViolations += 1;
+    if (frame) {
+      const source = frame.getAttribute('src');
+      if (seenOrder[seenOrder.length - 1] !== source) seenOrder.push(source);
+    }
+  };
+
+  const swipes = 10;
+  for (let step = 1; step <= swipes; step += 1) {
+    h.player.show(clips[step]);
+    for (let tick = 0; tick < 4; tick += 1) {
+      await h.wait(22);
+      sample();
+    }
+  }
+
+  const burstStats = h.player.stats();
+  const loadsDuring = Object.values(h.videos).reduce((total, video) => total + video.loads, 0) - loadsBefore;
+  if (STORM_REPORT) {
+    console.log('storm report: ' + JSON.stringify({
+      swipes,
+      pipelines: loadsDuring,
+      held: burstStats.held,
+      coalesced: burstStats.coalesced,
+      missingFrames,
+      visibleReloads,
+      slotViolations,
+      announced: starts.length
+    }));
+  }
+  check('swap storm: a ten-swipe burst does not start ten pipelines',
+    loadsDuring < swipes && loadsDuring <= 6, String(loadsDuring));
+  check('swap storm: held and superseded requests are recorded, not silently dropped',
+    burstStats.held > 0 && burstStats.coalesced > 0,
+    JSON.stringify({ held: burstStats.held, coalesced: burstStats.coalesced }));
+  check('swap storm: a frame stays on screen at every sample of the burst',
+    missingFrames === 0, String(missingFrames));
+  check('swap storm: the visible slot is never reloaded while it is visible',
+    visibleReloads === 0, String(visibleReloads));
+  check('swap storm: no third decoder and no error appears mid-burst',
+    slotViolations === 0 && errors.length === 0,
+    String(slotViolations) + ' / ' + String(errors.length));
+
+  await h.wait(2400);
+  const settled = h.current();
+  const settledSource = settled ? settled.getAttribute('src') : 'none';
+  check('swap storm: the last requested scene wins after the burst',
+    Boolean(settled) && settledSource === h.player.pickUrl(clips[10]), settledSource);
+  const order = seenOrder.map((source) => clips.findIndex((clip) => h.player.pickUrl(clip) === source));
+  const chronological = order.every((value, index) => index === 0 || value > order[index - 1]);
+  check('swap storm: shown scenes only move forward, a superseded scene never returns',
+    chronological, order.join(' > '));
+  const startOrder = starts.map((id) => clips.findIndex((clip) => clip.id === id));
+  check('swap storm: a scene that was swiped past never takes the screen',
+    startOrder.every((value, index) => index === 0 || value > startOrder[index - 1]),
+    startOrder.join(' > '));
+  check('swap storm: the burst settles on exactly one announcement of the last scene',
+    starts.filter((id) => id === clips[10].id).length === 1 && starts[starts.length - 1] === clips[10].id &&
+    starts.length === new Set(starts).size,
+    starts.join(' > '));
+  const rest = h.player.stats();
+  check('swap storm: the burst leaves no timer, waiter or held intent behind',
+    rest.timers === 0 && rest.waiters === 0 && rest.deferred === false && rest.storm === false,
+    JSON.stringify(rest));
+  check('swap storm: exactly two slots survive the burst',
+    h.player.enforceSlots() === 0 &&
+    h.player.snapshot().current !== null && h.player.snapshot().next !== null);
+  h.cleanup();
+
+  /* The 320 ms warm is untouched for an ordinary cut. */
+  const warm = createPlaybackHarness();
+  const warmFirst = sceneClip('warm-01');
+  const warmSecond = sceneClip('warm-02');
+  warm.ok(warmFirst.url1080, 8);
+  warm.ok(warmSecond.url1080, 8);
+  warm.player.show(warmFirst, warmSecond);
+  await warm.wait(240);
+  const warmSpare = warm.inactive();
+  check('swap storm: the following frame is not loaded before its 320 ms quiet window',
+    !warmSpare.getAttribute('src'), String(warmSpare.getAttribute('src')));
+  await warm.wait(240);
+  check('swap storm: the 320 ms warm still prepares the next frame',
+    warmSpare.getAttribute('src') === warmSecond.url1080 && warmSpare.readyState >= 2,
+    String(warmSpare.getAttribute('src')));
+  warm.cleanup();
+
+  /* Returning to the frame that is already on screen must also cancel a scene
+   * that is only waiting in the window. Otherwise the held scene takes the
+   * screen a moment after the viewer came back. */
+  const back = createPlaybackHarness();
+  const backFirst = sceneClip('back-01');
+  const backSecond = sceneClip('back-02');
+  const backThird = sceneClip('back-03');
+  back.ok(backFirst.url1080, 8);
+  back.ok(backSecond.url1080, 800);
+  back.ok(backThird.url1080, 60);
+  back.player.show(backFirst);
+  await back.wait(40);
+  const backVisible = back.current();
+  back.player.show(backSecond);
+  await back.wait(60);
+  back.player.show(backThird);
+  await back.wait(20);
+  back.player.show(backFirst);
+  check('swap storm: returning to the visible frame drops the held scene',
+    back.player.stats().deferred === false &&
+    back.current() === backVisible && backVisible.classList.contains('is-current'),
+    JSON.stringify(back.player.stats()));
+  await back.wait(500);
+  check('swap storm: the dropped scene never takes the screen afterwards',
+    back.current() === backVisible && backVisible.getAttribute('src') === backFirst.url1080,
+    back.current() ? String(back.current().getAttribute('src')) : 'none');
+  back.cleanup();
+
+  /* A pause inside the window must postpone the held scene, not lose it and
+   * not start a load while the stage is not on screen. */
+  const parked = createPlaybackHarness();
+  const parkedFirst = sceneClip('parked-01');
+  const parkedSlow = sceneClip('parked-02');
+  const parkedHeld = sceneClip('parked-03');
+  parked.ok(parkedFirst.url1080, 8);
+  parked.ok(parkedSlow.url1080, 900);
+  parked.ok(parkedHeld.url1080, 40);
+  parked.player.show(parkedFirst);
+  await parked.wait(40);
+  const parkedVisible = parked.current();
+  parked.player.show(parkedSlow);
+  await parked.wait(40);
+  parked.player.show(parkedHeld);
+  parked.player.pause();
+  check('swap storm: a pause keeps the held intent without starting a load',
+    parked.player.stats().deferred === true && parked.player.stats().timers === 0 &&
+    parked.current() === parkedVisible,
+    JSON.stringify(parked.player.stats()));
+  await parked.wait(300);
+  check('swap storm: nothing is prepared while the stage is paused',
+    parked.current() === parkedVisible, parked.current() ? String(parked.current().getAttribute('src')) : 'none');
+  parked.player.resume();
+  await parked.wait(120);
+  check('swap storm: resuming the stage applies the held scene once',
+    parked.current() !== parkedVisible &&
+    parked.current().getAttribute('src') === parkedHeld.url1080 &&
+    parked.player.stats().deferred === false,
+    parked.current() ? String(parked.current().getAttribute('src')) : 'none');
+  parked.cleanup();
+
+  /* A third <video> is destroyed, not muted: the real slots are untouched. */
+  const budget = createPlaybackHarness();
+  const budgetClip = sceneClip('budget-01');
+  budget.ok(budgetClip.url1080, 8);
+  budget.player.show(budgetClip);
+  await budget.wait(40);
+  const visible = budget.current();
+  const leaked = new PlaybackVideo('leaked-video', budget);
+  leaked.setAttribute('src', 'https://example.test/mp4-1080/leaked.mp4');
+  const parent = { removed: [], removeChild(node) { this.removed.push(node); } };
+  leaked.parentNode = parent;
+  budget.extraVideos.push(leaked);
+  const killed = budget.player.enforceSlots();
+  check('slot budget: a third video element is killed instead of muted',
+    killed === 1 && !leaked.getAttribute('src') && parent.removed[0] === leaked,
+    String(killed));
+  check('slot budget: killing the surplus leaves the visible frame playing',
+    Boolean(visible) && visible.getAttribute('src') === budgetClip.url1080 &&
+    visible.classList.contains('is-current') && budget.player.stats().kills === 1,
+    visible ? String(visible.getAttribute('src')) : 'none');
+  budget.cleanup();
+}
 
 /* ------------------------------------- stalled playback (runtime) */
 
@@ -5067,6 +5305,7 @@ async function auditStarsRoute() {
   await auditHiResTier();
   auditCanvasAvailability();
   await auditPlaybackResilience();
+  await auditSwipeStorm();
   await auditStallRecovery();
   await auditStallPause();
   await auditThresholdFog();
