@@ -8,14 +8,14 @@
   var FRAME_CALLBACK_MS = 220;
   var READY_TIMEOUT_MS = 550;
   var START_WAIT_MS = 1400;
-  var HD_START_WAIT_MS = 6500;
-  var WIFI_HD_START_WAIT_MS = 10000;
+  var HD_START_WAIT_MS = 3500;
+  var WIFI_HD_START_WAIT_MS = 4500;
   var WIFI_HD_STALL_MS = 4500;
-  var FALLBACK_WAIT_MS = 6500;
+  var FALLBACK_WAIT_MS = 4500;
   var START_EXTEND_MS = 1400;
-  var MAX_WAIT_EXTENDS = 2;
+  var MAX_WAIT_EXTENDS = 1;
   var PROGRESS_STALL_MS = 650;
-  var MAX_720_RELOADS = 2;
+  var MAX_720_RELOADS = 1;
   var WARM_DELAY_MS = 120;
   var HI_RES_WAIT_MS = 15000;
   var HI_RES_SWAP_MS = 260;
@@ -210,6 +210,10 @@
   }
 
   function cancelHiRes() {
+    if ((hiResPending || hiResSwap) && next && next !== current && next !== pending) {
+      try { next.pause(); next.removeAttribute('src'); next.load(); } catch (_) {}
+      nextSrc = '';
+    }
     window.clearTimeout(hiResTimer);
     window.clearTimeout(hiResSwap);
     hiResTimer = 0;
@@ -1226,6 +1230,7 @@
 
     var seq = ++showSeq;
     cancelReadyWaiters();
+    clearPauseTimers();
     if (cancelPresentation) cancelPresentation();
     frameAskedAt = Date.now();
     if (cancelPlayable) cancelPlayable();
