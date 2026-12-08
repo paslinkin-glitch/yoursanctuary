@@ -1,7 +1,7 @@
-/* Yoursanctuary — service worker (sanctuary-shell-v102). */
+/* Yoursanctuary — service worker (sanctuary-shell-v105). */
 'use strict';
 
-const VERSION = '102';
+const VERSION = '105';
 const CACHE = 'sanctuary-shell-v' + VERSION;
 const CACHE_PREFIX = 'sanctuary-shell-';
 const NETWORK_TIMEOUT_MS = 4200;
@@ -9,18 +9,18 @@ const NETWORK_TIMEOUT_MS = 4200;
 /* Every shell file carries the same version marker as index.html. The whole
    list is mandatory: a partial shell must not activate. */
 const SHELL = [
-  './index.html?v=102',
-  './style.css?v=102',
-  './app.js?v=102',
-  './player.js?v=102',
-  './audio.js?v=102',
-  './videos-data.js?v=102',
-  './videos-pexels.js?v=102',
-  './videos-unified.js?v=102',
-  './manifest.json?v=102',
-  './assets/sanctuary-mark.png?v=102',
-  './assets/entry-bay.jpg?v=102',
-  './assets/entry-bay-4k.webp?v=102',
+  './index.html?v=105',
+  './style.css?v=105',
+  './app.js?v=105',
+  './player.js?v=105',
+  './audio.js?v=105',
+  './videos-data.js?v=105',
+  './videos-pexels.js?v=105',
+  './videos-unified.js?v=105',
+  './manifest.json?v=105',
+  './assets/sanctuary-mark.png?v=105',
+  './assets/entry-bay.jpg?v=105',
+  './assets/entry-bay-4k.webp?v=105',
   './fonts/cormorant-garamond-cyrillic.woff2',
   './fonts/cormorant-garamond-latin.woff2',
   './fonts/manrope-cyrillic.woff2',
