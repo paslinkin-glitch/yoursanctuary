@@ -834,7 +834,7 @@ body.is-finale-open .route-exit {
   inset: 0;
   z-index: 0;
   background-color: var(--void);
-  background-image: url("./assets/entry-bay.jpg?v=108");
+  background-image: url("./assets/entry-bay.jpg?v=109");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -844,12 +844,12 @@ body.is-finale-open .route-exit {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=108") 1x,
-      url("./assets/entry-bay.jpg?v=108") 1x
+      url("./assets/entry-bay-4k.webp?v=109") 1x,
+      url("./assets/entry-bay.jpg?v=109") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=108") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=108") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=109") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=109") type("image/jpeg")
     );
   }
 }
@@ -1903,3 +1903,12 @@ body.is-stars-finale .finale {
 .stage-caption-row::before { margin-bottom:10px; }
 .caption,#caption { line-height:1.2; letter-spacing:0; }
 @media(max-height:500px) { .stage-caption-row { margin-bottom:6px; } .stage-caption-row::before { margin-bottom:6px; } }
+
+/* v109 — entrance typography only. */
+.entry .entry-title { font-size:clamp(22px,6.8vw,42px); font-weight:500; letter-spacing:.035em; line-height:1.12; }
+.entry .entry-subtitle { font-size:clamp(13px,3.5vw,16px); font-weight:400; letter-spacing:.025em; line-height:1.4; }
+.entry .entry-action { font-size:clamp(15px,4.1vw,19px); font-weight:500; letter-spacing:.005em; line-height:1.35; }
+.entry .entry-action-text { min-width:0; text-wrap:pretty; }
+.entry .entry-hairline { margin:clamp(12px,2.2dvh,22px) 0 12px; }
+@media(max-width:359px) { .entry .entry-title { font-size:clamp(19px,6.6vw,23px); letter-spacing:.02em; } }
+@media(max-height:500px) { .entry .entry-hairline { margin:8px 0; } .entry .entry-portal { bottom:28px; } }
