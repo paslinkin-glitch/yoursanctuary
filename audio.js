@@ -607,8 +607,9 @@
     var outgoing = outgoingProduction;
     active = null;
     outgoingProduction = null;
+    var previousStream = record && record.previousStream;
     fadeRecord(record, seconds);
-    if (record && record.previousStream && !record.streamReady && record.previousStream !== outgoing) fadeRecord(record.previousStream, seconds);
+    if (previousStream && previousStream !== outgoing) fadeRecord(previousStream, seconds);
     if (outgoing && outgoing !== record) {
       fadeRecord(outgoing, Math.min(seconds || PAUSE_FADE, PAUSE_FADE));
     }
@@ -644,6 +645,7 @@
   function releaseRecord(record) {
     if (!record || record.released || record.live) return;
     record.released = true;
+    clearRelease(record);
     removeFading(record);
     if (outgoingProduction === record) outgoingProduction = null;
     try {
@@ -651,6 +653,10 @@
     } catch (_) {
       try { if (record.source) record.source.stop(ctx ? ctx.currentTime : 0); } catch (_) {}
     }
+    try { if (record.gain) record.gain.disconnect(); } catch (_) {}
+    record.previousStream = null;
+    record.source = null;
+    record.gain = null;
   }
 
   function scheduleRelease(record, seconds) {
@@ -677,7 +683,12 @@
   }
 
   function fadeRecord(record, seconds) {
-    if (!record || !record.source) return;
+    if (!record || !record.source || record.released) return;
+    if (record.source.element && !record.streamReady) {
+      record.live = false;
+      releaseRecord(record);
+      return;
+    }
     var fade = Math.max(0.02, Number(seconds) || OUT_FADE);
     var now = ctx ? ctx.currentTime : 0;
     var level = envelopeLevel(record);
