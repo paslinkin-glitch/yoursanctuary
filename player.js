@@ -49,6 +49,7 @@
   var playbackRate = 1;
   var initiated = false;
   var warmTimer = 0;
+  var cancelPresentation = null;
   var handedOff = [];
   var loopInFlight = false;
   var frozen = false;
@@ -513,6 +514,7 @@
     prepare(video);
     var autoplay = !opts || opts.autoplay !== false;
     if (video.getAttribute('src') !== src) {
+      try { video.pause(); } catch (_) {}
       video.classList.remove('is-current');
       resetProgress(video);
       video.setAttribute('src', src);
@@ -661,6 +663,7 @@
   }
 
   function whenFramePresented(video, seq, src, targetTime) {
+    if (cancelPresentation) cancelPresentation();
     if (!video) return Promise.resolve(false);
     return new Promise(function (resolve) {
       var settled = false;
@@ -669,6 +672,8 @@
       var pollTimer = 0;
       var frameRequest = 0;
       var hasFrameCallback = typeof video.requestVideoFrameCallback === 'function';
+      function cancel() { finish(false); }
+      cancelPresentation = cancel;
 
       function current() {
         return seq === showSeq && pending === video && pendingSrc === src;
@@ -683,6 +688,7 @@
       function finish(value) {
         if (settled) return;
         settled = true;
+        if (cancelPresentation === cancel) cancelPresentation = null;
         window.clearTimeout(hardTimer);
         window.clearTimeout(frameTimer);
         window.clearTimeout(pollTimer);
@@ -1198,6 +1204,7 @@
     if (!src) return false;
 
     var seq = ++showSeq;
+    if (cancelPresentation) cancelPresentation();
     frameAskedAt = Date.now();
     if (cancelPlayable) cancelPlayable();
     window.clearTimeout(warmTimer);
@@ -1254,6 +1261,8 @@
     }
 
     var incoming = next;
+    clearPauseTimers();
+    try { incoming.pause(); } catch (_) {}
     pending = incoming;
     pendingSrc = src;
     nextSrc = src;
@@ -1313,6 +1322,7 @@
     pending = null;
     pendingSrc = '';
     if (cancelPlayable) cancelPlayable();
+    if (cancelPresentation) cancelPresentation();
     promotingSeq = 0;
     loopInFlight = false;
     frozen = true;
