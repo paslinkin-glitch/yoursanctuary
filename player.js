@@ -1,6 +1,9 @@
-/* Yoursanctuary вЂ” video player module. */
+/* Yoursanctuary — video player module. */
 (function () {
   'use strict';
+
+  /* Two slots only. The visible slot is never reloaded during a swipe: every
+     request is prepared in the spare slot and takes the screen in one cut. */
 
   var FADE_MS = 450;
   var FRAME_SETTLE_MS = 900;
@@ -10,25 +13,29 @@
   var START_WAIT_MS = 1400;
   var HD_START_WAIT_MS = 3500;
   var WIFI_HD_START_WAIT_MS = 4500;
-  var WIFI_HD_STALL_MS = 4500;
-  var FALLBACK_WAIT_MS = 4500;
+  var FALLBACK_WAIT_MS = 4200;
   var START_EXTEND_MS = 1400;
-  var MAX_WAIT_EXTENDS = 1;
+  var MAX_WAIT_EXTENDS = 2;
   var PROGRESS_STALL_MS = 650;
-  var MAX_720_RELOADS = 1;
+  var MAX_720_RELOADS = 2;
   var WARM_DELAY_MS = 120;
+  var PREWARM_QUIET_MS = 320;
+  var PREWARM_RETRY_MS = 240;
+  var PREWARM_AHEAD_S = 1.2;
+  var MIN_AHEAD_S = 0.6;
   var HI_RES_WAIT_MS = 15000;
   var HI_RES_SWAP_MS = 260;
   var HI_RES_POLL_MS = 80;
   var HI_RES_EDGE = 2.5;
   var HI_RES_MIN_TALL_PX = 2160;
   var FAST_FRAME_MS = 1600;
-  var LOOP_EDGE = 0.65;
   var LOOP_START = 0.04;
   var LOOP_RESTART_AT = 0.02;
   var LOOP_FADE_MS = 550;
   var RETRY_MS = 120;
+  var WIFI_HD_STALL_MS = 4500;
   var STALL_MS = 2000;
+  var STALL_QUIET_MS = 700;
 
   var current = null;
   var next = null;
@@ -40,8 +47,10 @@
   var lastPromotedClipId = '';
   var pending = null;
   var pendingSrc = '';
+  var pendingAt = 0;
   var promotingSeq = 0;
   var cancelPlayable = null;
+  var cancelPresentation = null;
   var readyWaiters = [];
   var activeFade = FADE_MS;
   var showSeq = 0;
@@ -51,7 +60,6 @@
   var playbackRate = 1;
   var initiated = false;
   var warmTimer = 0;
-  var cancelPresentation = null;
   var handedOff = [];
   var loopInFlight = false;
   var frozen = false;
@@ -69,6 +77,9 @@
   var hiResSeq = 0;
   var fastLink = false;
   var frameAskedAt = 0;
+  var lastShowAt = 0;
+  var loads = 0;
+  var cuts = 0;
   var suspended = { hidden: false, blur: false, pagehide: false };
 
   function isSuspended() {
@@ -119,7 +130,8 @@
     level: level,
     pickUrl: pickUrl,
     canWarmAudio: canWarmAudio,
-    snapshot: snapshot
+    snapshot: snapshot,
+    stats: stats
   };
   window.SanctuaryPlayer = api;
 
@@ -211,7 +223,7 @@
 
   function cancelHiRes() {
     if ((hiResPending || hiResSwap) && next && next !== current && next !== pending) {
-      try { next.pause(); next.removeAttribute('src'); next.load(); } catch (_) {}
+      releaseSlot(next);
       nextSrc = '';
     }
     window.clearTimeout(hiResTimer);
@@ -234,15 +246,8 @@
     hiResPending = true;
     hiResSeq = showSeq;
     nextSrc = clip.url2160;
-    spare.classList.remove('is-current', 'is-outgoing');
     prepare(spare);
-    resetProgress(spare);
-    try {
-      if (spare.getAttribute('src') !== clip.url2160) {
-        spare.setAttribute('src', clip.url2160);
-        spare.load();
-      }
-    } catch (_) {}
+    loadSource(spare, clip.url2160);
     play(spare);
     hiResTimer = window.setTimeout(function () {
       hiResTimer = 0;
@@ -313,18 +318,14 @@
     stallAt = 0;
   }
 
+  /* A stall is watched, never sabotaged: the prepared spare slot is left alone
+     so the next swipe keeps its warm start. */
   function armStallWatch(video) {
     if (!video || video !== current || pending || loopInFlight) return;
     if (!video.classList.contains('is-current')) return;
     if (document.hidden || isSuspended() || manualPaused || frozen) return;
     if (video.paused || !currentClip || !currentSrc) return;
     if (stallTimer && stallSeq === showSeq && stallSrc === currentSrc) return;
-    if (constrainedLink() && next && next !== current && !stallRescue && !stallPending && !next.classList.contains('is-outgoing')) {
-      window.clearTimeout(warmTimer);
-      cancelHiRes();
-      nextSrc = '';
-      try { next.pause(); next.removeAttribute('src'); next.load(); } catch (_) {}
-    }
     clearStallWatch();
     stallSeq = showSeq;
     stallSrc = currentSrc;
@@ -332,10 +333,11 @@
     var seq = stallSeq;
     var src = stallSrc;
     var at = stallAt;
+    var grace = preferHDStartup() && currentClip && currentClip.url1080 === src ? WIFI_HD_STALL_MS : STALL_MS;
     stallTimer = window.setTimeout(function () {
       stallTimer = 0;
       rescueStalled(video, seq, src, at);
-    }, preferHDStartup() && currentClip.url1080 === src ? WIFI_HD_STALL_MS : STALL_MS);
+    }, grace);
   }
 
   function rescueStalled(video, seq, src, at) {
@@ -344,6 +346,11 @@
     if (document.hidden || isSuspended() || manualPaused || frozen) return;
     if (pending || video.paused || !video.classList.contains('is-current')) return;
     if (video.readyState >= 3 && video.currentTime > at + 0.05) return;
+    /* A swipe owns the pipeline for a moment: wait instead of fighting it. */
+    if (Date.now() - lastShowAt < STALL_QUIET_MS) {
+      armStallWatch(video);
+      return;
+    }
     var clip = currentClip;
     var fallback = fallbackUrl(clip, src);
     var target = fallback || (stallRetries < MAX_720_RELOADS ? src : '');
@@ -355,28 +362,20 @@
       return;
     }
     if (!spare) return;
-    stallRescue = true;
     if (!fallback) stallRetries += 1;
+    stallRescue = true;
     clearStallWatch();
     window.clearTimeout(warmTimer);
     cancelHiRes();
     nextSrc = target;
-    spare.classList.remove('is-outgoing');
-    spare.classList.remove('is-current');
     prepare(spare);
-    resetProgress(spare);
-    try {
-      spare.removeAttribute('src');
-      spare.load();
-    } catch (_) {}
-    spare.setAttribute('src', target);
-    try { spare.load(); } catch (_) {}
+    loadSource(spare, target);
     play(spare);
     whenReady(spare, READY_TIMEOUT_MS * 2).then(function (ready) {
       if (seq !== showSeq || video !== current || currentSrc !== src || pending) return;
       stallRescue = false;
       if (!ready) {
-        try { spare.pause(); spare.removeAttribute('src'); spare.load(); } catch (_) {}
+        releaseSlot(spare);
         nextSrc = '';
         if (typeof api.onError === 'function') {
           try { api.onError(clip); } catch (_) {}
@@ -526,21 +525,30 @@
     });
   }
 
-  function loadInto(video, clip, opts) {
-    var src = sourceFor(clip);
-    if (!video || !src) return;
-    prepare(video);
-    var autoplay = !opts || opts.autoplay !== false;
+  /* One teardown, one load. Nothing else in the engine is allowed to reset a
+     media element, so a swipe costs a single pipeline rebuild at most. */
+  function loadSource(video, src) {
+    if (!video || !src) return false;
+    loads += 1;
+    try { video.pause(); } catch (_) {}
+    resetProgress(video);
     if (video.getAttribute('src') !== src) {
-      try { video.pause(); } catch (_) {}
-      video.classList.remove('is-current');
-      resetProgress(video);
       video.setAttribute('src', src);
-      try {
-        video.load();
-      } catch (_) {}
     }
-    if (autoplay && !constrainedLink()) play(video);
+    try { video.load(); } catch (_) {}
+    return true;
+  }
+
+  function releaseSlot(video) {
+    if (!video) return;
+    try { video.pause(); } catch (_) {}
+    video.classList.remove('is-current', 'is-outgoing');
+    resetProgress(video);
+    if (!video.getAttribute('src')) return;
+    try {
+      video.removeAttribute('src');
+      video.load();
+    } catch (_) {}
   }
 
   function bufferedAhead(video) {
@@ -560,11 +568,16 @@
     return false;
   }
 
+  /* A frame may take the screen as soon as it can be decoded. Waiting for a
+     full buffer is what makes a phone swipe feel frozen. */
   function startupReady(video) {
     if (!video || video.readyState < 2) return false;
-    if (!constrainedLink()) return true;
-    var remaining = Math.max(0, (Number(video.duration) || Infinity) - (Number(video.currentTime) || 0));
-    return video.readyState >= 4 || (video.readyState >= 3 && bufferedAhead(video) + 0.05 >= Math.min(2, remaining));
+    if (video.readyState >= 4) return true;
+    var ahead = bufferedAhead(video);
+    if (ahead >= MIN_AHEAD_S) return true;
+    var total = Number(video.duration);
+    if (isFinite(total) && total > 0 && (Number(video.currentTime) || 0) + ahead >= total - 0.05) return true;
+    return video.readyState >= 3 && !constrainedLink();
   }
 
   function bufferedEnd(video) {
@@ -771,7 +784,7 @@
       video.addEventListener('error', onError);
       hardTimer = window.setTimeout(function () {
         finish(current() && atFrame(video, targetTime));
-      }, constrainedLink() ? 4000 : (Number(targetTime) > 0 ? FRAME_SETTLE_MS * 2 : FRAME_SETTLE_MS));
+      }, Number(targetTime) > 0 ? FRAME_SETTLE_MS * 2 : FRAME_SETTLE_MS);
       check();
     });
   }
@@ -797,9 +810,12 @@
     if (!target || target.readyState < 2 || target.seeking) return;
     target.dataset.grade = sceneGrade(currentClip);
     target.loop = false;
-    // Hard cut only after the incoming frame is ready.
+    /* The cut is honest: one frame replaces another, never a fade that catches
+       the decoder mid-seek. */
     var duration = 0;
+    if (reducedMotion()) duration = 0;
     activeFade = duration;
+    cuts += 1;
     if (target.style) target.style.setProperty('--fade-ms', duration + 'ms');
     if (outgoing && outgoing !== target && outgoing.style) {
       outgoing.style.setProperty('--fade-ms', duration + 'ms');
@@ -910,10 +926,7 @@
     var slotReady = sameSource && second.readyState >= 2;
     if (!slotReady) {
       prepare(second);
-      if (!sameSource) {
-        second.setAttribute('src', src);
-        try { second.load(); } catch (_) {}
-      }
+      if (!sameSource) loadSource(second, src);
     }
     whenReady(second, READY_TIMEOUT_MS).then(function (ready) {
       if (frozen || video !== current || currentSrc !== src || pending) {
@@ -941,13 +954,36 @@
     });
   }
 
+  /* The spare slot is only rewritten once the new frame is comfortable, so the
+     pipeline rebuild never lands on top of the first frames of the cut. */
   function schedulePrewarm(clip) {
     window.clearTimeout(warmTimer);
-    warmTimer = window.setTimeout(function () {
+    warmTimer = 0;
+    if (!clip) return;
+    var tries = 0;
+    function attempt() {
+      warmTimer = 0;
+      if (!clip || clip !== nextClip) return;
+      if (document.hidden || manualPaused || frozen || isSuspended()) return;
+      if (!canPrewarm()) {
+        tries += 1;
+        if (tries > 40) return;
+        warmTimer = window.setTimeout(attempt, PREWARM_RETRY_MS);
+        return;
+      }
       noteLinkSpeed();
       if (startHiResUpgrade(currentClip)) return;
-      if (clip) prewarm(clip);
-    }, WARM_DELAY_MS);
+      prewarm(clip);
+    }
+    warmTimer = window.setTimeout(attempt, PREWARM_QUIET_MS);
+  }
+
+  function canPrewarm() {
+    if (!current || !next || next === current || pending) return false;
+    if (loopInFlight || stallTimer || stallRescue || stallPending || hiResPending || hiResSwap) return false;
+    if (current.readyState < 3) return false;
+    if (constrainedLink() && current.readyState < 4 && bufferedAhead(current) < PREWARM_AHEAD_S) return false;
+    return true;
   }
 
   function prewarm(clip) {
@@ -955,29 +991,13 @@
     if (hiResPending || hiResSwap || stallTimer || stallRescue || stallPending) return;
     if (!current || !next || next === current || pending) return;
     if (!clip) return;
-    if (constrainedLink()) {
-      var remaining = Math.max(0, (Number(current.duration) || Infinity) - (Number(current.currentTime) || 0));
-      var ahead = bufferedAhead(current);
-      if (!current.ended && (current.readyState < 3 || ahead + 0.05 < Math.min(2.5, remaining))) {
-        window.clearTimeout(warmTimer);
-        warmTimer = window.setTimeout(function () { prewarm(clip); }, 200);
-        return;
-      }
-    }
-    if (!(current.readyState >= 3 || (!current.paused && current.readyState >= 2))) {
-      warmTimer = window.setTimeout(function () { prewarm(clip); }, 200);
-      return;
-    }
-    if (next.classList.contains('is-outgoing')) {
-      window.clearTimeout(warmTimer);
-      warmTimer = window.setTimeout(function () { prewarm(clip); }, RETRY_MS);
-      return;
-    }
+    if (next.classList.contains('is-outgoing')) return;
     var src = sourceFor(clip);
     if (!src || src === currentSrc || src === nextSrc) return;
     nextSrc = src;
     next.classList.remove('is-current');
-    loadInto(next, clip, { autoplay: false });
+    prepare(next);
+    loadSource(next, src);
   }
 
   function failPending(seq, src) {
@@ -985,8 +1005,9 @@
     var clip = currentClip;
     var failed = pending;
     pending = null;
-    if (failed && failed !== current) { try { failed.pause(); failed.removeAttribute('src'); failed.load(); } catch (_) {} }
     pendingSrc = '';
+    pendingAt = 0;
+    if (failed && failed !== current) releaseSlot(failed);
     nextSrc = '';
     if (typeof api.onError === 'function') {
       try { api.onError(clip); } catch (_) {}
@@ -1000,7 +1021,7 @@
     whenPlayable(video, wait).then(function (ready) {
       if (seq !== showSeq || pending !== video || pendingSrc !== src) return;
       if (ready) {
-        promote(video, seq, src, fade);
+        present(video, seq, src, fade);
         return;
       }
       var progress = progressState(video);
@@ -1025,16 +1046,7 @@
 
   function forceReload(video, src) {
     if (!video) return;
-    resetProgress(video);
-    try { video.pause(); } catch (_) {}
-    try {
-      video.removeAttribute('src');
-      video.load();
-    } catch (_) {}
-    try {
-      video.setAttribute('src', src);
-      video.load();
-    } catch (_) {}
+    loadSource(video, src);
     if (!constrainedLink() || video !== pending) play(video);
   }
 
@@ -1042,27 +1054,20 @@
     if (seq !== showSeq || pending !== video) return;
     pendingSrc = url;
     nextSrc = url;
-    resetProgress(video);
-    try {
-      video.pause();
-    } catch (_) {}
-    try {
-      video.setAttribute('src', url);
-      video.load();
-    } catch (_) {}
+    loadSource(video, url);
     if (!constrainedLink()) play(video);
     attemptLoad(video, seq, url, fade, 'fallback', 0);
   }
 
-  function promote(incoming, seq, src, fade) {
+  function present(incoming, seq, src, fade) {
     if (seq !== showSeq || pending !== incoming || pendingSrc !== src) return;
     if (promotingSeq === seq) return;
+    if (!incoming || incoming.readyState < 2) return;
     promotingSeq = seq;
     var startAt = startTimeFor(currentClip);
-    if (currentClip && (lastPromotedClipId !== currentClip.id || atEnd(incoming)) && incoming.currentTime > 0.05) {
-      try { incoming.currentTime = 0; } catch (_) {}
-    }
-    if (startAt) {
+    if (incoming.seeking) {
+      /* A seek is already open: it will settle on its own. */
+    } else if (Math.abs((Number(incoming.currentTime) || 0) - startAt) > 0.12) {
       try { incoming.currentTime = startAt; } catch (_) {}
     }
     play(incoming);
@@ -1077,6 +1082,7 @@
       var visible = visibleOther(incoming);
       pending = null;
       pendingSrc = '';
+      pendingAt = 0;
       current = incoming;
       next = outgoing;
       currentSrc = src;
@@ -1096,12 +1102,18 @@
     if (!video || video.readyState < 2) return;
     var src = video.getAttribute('src') || '';
     if (pending === video) {
-      if (pendingSrc && src === pendingSrc && startupReady(video)) promote(video, showSeq, pendingSrc, activeFade);
+      if (pendingSrc && src === pendingSrc && startupReady(video)) present(video, showSeq, pendingSrc, activeFade);
       return;
     }
     if (pending) return;
     if (video !== current || !currentSrc || src !== currentSrc) return;
-    if (video.classList.contains('is-current')) return;
+    if (video.classList.contains('is-current')) {
+      play(video);
+      notifyStart();
+      notifyReady();
+      schedulePrewarm(nextClip);
+      return;
+    }
     handOver(video, visibleOther(video), activeFade);
     play(video);
     notifyStart();
@@ -1109,67 +1121,105 @@
     schedulePrewarm(nextClip);
   }
 
+  function onMediaReady(event) {
+    mediaReady(event && event.target ? event.target : this);
+  }
+
+  function onMediaPlaying(event) {
+    var video = event && event.target ? event.target : this;
+    if (pending) {
+      mediaReady(video);
+      return;
+    }
+    if (video === current) {
+      clearStallWatch();
+      if (!video.classList.contains('is-current')) handOver(video, visibleOther(video), activeFade);
+      notifyStart();
+      notifyReady();
+      schedulePrewarm(nextClip);
+      return;
+    }
+    mediaReady(video);
+  }
+
+  function onMediaStall(event) {
+    var video = event && event.target ? event.target : this;
+    if (video === current) armStallWatch(video);
+  }
+
+  function onMediaPause(event) {
+    var video = event && event.target ? event.target : this;
+    if (video === current) clearStallWatch();
+  }
+
+  function onMediaError(event) {
+    var video = event && event.target ? event.target : this;
+    if (video === pending) {
+      /* attemptLoad owns the fallback chain; its own error listener resolves. */
+      return;
+    }
+    if (video === current && !stallRescue) {
+      if (stallTimer) {
+        window.clearTimeout(stallTimer);
+        stallTimer = 0;
+        rescueStalled(video, showSeq, currentSrc, Number(video.currentTime) || 0);
+        return;
+      }
+      armStallWatch(video);
+    }
+  }
+
+  function finishClip(video) {
+    if (video !== current || !currentClip || endedSeq === showSeq) return;
+    if (pending) {
+      if (pending !== video && displayedClip && !holdAtEnd(displayedClip) && !frozen && !manualPaused && !isSuspended() && !document.hidden) {
+        try { video.currentTime = startTimeFor(displayedClip) || LOOP_START; } catch (_) {}
+        play(video);
+      }
+      return;
+    }
+    if (frozen || manualPaused || isSuspended() || document.hidden) return;
+    cancelHiRes();
+    clearStallWatch();
+    if (!holdAtEnd(currentClip)) {
+      restartSameSlot(video);
+      return;
+    }
+    try {
+      video.pause();
+      if (video.duration > 0) video.currentTime = Math.max(0, video.duration - 0.05);
+    } catch (_) {}
+    notifyEnd();
+  }
+
+  function onMediaEnded(event) {
+    finishClip(event && event.target ? event.target : this);
+  }
+
+  function onMediaTime(event) {
+    var video = event && event.target ? event.target : this;
+    if (video === current && stallTimer && video.currentTime > stallAt + 0.2) {
+      clearStallWatch();
+      schedulePrewarm(nextClip);
+    }
+    if (video !== current || !currentClip || pending || frozen) return;
+    var total = video.duration;
+    if (isFinite(total) && total > 0 && video.currentTime >= total - 0.05) finishClip(video);
+  }
+
   function bind(video) {
     if (!video || video.dataset.sanctuaryBound === '1') return;
     video.dataset.sanctuaryBound = '1';
     prepare(video);
-
-    video.addEventListener('loadeddata', function () { mediaReady(video); });
-    video.addEventListener('canplay', function () { mediaReady(video); });
-    video.addEventListener('playing', function () {
-      if (pending) {
-        mediaReady(video);
-        return;
-      }
-      if (video === current) {
-        clearStallWatch();
-        if (!video.classList.contains('is-current')) handOver(video, visibleOther(video), activeFade);
-        notifyStart();
-        notifyReady();
-        schedulePrewarm(nextClip);
-        return;
-      }
-      mediaReady(video);
-    });
-
-    video.addEventListener('waiting', function () { armStallWatch(video); });
-    video.addEventListener('stalled', function () { armStallWatch(video); });
-    video.addEventListener('pause', function () {
-      if (video === current) clearStallWatch();
-    });
-
-    function finishClip() {
-      if (video !== current || !currentClip || endedSeq === showSeq) return;
-      if (pending) {
-        if (pending !== video && displayedClip && !holdAtEnd(displayedClip) && !frozen && !manualPaused && !isSuspended() && !document.hidden) {
-          try { video.currentTime = startTimeFor(displayedClip) || LOOP_START; } catch (_) {}
-          play(video);
-        }
-        return;
-      }
-      if (frozen || manualPaused || isSuspended() || document.hidden) return;
-      cancelHiRes();
-      clearStallWatch();
-      if (!holdAtEnd(currentClip)) {
-        restartSameSlot(video);
-        return;
-      }
-      try {
-        video.pause();
-        if (video.duration > 0) video.currentTime = Math.max(0, video.duration - 0.05);
-      } catch (_) {}
-      notifyEnd();
-    }
-    video.addEventListener('ended', function () { finishClip(); });
-    video.addEventListener('timeupdate', function () {
-      if (video === current && stallTimer && video.currentTime > stallAt + 0.2) {
-        clearStallWatch();
-        schedulePrewarm(nextClip);
-      }
-      if (video !== current || !currentClip || pending || frozen) return;
-      var total = video.duration;
-      if (isFinite(total) && total > 0 && video.currentTime >= total - 0.05) finishClip();
-    });
+    video.addEventListener('loadeddata', onMediaReady);
+    video.addEventListener('canplay', onMediaReady);
+    video.addEventListener('playing', onMediaPlaying);
+    video.addEventListener('waiting', onMediaStall);
+    video.addEventListener('stalled', onMediaStall);
+    video.addEventListener('pause', onMediaPause);
+    video.addEventListener('error', onMediaError);
+    video.addEventListener('ended', onMediaEnded);
+    video.addEventListener('timeupdate', onMediaTime);
   }
 
   function init() {
@@ -1205,105 +1255,110 @@
     currentSrc = src;
     nextSrc = '';
     prepare(current);
-    if (current) current.preload = 'auto';
-    loadInto(current, clip, { autoplay: false });
+    current.preload = 'auto';
+    loadSource(current, src);
     return true;
+  }
+
+  function needsRefresh(video, clip) {
+    if (!video.classList.contains('is-current')) return true;
+    if (video.seeking) return true;
+    if (atEnd(video)) return true;
+    return Boolean(lastPromotedClipId && lastPromotedClipId !== clip.id);
+  }
+
+  function resetTransition() {
+    if (cancelPlayable) cancelPlayable();
+    if (cancelPresentation) cancelPresentation();
+    cancelReadyWaiters();
+    clearPauseTimers();
+    window.clearTimeout(warmTimer);
+    window.clearTimeout(hiResTimer);
+    window.clearTimeout(hiResSwap);
+    warmTimer = 0;
+    hiResTimer = 0;
+    hiResSwap = 0;
+    hiResPending = false;
+    hiResSeq = 0;
+    clearStallWatch();
+    stallRescue = false;
+    stallPending = null;
+    loopInFlight = false;
+    promotingSeq = 0;
   }
 
   function show(clip, following, opts) {
     if (!clip) return false;
     init();
     if (!current || !next) return false;
-    clearStallWatch();
-    stallRescue = false;
-    stallPending = null;
-    stallRetries = 0;
-    cancelHiRes();
-    promotingSeq = 0;
-    frozen = false;
-    manualPaused = false;
-    var fade = opts && Number(opts.fadeMs);
-    if (!isFinite(fade) || fade <= 0) fade = FADE_MS;
-    activeFade = fade;
     var src = sourceFor(clip);
     if (!src) return false;
+    var fade = opts && Number(opts.fadeMs);
+    if (!isFinite(fade) || fade < 0) fade = FADE_MS;
+
+    if (currentSrc === src && current.getAttribute('src') === src && !needsRefresh(current, clip)) {
+      /* Same frame requested again: no pipeline work at all. */
+      showSeq += 1;
+      resetTransition();
+      currentClip = clip;
+      nextClip = following && following !== clip ? following : null;
+      pending = null;
+      pendingSrc = '';
+      displayedClip = clip;
+      lastShowAt = Date.now();
+      if (next && next !== current && next.getAttribute('src') && next.getAttribute('src') !== src) {
+        releaseSlot(next);
+        nextSrc = '';
+      }
+      prepare(current);
+      play(current);
+      notifyStart();
+      notifyReady();
+      schedulePrewarm(nextClip);
+      return true;
+    }
 
     var seq = ++showSeq;
-    cancelReadyWaiters();
-    clearPauseTimers();
-    if (cancelPresentation) cancelPresentation();
+    resetTransition();
+    stallRetries = 0;
+    frozen = false;
+    manualPaused = false;
+    activeFade = fade;
     frameAskedAt = Date.now();
-    if (cancelPlayable) cancelPlayable();
-    window.clearTimeout(warmTimer);
+    lastShowAt = frameAskedAt;
     currentClip = clip;
     nextClip = following && following !== clip ? following : null;
 
     if (opts && opts.retry) {
-      var spare = next && next !== current ? next : current;
-      pending = spare;
+      var retrySlot = next && next !== current ? next : current;
+      pending = retrySlot;
       pendingSrc = src;
+      pendingAt = Date.now();
       nextSrc = src;
-      spare.classList.remove('is-current', 'is-outgoing');
-      resetProgress(spare);
-      try {
-        spare.removeAttribute('src');
-        spare.load();
-      } catch (_) {}
-      try {
-        spare.setAttribute('src', src);
-        spare.load();
-      } catch (_) {}
-      if (!constrainedLink()) play(spare);
-      attemptLoad(spare, seq, src, fade, 'primary', 0);
+      retrySlot.classList.remove('is-current', 'is-outgoing');
+      loadSource(retrySlot, src);
+      if (!constrainedLink()) play(retrySlot);
+      attemptLoad(retrySlot, seq, src, fade, 'primary', 0);
       return true;
     }
 
     if (currentSrc === src && current.getAttribute('src') === src) {
-      var startAt = startTimeFor(clip);
-      var mustPresent = !current.classList.contains('is-current') ||
-        current.seeking || atEnd(current) || !atFrame(current, startAt) ||
-        (current.readyState >= 2 && lastPromotedClipId && lastPromotedClipId !== clip.id);
-      pending = mustPresent ? current : null;
-      pendingSrc = mustPresent ? src : '';
-      if (mustPresent) {
-        attemptLoad(current, seq, src, fade, 'primary', 0);
-      } else {
-        displayedClip = clip;
-        if (next && next !== current && nextSrc && (!nextClip || nextSrc !== sourceFor(nextClip))) {
-          try { next.pause(); next.removeAttribute('src'); next.load(); } catch (_) {}
-          nextSrc = '';
-        }
-        play(current);
-        notifyStart();
-        notifyReady();
-        schedulePrewarm(nextClip);
-      }
-      return true;
-    }
-
-    if (nextSrc === src && next.getAttribute('src') === src) {
-      pending = next;
+      pending = current;
       pendingSrc = src;
-      if (startupReady(next)) {
-        promote(next, seq, src, fade);
-      } else {
-        attemptLoad(next, seq, src, fade, 'primary', 0);
-      }
+      pendingAt = Date.now();
+      attemptLoad(current, seq, src, fade, 'primary', 0);
       return true;
     }
 
-    var incoming = next;
-    clearPauseTimers();
-    try { incoming.pause(); } catch (_) {}
+    var incoming = next === current ? current : next;
     pending = incoming;
     pendingSrc = src;
+    pendingAt = Date.now();
     nextSrc = src;
-    if (incoming.classList.contains('is-outgoing')) {
-      incoming.classList.remove('is-outgoing');
-    }
-    incoming.classList.remove('is-current');
-    resetProgress(incoming);
-    loadInto(incoming, clip, { autoplay: true });
+    incoming.classList.remove('is-current', 'is-outgoing');
+    prepare(incoming);
+    loadSource(incoming, src);
+    if (!constrainedLink()) play(incoming);
     attemptLoad(incoming, seq, src, fade, 'primary', 0);
     return true;
   }
@@ -1324,18 +1379,19 @@
 
   function reset() {
     ++showSeq;
-    cancelHiRes();
-    freezeForFinale();
-    currentClip = nextClip = displayedClip = null;
-    currentSrc = nextSrc = lastPromotedClipId = '';
-    [current, next].forEach(function (video) {
-      if (!video) return;
-      video.classList.remove('is-current', 'is-outgoing');
-      delete video.dataset.grade;
-      if (!video.getAttribute('src')) return;
-      video.removeAttribute('src');
-      try { video.load(); } catch (_) {}
-    });
+    resetTransition();
+    currentClip = null;
+    nextClip = null;
+    displayedClip = null;
+    currentSrc = '';
+    nextSrc = '';
+    lastPromotedClipId = '';
+    pending = null;
+    pendingSrc = '';
+    pendingAt = 0;
+    window.clearTimeout(warmTimer);
+    warmTimer = 0;
+    [current, next].forEach(releaseSlot);
   }
 
   function resume() {
@@ -1345,18 +1401,10 @@
 
   function freezeForFinale() {
     manualPaused = true;
-    clearStallWatch();
-    cancelHiRes();
-    stallRescue = false;
-    stallPending = null;
-    window.clearTimeout(warmTimer);
-    clearPauseTimers();
+    resetTransition();
     pending = null;
     pendingSrc = '';
-    if (cancelPlayable) cancelPlayable();
-    if (cancelPresentation) cancelPresentation();
-    promotingSeq = 0;
-    loopInFlight = false;
+    pendingAt = 0;
     frozen = true;
     if (!current) return false;
     if (next && next !== current && current.readyState < 2 && next.readyState >= 2) {
@@ -1367,8 +1415,7 @@
       nextSrc = '';
     }
     if (next && next !== current) {
-      next.classList.remove('is-outgoing');
-      next.classList.remove('is-current');
+      next.classList.remove('is-outgoing', 'is-current');
       try { next.pause(); } catch (_) {}
     }
     current.classList.remove('is-outgoing');
@@ -1413,6 +1460,17 @@
     };
   }
 
+  function stats() {
+    return {
+      loads: loads,
+      cuts: cuts,
+      pending: Boolean(pending),
+      pendingMs: pendingAt ? Date.now() - pendingAt : 0,
+      timers: (warmTimer ? 1 : 0) + (stallTimer ? 1 : 0) + (hiResTimer ? 1 : 0) + (hiResSwap ? 1 : 0) + handedOff.length,
+      waiters: readyWaiters.length
+    };
+  }
+
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) autoPause('hidden');
     else autoResume('hidden');
@@ -1442,4 +1500,3 @@
     init();
   }
 })();
-

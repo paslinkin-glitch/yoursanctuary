@@ -1338,7 +1338,7 @@ async function auditPlaybackResilience() {
   check('player frame gate: the handoff happens only after the frame is presented',
     gate.current() === gateIncoming &&
     gateIncoming.getAttribute('src') === second.url1080 &&
-    gateIncoming.style.values['--fade-ms'] === '450ms');
+    gateIncoming.style.values['--fade-ms'] === '0ms');
   gate.cleanup();
 
   const leaving = createPlaybackHarness();
