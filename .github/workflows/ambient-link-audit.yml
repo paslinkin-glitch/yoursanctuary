@@ -1,0 +1,58 @@
+name: Ambient link audit
+on:
+  push:
+    branches: [ys/ambient-link-audit]
+  workflow_dispatch:
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pip install requests beautifulsoup4
+      - name: Extract and verify
+        run: |
+          python - <<'PY'
+          import requests, re, json, concurrent.futures
+          from bs4 import BeautifulSoup
+          from urllib.parse import urljoin
+          groups = [('1000-handz','cc-by-free-to-use-ambientbackground-scores','Tundra|Resolution|Migration|Voyage|Potential|Seasons Changing|Dimension|The Shire|Cross Rhodes|Escape|Abandoned|No Option|Knowhere|Theatre|Giza|Orbitol|Astral Longing|Orion (no drums)|Photos|Guardianz|Well Through|The Muse'),('shimmerskin','cc-by-free-to-use-for-anything-2','Coldspace|Mellowblind|Winterhead|Shadowmerge|Tempersun')]
+          tasks=[]
+          for artist,album,names in groups:
+              for name in names.split('|'):
+                  slug=re.sub(r'[^a-z0-9]+','-',name.lower()).strip('-')
+                  tasks.append((name,artist,f'https://freemusicarchive.org/music/{artist}/{album}/{slug}/'))
+          for name in ['New Direction','Tranquility Base','That Zen Moment']:
+              tasks.append((name,'Kevin MacLeod','https://incompetech.com/music/royalty-free/mp3-royaltyfree/'+requests.utils.quote(name)+'.mp3'))
+          def check(t):
+              name,artist,page=t
+              out=dict(title=name,artist=artist,page=page,links=[])
+              try:
+                  if page.endswith('.mp3'):
+                      urls=[page]
+                  else:
+                      r=requests.get(page,timeout=25); out['page_status']=r.status_code
+                      soup=BeautifulSoup(r.text,'html.parser')
+                      out['license_links']=list(set(a.get('href') for a in soup.select('a[href*="creativecommons.org/licenses/"]')))
+                      urls=[]
+                      for el in soup.find_all(True):
+                          for k,v in el.attrs.items():
+                              if isinstance(v,str) and ('.mp3' in v.lower() or ('download' in v.lower() and k in ['href','data-url'])):
+                                  if v.startswith(('https://','http://','/')): urls.append(urljoin(r.url,v))
+                  for url in dict.fromkeys(urls):
+                      try:
+                          with requests.get(url,headers={'Range':'bytes=0-4095'},stream=True,timeout=20) as a:
+                              typ=a.headers.get('Content-Type','')
+                              chunk=next(a.iter_content(4096),b'')
+                              valid=a.status_code in (200,206) and (chunk.startswith(b'ID3') or (len(chunk)>1 and chunk[0]==255 and chunk[1]&224==224))
+                              if valid: out['links'].append(dict(url=url,final=a.url,status=a.status_code,type=typ))
+                      except Exception: pass
+              except Exception as e: out['error']=str(e)
+              return out
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool: results=list(pool.map(check,tasks))
+          print(json.dumps(results,ensure_ascii=False,indent=2))
+          with open('ambient-links.json','w') as f: json.dump(results,f,ensure_ascii=False,indent=2)
+          print('Verified MP3 headers:',sum(bool(r['links']) for r in results),'/',len(results))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ambient-links
+          path: ambient-links.json
