@@ -349,15 +349,29 @@
         ? (part === 8 ? PROD_INTRO_ROOT : PROD_ROOT) + (useWebm ? 'webm/' : 'm4a/') + fileFor(part) + '.' + (useWebm ? 'webm' : 'm4a')
         : SCORE_ROOT + fileFor(part) + '.' + (useWebm ? 'webm' : 'm4a')));
     var request;
+    var controller = typeof window.AbortController === 'function' ? new window.AbortController() : null;
+    var timeout = 0;
     try {
-      request = window.fetch(url, { mode: 'cors', credentials: 'omit' });
+      var options = { mode: 'cors', credentials: 'omit' };
+      if (controller) options.signal = controller.signal;
+      request = window.fetch(url, options);
     } catch (error) {
       return Promise.reject(error);
     }
-    loads[part] = request.then(function (response) {
+    var download = request.then(function (response) {
       if (!response || !response.ok) throw new Error('score http');
       return response.arrayBuffer();
-    }).then(decode).then(function (buffer) {
+    });
+    var deadline = new Promise(function (_, reject) {
+      timeout = window.setTimeout(function () {
+        if (controller) controller.abort();
+        reject(new Error('score timeout'));
+      }, 20000);
+    });
+    loads[part] = Promise.race([download, deadline]).then(function (bytes) {
+      window.clearTimeout(timeout);
+      return decode(bytes);
+    }).then(function (buffer) {
       if (!buffer || !buffer.duration) throw new Error('score decode');
       if (PROD_ROUTE) smoothScoreLoop(buffer);
       buffers[part] = buffer;
@@ -365,6 +379,7 @@
       evict(part);
       return buffer;
     }).catch(function (error) {
+      window.clearTimeout(timeout);
       delete loads[part];
       /* A failure of one WebM must not poison a concurrent M4A retry:
          each part keeps its own fallback state. */
