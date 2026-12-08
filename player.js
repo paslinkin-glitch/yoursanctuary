@@ -525,10 +525,11 @@
     });
   }
 
-  /* One teardown, one load. Nothing else in the engine is allowed to reset a
-     media element, so a swipe costs a single pipeline rebuild at most. */
-  function loadSource(video, src) {
+  /* One teardown, one load. A slot that already carries the requested source
+     keeps its decoded pipeline, which is what makes a prepared swipe a cut. */
+  function loadSource(video, src, force) {
     if (!video || !src) return false;
+    if (!force && video.getAttribute('src') === src) return false;
     loads += 1;
     try { video.pause(); } catch (_) {}
     resetProgress(video);
@@ -1046,7 +1047,7 @@
 
   function forceReload(video, src) {
     if (!video) return;
-    loadSource(video, src);
+    loadSource(video, src, true);
     if (!constrainedLink() || video !== pending) play(video);
   }
 
@@ -1336,7 +1337,7 @@
       pendingAt = Date.now();
       nextSrc = src;
       retrySlot.classList.remove('is-current', 'is-outgoing');
-      loadSource(retrySlot, src);
+      loadSource(retrySlot, src, true);
       if (!constrainedLink()) play(retrySlot);
       attemptLoad(retrySlot, seq, src, fade, 'primary', 0);
       return true;
