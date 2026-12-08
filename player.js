@@ -35,6 +35,7 @@
   var currentSrc = '';
   var nextSrc = '';
   var currentClip = null;
+  var displayedClip = null;
   var nextClip = null;
   var lastPromotedClipId = '';
   var pending = null;
@@ -367,8 +368,8 @@
     try { spare.load(); } catch (_) {}
     play(spare);
     whenReady(spare, READY_TIMEOUT_MS * 2).then(function (ready) {
-      stallRescue = false;
       if (seq !== showSeq || video !== current || currentSrc !== src || pending) return;
+      stallRescue = false;
       if (!ready) {
         nextSrc = '';
         if (typeof api.onError === 'function') {
@@ -481,6 +482,8 @@
   function whenReady(video, timeout) {
     if (!video) return Promise.resolve(false);
     if (video.readyState >= 2) return Promise.resolve(true);
+    var expectedSeq = showSeq;
+    var expectedSrc = video.getAttribute('src');
     return new Promise(function (resolve) {
       var settled = false;
       var timer = 0;
@@ -491,10 +494,11 @@
         video.removeEventListener('loadeddata', onReady);
         video.removeEventListener('canplay', onReady);
         video.removeEventListener('error', onError);
-        resolve(value);
+        resolve(value && expectedSeq === showSeq && expectedSrc === video.getAttribute('src'));
       }
       function onReady() {
-        if (video.readyState >= 2) finish(true);
+        if (expectedSeq !== showSeq || expectedSrc !== video.getAttribute('src')) finish(false);
+        else if (video.readyState >= 2) finish(true);
       }
       function onError() {
         finish(false);
@@ -1064,6 +1068,7 @@
       next = outgoing;
       currentSrc = src;
       nextSrc = '';
+      displayedClip = currentClip;
       if (currentClip) lastPromotedClipId = currentClip.id;
       handOver(current, visible, fade);
       play(current);
@@ -1121,7 +1126,14 @@
     });
 
     function finishClip() {
-      if (video !== current || !currentClip || pending || endedSeq === showSeq) return;
+      if (video !== current || !currentClip || endedSeq === showSeq) return;
+      if (pending) {
+        if (pending !== video && displayedClip && !holdAtEnd(displayedClip) && !frozen && !manualPaused && !isSuspended() && !document.hidden) {
+          try { video.currentTime = startTimeFor(displayedClip) || LOOP_START; } catch (_) {}
+          play(video);
+        }
+        return;
+      }
       if (frozen || manualPaused || isSuspended() || document.hidden) return;
       cancelHiRes();
       clearStallWatch();
@@ -1241,6 +1253,11 @@
       if (mustPresent) {
         attemptLoad(current, seq, src, fade, 'primary', 0);
       } else {
+        displayedClip = clip;
+        if (next && next !== current && nextSrc && (!nextClip || nextSrc !== sourceFor(nextClip))) {
+          try { next.pause(); next.removeAttribute('src'); next.load(); } catch (_) {}
+          nextSrc = '';
+        }
         play(current);
         notifyStart();
         notifyReady();
@@ -1294,7 +1311,7 @@
     ++showSeq;
     cancelHiRes();
     freezeForFinale();
-    currentClip = nextClip = null;
+    currentClip = nextClip = displayedClip = null;
     currentSrc = nextSrc = lastPromotedClipId = '';
     [current, next].forEach(function (video) {
       if (!video) return;
