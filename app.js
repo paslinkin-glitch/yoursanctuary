@@ -1471,7 +1471,6 @@
 
   function nextFrame(options) {
     if (state.paused || state.entryPending || state.errorOpen) return;
-    if (!state.frameReady) return;
     if (state.storyActive) return;
     if (!state.session) return;
     if (state.index >= state.session.clips.length - 1) {
@@ -1501,7 +1500,6 @@
 
   function previousFrame() {
     if (state.paused || state.entryPending || state.errorOpen) return;
-    if (!state.frameReady) return;
     if (state.storyActive) return;
     if (!state.session) return;
     if (state.index <= 0) return;
