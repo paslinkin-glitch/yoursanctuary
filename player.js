@@ -21,7 +21,7 @@
   var WARM_DELAY_MS = 120;
   var PREWARM_QUIET_MS = 320;
   var PREWARM_RETRY_MS = 240;
-  var PREWARM_AHEAD_S = 1.2;
+  var PREWARM_AHEAD_S = 2;
   var MIN_AHEAD_S = 0.6;
   var HI_RES_WAIT_MS = 15000;
   var HI_RES_SWAP_MS = 260;

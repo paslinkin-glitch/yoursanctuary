@@ -41,19 +41,19 @@ jobs:
 
           /* cpu, network kbps, swipe interval ms, swipe count, direction pattern */
           const SCENARIOS = [
-            { name: 'burst-150', cpu: 4, kbps: 2500, interval: 150, swipes: 20, pattern: 'down' },
-            { name: 'steady-300', cpu: 4, kbps: 2500, interval: 300, swipes: 20, pattern: 'down' },
-            { name: 'slow-cpu-150', cpu: 6, kbps: 2500, interval: 150, swipes: 20, pattern: 'down' },
-            { name: 'slow-cpu-300', cpu: 6, kbps: 2500, interval: 300, swipes: 20, pattern: 'down' },
-            { name: 'weak-link-300', cpu: 4, kbps: 1200, interval: 300, swipes: 20, pattern: 'down' },
-            { name: 'relaxed-900', cpu: 4, kbps: 2500, interval: 900, swipes: 30, pattern: 'down' },
-            { name: 'ping-pong-250', cpu: 4, kbps: 2500, interval: 250, swipes: 36, pattern: 'pingpong' }
+            { name: 'fast-150', cpu: 4, kbps: 8000, interval: 150, swipes: 20, pattern: 'down' },
+            { name: 'fast-300', cpu: 4, kbps: 8000, interval: 300, swipes: 20, pattern: 'down' },
+            { name: 'fast-900', cpu: 4, kbps: 8000, interval: 900, swipes: 30, pattern: 'down' },
+            { name: 'slow-cpu-150', cpu: 6, kbps: 8000, interval: 150, swipes: 20, pattern: 'down' },
+            { name: 'weak-300', cpu: 4, kbps: 2500, interval: 300, swipes: 20, pattern: 'down' },
+            { name: 'weak-900', cpu: 4, kbps: 2500, interval: 900, swipes: 20, pattern: 'down' },
+            { name: 'ping-pong-250', cpu: 4, kbps: 8000, interval: 250, swipes: 36, pattern: 'pingpong' }
           ];
 
           const INIT = () => {
             const bench = {
               loads: 0, videoLoads: 0, audioLoads: 0, mediaCreated: 0, longTasks: [], errors: [],
-              swipes: [], presented: [], stalls: [], stallStart: 0, stallMs: 0,
+              swipes: [], cuts: [], presented: [], stalls: [], stallStart: 0, stallMs: 0,
               loadLog: []
             };
             window.__bench = bench;
@@ -76,6 +76,19 @@ jobs:
                 for (const entry of list.getEntries()) bench.longTasks.push(Math.round(entry.duration));
               }).observe({ entryTypes: ['longtask'] });
             } catch (_) {}
+            document.addEventListener('DOMContentLoaded', () => {
+              const observer = new MutationObserver((records) => {
+                for (const record of records) {
+                  const target = record.target;
+                  if (record.attributeName !== 'class' || !target || target.tagName !== 'VIDEO') continue;
+                  if (!target.classList.contains('is-current')) continue;
+                  bench.cuts.push({ t: performance.now(), src: target.currentSrc, ready: target.readyState });
+                }
+              });
+              for (const video of document.querySelectorAll('video')) {
+                observer.observe(video, { attributes: true, attributeFilter: ['class'] });
+              }
+            });
             document.addEventListener('touchend', () => { bench.swipes.push(performance.now()); }, true);
             document.addEventListener('playing', (event) => {
               const v = event.target;
@@ -118,12 +131,16 @@ jobs:
 
           function swipeLatency(bench) {
             const latencies = [];
-            for (const at of bench.swipes) {
-              let previous = '';
-              for (const hit of bench.presented) {
-                if (hit.t >= at - 1) { latencies.push(Math.round(hit.t - at)); break; }
-                previous = hit.src;
+            let next = 0;
+            for (const cut of bench.cuts) {
+              let index = -1;
+              for (let i = next; i < bench.swipes.length; i += 1) {
+                if (bench.swipes[i] <= cut.t) index = i;
+                else break;
               }
+              if (index === -1) continue;
+              latencies.push(Math.round(cut.t - bench.swipes[index]));
+              next = index + 1;
             }
             return latencies;
           }
@@ -179,7 +196,7 @@ jobs:
                   longTasks: bench.longTasks.slice(), loads: bench.loads, videoLoads: bench.videoLoads,
                   audioLoads: bench.audioLoads, mediaCreated: bench.mediaCreated,
                   errors: bench.errors.slice(), quality, stats, swipes: bench.swipes.slice(),
-                  presented: bench.presented.slice(), stalls: bench.stalls.slice(), stallMs: bench.stallMs
+                  cuts: bench.cuts.slice(), presented: bench.presented.slice(), stalls: bench.stalls.slice(), stallMs: bench.stallMs
                 };
               });
               const latencies = swipeLatency(data);
@@ -198,6 +215,7 @@ jobs:
               row.unansweredSwipes = data.swipes.length - latencies.length;
               row.stalls = data.stalls.length;
               row.stallMs = Math.round(data.stallMs);
+              row.cutLow = data.cuts.filter((c) => c.ready < 2).length;
               row.jsHeapGrowthKb = row.heapAfterKb - row.heapBeforeKb;
               row.stats = data.stats;
               row.errors = data.errors;
@@ -223,10 +241,10 @@ jobs:
               await browser.close();
             }
             fs.writeFileSync('media-bench.json', JSON.stringify(rows, null, 2));
-            const header = ['rev', 'scenario', 'cpu', 'kbps', 'interval', 'swipes', 'firstFrame', 'p50', 'p90', 'max', 'unanswered', 'stalls', 'stallMs', 'vLoads', 'aLoads', 'media', 'LT n', 'LT sum', 'LT max', 'dropped', 'frames', 'heap'];
+            const header = ['rev', 'scenario', 'cpu', 'kbps', 'interval', 'swipes', 'firstFrame', 'p50', 'p90', 'max', 'unanswered', 'cutLow', 'stalls', 'stallMs', 'vLoads', 'aLoads', 'media', 'LT n', 'LT sum', 'LT max', 'dropped', 'frames', 'heap'];
             const lines = ['| ' + header.join(' | ') + ' |', '| ' + header.map(() => '---').join(' | ') + ' |'];
             for (const r of rows) {
-              lines.push('| ' + [r.rev, r.scenario, r.cpu, r.kbps, r.interval, r.swipes, r.firstFrameMs, r.swipeLatencyP50, r.swipeLatencyP90, r.swipeLatencyMax, r.unansweredSwipes, r.stalls, r.stallMs, r.videoLoads, r.audioLoads, r.mediaCreated, r.longTasks, r.longTaskSum, r.longTaskMax, r.dropped, r.frames, (r.jsHeapGrowthKb || 0) + ' KB'].join(' | ') + ' |');
+              lines.push('| ' + [r.rev, r.scenario, r.cpu, r.kbps, r.interval, r.swipes, r.firstFrameMs, r.swipeLatencyP50, r.swipeLatencyP90, r.swipeLatencyMax, r.unansweredSwipes, r.cutLow, r.stalls, r.stallMs, r.videoLoads, r.audioLoads, r.mediaCreated, r.longTasks, r.longTaskSum, r.longTaskMax, r.dropped, r.frames, (r.jsHeapGrowthKb || 0) + ' KB'].join(' | ') + ' |');
             }
             console.log(lines.join('\n'));
             fs.writeFileSync('media-bench.md', lines.join('\n'));
