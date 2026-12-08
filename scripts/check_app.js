@@ -1210,8 +1210,33 @@ async function auditPlaybackResilience() {
   check('player cleanup: cancellation does not report a stale playback error', abandonedErrors.length === 0);
   abandoned.cleanup();
 
-  /* 1b. A slow but healthy 1080p load is not counted as started early. */
-  const slow = createPlaybackHarness();
+  /* 1a2. The core swipe contract: a prepared neighbour takes the screen
+   * without a second pipeline rebuild, and nothing is left ticking. */
+  const prepared = createPlaybackHarness();
+  const preparedFirst = sceneClip('prepared-01');
+  const preparedSecond = sceneClip('prepared-02');
+  prepared.ok(preparedFirst.url1080, 8);
+  prepared.ok(preparedSecond.url1080, 8);
+  prepared.player.show(preparedFirst, preparedSecond);
+  await prepared.wait(600);
+  const preparedSpare = prepared.inactive();
+  const preparedLoads = preparedSpare.loads;
+  check('player swipe: the following clip is preloaded before the swipe',
+    preparedSpare.getAttribute('src') === preparedSecond.url1080 && preparedSpare.readyState >= 2);
+  prepared.player.show(preparedSecond);
+  await prepared.wait(80);
+  check('player swipe: a prepared neighbour becomes the frame without a reload',
+    prepared.current() !== null &&
+    prepared.current().getAttribute('src') === preparedSecond.url1080 &&
+    preparedSpare.loads === preparedLoads,
+    String(preparedSpare.loads) + ' / ' + String(preparedLoads));
+  await prepared.wait(500);
+  check('player swipe: a settled swipe leaves no timer or waiter behind',
+    prepared.player.stats().timers === 0 && prepared.player.stats().waiters === 0,
+    JSON.stringify(prepared.player.stats()));
+  prepared.cleanup();
+
+  /* 1b. A slow but healthy 1080p load is not counted as started early. */  const slow = createPlaybackHarness();
   const slowStarts = [];
   slow.player.onStart = (clip) => slowStarts.push(clip);
   slow.ok(first.url1080, 70);

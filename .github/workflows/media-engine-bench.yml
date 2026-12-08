@@ -13,7 +13,7 @@ permissions:
 jobs:
   bench:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     env:
       BASE_SHA: ${{ inputs.base_sha || '72b0a21' }}
     steps:
@@ -39,38 +39,60 @@ jobs:
           const { chromium, devices } = require('playwright');
           const fs = require('fs');
 
+          /* cpu, network kbps, swipe interval ms, swipe count, direction pattern */
           const SCENARIOS = [
-            { cpu: 4, interval: 150, swipes: 20, dwell: 0 },
-            { cpu: 4, interval: 300, swipes: 20, dwell: 0 },
-            { cpu: 6, interval: 150, swipes: 20, dwell: 0 },
-            { cpu: 6, interval: 300, swipes: 20, dwell: 0 },
-            { cpu: 4, interval: 900, swipes: 40, dwell: 0 },
-            { cpu: 4, interval: 300, swipes: 60, dwell: 0 }
+            { name: 'burst-150', cpu: 4, kbps: 2500, interval: 150, swipes: 20, pattern: 'down' },
+            { name: 'steady-300', cpu: 4, kbps: 2500, interval: 300, swipes: 20, pattern: 'down' },
+            { name: 'slow-cpu-150', cpu: 6, kbps: 2500, interval: 150, swipes: 20, pattern: 'down' },
+            { name: 'slow-cpu-300', cpu: 6, kbps: 2500, interval: 300, swipes: 20, pattern: 'down' },
+            { name: 'weak-link-300', cpu: 4, kbps: 1200, interval: 300, swipes: 20, pattern: 'down' },
+            { name: 'relaxed-900', cpu: 4, kbps: 2500, interval: 900, swipes: 30, pattern: 'down' },
+            { name: 'ping-pong-250', cpu: 4, kbps: 2500, interval: 250, swipes: 36, pattern: 'pingpong' }
           ];
 
           const INIT = () => {
-            window.__bench = { loads: 0, mediaCreated: 0, longTasks: [], errors: [], loadLog: [] };
+            const bench = {
+              loads: 0, videoLoads: 0, audioLoads: 0, mediaCreated: 0, longTasks: [], errors: [],
+              swipes: [], presented: [], stalls: [], stallStart: 0, stallMs: 0,
+              loadLog: []
+            };
+            window.__bench = bench;
             const proto = HTMLMediaElement.prototype;
             const origLoad = proto.load;
             proto.load = function () {
-              window.__bench.loads += 1;
-              try {
-                window.__bench.loadLog.push(String(this.currentSrc || this.getAttribute('src') || '').split('/').pop());
-              } catch (_) {}
+              bench.loads += 1;
+              if (this.tagName === 'VIDEO') bench.videoLoads += 1;
+              else bench.audioLoads += 1;
+              try { bench.loadLog.push(String(this.currentSrc || this.getAttribute('src') || '').split('/').pop()); } catch (_) {}
               return origLoad.apply(this, arguments);
             };
             const origCreate = document.createElement.bind(document);
             document.createElement = function (tag) {
-              if (/^(video|audio)$/i.test(String(tag))) window.__bench.mediaCreated += 1;
-              return origCreate(tag);
+              if (/^(video|audio)$/i.test(String(tag))) bench.mediaCreated += 1;
+              return origCreate.apply(document, arguments);
             };
             try {
               new PerformanceObserver((list) => {
-                for (const entry of list.getEntries()) window.__bench.longTasks.push(Math.round(entry.duration));
+                for (const entry of list.getEntries()) bench.longTasks.push(Math.round(entry.duration));
               }).observe({ entryTypes: ['longtask'] });
             } catch (_) {}
-            window.addEventListener('error', (e) => window.__bench.errors.push(String(e.message)));
-            window.addEventListener('unhandledrejection', (e) => window.__bench.errors.push(String(e.reason)));
+            document.addEventListener('touchend', () => { bench.swipes.push(performance.now()); }, true);
+            document.addEventListener('playing', (event) => {
+              const v = event.target;
+              if (!v || v.tagName !== 'VIDEO') return;
+              if (v.classList.contains('is-current') && v.readyState >= 2) {
+                bench.presented.push({ t: performance.now(), src: v.currentSrc });
+              }
+              if (bench.stallStart) { bench.stallMs += performance.now() - bench.stallStart; bench.stallStart = 0; }
+            }, true);
+            document.addEventListener('waiting', (event) => {
+              const v = event.target;
+              if (!v || v.tagName !== 'VIDEO' || !v.classList.contains('is-current')) return;
+              bench.stalls.push({ t: performance.now(), src: v.currentSrc });
+              bench.stallStart = performance.now();
+            }, true);
+            window.addEventListener('error', (e) => bench.errors.push(String(e.message)));
+            window.addEventListener('unhandledrejection', (e) => bench.errors.push(String(e.reason)));
           };
 
           const MEM = () => {
@@ -78,12 +100,32 @@ jobs:
             return performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1024) : 0;
           };
 
-          async function swipe(cdp) {
-            await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 180, y: 650 }] });
+          async function swipe(cdp, direction) {
+            const startY = direction === 'up' ? 260 : 760;
+            const step = direction === 'up' ? 80 : -80;
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 180, y: startY }] });
             for (let j = 1; j <= 5; j += 1) {
-              await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 180, y: 650 - j * 80 }] });
+              await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 180, y: startY + step * j }] });
             }
             await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+          }
+
+          function percentile(values, ratio) {
+            if (!values.length) return 0;
+            const sorted = values.slice().sort((a, b) => a - b);
+            return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * ratio))];
+          }
+
+          function swipeLatency(bench) {
+            const latencies = [];
+            for (const at of bench.swipes) {
+              let previous = '';
+              for (const hit of bench.presented) {
+                if (hit.t >= at - 1) { latencies.push(Math.round(hit.t - at)); break; }
+                previous = hit.src;
+              }
+            }
+            return latencies;
           }
 
           async function run(browser, rev, scenario) {
@@ -92,11 +134,14 @@ jobs:
             const cdp = await context.newCDPSession(page);
             await cdp.send('Network.enable');
             await cdp.send('Network.emulateNetworkConditions', {
-              offline: false, latency: 40, downloadThroughput: 2500000, uploadThroughput: 625000, connectionType: 'cellular4g'
+              offline: false, latency: 40,
+              downloadThroughput: Math.round(scenario.kbps * 1000 / 8),
+              uploadThroughput: Math.round(scenario.kbps * 1000 / 8 / 4),
+              connectionType: 'cellular4g'
             });
             await cdp.send('Emulation.setCPUThrottlingRate', { rate: scenario.cpu });
             await page.addInitScript(INIT);
-            const row = { rev, cpu: scenario.cpu, interval: scenario.interval, swipes: scenario.swipes };
+            const row = { rev, scenario: scenario.name, cpu: scenario.cpu, kbps: scenario.kbps, interval: scenario.interval, swipes: scenario.swipes };
             try {
               await page.goto('http://127.0.0.1:8765/' + rev + '/index.html', { waitUntil: 'domcontentloaded', timeout: 60000 });
               const start = Date.now();
@@ -106,44 +151,56 @@ jobs:
                 return v && !v.paused && v.currentTime > 0.1;
               }, null, { timeout: 60000 });
               row.firstFrameMs = Date.now() - start;
-              await page.waitForTimeout(1200);
+              row.connection = await page.evaluate(() => {
+                const c = navigator.connection || {};
+                return [c.type, c.effectiveType, c.downlink, c.saveData].join('/');
+              });
+              await page.waitForTimeout(1500);
               row.heapBeforeKb = await page.evaluate(MEM);
               const before = await page.evaluate(() => window.__bench.loads);
+              const beforeVideo = await page.evaluate(() => window.__bench.videoLoads);
+              const beforeAudio = await page.evaluate(() => window.__bench.audioLoads);
+              let direction = scenario.pattern === 'pingpong' ? 'up' : 'down';
               for (let i = 0; i < scenario.swipes; i += 1) {
-                await swipe(cdp);
-                if (i < scenario.swipes - 1 || scenario.dwell) await page.waitForTimeout(scenario.interval);
+                await swipe(cdp, direction);
+                if (scenario.pattern === 'pingpong') direction = direction === 'up' ? 'down' : 'up';
+                await page.waitForTimeout(scenario.interval);
               }
-              const recoveryStart = Date.now();
-              const lastSource = await page.evaluate(() => {
-                const v = document.querySelector('video.is-current');
-                return v ? v.currentSrc : '';
-              });
-              await page.waitForFunction(() => {
-                const v = document.querySelector('video.is-current');
-                return v && v.readyState >= 2 && !v.paused && v.currentTime > 0.05;
-              }, null, { timeout: 30000 });
-              row.recoveryMs = Date.now() - recoveryStart;
               await page.waitForTimeout(2500);
               row.heapAfterKb = await page.evaluate(MEM);
               const data = await page.evaluate(() => {
+                const bench = window.__bench;
                 const quality = [...document.querySelectorAll('video')].map((v) => {
                   const q = v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : { totalVideoFrames: 0, droppedVideoFrames: 0 };
                   return { total: q.totalVideoFrames, dropped: q.droppedVideoFrames, paused: v.paused, readyState: v.readyState };
                 });
                 const stats = window.SanctuaryPlayer && window.SanctuaryPlayer.stats ? window.SanctuaryPlayer.stats() : null;
-                return { longTasks: window.__bench.longTasks.slice(), loads: window.__bench.loads, mediaCreated: window.__bench.mediaCreated, errors: window.__bench.errors.slice(), quality, stats, loadLog: window.__bench.loadLog.slice() };
+                return {
+                  longTasks: bench.longTasks.slice(), loads: bench.loads, videoLoads: bench.videoLoads,
+                  audioLoads: bench.audioLoads, mediaCreated: bench.mediaCreated,
+                  errors: bench.errors.slice(), quality, stats, swipes: bench.swipes.slice(),
+                  presented: bench.presented.slice(), stalls: bench.stalls.slice(), stallMs: bench.stallMs
+                };
               });
+              const latencies = swipeLatency(data);
               row.loads = data.loads - before;
+              row.videoLoads = data.videoLoads - beforeVideo;
+              row.audioLoads = data.audioLoads - beforeAudio;
               row.mediaCreated = data.mediaCreated;
               row.longTasks = data.longTasks.length;
               row.longTaskSum = data.longTasks.reduce((a, b) => a + b, 0);
               row.longTaskMax = data.longTasks.length ? Math.max.apply(null, data.longTasks) : 0;
               row.dropped = data.quality.reduce((a, q) => a + q.dropped, 0);
               row.frames = data.quality.reduce((a, q) => a + q.total, 0);
+              row.swipeLatencyP50 = percentile(latencies, 0.5);
+              row.swipeLatencyP90 = percentile(latencies, 0.9);
+              row.swipeLatencyMax = latencies.length ? Math.max.apply(null, latencies) : 0;
+              row.unansweredSwipes = data.swipes.length - latencies.length;
+              row.stalls = data.stalls.length;
+              row.stallMs = Math.round(data.stallMs);
               row.jsHeapGrowthKb = row.heapAfterKb - row.heapBeforeKb;
               row.stats = data.stats;
               row.errors = data.errors;
-              row.lastSource = lastSource ? lastSource.split('/').pop() : '';
             } catch (error) {
               row.error = String(error);
             }
@@ -166,9 +223,10 @@ jobs:
               await browser.close();
             }
             fs.writeFileSync('media-bench.json', JSON.stringify(rows, null, 2));
-            const lines = ['| rev | cpu | interval | swipes | firstFrame | recovery | loads | media els | long tasks | LT sum | LT max | dropped | heap growth |', '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |'];
+            const header = ['rev', 'scenario', 'cpu', 'kbps', 'interval', 'swipes', 'firstFrame', 'p50', 'p90', 'max', 'unanswered', 'stalls', 'stallMs', 'vLoads', 'aLoads', 'media', 'LT n', 'LT sum', 'LT max', 'dropped', 'frames', 'heap'];
+            const lines = ['| ' + header.join(' | ') + ' |', '| ' + header.map(() => '---').join(' | ') + ' |'];
             for (const r of rows) {
-              lines.push('| ' + [r.rev, r.cpu, r.interval, r.swipes, r.firstFrameMs, r.recoveryMs, r.loads, r.mediaCreated, r.longTasks, r.longTaskSum, r.longTaskMax, r.dropped, (r.jsHeapGrowthKb || 0) + ' KB'].join(' | ') + ' |');
+              lines.push('| ' + [r.rev, r.scenario, r.cpu, r.kbps, r.interval, r.swipes, r.firstFrameMs, r.swipeLatencyP50, r.swipeLatencyP90, r.swipeLatencyMax, r.unansweredSwipes, r.stalls, r.stallMs, r.videoLoads, r.audioLoads, r.mediaCreated, r.longTasks, r.longTaskSum, r.longTaskMax, r.dropped, r.frames, (r.jsHeapGrowthKb || 0) + ' KB'].join(' | ') + ' |');
             }
             console.log(lines.join('\n'));
             fs.writeFileSync('media-bench.md', lines.join('\n'));

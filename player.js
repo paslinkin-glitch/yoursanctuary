@@ -808,7 +808,7 @@
   }
 
   function handOver(target, outgoing, fade) {
-    if (!target || target.readyState < 2 || target.seeking) return;
+    if (!target) return;
     target.dataset.grade = sceneGrade(currentClip);
     target.loop = false;
     /* The cut is honest: one frame replaces another, never a fade that catches
