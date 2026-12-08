@@ -135,8 +135,8 @@ check('production: scene order is explicit', Boolean(PROD02) && PROD02.every((cl
 check('production: the finale is Niagara', Boolean(PROD02) && PROD02[19].title === 'Niagara' && PROD02[19].is_finale === true);
 check('production: fog sits on scene 5', Boolean(PROD02) && PROD02[4].sourceId === 'px-15-36687354');
 check('production: scene 13 is a normal video scene', Boolean(PROD02) && !PROD02[12].effect);
-check('production: all scenes carry 1080 and 720 sources',
-  Boolean(PROD02) && PROD02.every((clip) => clip.url1080 && clip.url720 && /\/releases\/ys-prod-02\/video\//.test(clip.url1080)));
+check('production: all scenes carry the v2 720p source',
+  Boolean(PROD02) && PROD02.every((clip) => clip.url1080 && clip.url720 && /\/videos\/v2\//.test(clip.url1080)));
 check('production: every scene has RU and EN captions',
   Boolean(PROD02) && PROD02.every((clip) => clip.caption_en && clip.caption_ru));
 const STARS_IDS = [
@@ -3516,7 +3516,7 @@ const PROD_AUDIO_THEMES = [
 
 async function onlineAudit() {
   const hiResCount = Boolean(PROD02) ? PROD02.filter((clip) => clip.url2160).length : 0;
-  check('online: the production route exposes forty base video URLs plus its hi-res tier',
+  check('online: the production route exposes forty base video URLs',
     Boolean(PROD02) && PROD02.length === 20 && hiResCount <= PROD02.length,
     String(PROD02 && PROD02.length * 2 + hiResCount));
   check('online: the production score exposes sixteen audio URLs',

@@ -2,10 +2,6 @@ name: Transcode 720p v2
 
 on:
   workflow_dispatch:
-  push:
-    branches: [media/v2-720p]
-    paths:
-      - .github/workflows/transcode.yml
 
 permissions:
   contents: read
