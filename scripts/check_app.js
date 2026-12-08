@@ -712,8 +712,8 @@ check('entry: a press gives a soft scale and opacity response',
 check('entry: the keyboard focus ring is visible on both actions',
   /\.entry-action:focus-visible \{[\s\S]*?outline: 1px solid rgba\(245, 245, 240, 0\.62\);/.test(styleSource));
 check('entry: both actions carry bilingual accessible names',
-  /aria-label="Begin the journey"/.test(compassHtml) &&
-  /aria-label="Leave it to fate"/.test(indexHtml) &&
+  /aria-label="Отправиться в путешествие"/.test(compassHtml) &&
+  /aria-label="Довериться судьбе"/.test(indexHtml) &&
   /setAttribute\('aria-label', pack\.journeyAction \|\| pack\.enterLabel\)/.test(appSource));
 check('entry: the journey action requests fullscreen and then enters',
   /on\(el\.entryCompass, 'click', enterFromCompass\)/.test(appSource) &&
@@ -2152,7 +2152,7 @@ async function auditEntrance() {
   check('entrance: the photo stays visible while scene 1 buffers',
     state.entryPending && !h.element('entry').hidden && !h.element('entry').classList.contains('is-leaving'));
   check('entrance: a pending route announces loading',
-    /Opening the first scene/.test(h.element('entryNote').textContent));
+    /Открываем первую сцену/.test(h.element('entryNote').textContent));
   h.player.onStart(state.session.clips[0]);
   check('entrance: a start signal alone does not uncover the player or start music',
     state.entryPending && h.audioCalls.length === 0);
@@ -2291,7 +2291,7 @@ async function auditEntrance() {
     full.fullscreen().requests === 1 && full.state().inside === true &&
     full.document.fullscreenElement === full.document.documentElement);
   check('journey action: the visible label is a text action with an aria name',
-    compass.getAttribute('aria-label') === 'Begin the journey' &&
+    compass.getAttribute('aria-label') === 'Отправиться в путешествие' &&
     compass.getAttribute('aria-pressed') === null);
   full.cleanup();
 
@@ -5011,7 +5011,7 @@ async function auditStarsRoute() {
     state.finaleOpen === true && state.stars.ended === true &&
     h.element('finale').hidden === false && h.element('entry').hidden === true);
   check('stars: the Return action is visible in the held frame',
-    h.element('restartBtn').textContent === 'Return');
+    h.element('restartBtn').textContent === 'Вернуться');
   h.app().applyLanguage('ru', true);
   check('stars: the Return action follows the Russian pack',
     h.element('restartBtn').textContent === 'Вернуться');
