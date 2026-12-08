@@ -783,9 +783,8 @@
     if (!target || target.readyState < 2 || target.seeking) return;
     target.dataset.grade = sceneGrade(currentClip);
     target.loop = false;
-    var duration = Number(fade);
-    if (!isFinite(duration) || duration < 0) duration = FADE_MS;
-    if (reducedMotion()) duration = 0;
+    // Hard cut only after the incoming frame is ready.
+    var duration = 0;
     activeFade = duration;
     if (target.style) target.style.setProperty('--fade-ms', duration + 'ms');
     if (outgoing && outgoing !== target && outgoing.style) {
@@ -793,8 +792,8 @@
     }
     if (outgoing && outgoing !== target) {
       outgoing.classList.remove('is-current');
-      if (outgoing.readyState >= 2) outgoing.classList.add('is-outgoing');
-      schedulePause(outgoing, duration + 70);
+      outgoing.classList.remove('is-outgoing');
+      try { outgoing.pause(); } catch (_) {}
     }
     target.classList.remove('is-outgoing');
     target.classList.add('is-current');
