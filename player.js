@@ -1123,7 +1123,10 @@
     }
     video.addEventListener('ended', function () { finishClip(); });
     video.addEventListener('timeupdate', function () {
-      if (video === current && stallTimer && video.currentTime > stallAt + 0.2) clearStallWatch();
+      if (video === current && stallTimer && video.currentTime > stallAt + 0.2) {
+        clearStallWatch();
+        schedulePrewarm(nextClip);
+      }
       if (video !== current || !currentClip || pending || frozen) return;
       var total = video.duration;
       if (isFinite(total) && total > 0 && video.currentTime >= total - 0.05) finishClip();
