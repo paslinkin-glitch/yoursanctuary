@@ -1,0 +1,74 @@
+name: Rapid swipe stress
+on:
+  push:
+    branches: [main, ys/swipe-stress-v115]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install playwright
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 &
+          curl --retry 5 --retry-connrefused --fail http://127.0.0.1:8765/index.html -o /dev/null
+          cat > stress.cjs <<'EOF'
+          const {chromium,devices}=require('playwright');
+          (async()=>{
+            const browser=await chromium.launch();
+            const results=[];
+            try {
+              for(const cpu of [1,4,6]) for(const interval of [150,300]){
+                const context=await browser.newContext({...devices['Pixel 7'],serviceWorkers:'block'});
+                const page=await context.newPage();
+                const cdp=await context.newCDPSession(page);
+                await cdp.send('Network.enable');
+                await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:30,downloadThroughput:2500000,uploadThroughput:625000,connectionType:'wifi'});
+                await cdp.send('Emulation.setCPUThrottlingRate',{rate:cpu});
+                await page.addInitScript(()=>{
+                  window.metrics={events:[],longTasks:[],errors:[],frames:[]};
+                  new PerformanceObserver(l=>{for(const e of l.getEntries())metrics.longTasks.push(e.duration)}).observe({entryTypes:['longtask']});
+                  for(const type of ['waiting','stalled','playing','error','loadstart','abort','emptied'])document.addEventListener(type,e=>{if(e.target.tagName==='VIDEO')metrics.events.push({type,t:performance.now(),src:e.target.currentSrc,current:e.target.classList.contains('is-current')})},true);
+                  window.addEventListener('error',e=>metrics.errors.push(e.message));
+                  window.addEventListener('unhandledrejection',e=>metrics.errors.push(String(e.reason)));
+                });
+                const row={cpu,interval};
+                try{
+                  await page.goto('http://127.0.0.1:8765/index.html',{waitUntil:'domcontentloaded'});
+                  await page.locator('#fateBtn').click();
+                  await page.waitForFunction(()=>{const v=document.querySelector('video.is-current');return v&&!v.paused&&v.currentTime>0.1},null,{timeout:45000});
+                  const swipe=async()=>{
+                    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:180,y:650}]});
+                    for(let j=1;j<=5;j++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:180,y:650-j*80}]});
+                    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+                  };
+                  const initial=await page.locator('video.is-current').evaluate(v=>v.currentSrc);
+                  for(let i=0;i<20;i++){await swipe();if(i<19)await page.waitForTimeout(interval);}
+                  const t=Date.now();
+                  await page.waitForFunction(old=>{const v=document.querySelector('video.is-current');return v&&v.currentSrc!==old&&!v.paused&&v.readyState>=2},initial,{timeout:45000});
+                  row.recoveryMs=Date.now()-t;
+                  row.presented=await page.locator('video.is-current').evaluate(v=>new Promise(resolve=>{const timer=setTimeout(()=>resolve(false),5000);if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(()=>{clearTimeout(timer);resolve(true)})}));
+                  await page.waitForTimeout(2000);
+                }catch(e){row.error=String(e);}
+                row.metrics=await page.evaluate(()=>({...window.metrics,quality:[...document.querySelectorAll('video')].map(v=>({src:v.currentSrc,paused:v.paused,...{total:v.getVideoPlaybackQuality().totalVideoFrames,dropped:v.getVideoPlaybackQuality().droppedVideoFrames}}))})).catch(()=>null);
+                results.push(row);await context.close();
+              }
+            }finally{await browser.close();require('fs').writeFileSync('swipe-stress.json',JSON.stringify(results,null,2));console.log(JSON.stringify(results));}
+            if(results.some(r=>r.error||!r.presented))process.exitCode=1;
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          EOF
+          node stress.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: swipe-stress
+          path: swipe-stress.json
