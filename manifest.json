@@ -8,13 +8,27 @@
   "scope": "./",
   "id": "./",
   "display": "fullscreen",
-  "display_override": ["fullscreen", "standalone", "minimal-ui"],
+  "display_override": [
+    "fullscreen",
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "portrait",
   "background_color": "#161715",
   "theme_color": "#161715",
   "prefer_related_applications": false,
-  "categories": ["lifestyle", "health", "photo"],
+  "categories": [
+    "lifestyle",
+    "health",
+    "photo"
+  ],
   "icons": [
+    {
+      "src": "./assets/sanctuary-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
     {
       "src": "./icon-192.png",
       "sizes": "192x192",
