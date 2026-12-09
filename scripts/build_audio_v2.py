@@ -68,7 +68,7 @@ MUSIC_BITRATE = "160k"
 AMB_BITRATE = "128k"
 TARGET_LUFS_TOLERANCE = 0.8
 TARGET_TP_CEILING = -1.0
-MAX_NORMALISE_PASSES = 5
+MAX_NORMALISE_PASSES = 8
 
 # name, kind, source object, crossfade seconds. The crossfade is the seam: the
 # last `loop` seconds of the take fade into its first `loop` seconds.
@@ -271,7 +271,7 @@ def render(source, target, kind, cross):
     Linear loudnorm is the first pass. A take whose crest factor leaves no
     headroom lands short of the target, so the renderer measures the file,
     adds exactly the missing gain into a limiter and re-measures. When AAC
-    overshoots the sample ceiling, the ceiling itself is lowered. Up to five
+    overshoots the sample ceiling, the ceiling itself is lowered. Up to eight
     passes guarantee the published master is -16 LUFS at <= -1 dBTP.
     """
     info = probe(source)
@@ -313,7 +313,7 @@ def render(source, target, kind, cross):
             limit_db = max(-12.0, limit_db - (last_peak - TARGET_TP_CEILING) - 1.0)
         delta = loudness - last_level
         if delta > 0 or last_peak <= TARGET_TP_CEILING:
-            gain = max(-12.0, min(18.0, gain + delta))
+            gain = max(-12.0, min(24.0, gain + delta))
         guard = True
     raise BuildError("%s reached %.2f LUFS / %.2f dBTP after %d passes, target %.1f" % (
         target.name, last_level, last_peak, MAX_NORMALISE_PASSES, loudness))
