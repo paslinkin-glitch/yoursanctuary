@@ -4449,7 +4449,7 @@ async function auditFateRoute() {
   h.app().nextFrame();
   await h.wait(3300);
   check('fate: scene 31 opens story choice', state.index === 29 && state.storyActive && h.element('storyChoice').hidden === false);
-  check('fate: both story choices are localized', h.element('chooseJourney').textContent === 'Journey' && h.element('chooseStars').textContent === 'To the stars');
+  check('fate: both story choices are localized', (state.lang === 'ru' ? h.element('chooseJourney').textContent === 'Путешествие' && h.element('chooseStars').textContent === 'К звёздам' : h.element('chooseJourney').textContent === 'Journey' && h.element('chooseStars').textContent === 'To the stars'));
   check('fate: no overlapping whisper', state.fate.whisperShown === false && h.element('fateWhisper').hidden === true);
   check('fate: idle timer stops during choice', !state.fate.idleTimer);
   h.app().nextFrame();
