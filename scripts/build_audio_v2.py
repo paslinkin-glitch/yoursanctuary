@@ -68,8 +68,7 @@ MUSIC_BITRATE = "160k"
 AMB_BITRATE = "128k"
 TARGET_LUFS_TOLERANCE = 0.8
 TARGET_TP_CEILING = -1.0
-LIMIT_LEVEL = 10 ** (-2.0 / 20.0)  # -2 dBFS sample ceiling before AAC
-MAX_NORMALISE_PASSES = 3
+MAX_NORMALISE_PASSES = 5
 
 # name, kind, source object, crossfade seconds. The crossfade is the seam: the
 # last `loop` seconds of the take fade into its first `loop` seconds.
@@ -189,17 +188,20 @@ def check_loudness(path, expected, label):
     return {"lufs": round(level, 2), "true_peak": round(peak, 2)}
 
 
-def encode(source, target, kind, cross, info, measured, loudness, gain_db=0.0, guard=False):
-    """Encode one candidate loop at the given correction gain."""
+def encode(source, target, kind, cross, info, measured, loudness, gain_db=0.0, limit_db=-3.0, guard=False):
+    """Encode one candidate loop at the given correction gain and ceiling."""
     duration = info["duration"]
     bitrate = MUSIC_BITRATE if kind == "music" else AMB_BITRATE
     seam = min(cross, max(1.0, duration / 6.0))
     normalise = norm_chain(loudness, measured)
     if guard:
-        # Corrective gain into a fast -2 dBFS limiter: this is what lets a hot
-        # field recording reach -16 LUFS without a single sample crossing -1 dB.
-        normalise += ",volume=%.2fdB,alimiter=limit=%.4f:attack=1:release=100:level=false" % (
-            gain_db, LIMIT_LEVEL)
+        # Corrective gain into a fast limiter: this is what lets a hot field
+        # recording reach -16 LUFS without a single sample crossing -1 dB. The
+        # ceiling moves with the measured true peak, because AAC overshoots a
+        # sample ceiling on sharp transients.
+        level = 10 ** (limit_db / 20.0)
+        normalise += ",volume=%.2fdB,alimiter=limit=%.5f:attack=5:release=150:level=false" % (
+            gain_db, level)
     elif abs(gain_db) > 0.05:
         normalise += ",volume=%.2fdB" % gain_db
     if duration < seam * 4:
@@ -268,8 +270,9 @@ def render(source, target, kind, cross):
 
     Linear loudnorm is the first pass. A take whose crest factor leaves no
     headroom lands short of the target, so the renderer measures the file,
-    adds exactly the missing gain into a -2 dBFS limiter and re-measures. Up to
-    three passes guarantee the published master is -16 LUFS at <= -1 dBTP.
+    adds exactly the missing gain into a limiter and re-measures. When AAC
+    overshoots the sample ceiling, the ceiling itself is lowered. Up to five
+    passes guarantee the published master is -16 LUFS at <= -1 dBTP.
     """
     info = probe(source)
     duration = info["duration"]
@@ -283,30 +286,34 @@ def render(source, target, kind, cross):
             measured.get("input_lra")), flush=True)
 
     gain = 0.0
+    limit_db = -3.0
     guard = False
     last_level = 0.0
     last_peak = 0.0
     for attempt in range(1, MAX_NORMALISE_PASSES + 1):
-        stats = encode(source, target, kind, cross, info, measured, loudness, gain, guard)
+        stats = encode(source, target, kind, cross, info, measured, loudness,
+                       gain, limit_db, guard)
         last_level, last_peak = output_levels(target, loudness, target.name)
-        log("%s pass %d gain %+.2f dB -> %.2f LUFS, %.2f dBTP" % (
-            target.name, attempt, gain, last_level, last_peak))
+        log("%s pass %d gain %+.2f dB ceiling %.2f dB -> %.2f LUFS, %.2f dBTP" % (
+            target.name, attempt, gain, limit_db, last_level, last_peak))
         if os.environ.get("GITHUB_ACTIONS") == "true":
-            print("::notice title=Audio pass::%s pass %d gain %+.2f dB -> %.2f LUFS, %.2f dBTP" % (
-                target.name, attempt, gain, last_level, last_peak), flush=True)
+            print("::notice title=Audio pass::%s pass %d gain %+.2f dB ceiling %.2f dB -> %.2f LUFS, %.2f dBTP" % (
+                target.name, attempt, gain, limit_db, last_level, last_peak), flush=True)
         if abs(last_level - loudness) <= 0.6 and last_peak <= TARGET_TP_CEILING:
             return {
                 **stats,
                 "loudness": loudness,
                 "gain_db": round(gain, 2),
+                "limit_db": round(limit_db, 2),
                 "passes": attempt,
                 "emitted_lufs": round(last_level, 2),
                 "emitted_tp": round(last_peak, 2),
             }
-        delta = loudness - last_level
         if last_peak > TARGET_TP_CEILING:
-            delta -= (last_peak - TARGET_TP_CEILING) + 0.3
-        gain = max(-12.0, min(18.0, gain + delta))
+            limit_db = max(-12.0, limit_db - (last_peak - TARGET_TP_CEILING) - 1.0)
+        delta = loudness - last_level
+        if delta > 0 or last_peak <= TARGET_TP_CEILING:
+            gain = max(-12.0, min(18.0, gain + delta))
         guard = True
     raise BuildError("%s reached %.2f LUFS / %.2f dBTP after %d passes, target %.1f" % (
         target.name, last_level, last_peak, MAX_NORMALISE_PASSES, loudness))
