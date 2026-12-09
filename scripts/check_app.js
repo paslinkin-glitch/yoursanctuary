@@ -5206,10 +5206,13 @@ async function auditFinaleChoreography() {
   await h.wait(20);
   check('finale flow: Journey returns to the entrance independently', !state.finaleOpen && !state.inside);
   h.element('starsBtn').fire('click');
+  h.player.onReady(state.session.clips[0]);
+  h.player.onStart(state.session.clips[0]);
   await h.wait(900);
   check('finale flow: independent Stars route remains available internally', state.route === 'stars' && state.inside);
 
   h.app().showFrame(19);
+  h.player.onReady(state.session.clips[19]);
   h.player.onStart(state.session.clips[19]);
   h.player.onEnd(state.session.clips[19]);
   await h.wait(30);
