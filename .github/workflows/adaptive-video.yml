@@ -1,0 +1,74 @@
+name: Adaptive video ladder
+
+# Builds the 720p and 1080p variants for every published scene and uploads them
+# next to the existing masters. Manual run, or a push whose commit message
+# carries [adaptive-video]. The job never commits: the catalogues are switched
+# only after all 222 objects answer a public HEAD.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: adaptive-video-ladder
+  cancel-in-progress: false
+
+jobs:
+  ladder:
+    name: Encode and upload 720p + 1080p
+    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[adaptive-video]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
+
+      - name: Install the S3 client
+        run: python -m pip install --quiet --disable-pip-version-check boto3
+
+      - name: Verify the source manifest
+        run: |
+          python - <<'PY'
+          import json, pathlib
+          data = json.loads(pathlib.Path("scripts/adaptive-sources.json").read_text(encoding="utf-8"))
+          assert len(data) == 111, len(data)
+          assert len({item["url"] for item in data}) == 111
+          assert all(item["url720"].endswith("-720.mp4") and item["url1080"].endswith("-1080.mp4") for item in data)
+          print("sources:", len(data), "outputs:", len(data) * 2)
+          PY
+
+      - name: Build the ladder
+        env:
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+          S3_BUCKET: ${{ secrets.S3_BUCKET }}
+          S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
+          S3_REGION: ${{ secrets.S3_REGION }}
+          ADAPTIVE_WORKERS: "3"
+        run: python scripts/adaptive_video.py --workers 3
+
+      - name: Upload the ladder report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: adaptive-ladder-report
+          path: adaptive-report.json
+          if-no-files-found: warn
+          retention-days: 14
