@@ -6,7 +6,7 @@ Cloud-only, GitHub Actions (`ubuntu-latest`): the raw 256 kbps sources live in
 seamless AAC-LC loops with FFmpeg and writes the public release keys:
 
     audio-v2/music/<name>.m4a   160 kbps, -16 LUFS
-    audio-v2/amb/<name>.m4a     128 kbps, -26 LUFS   (10 dB under the music)
+    audio-v2/amb/<name>.m4a     128 kbps, -16 LUFS   (the engine holds it 10 dB down)
 
 Every master is a click-free loop: the tail is crossfaded onto the head, so the
 end of the file continues into its own beginning. Sizes, codecs, durations,
@@ -58,7 +58,7 @@ SAMPLE_RATE = 44100
 CHANNELS = 2
 TARGET_PEAK = -2.0
 MUSIC_LOUDNESS = -16.0
-AMB_LOUDNESS = -26.0
+AMB_LOUDNESS = -16.0
 MUSIC_BITRATE = "160k"
 AMB_BITRATE = "128k"
 
@@ -373,8 +373,8 @@ def main():
     lines = [
         "# Yoursanctuary audio v2 — " + stamp,
         "",
-        "Music: AAC-LC `%s`, %.0f LUFS, seamless loop. Ambience: AAC-LC `%s`, %.0f LUFS "
-        "(10 dB under the music), seamless loop." % (MUSIC_BITRATE, MUSIC_LOUDNESS,
+        "Music: AAC-LC `%s`, %.0f LUFS, seamless loop. Ambience: AAC-LC `%s`, %.0f LUFS, "
+        "seamless loop, held 10 dB under the music bus by the engine." % (MUSIC_BITRATE, MUSIC_LOUDNESS,
                                                     AMB_BITRATE, AMB_LOUDNESS),
         "",
         "| Track | Kind | Duration | Bitrate | Size | URL |",
