@@ -469,9 +469,9 @@ check('app: the audio is called with the scene number',
   /SanctuaryAudio\.play\(task\.scene\)/.test(appSource) &&
   !/SanctuaryAudio\.play\(clip\.stage/.test(appSource));
 check('app: interactive mist is absent', !/SanctuaryMist|mistCanvas|mist\.js/.test(appSource + indexHtml));
-check('app: the final scene fades out over the closing session',
-  /SanctuaryAudio\.stop\(PROD_ROUTE \? FINAL_FADE_MS : 4\.5\)/.test(appSource) &&
-  /var FINAL_FADE_MS = 2\.4;/.test(appSource));
+check('app: all routes use the long closing fade',
+  /SanctuaryAudio\.stop\(FINAL_CLOSING_FADE_MS\)/.test(appSource) &&
+  /var FINAL_CLOSING_FADE_MS = 4\.2;/.test(appSource));
 check('app: mute is hard-gated in the audio engine',
   /SanctuaryAudio\.setMuted\(state\.muted\)/.test(appSource) &&
   /if \(state\.muted\) return;/.test(appSource));
@@ -623,11 +623,14 @@ check('finale: the closing sequence holds the frame, fades to black and delays t
   /var FINAL_CLOSING_FADE_MS = 4\.2;/.test(appSource) &&
   /function beginFinaleClosing/.test(appSource) &&
   /is-closing/.test(appSource) && /is-settled/.test(appSource) && /is-actions/.test(appSource));
-check('finale: the journey closes on the hope line and the stars bridge',
-  /finaleHope: 'Beyond the last dark ridge/.test(appSource) &&
-  /finaleHope: 'За последним тёмным хребтом/.test(appSource) &&
-  /function enterStarsFromFinale/.test(appSource) &&
-  /on\(el\.finaleStarsBtn, 'click', enterStarsFromFinale\);/.test(appSource));
+check('finale: Journey has no bridge to Stars',
+  !/function enterStarsFromFinale/.test(appSource) &&
+  /el\.finaleHope\.hidden = true;/.test(appSource) && /el\.finaleStarsBtn\.hidden = true;/.test(appSource));
+check('entry: only Fate is visible and alternate entrances are inert',
+  /id="installBtn" inert tabindex="-1"/.test(indexHtml) && /id="starsBtn" inert tabindex="-1"/.test(indexHtml) &&
+  /#entryActions #installBtn, #entryActions #starsBtn \{ display: none !important; \}/.test(styleSource));
+check('finale: Fate uses the same closing timeline',
+  /fateClosing 4200ms/.test(styleSource) && /el\.fateFinale\.classList\.add\('is-actions'\)/.test(appSource));
 check('finale: the stars route closes on the stay loop',
   /finaleStayAction: 'Stay a little longer'/.test(appSource) &&
   /finaleStayAction: 'Побыть здесь ещё'/.test(appSource) &&
@@ -4376,7 +4379,7 @@ async function auditRouteSegments() {
   h.element('restartBtn').fire('click');
   check('route: Return restores the entrance and focuses the compass',
     state.finaleOpen === false && !h.element('entry').hidden &&
-    h.focused().indexOf(h.element('installBtn')) !== -1);
+    h.focused().indexOf(h.element('fateBtn')) !== -1);
   check('route: Return keeps the journey entrance open without the fate door lock',
     state.locked === false && h.element('entryLock').hidden === true &&
     !h.storage.has('sanctuary.fate.door.until'));
@@ -4553,7 +4556,7 @@ async function auditExitPaths() {
     state.locked === false && state.completed === false &&
     !h.storage.has('sanctuary.door.until'));
   check('exit: focus returns to the entrance compass',
-    h.focused().indexOf(h.element('installBtn')) !== -1);
+    h.focused().indexOf(h.element('fateBtn')) !== -1);
   check('exit: the pushed history entry is consumed once',
     h.history.backs === 1, String(h.history.backs));
   check('exit: the score fades over 1.2 s instead of stopping dead',
@@ -4587,7 +4590,7 @@ async function auditExitPaths() {
     mistExit.mistState.active === false && !mistExit.element('entry').hidden);
   mistExit.cleanup();
   check('back: focus returns to the entrance after the system Back',
-    back.focused().indexOf(back.element('installBtn')) !== -1);
+    back.focused().indexOf(back.element('fateBtn')) !== -1);
   back.cleanup();
 
   const hidden = createAppHarness();
@@ -4637,7 +4640,7 @@ async function auditEntranceRetry() {
     h.element('entryNote').textContent.length > 0 &&
     !h.element('installBtn').disabled);
   check('entrance retry: focus moves to the compass on failure',
-    h.focused().indexOf(h.element('installBtn')) !== -1);
+    h.focused().indexOf(h.element('fateBtn')) !== -1);
   h.element('installBtn').fire('click');
   await h.wait(20);
   check('entrance retry: the compass starts another attempt', h.state().inside === true);
@@ -4812,7 +4815,7 @@ async function auditKeyboard() {
   h.key('Escape');
   await h.wait(20);
   check('keyboard: Escape leaves the session and focuses the entrance',
-    h.state().inside === false && h.focused().indexOf(h.element('installBtn')) !== -1);
+    h.state().inside === false && h.focused().indexOf(h.element('fateBtn')) !== -1);
   h.cleanup();
 }
 
@@ -5180,11 +5183,11 @@ async function auditFinaleChoreography() {
     String(h.lastShow().following && h.lastShow().following.id));
   h.app().endSession();
   await h.wait(30);
-  check('finale flow: the last frame opens the quiet screen with the summary and the bridge',
+  check('finale flow: the last frame opens the quiet screen without the bridge',
     state.finaleOpen === true && h.element('finale').hidden === false &&
     h.element('finalePhrase').textContent.length > 0 &&
-    h.element('finaleHope').hidden === false && h.element('finaleHope').textContent.length > 0 &&
-    h.element('finaleStarsBtn').hidden === false && h.element('finaleStayBtn').hidden === true);
+    h.element('finaleHope').hidden === true &&
+    h.element('finaleStarsBtn').hidden === true && h.element('finaleStayBtn').hidden === true);
   check('finale flow: the copy is withheld until the screen has gone black',
     h.element('finale').classList.contains('is-closing') &&
     !h.element('finale').classList.contains('is-settled') &&
@@ -5199,13 +5202,12 @@ async function auditFinaleChoreography() {
   await h.wait(2500);
   check('finale flow: the actions arrive after the phrase', h.element('finale').classList.contains('is-actions'));
 
-  h.element('finaleStarsBtn').fire('click');
-  await h.wait(950);
-  check('finale flow: To the stars opens the second story',
-    state.route === 'stars' && state.session && state.session.clips.length === 20 &&
-    state.inside === true && state.finaleOpen === false && h.element('finale').hidden === true &&
-    h.element('stage').inert === false &&
-    h.element('stage').classList.contains('is-stars-route'));
+  h.element('restartBtn').fire('click');
+  await h.wait(20);
+  check('finale flow: Journey returns to the entrance independently', !state.finaleOpen && !state.inside);
+  h.element('starsBtn').fire('click');
+  await h.wait(900);
+  check('finale flow: independent Stars route remains available internally', state.route === 'stars' && state.inside);
 
   h.app().showFrame(19);
   h.player.onStart(state.session.clips[19]);
