@@ -695,7 +695,7 @@ check('door: the two-hour lock and re-entry logic are preserved',
   /storageRemove\(LOCK_KEY\)/.test(appSource));
 
 /* styles */
-check('motion: original brand mark is included in the offline shell', /boot-mark.*sanctuary-mark\.png/.test(indexHtml) && shellFiles.has('assets/sanctuary-mark.png') && exists('assets/sanctuary-mark.png'));
+check('motion: original brand mark is included in the offline shell', /boot-mark.*sanctuary-mark\.png/.test(indexHtml) && shellFiles.has('assets/sanctuary-mark.svg') && exists('assets/sanctuary-mark.svg'));
 check('motion: caption and route buttons animate while reduced motion is respected', /#caption\.is-visible\s*\{ animation:caption-arrive/.test(styleSource) && /entry-action:active::after/.test(styleSource) && /prefers-reduced-motion:reduce/.test(styleSource) && /animation:none !important/.test(styleSource));
 check('video: one shared static dream tint applies to both playback slots', /\.player-video\s*\{[^{}]*filter:\s*none;/.test(styleSource) && /\.video-slots::after\s*\{[^{}]*background:linear-gradient/.test(styleSource) && !/\.player-video\[data-grade/.test(styleSource));
 check('css: balanced braces', (styleSource.match(/{/g) || []).length === (styleSource.match(/}/g) || []).length);
