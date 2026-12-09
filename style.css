@@ -2210,3 +2210,11 @@ body.portal-landing .portal-enter::before,.entry #fateBtn::before{content:"";pos
 body.portal-landing .portal-enter:active,.entry #fateBtn:active{transform:scale(.97);opacity:.75}
 body.portal-landing .portal-page:after,.entry .entry-bg::after{background:linear-gradient(180deg,#080c0d99,transparent 48%,transparent 72%,#080c0d80)}
 @media(prefers-reduced-motion:reduce){body.portal-landing .portal-enter::before,.entry #fateBtn::before{animation:none}}
+
+/* v145 portal refinements */
+body.portal-landing .portal-copy{margin-top:34px}
+.entry .entry-foot{top:calc(94px + env(safe-area-inset-top,0px))}
+body.portal-landing .portal-enter,.entry #fateBtn{bottom:calc(13dvh + env(safe-area-inset-bottom,0px))}
+body.portal-landing .portal-enter::before,.entry #fateBtn::before{animation:portal-cta-pulse 2.4s ease-in-out infinite}
+@keyframes portal-cta-pulse{0%,100%{border-color:#ffffff80;box-shadow:0 0 0 0 #ffffff00;background:#ffffff05}50%{border-color:#fff;box-shadow:0 0 12px 2px #ffffff65,0 0 0 5px #ffffff15;background:#ffffff20}}
+@media(prefers-reduced-motion:reduce){body.portal-landing .portal-enter::before,.entry #fateBtn::before{animation:none}}
