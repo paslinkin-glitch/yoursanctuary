@@ -68,6 +68,8 @@ MUSIC_BITRATE = "160k"
 AMB_BITRATE = "128k"
 TARGET_LUFS_TOLERANCE = 0.8
 TARGET_TP_CEILING = -1.0
+LIMIT_LEVEL = 10 ** (-2.0 / 20.0)  # -2 dBFS sample ceiling before AAC
+MAX_NORMALISE_PASSES = 3
 
 # name, kind, source object, crossfade seconds. The crossfade is the seam: the
 # last `loop` seconds of the take fade into its first `loop` seconds.
@@ -148,23 +150,13 @@ def measure_loudness(path, loudness):
     return json.loads(match.group(0))
 
 
-def norm_chain(loudness, measured, linear=True):
-    """Second-pass loudnorm with the measured values of the source take.
-
-    Linear gain is the default: it preserves the dynamics exactly. A source
-    whose crest factor leaves no headroom for the linear gain is re-rendered
-    with dynamic mode, which still lands on the same -16 LUFS target. The
-    `target_offset` belongs to linear mode only: replaying it in dynamic mode
-    would deliberately re-aim below the target.
-    """
-    chain = (
+def norm_chain(loudness, measured):
+    """Two-pass loudnorm: a transparent linear gain from the measured take."""
+    return (
         "loudnorm=I={loud}:TP={tp}:LRA=11:measured_I={mi}:measured_LRA={mlra}:"
-        "measured_TP={mtp}:measured_thresh={mth}"
-    )
-    if linear:
-        chain += ":offset={offset}"
-    chain += ":linear={linear},aresample={rate}"
-    return chain.format(
+        "measured_TP={mtp}:measured_thresh={mth}:offset={offset}:linear=true,"
+        "aresample={rate}"
+    ).format(
         loud=loudness,
         tp=TARGET_PEAK,
         mi=measured.get("input_i", loudness),
@@ -172,19 +164,22 @@ def norm_chain(loudness, measured, linear=True):
         mtp=measured.get("input_tp", "-1.0"),
         mth=measured.get("input_thresh", "-40.0"),
         offset=measured.get("target_offset", "0.0"),
-        linear="true" if linear else "false",
         rate=SAMPLE_RATE,
     )
 
 
-def check_loudness(path, expected, label):
-    """Measure a finished file with EBU R128 and enforce the release limits."""
+def output_levels(path, expected, label):
+    """Measure a finished file with EBU R128; return (LUFS, dBTP)."""
     measured = measure_loudness(path, expected)
     try:
-        level = float(measured.get("input_i"))
-        peak = float(measured.get("input_tp"))
+        return float(measured.get("input_i")), float(measured.get("input_tp"))
     except (TypeError, ValueError):
         raise BuildError("unreadable loudness for " + label)
+
+
+def check_loudness(path, expected, label):
+    """Enforce the release limits on a published master."""
+    level, peak = output_levels(path, expected, label)
     if abs(level - expected) > TARGET_LUFS_TOLERANCE:
         raise BuildError("%s is %.2f LUFS, expected %.1f +/- %.1f" % (
             label, level, expected, TARGET_LUFS_TOLERANCE))
@@ -194,22 +189,19 @@ def check_loudness(path, expected, label):
     return {"lufs": round(level, 2), "true_peak": round(peak, 2)}
 
 
-def render(source, target, kind, cross, linear=True):
-    """Render one seamless loop and return its measured properties."""
-    info = probe(source)
+def encode(source, target, kind, cross, info, measured, loudness, gain_db=0.0, guard=False):
+    """Encode one candidate loop at the given correction gain."""
     duration = info["duration"]
-    if duration <= 0:
-        raise BuildError("no duration: " + str(source))
-    loudness = MUSIC_LOUDNESS if kind == "music" else AMB_LOUDNESS
     bitrate = MUSIC_BITRATE if kind == "music" else AMB_BITRATE
-    measured = measure_loudness(source, loudness)
-    if os.environ.get("GITHUB_ACTIONS") == "true":
-        print("::notice title=Audio source::%s duration=%.1f s input=%s LUFS tp=%s lra=%s mode=%s" % (
-            target.name, duration, measured.get("input_i"), measured.get("input_tp"),
-            measured.get("input_lra"), "linear" if linear else "dynamic"), flush=True)
-
     seam = min(cross, max(1.0, duration / 6.0))
-    normalise = norm_chain(loudness, measured, linear)
+    normalise = norm_chain(loudness, measured)
+    if guard:
+        # Corrective gain into a fast -2 dBFS limiter: this is what lets a hot
+        # field recording reach -16 LUFS without a single sample crossing -1 dB.
+        normalise += ",volume=%.2fdB,alimiter=limit=%.4f:attack=1:release=100:level=false" % (
+            gain_db, LIMIT_LEVEL)
+    elif abs(gain_db) > 0.05:
+        normalise += ",volume=%.2fdB" % gain_db
     if duration < seam * 4:
         # Too short to fold: keep the whole take and feather both edges so a
         # native loop can never click.
@@ -223,9 +215,9 @@ def render(source, target, kind, cross, linear=True):
         c = seam
         head_end = c
         body_end = duration - c
-        # The source is normalised before the fold. Both ends of the finished
-        # loop are then the same normalised sample (source time c), so the seam
-        # stays continuous even when loudnorm has to work dynamically.
+        # Normalise (and limit) before the fold. Both ends of the finished loop
+        # are then the same processed sample at source time c, so the seam
+        # stays continuous even after the corrective limiter.
         graph = (
             "[0:a]{normalise}[norm];"
             "[norm]asplit=3[nhead][ntail][nbody];"
@@ -262,39 +254,62 @@ def render(source, target, kind, cross, linear=True):
             result["duration"], expected, target.name))
     if result["size"] < MIN_SIZE[kind]:
         raise BuildError("%s is only %d bytes" % (target.name, result["size"]))
-    emitted = check_loudness(target, loudness, target.name)
     return {
         "duration": round(result["duration"], 3),
         "bit_rate": result["bit_rate"],
         "size": result["size"],
-        "loudness": loudness,
-        "mode": "linear" if linear else "dynamic",
-        "emitted_lufs": emitted["lufs"],
-        "emitted_tp": emitted["true_peak"],
         "seam": round(seam, 3) if duration >= seam * 4 else 0.0,
         "source_duration": round(duration, 3),
     }
 
 
-def render_with_fallback(source, target, kind, cross):
-    """Try transparent linear gain first; fall back to dynamic loudnorm.
+def render(source, target, kind, cross):
+    """Render one seamless loop and close the loudness loop on the result.
 
-    Linear mode cannot reach -16 LUFS when the take's crest factor leaves no
-    headroom, so the two high-crest field recordings would otherwise land a
-    few LU short. Dynamic mode still targets the same -16 LUFS and -2 dBTP.
+    Linear loudnorm is the first pass. A take whose crest factor leaves no
+    headroom lands short of the target, so the renderer measures the file,
+    adds exactly the missing gain into a -2 dBFS limiter and re-measures. Up to
+    three passes guarantee the published master is -16 LUFS at <= -1 dBTP.
     """
-    try:
-        return render(source, target, kind, cross, linear=True)
-    except BuildError as error:
-        message = str(error)
-        if "LUFS" not in message and "dBTP" not in message:
-            raise
-        log("linear normalisation missed %s (%s); retrying dynamically" % (
-            target.name, message))
+    info = probe(source)
+    duration = info["duration"]
+    if duration <= 0:
+        raise BuildError("no duration: " + str(source))
+    loudness = MUSIC_LOUDNESS if kind == "music" else AMB_LOUDNESS
+    measured = measure_loudness(source, loudness)
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        print("::notice title=Audio source::%s duration=%.1f s input=%s LUFS tp=%s lra=%s" % (
+            target.name, duration, measured.get("input_i"), measured.get("input_tp"),
+            measured.get("input_lra")), flush=True)
+
+    gain = 0.0
+    guard = False
+    last_level = 0.0
+    last_peak = 0.0
+    for attempt in range(1, MAX_NORMALISE_PASSES + 1):
+        stats = encode(source, target, kind, cross, info, measured, loudness, gain, guard)
+        last_level, last_peak = output_levels(target, loudness, target.name)
+        log("%s pass %d gain %+.2f dB -> %.2f LUFS, %.2f dBTP" % (
+            target.name, attempt, gain, last_level, last_peak))
         if os.environ.get("GITHUB_ACTIONS") == "true":
-            print("::warning title=Audio normalisation::%s retrying dynamically after %s" % (
-                target.name, message), flush=True)
-        return render(source, target, kind, cross, linear=False)
+            print("::notice title=Audio pass::%s pass %d gain %+.2f dB -> %.2f LUFS, %.2f dBTP" % (
+                target.name, attempt, gain, last_level, last_peak), flush=True)
+        if abs(last_level - loudness) <= 0.6 and last_peak <= TARGET_TP_CEILING:
+            return {
+                **stats,
+                "loudness": loudness,
+                "gain_db": round(gain, 2),
+                "passes": attempt,
+                "emitted_lufs": round(last_level, 2),
+                "emitted_tp": round(last_peak, 2),
+            }
+        delta = loudness - last_level
+        if last_peak > TARGET_TP_CEILING:
+            delta -= (last_peak - TARGET_TP_CEILING) + 0.3
+        gain = max(-12.0, min(18.0, gain + delta))
+        guard = True
+    raise BuildError("%s reached %.2f LUFS / %.2f dBTP after %d passes, target %.1f" % (
+        target.name, last_level, last_peak, MAX_NORMALISE_PASSES, loudness))
 
 
 def client():
@@ -529,7 +544,7 @@ def main():
                     rows.append({"name": name, "kind": kind, "key": key, "url": url, "status": "dry"})
                     continue
                 download(s3_client, bucket, source_key, source)
-                stats = render_with_fallback(source, target, kind, cross)
+                stats = render(source, target, kind, cross)
                 upload(s3_client, bucket, key, target)
                 head = public_head(url)
                 if head["status"] != 200:
@@ -552,13 +567,13 @@ def main():
                     "size": stats["size"], "duration": stats["duration"],
                     "bit_rate": stats["bit_rate"], "loudness": stats["loudness"],
                     "emitted_lufs": stats["emitted_lufs"], "emitted_tp": stats["emitted_tp"],
-                    "mode": stats["mode"],
+                    "gain": stats["gain_db"],
                     "source_duration": stats["source_duration"], "seam": stats["seam"],
                     "status": "ok",
                 })
-                log("%-12s %-5s %7.1f s  %6.0f kbps  %7.1f KB  %-7s %.2f LUFS  %s" % (
+                log("%-12s %-5s %7.1f s  %6.0f kbps  %7.1f KB  %+6.2f dB  %.2f LUFS  %s" % (
                     name, kind, stats["duration"], stats["bit_rate"] / 1000.0,
-                    stats["size"] / 1024.0, stats["mode"], stats["emitted_lufs"], url))
+                    stats["size"] / 1024.0, stats["gain_db"], stats["emitted_lufs"], url))
             except (BuildError, BotoCoreError, ClientError, OSError) as error:
                 text = str(error)
                 failures.append("%s/%s: %s" % (kind, name, text))
@@ -583,7 +598,7 @@ def main():
         "peak <= %.1f dBTP." % (MUSIC_BITRATE, MUSIC_LOUDNESS, AMB_BITRATE,
                                 AMB_LOUDNESS, TARGET_TP_CEILING),
         "",
-        "| Track | Kind | Duration | Bitrate | Size | Mode | LUFS | dBTP | URL |",
+        "| Track | Kind | Duration | Bitrate | Size | Gain | LUFS | dBTP | URL |",
         "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for row in music + amb:
@@ -591,9 +606,9 @@ def main():
             lines.append("| `%s` | %s | failed | — | — | — | — | — | %s |" % (
                 row["name"], row["kind"], row.get("error", "")))
             continue
-        lines.append("| `%s` | %s | %.1f s | %.0f kbps | %.1f KB | %s | %.2f | %.2f | %s |" % (
+        lines.append("| `%s` | %s | %.1f s | %.0f kbps | %.1f KB | %+.2f dB | %.2f | %.2f | %s |" % (
             row["name"], row["kind"], row["duration"], row["bit_rate"] / 1000.0,
-            row["size"] / 1024.0, row["mode"], row["emitted_lufs"], row["emitted_tp"], row["url"]))
+            row["size"] / 1024.0, row["gain"], row["emitted_lufs"], row["emitted_tp"], row["url"]))
     lines += [
         "",
         "Sources were read from `s3://%s/%s` and nothing was deleted." % (bucket, SOURCE_PREFIX),
