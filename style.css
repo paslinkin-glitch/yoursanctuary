@@ -1964,7 +1964,7 @@ body.is-stars-finale .finale {
   display:block; width:88px; height:88px; object-fit:cover;
   border-radius:0; animation:mark-arrive 880ms var(--motion-ease) both;
 }
-.boot-splash { background:#44413b; gap:24px; }
+.boot-splash { background:#080c0d url('./assets/entry-bay.jpg?v=152') center/cover no-repeat; gap:24px; }
 .boot-wordmark { animation:motion-rise 950ms var(--motion-ease) 120ms both; }
 .boot-line { animation:boot-breathe 1.7s ease-in-out infinite alternate; }
 @keyframes mark-arrive {
