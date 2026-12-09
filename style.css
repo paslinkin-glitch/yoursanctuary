@@ -2220,5 +2220,5 @@ body.portal-landing .portal-enter::before,.entry #fateBtn::before{animation:port
 @media(prefers-reduced-motion:reduce){body.portal-landing .portal-enter::before,.entry #fateBtn::before{animation:none}}
 
 /* v149: never show obsolete entry artwork */
-.entry .entry-bg{background:#080c0d!important}
+.entry .entry-bg{background:#080c0d url('./assets/entry-bay.jpg?v=151') center/cover no-repeat!important}
 .entry #fateBtn{font-size:12px!important}
