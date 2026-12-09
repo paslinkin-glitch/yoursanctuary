@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v159). */
+/* Yoursanctuary — application shell (v160). */
 (function () {
   'use strict';
 
@@ -1036,13 +1036,20 @@
       for (var a = 0; a < first.length; a += 1) source.push(first[a]);
       for (var b = 0; b < second.length; b += 1) source.push(second[b]);
     }
+    var storyKeys = {};
+    var stories = [window.VIDEOS_PROD_02, window.VIDEOS_STARS];
+    for (var s = 0; s < stories.length; s += 1) {
+      var story = stories[s];
+      if (!Array.isArray(story)) continue;
+      for (var t = 0; t < story.length; t += 1) storyKeys[fateSourceKey(story[t])] = true;
+    }
     var seen = {};
     var pool = [];
     for (var i = 0; i < source.length; i += 1) {
       var clip = source[i];
       if (!clip || !(clip.url720 || clip.url1080 || clip.url)) continue;
       var key = fateSourceKey(clip);
-      if (!key || seen[key]) continue;
+      if (!key || seen[key] || storyKeys[key]) continue;
       seen[key] = true;
       pool.push(clip);
     }
@@ -2955,7 +2962,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=159', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=160', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

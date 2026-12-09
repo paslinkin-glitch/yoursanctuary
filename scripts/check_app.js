@@ -79,10 +79,25 @@ const PX = W.VIDEOS_PEXELS || W.VIDEOS_PEXELS_DATA;
 const UNIFIED = W.VIDEOS_UNIFIED;
 const PROD02 = W.VIDEOS_PROD_02;
 const STARS = W.VIDEOS_STARS;
+const ARCHIVE = W.VIDEOS_FATE_ARCHIVE;
 const V1_JSON = JSON.parse(read('videos.json'));
 const PX_JSON = JSON.parse(read('videos-pexels.json'));
 const CATEGORIES = ['rain', 'fog', 'water', 'road', 'space'];
 const EMPTY = (value) => typeof value !== 'string' || value.trim() === '';
+
+function sourceKey(clip) {
+  const page = String((clip && clip.sourcePage) || '');
+  const host = /pexels/i.test(page) ? 'pexels' : (/pixabay/i.test(page) ? 'pixabay' : 'local');
+  const match = /(?:id-|video\/)(\d+)/.exec(page);
+  const id = match ? match[1] : String((clip && (clip.sourceId || clip.id)) || '');
+  return host + ':' + id;
+}
+
+function sourceList(catalogue) {
+  if (catalogue === 'archive') return ARCHIVE || [];
+  if (catalogue === 'pexels') return PX;
+  return V1;
+}
 
 function auditCatalogue(name, list, idOrder) {
   check(name + ': 30 scenes', Array.isArray(list) && list.length === 30, String(list && list.length));
@@ -193,12 +208,14 @@ const stageFor = (order) => {
   return 'horizon';
 };
 
-const usedBySource = { v1: new Set(), pexels: new Set() };
+const usedBySource = { v1: new Set(), pexels: new Set(), archive: new Set() };
 UNIFIED.forEach((clip, index) => {
   const order = clip.order;
   const label = 'unified #' + (index + 1);
+  const isArchive = /^ar-/.test(String(clip.sourceId));
   const isPexels = /^px-/.test(String(clip.sourceId));
-  const sourceClip = (isPexels ? PX : V1).find((scene) => scene.id === clip.sourceId);
+  const catalogue = isArchive ? 'archive' : (isPexels ? 'pexels' : 'v1');
+  const sourceClip = sourceList(catalogue).find((scene) => scene.id === clip.sourceId);
   check(label + ': order follows the array', order === index + 1, String(order));
   check(label + ': scene id follows the order', clip.id === 'u-' + pad2(order), clip.id);
   check(label + ': stage follows the order', clip.stage === stageFor(order), clip.stage + ' / ' + stageFor(order));
@@ -207,7 +224,8 @@ UNIFIED.forEach((clip, index) => {
   if (sourceClip) {
     check(label + ': source order is preserved', Number(clip.sourceOrder) === Number(sourceClip.order), clip.sourceOrder + ' / ' + sourceClip.order);
     check(label + ': source urls are preserved', clip.url720 === sourceClip.url720 && clip.url1080 === sourceClip.url1080, clip.id);
-    if (isPexels) usedBySource.pexels.add(Number(clip.sourceOrder));
+    if (isArchive) usedBySource.archive.add(Number(clip.sourceOrder));
+    else if (isPexels) usedBySource.pexels.add(Number(clip.sourceOrder));
     else usedBySource.v1.add(Number(clip.sourceOrder));
   }
 });
@@ -222,30 +240,53 @@ check('unified: scene 6 is the PEXELS rain on branches',
 check('unified: scenes 3 and 6 keep distinct media', UNIFIED[2].url720 !== UNIFIED[5].url720);
 check('unified: first six scenes are the entry', UNIFIED.slice(0, 6).every((clip) => clip.stage === 'entry'));
 check('unified: last six scenes are the horizon', UNIFIED.slice(54).every((clip) => clip.stage === 'horizon'));
-check('unified: every V1 scene is used once', usedBySource.v1.size === 30 && [...v1Numbers].every((n) => usedBySource.v1.has(n)));
-check('unified: every PEXELS scene is used once', usedBySource.pexels.size === 30 && [...pxNumbers].every((n) => usedBySource.pexels.has(n)));
+
+const V1_REPLACED = new Set([3, 6, 16, 22]);
+const PX_REPLACED = new Set([1, 2, 4, 5, 14, 15, 21]);
+check('unified: the 26 surviving V1 scenes are used once',
+  usedBySource.v1.size === 26 && [...v1Numbers].every((n) => usedBySource.v1.has(n) === !V1_REPLACED.has(n)),
+  String(usedBySource.v1.size));
+check('unified: the 23 surviving PEXELS scenes are used once',
+  usedBySource.pexels.size === 23 && [...pxNumbers].every((n) => usedBySource.pexels.has(n) === !PX_REPLACED.has(n)),
+  String(usedBySource.pexels.size));
+check('unified: the 11 archive scenes fill the story-free slots',
+  Boolean(ARCHIVE) && ARCHIVE.length === 11 && usedBySource.archive.size === 11 &&
+  ARCHIVE.every((clip) => usedBySource.archive.has(Number(clip.order))), String(usedBySource.archive.size));
+check('archive: eleven distinct vertical seven-second clips',
+  Boolean(ARCHIVE) && ARCHIVE.every((clip) => clip.url720 && Number(clip.size) > 0 &&
+    clip.width === 1080 && clip.height === 1920 && Number(clip.duration) === 7) &&
+  new Set(ARCHIVE.map((clip) => clip.url720)).size === 11);
+check('archive: media never lives in a story folder',
+  Boolean(ARCHIVE) && ARCHIVE.every((clip) => clip.url720.indexOf('/new_relise_v2/random/') !== -1));
+
+const storySources = new Set([...(PROD02 || []), ...(STARS || [])].map(sourceKey));
+check('unified: no scene reuses a Journey or Stars source',
+  UNIFIED.every((clip) => !storySources.has(sourceKey(clip))),
+  UNIFIED.filter((clip) => storySources.has(sourceKey(clip))).map((clip) => clip.sourceId).join(','));
+check('unified: all 60 source identities are distinct',
+  new Set(UNIFIED.map(sourceKey)).size === 60, String(new Set(UNIFIED.map(sourceKey)).size));
 
 /* YS-002: the whole published order against an independent reference. The
  * catalogue comes from the sourceId prefix, never from clip.id, which is only
  * a position in the feed, and sourceNumber is the number inside its own
  * catalogue. A silent fillFrom() padding after a broken TABLE cannot match. */
 const REFERENCE_ORDER = [
-  ['v1', 5], ['pexels', 1], ['v1', 10], ['pexels', 17], ['v1', 9], ['pexels', 3],
-  ['v1', 3], ['v1', 2], ['v1', 7], ['pexels', 4], ['pexels', 16], ['v1', 16],
-  ['pexels', 2], ['v1', 8], ['pexels', 5], ['v1', 18], ['pexels', 19],
-  ['pexels', 6], ['pexels', 18], ['pexels', 8], ['v1', 14], ['pexels', 21],
+  ['v1', 5], ['archive', 1], ['v1', 10], ['pexels', 17], ['v1', 9], ['pexels', 3],
+  ['archive', 2], ['v1', 2], ['v1', 7], ['archive', 3], ['pexels', 16], ['archive', 4],
+  ['archive', 5], ['v1', 8], ['archive', 6], ['v1', 18], ['pexels', 19],
+  ['pexels', 6], ['pexels', 18], ['pexels', 8], ['v1', 14], ['archive', 7],
   ['v1', 12], ['pexels', 9], ['v1', 28], ['v1', 15], ['v1', 17],
   ['pexels', 22], ['pexels', 24],
-  ['pexels', 15],
+  ['archive', 8],
   ['v1', 21], ['pexels', 10], ['v1', 24], ['v1', 20],
-  ['pexels', 11], ['v1', 19], ['pexels', 25], ['v1', 22],
-  ['v1', 6], ['pexels', 7], ['pexels', 12], ['v1', 4],
+  ['pexels', 11], ['v1', 19], ['pexels', 25], ['archive', 9],
+  ['archive', 10], ['pexels', 7], ['pexels', 12], ['v1', 4],
   ['v1', 13], ['pexels', 26], ['v1', 23], ['pexels', 27],
   ['v1', 25], ['pexels', 20], ['pexels', 13], ['v1', 26],
   ['pexels', 29], ['v1', 29], ['v1', 27], ['pexels', 28],
-  ['v1', 30], ['v1', 1], ['pexels', 14], ['v1', 11], ['pexels', 23], ['pexels', 30]
+  ['v1', 30], ['v1', 1], ['archive', 11], ['v1', 11], ['pexels', 23], ['pexels', 30]
 ];
-const catalogueOf = (clip) => (/^px-/.test(String(clip.sourceId)) ? 'pexels' : 'v1');
+const catalogueOf = (clip) => (/^ar-/.test(String(clip.sourceId)) ? 'archive' : (/^px-/.test(String(clip.sourceId)) ? 'pexels' : 'v1'));
 const actualPairs = UNIFIED.map((clip) => catalogueOf(clip) + ':' + Number(clip.sourceNumber));
 const referencePairs = REFERENCE_ORDER.map((pair) => pair[0] + ':' + pair[1]);
 check('unified order: the reference holds 60 distinct pairs',
@@ -258,13 +299,13 @@ check('unified order: 60 unique source pairs',
   actualPairs.length === 60 && new Set(actualPairs).size === 60, String(new Set(actualPairs).size));
 check('unified order: every scene resolves inside its own catalogue', UNIFIED.every((clip) => {
   const catalogue = catalogueOf(clip);
-  const source = (catalogue === 'pexels' ? PX : V1).find((scene) => scene.id === clip.sourceId);
+  const source = sourceList(catalogue).find((scene) => scene.id === clip.sourceId);
   if (!source) return false;
-  const number = catalogue === 'pexels' ? Number(source.order) : Number(/(\d+)$/.exec(source.id)[1]);
+  const number = catalogue === 'v1' ? Number(/(\d+)$/.exec(source.id)[1]) : Number(source.order);
   return Number(clip.sourceNumber) === number && Number(clip.sourceOrder) === Number(source.order);
 }));
 check('unified order: both urls trace back to the source clip', UNIFIED.every((clip) => {
-  const source = (catalogueOf(clip) === 'pexels' ? PX : V1).find((scene) => scene.id === clip.sourceId);
+  const source = sourceList(catalogueOf(clip)).find((scene) => scene.id === clip.sourceId);
   return Boolean(source) && clip.url720 === source.url720 && clip.url1080 === source.url1080 &&
     clip.url === source.url;
 }));
@@ -416,7 +457,8 @@ const MASTER_SEAMS = masterSeams([15, 22, 22, 22, 22, 22, 21], 1);
 check('audio: the two story masters replace the short loops on journey and stars',
   /journey_master: \{ file: 'journey_master', level: 1, master: true \}/.test(audioSource) &&
   /stars_master: \{ file: 'stars_master', level: 1, master: true \}/.test(audioSource) &&
-  /return activeRoute === 'fate' \? table\[number\] \|\| '' : activeRoute \+ '_master';/.test(audioSource));
+  /if \(activeRoute !== 'fate'\) return activeRoute \+ '_master';/.test(audioSource) &&
+  /return storyKey\(key\) \? '' : key;/.test(audioSource));
 check('audio: hybrid sync reads the presented frame and falls back to the 7 s formula',
   /function videoTime/.test(audioSource) && /player\.active\(\)/.test(audioSource) &&
   /var target = \(scene - 1\) \* SCENE_SECONDS \+ elapsedFor\(scene\) \+ syncOffset;/.test(audioSource) &&
@@ -3343,8 +3385,9 @@ function repeatKey(key, count) {
 const MASTER_JOURNEY_FRAMES = [0].concat(repeatKey('journey_master', 20));
 const MASTER_STARS_FRAMES = [0].concat(repeatKey('stars_master', 20));
 const FATE_MUSIC_TABLE = [0].concat(
-  repeatKey('journey', 6), repeatKey('tension', 11), repeatKey('abyss', 13),
-  repeatKey('hope', 16), repeatKey('journey', 8), repeatKey('hope', 6));
+  repeatKey('journey', 9), repeatKey('tension', 8), repeatKey('abyss', 13),
+  repeatKey('stars_dark', 8), repeatKey('stars_rise', 8), repeatKey('stars_light', 8),
+  repeatKey('hope', 6));
 
 const ROUTE_TABLES = {
   journey: { master: 'journey_master', music: MASTER_JOURNEY_FRAMES, amb: JOURNEY_AMB_TABLE, frames: 20 },
@@ -3726,7 +3769,7 @@ async function auditAudioEngine() {
   fate.audio.play(1);
   await fate.wait(40);
   const fateJourney = fate.findMusic('journey')[0];
-  fate.audio.play(7);
+  fate.audio.play(10);
   await fate.wait(20);
   check('audio fate: the next theme enters while the old one still sounds',
     fate.findMusic('tension').length === 1 && fate.findMusic('tension')[0].paused === false &&
@@ -4456,12 +4499,12 @@ async function auditFateRoute() {
     clips.length === 60,
     [state.route, clips.length, state.mistIndex].join(' / '));
 
-  const sourceKeys = clips.map((clip) => String(clip.sourcePage || clip.sourceId || clip.id));
+  const sourceKeys = clips.map((clip) => sourceKey(clip));
   check('fate: sixty original source ids are unique',
     sourceKeys.length === 60 && new Set(sourceKeys).size === 60,
     String(new Set(sourceKeys).size));
-  const firstCircle = clips.slice(0, 30).map((clip) => String(clip.sourcePage || clip.sourceId || clip.id));
-  const secondCircle = clips.slice(30).map((clip) => String(clip.sourcePage || clip.sourceId || clip.id));
+  const firstCircle = clips.slice(0, 30).map((clip) => sourceKey(clip));
+  const secondCircle = clips.slice(30).map((clip) => sourceKey(clip));
   check('fate: the second circle never repeats a first-circle source',
     secondCircle.every((key) => firstCircle.indexOf(key) === -1));
   const boundary = clips[29];

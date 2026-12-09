@@ -5,26 +5,26 @@
   var TOTAL = 60;
   var TABLE = [
     // 1–6. Укрытие
-    ['v1', 5], ['pexels', 1], ['v1', 10], ['pexels', 17], ['v1', 9], ['pexels', 3],
+    ['v1', 5], ['archive', 1], ['v1', 10], ['pexels', 17], ['v1', 9], ['pexels', 3],
 
     // 7–17. Сумрачный лес
-    ['v1', 3], ['v1', 2], ['v1', 7], ['pexels', 4], ['pexels', 16], ['v1', 16],
-    ['pexels', 2], ['v1', 8], ['pexels', 5], ['v1', 18], ['pexels', 19],
+    ['archive', 2], ['v1', 2], ['v1', 7], ['archive', 3], ['pexels', 16], ['archive', 4],
+    ['archive', 5], ['v1', 8], ['archive', 6], ['v1', 18], ['pexels', 19],
 
     // 18–29. Спуск
-    ['pexels', 6], ['pexels', 18], ['pexels', 8], ['v1', 14], ['pexels', 21],
+    ['pexels', 6], ['pexels', 18], ['pexels', 8], ['v1', 14], ['archive', 7],
     ['v1', 12], ['pexels', 9], ['v1', 28], ['v1', 15], ['v1', 17],
     ['pexels', 22], ['pexels', 24],
 
     // 30. Порог
-    ['pexels', 15],
+    ['archive', 8],
 
     // 31–38. Восхождение
     ['v1', 21], ['pexels', 10], ['v1', 24], ['v1', 20],
-    ['pexels', 11], ['v1', 19], ['pexels', 25], ['v1', 22],
+    ['pexels', 11], ['v1', 19], ['pexels', 25], ['archive', 9],
 
     // 39–46. Возвращение в знакомый мир
-    ['v1', 6], ['pexels', 7], ['pexels', 12], ['v1', 4],
+    ['archive', 10], ['pexels', 7], ['pexels', 12], ['v1', 4],
     ['v1', 13], ['pexels', 26], ['v1', 23], ['pexels', 27],
 
     // 47–54. Свой путь
@@ -32,7 +32,7 @@
     ['pexels', 29], ['v1', 29], ['v1', 27], ['pexels', 28],
 
     // 55–60. Свобода
-    ['v1', 30], ['v1', 1], ['pexels', 14], ['v1', 11], ['pexels', 23], ['pexels', 30]
+    ['v1', 30], ['v1', 1], ['archive', 11], ['v1', 11], ['pexels', 23], ['pexels', 30]
   ];
 
   var STAGES = {
@@ -113,6 +113,94 @@
     return Number(clip.order);
   });
 
+  var ARCHIVE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/';
+  var ARCHIVE = [
+    {
+      id: 'ar-01', order: 1, title: 'A Foggy Morning in the Forest',
+      sourcePage: 'https://mixkit.co/free-stock-video/', source: 'mixkit', credit: 'Mixkit', license: 'Mixkit License',
+      size: 6456262, soundCategory: 'fog', trackId: 'fog-01',
+      caption_en: 'fog moves between the trees', caption_ru: 'туман идёт между деревьями'
+    },
+    {
+      id: 'ar-02', order: 2, title: 'The Forest Holds Its Breath',
+      sourcePage: 'https://mixkit.co/free-stock-video/', source: 'mixkit', credit: 'Mixkit', license: 'Mixkit License',
+      size: 6655822, soundCategory: 'fog', trackId: 'fog-02',
+      caption_en: 'the wood keeps its own silence', caption_ru: 'лес хранит своё молчание'
+    },
+    {
+      id: 'ar-03', order: 3, title: 'Rain Over the Dark Forest',
+      sourcePage: 'https://mixkit.co/free-stock-video/', source: 'mixkit', credit: 'Mixkit', license: 'Mixkit License',
+      size: 8107058, soundCategory: 'rain', trackId: 'rain-01',
+      caption_en: 'rain settles on the needles', caption_ru: 'дождь оседает на иглах'
+    },
+    {
+      id: 'ar-04', order: 4, title: 'Above the Cloud Forest',
+      sourcePage: 'https://mixkit.co/free-stock-video/', source: 'mixkit', credit: 'Mixkit', license: 'Mixkit License',
+      size: 2541101, soundCategory: 'space', trackId: 'space-02',
+      caption_en: 'from above, the mist is a sea', caption_ru: 'сверху туман — это море'
+    },
+    {
+      id: 'ar-05', order: 5, title: 'Fog Between the Pines',
+      sourcePage: 'https://pixabay.com/videos/id-388695/', source: 'pixabay', credit: 'Pixabay', license: 'Pixabay Content License',
+      size: 8529807, soundCategory: 'fog', trackId: 'fog-03',
+      caption_en: 'the pines dissolve into the haze', caption_ru: 'сосны растворяются в дымке'
+    },
+    {
+      id: 'ar-06', order: 6, title: 'A Clearing in the Mist',
+      sourcePage: 'https://pixabay.com/videos/id-388696/', source: 'pixabay', credit: 'Pixabay', license: 'Pixabay Content License',
+      size: 8600601, soundCategory: 'fog', trackId: 'fog-04',
+      caption_en: 'the clearing appears and is gone', caption_ru: 'поляна появляется и исчезает'
+    },
+    {
+      id: 'ar-07', order: 7, title: 'Wind in the Conifers',
+      sourcePage: 'https://pixabay.com/videos/id-389186/', source: 'pixabay', credit: 'Pixabay', license: 'Pixabay Content License',
+      size: 8743494, soundCategory: 'fog', trackId: 'fog-05',
+      caption_en: 'the wind moves through the needles', caption_ru: 'ветер идёт по хвое'
+    },
+    {
+      id: 'ar-08', order: 8, title: 'Mist on the Old Trail',
+      sourcePage: 'https://pixabay.com/videos/id-389194/', source: 'pixabay', credit: 'Pixabay', license: 'Pixabay Content License',
+      size: 8506596, soundCategory: 'fog', trackId: 'fog-01',
+      caption_en: 'the trail is only a suggestion', caption_ru: 'тропа — только намёк'
+    },
+    {
+      id: 'ar-09', order: 9, title: 'Dew on a Single Thread',
+      sourcePage: 'https://pixabay.com/videos/id-389208/', source: 'pixabay', credit: 'Pixabay', license: 'Pixabay Content License',
+      size: 5396357, soundCategory: 'fog', trackId: 'fog-02',
+      caption_en: 'a small world holds its light', caption_ru: 'маленький мир держит свой свет'
+    },
+    {
+      id: 'ar-10', order: 10, title: 'An Alpine Meadow at Dawn',
+      sourcePage: 'https://pixabay.com/videos/id-388565/', source: 'pixabay', credit: 'Pixabay', license: 'Pixabay Content License',
+      size: 8555268, soundCategory: 'space', trackId: 'space-01',
+      caption_en: 'the valley opens under the light', caption_ru: 'долина открывается под светом'
+    },
+    {
+      id: 'ar-11', order: 11, title: 'A Mountain Under Cloud',
+      sourcePage: 'https://pixabay.com/videos/id-388567/', source: 'pixabay', credit: 'Pixabay', license: 'Pixabay Content License',
+      size: 8198928, soundCategory: 'space', trackId: 'space-02',
+      caption_en: 'the ridge disappears into the sky', caption_ru: 'хребет уходит в небо'
+    }
+  ];
+  for (var a = 0; a < ARCHIVE.length; a += 1) {
+    var archiveUrl = ARCHIVE_ROOT + ARCHIVE[a].id + '.mp4';
+    ARCHIVE[a].url = archiveUrl;
+    ARCHIVE[a].url720 = archiveUrl;
+    ARCHIVE[a].url1080 = archiveUrl;
+    ARCHIVE[a].size720 = ARCHIVE[a].size;
+    ARCHIVE[a].width = 1080;
+    ARCHIVE[a].height = 1920;
+    ARCHIVE[a].duration = 7.0;
+    ARCHIVE[a].tier = '1080';
+    ARCHIVE[a].vertical = true;
+    ARCHIVE[a].is_finale = false;
+    ARCHIVE[a].is_surreal = false;
+  }
+  var archive = collect(ARCHIVE, function (clip) {
+    return Number(clip.order);
+  });
+  window.VIDEOS_FATE_ARCHIVE = ARCHIVE;
+
   var usedIds = {};
   var usedUrls = {};
   var unified = [];
@@ -143,7 +231,7 @@
 
   for (var i = 0; i < TABLE.length && unified.length < TOTAL; i += 1) {
     var row = TABLE[i];
-    var base = row[0] === 'v1' ? v1[row[1]] : pexels[row[1]];
+    var base = row[0] === 'v1' ? v1[row[1]] : (row[0] === 'archive' ? archive[row[1]] : pexels[row[1]]);
     pushClip(base, row[0]);
   }
 

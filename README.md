@@ -89,8 +89,9 @@ electrical offset is what keeps the music clearly on top there.
 
 ### The Fate circle
 
-The sixty-frame Pexels circle walks the same arc twice: Wayfarer 01–06,
-Tension 07–17, The Abyss 18–30, Hope 31–46, Wayfarer 47–54, Hope 55–60.
+The sixty-frame circle uses the seven looping takes, never a story master, and
+plays each take exactly once: Wayfarer 01–09, Tension 10–17, The Abyss 18–30,
+Dark Stars 31–38, Rising Stars 39–46, Starlight 47–54, Hope 55–60.
 
 ### Ambience
 

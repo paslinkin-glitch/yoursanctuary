@@ -148,15 +148,17 @@
     repeat('hope', 3)         /* 18-20 rebirth */
   );
 
-  /* Fate, 60 frames: two circles of the same dramaturgy, the second one already
-     carrying the warmth of the first. Fate keeps its two-circle arc untouched. */
+  /* Fate, 60 frames. The two circles now draw on both story palettes without
+     borrowing either story master: the first circle walks the Journey takes,
+     the second opens the star takes, and every take plays exactly once. */
   var FATE_MUSIC = [0].concat(
-    repeat('journey', 6),
-    repeat('tension', 11),
-    repeat('abyss', 13),
-    repeat('hope', 16),
-    repeat('journey', 8),
-    repeat('hope', 6)
+    repeat('journey', 9),     /* 1-9   the way */
+    repeat('tension', 8),     /* 10-17 the obstacle */
+    repeat('abyss', 13),      /* 18-30 the descent to the threshold */
+    repeat('stars_dark', 8),  /* 31-38 the second circle */
+    repeat('stars_rise', 8),  /* 39-46 the climb */
+    repeat('stars_light', 8), /* 47-54 the light */
+    repeat('hope', 6)         /* 55-60 the return */
   );
 
   /* A bare key is one bed; "a+b" layers the two beds the block asks for. */
@@ -288,7 +290,9 @@
     var table = SCENE_MUSIC[activeRoute] || JOURNEY_MUSIC;
     var number = Math.round(Number(scene) || 0);
     if (number < 1 || number >= table.length) return '';
-    return activeRoute === 'fate' ? table[number] || '' : activeRoute + '_master';
+    if (activeRoute !== 'fate') return activeRoute + '_master';
+    var key = table[number] || '';
+    return storyKey(key) ? '' : key;
   }
 
   function ambFor(scene) {
