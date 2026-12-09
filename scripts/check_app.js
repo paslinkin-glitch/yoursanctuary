@@ -808,8 +808,8 @@ check('entry: the hidden simulated presence footer is excluded from accessibilit
 check('entry: the bilingual subtitle is wired through I18N',
   /id="entrySubtitle"/.test(indexHtml) && /el\.entrySubtitle = byId\('entrySubtitle'\)/.test(appSource) &&
   /el\.entrySubtitle\.textContent = pack\.subtitle/.test(appSource) &&
-  /subtitle: 'Beyond the familiar'/.test(appSource) &&
-  /subtitle: 'За пределами привычного'/.test(appSource));
+  /subtitle: 'Change your world with a swipe'/.test(appSource) &&
+  /subtitle: 'Смени мир одним свайпом'/.test(appSource));
 check('entry: media is loaded through two video slots after route selection',
   !/function previewFirstFrame/.test(appSource) &&
   (indexHtml.match(/<video\b/g) || []).length === 2);
@@ -2852,14 +2852,14 @@ async function auditEntrance() {
   lang.app().applyLanguage('ru', false);
   check('language: Russian entry copy replaces the English pack',
     lang.element('entryTitle').textContent === 'YOURSANCTUARY' &&
-    lang.element('entrySubtitle').textContent === 'За пределами привычного');
+    lang.element('entrySubtitle').textContent === 'Смени мир одним свайпом');
   check('language: the journey aria-label follows the Russian pack',
     lang.element('installBtn').getAttribute('aria-label') === 'Отправиться в путешествие');
   check('language: the fate aria-label follows the Russian pack',
     lang.element('fateBtn').getAttribute('aria-label') === 'Войти');
   lang.app().applyLanguage('en', false);
   check('language: English returns for every entry control',
-    lang.element('entrySubtitle').textContent === 'Beyond the familiar' &&
+    lang.element('entrySubtitle').textContent === 'Change your world with a swipe' &&
     lang.element('installBtn').getAttribute('aria-label') === 'Begin the journey' &&
     lang.element('fateBtn').getAttribute('aria-label') === 'Enter');
   lang.cleanup();
