@@ -62,7 +62,7 @@ jobs:
           S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
           S3_BUCKET: ${{ secrets.S3_BUCKET }}
           S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
-        run: python scripts/build_audio_v2.py
+        run: python scripts/build_audio_v2.py --only fire,wind
 
       - name: Verify the published levels
         run: python scripts/build_audio_v2.py --verify-only

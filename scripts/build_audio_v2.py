@@ -198,6 +198,10 @@ def render(source, target, kind, cross, linear=True):
     loudness = MUSIC_LOUDNESS if kind == "music" else AMB_LOUDNESS
     bitrate = MUSIC_BITRATE if kind == "music" else AMB_BITRATE
     measured = measure_loudness(source, loudness)
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        print("::notice title=Audio source::%s duration=%.1f s input=%s LUFS tp=%s lra=%s mode=%s" % (
+            target.name, duration, measured.get("input_i"), measured.get("input_tp"),
+            measured.get("input_lra"), "linear" if linear else "dynamic"), flush=True)
 
     seam = min(cross, max(1.0, duration / 6.0))
     normalise = norm_chain(loudness, measured, linear)
@@ -282,6 +286,9 @@ def render_with_fallback(source, target, kind, cross):
             raise
         log("linear normalisation missed %s (%s); retrying dynamically" % (
             target.name, message))
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            print("::warning title=Audio normalisation::%s retrying dynamically after %s" % (
+                target.name, message), flush=True)
         return render(source, target, kind, cross, linear=False)
 
 
