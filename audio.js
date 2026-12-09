@@ -1,4 +1,4 @@
-/* Yoursanctuary — streaming score and scene ambience. */
+/* Yoursanctuary — streaming score and scene ambience (v130). */
 (function () {
   'use strict';
 
