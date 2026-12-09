@@ -625,6 +625,26 @@ check('finale: the stars route closes on the stay loop',
   /function stayWithStars/.test(appSource) && /function stopStarsStay/.test(appSource) &&
   /video\.loop = true/.test(appSource) &&
   /on\(el\.finaleStayBtn, 'click', stayWithStars\);/.test(appSource));
+check('finale: the closing frame is frozen only after the final seek has settled',
+  /var FINAL_FREEZE_WAIT_MS = 520;/.test(appSource) &&
+  /function freezeFinalFrame/.test(appSource) &&
+  /frame\.seeking/.test(appSource) &&
+  /addEventListener\('seeked', capture\)/.test(appSource) &&
+  /freezeFinalFrame\(\);/.test(appSource) &&
+  !/setTimeout\([^)]*freezeForFinale/.test(appSource));
+check('finale: the last three scenes are never warmed',
+  /var FINAL_TAIL_SCENES = 3;/.test(appSource) &&
+  /index >= clips\.length - FINAL_TAIL_SCENES/.test(appSource) &&
+  /if \(quietTail\) following = null;/.test(appSource) &&
+  /previous: quietTail \? null : \(clips\[index - 1\] \|\| null\)/.test(appSource) &&
+  /state\.index >= state\.session\.clips\.length - FINAL_TAIL_SCENES/.test(appSource));
+check('finale: both the curtain and the screen are promoted to their own layer',
+  /\.finale-curtain\s*\{[^}]*transform:\s*translateZ\(0\);[^}]*will-change:\s*opacity;/s.test(styleSource) &&
+  /\.finale:not\(\[hidden\]\)\s*\{[^}]*will-change:\s*opacity;/s.test(styleSource));
+check('finale: the 4.2 s closing fade is Web Audio automation, not a frame loop',
+  /FINAL_CLOSING_FADE_MS = 4\.2/.test(appSource) &&
+  /linearRampToValueAtTime\(value, now \+ Math\.max\(0\.02, seconds\)\)/.test(audioSource) &&
+  !/requestAnimationFrame/.test(audioSource) && !/requestAnimationFrame/.test(appSource));
 check('app: no bindings remain for the removed finale timer',
   !/finaleTimer|finaleDoorBlock|finaleDoorLabel|doorLabel/.test(appSource));
 check('door: #entryLockTime stays the closed-door countdown',
@@ -5587,6 +5607,9 @@ async function auditFinaleChoreography() {
 
   h.app().showFrame(19);
   h.player.onStart(clips[19]);
+  check('finale flow: the closing scene keeps the spare cold',
+    h.lastShow().following === null,
+    String(h.lastShow().following && h.lastShow().following.id));
   h.app().endSession();
   await h.wait(30);
   check('finale flow: the last frame opens the quiet screen with the summary and the bridge',

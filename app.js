@@ -28,6 +28,8 @@
   var FINAL_DARK_MS = FINAL_HOLD_MS + FINAL_CURTAIN_MS;
   var FINAL_ACTIONS_DELAY_MS = 2400;
   var FINAL_ROUTE_FADE_MS = 900;
+  var FINAL_FREEZE_WAIT_MS = 520;
+  var FINAL_TAIL_SCENES = 3;
   var TOTAL = 20;
   var ACT_SCENES = 20;
   var AUDIO_READY_INDEX = 4;
@@ -1254,6 +1256,7 @@
 
   function warmFollowingFrame() {
     if (!state.inside || state.paused || state.finaleOpen || !state.session || document.hidden) return;
+    if (state.index >= state.session.clips.length - FINAL_TAIL_SCENES) return;
     var following = state.session.clips[state.index + 1];
     if (!following) return;
     var player = window.SanctuaryPlayer;
@@ -1419,6 +1422,11 @@
       el.stage.classList.toggle('is-deep-shadow', isDeepShadowFrame(clip));
     }
     var following = clips[index + 1] || null;
+    var quietTail = index >= clips.length - FINAL_TAIL_SCENES;
+    /* Nothing is warmed past the tail: the closing frame is the only picture
+       left, so the spare must not spend a decoder or the last of the channel
+       on a clip the session will never show. */
+    if (quietTail) following = null;
     var fadeMs = opts.fadeMs || forwardFadeMs(index, clips.length, clip);
     setControls(false);
 
@@ -1437,7 +1445,7 @@
       fadeMs: fadeMs,
       retry: Boolean(opts.retry),
       backward: index < fromIndex,
-      previous: clips[index - 1] || null
+      previous: quietTail ? null : (clips[index - 1] || null)
     });
     if (window.SanctuaryAudio && window.SanctuaryAudio.unlock) window.SanctuaryAudio.unlock();
     state.warmTimer = window.setTimeout(function () {
@@ -1558,6 +1566,7 @@
      A drag that ends without a swipe hands the spare back to the frame on screen. */
   function intendSwipe(direction) {
     if (!state.session || !state.inside || state.paused || state.finaleOpen || state.storyActive) return;
+    if (state.index >= state.session.clips.length - FINAL_TAIL_SCENES) return;
     var player = window.SanctuaryPlayer;
     if (!player || typeof player.intend !== 'function') return;
     var clip = state.session.clips[state.index + direction];
@@ -2080,6 +2089,39 @@
     }
   }
 
+  /* The freeze is a capture of the last presented frame, not a stopwatch. The
+     engine reports it from the clip's own end; the only thing that can still be
+     open at that instant is the final seek that holds the last frame. Capturing
+     a slot mid-seek is what makes the frozen picture jump as the fade begins,
+     so the capture waits for that one `seeked` (bounded, well inside the 700 ms
+     hold) instead of firing a timer and hoping the frame is already there. */
+  function freezeFinalFrame() {
+    var player = window.SanctuaryPlayer;
+    if (!player || typeof player.freezeForFinale !== 'function') return;
+    var frame = typeof player.active === 'function' ? player.active() : null;
+    var captured = false;
+    function capture() {
+      if (captured) return;
+      captured = true;
+      window.clearTimeout(timer);
+      try {
+        if (frame && frame.removeEventListener) frame.removeEventListener('seeked', capture);
+      } catch (_) {}
+      if (!state.finaleOpen) return;
+      try { player.freezeForFinale(); } catch (_) {}
+    }
+    if (!frame || !frame.seeking) {
+      capture();
+      return;
+    }
+    var timer = window.setTimeout(capture, FINAL_FREEZE_WAIT_MS);
+    try {
+      frame.addEventListener('seeked', capture);
+    } catch (_) {
+      capture();
+    }
+  }
+
   function finaleEchoFor(kind) {
     var pack = I18N[state.lang] || I18N.en;
     var echoes = pack.finaleEcho || I18N.en.finaleEcho || {};
@@ -2306,9 +2348,7 @@
   function openFinale() {
     if (!el.finale) return;
     clearFinaleSequence();
-    try {
-      window.SanctuaryPlayer.freezeForFinale();
-    } catch (_) {}
+    freezeFinalFrame();
     stopPresence();
     if (el.fateFinale) el.fateFinale.hidden = true;
     document.body.classList.remove('is-fate-finale', 'is-stars-finale', 'is-stars-stay');
@@ -2389,9 +2429,7 @@
     if (!el.fateFinale) return;
     clearFinaleSequence();
     clearStarsEnter();
-    try {
-      window.SanctuaryPlayer.freezeForFinale();
-    } catch (_) {}
+    freezeFinalFrame();
     stopPresence();
     if (el.finale) {
       el.finale.hidden = true;
@@ -2836,7 +2874,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=127', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=128', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

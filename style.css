@@ -834,7 +834,7 @@ body.is-finale-open .route-exit {
   inset: 0;
   z-index: 0;
   background-color: var(--void);
-  background-image: url("./assets/entry-bay.jpg?v=127");
+  background-image: url("./assets/entry-bay.jpg?v=128");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -844,12 +844,12 @@ body.is-finale-open .route-exit {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=127") 1x,
-      url("./assets/entry-bay.jpg?v=127") 1x
+      url("./assets/entry-bay-4k.webp?v=128") 1x,
+      url("./assets/entry-bay.jpg?v=128") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=127") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=127") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=128") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=128") type("image/jpeg")
     );
   }
 }
@@ -1328,6 +1328,9 @@ body.is-finale-open .route-exit {
 
 .finale:not([hidden]) {
   animation: finaleArrive 850ms var(--ease) both;
+  /* The 850 ms arrival blends over the same frozen frame: promote the screen
+     for as long as it is visible so only opacity is recomposited. */
+  will-change: opacity;
 }
 
 body.is-stars-finale .finale {
@@ -1346,6 +1349,14 @@ body.is-stars-finale .finale {
   background: #070709;
   opacity: 0;
   pointer-events: none;
+  /* The curtain closes over a 1080×1920 frame for 3.5 s. Its own compositor
+     layer keeps the opacity ramp a GPU blend and stops the browser from
+     repainting the video behind it on every frame. */
+  transform: translateZ(0);
+  -webkit-transform: translateZ(0);
+  will-change: opacity;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 .finale.is-closing .finale-curtain {
