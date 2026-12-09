@@ -142,12 +142,12 @@
   var I18N = {
     en: {
       brand: 'YOURSANCTUARY',
-      subtitle: 'A journey back to yourself',
+      subtitle: 'Beyond the familiar',
       prompt: 'TOUCH TO ENTER THE SANCTUARY',
       enter: 'ENTER',
       enterLabel: 'Begin the journey',
       journeyAction: 'Begin the journey',
-      fateAction: 'Leave it to fate',
+      fateAction: 'Enter',
       starsAction: 'To the stars',
       entryGroup: 'Choose a route',
       fateWhisper: 'The first circle is complete. Now the dream sinks deeper.',
@@ -227,12 +227,12 @@
     },
     ru: {
       brand: 'YOURSANCTUARY',
-      subtitle: 'Путешествие к себе',
+      subtitle: 'За пределами привычного',
       prompt: 'КОСНИТЕСЬ, ЧТОБЫ ВОЙТИ',
       enter: 'ВОЙТИ',
       enterLabel: 'Отправиться в путешествие',
       journeyAction: 'Отправиться в путешествие',
-      fateAction: 'Довериться судьбе',
+      fateAction: 'Войти',
       starsAction: 'К звёздам',
       entryGroup: 'Выберите маршрут',
       fateWhisper: 'Первый круг завершён. Теперь сон опускается глубже.',
@@ -1482,6 +1482,7 @@
     if (el.stage) el.stage.classList.remove('is-story-active');
 
     hideCaption();
+    if (el.captionText) el.captionText.textContent = captionForClip(clip, index, state.lang) || '';
     updateStageHud(index, clip);
     updateStageAudio(clip);
 
@@ -1550,6 +1551,39 @@
     }
   }
 
+  function closeStoryChoice() {
+    var panel = byId('storyChoice');
+    if (panel) panel.hidden = true;
+    if (el.stage) el.stage.classList.remove('is-story-active');
+    state.storyActive = false;
+  }
+
+  function openStoryChoice() {
+    var panel = byId('storyChoice');
+    if (!panel) return;
+    state.storyActive = true;
+    clearFateIdle();
+    hideCaption();
+    hideFateWhisper();
+    setControls(false);
+    el.stage.classList.add('is-story-active');
+    panel.hidden = false;
+    var ru = state.lang === 'ru';
+    byId('chooseJourney').textContent = ru ? 'Путешествие' : 'Journey';
+    byId('chooseStars').textContent = ru ? 'К звёздам' : 'To the stars';
+    byId('choiceExit').setAttribute('aria-label', ru ? 'Выйти' : 'Exit');
+    byId('chooseJourney').focus({preventScroll:true});
+  }
+
+  function selectStory(route) {
+    if (!state.storyActive || !state.inside) return;
+    var clips = buildSession(route);
+    if (!clips.length) { state.route = 'fate'; return; }
+    closeStoryChoice();
+    state.session = {route:route, clips:clips};
+    startSession(route);
+  }
+
   function nextFrame(options) {
     if (state.paused || state.entryPending || state.errorOpen) return;
     if (state.storyActive) return;
@@ -1563,6 +1597,8 @@
       if (state.index === FATE_BOUNDARY && nextIndex === FATE_SECOND && !state.fate.boundaryOpened) {
         state.fate.boundaryOpened = true;
         state.fate.whisperPending = false;
+        openStoryChoice();
+        return;
       }
       adaptFateNext(nextIndex);
       state.fate.maxSeen = Math.max(state.fate.maxSeen, nextIndex);
@@ -2558,6 +2594,7 @@
   }
 
   function abortSession(reason) {
+    closeStoryChoice();
     if (!state.inside && !state.finaleOpen) return;
     endHold(false);
     state.pointer = null;
@@ -2793,6 +2830,9 @@
   }
 
   function bindCompass() {
+    on(byId('chooseJourney'), 'click', function () { selectStory('journey'); });
+    on(byId('chooseStars'), 'click', function () { selectStory('stars'); });
+    on(byId('choiceExit'), 'click', function () { closeStoryChoice(); abortSession('choice_exit'); });
     updateEntryControlVisibility();
     on(el.entryCompass, 'click', enterFromCompass);
     on(el.fateBtn, 'click', enterFromFate);
@@ -2891,7 +2931,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=137', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=138', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

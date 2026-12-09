@@ -834,7 +834,7 @@ body.is-finale-open .route-exit {
   inset: 0;
   z-index: 0;
   background-color: var(--void);
-  background-image: url("./assets/entry-bay.jpg?v=137");
+  background-image: url("./assets/entry-bay.jpg?v=138");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -844,12 +844,12 @@ body.is-finale-open .route-exit {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=137") 1x,
-      url("./assets/entry-bay.jpg?v=137") 1x
+      url("./assets/entry-bay-4k.webp?v=138") 1x,
+      url("./assets/entry-bay.jpg?v=138") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=137") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=137") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=138") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=138") type("image/jpeg")
     );
   }
 }
@@ -2123,3 +2123,14 @@ body.is-stars-finale .finale {
 .stage .stage-exit.route-exit { font-size:24px; }
 .fate-finale-kicker { display:none !important; }
 @media(prefers-reduced-motion:reduce) { .stage .stage-progress-tick.is-active { animation:none; } }
+
+.story-choice[hidden] { display:none !important; }
+.story-choice { position:absolute; inset:0; z-index:40; display:grid; align-items:center; padding:24px; background:rgba(12,17,16,.82); }
+.choice-cards { display:grid; gap:16px; width:min(100%,420px); margin:auto; }
+.choice-card { min-height:clamp(110px,24dvh,220px); border:1px solid rgba(245,245,240,.22); border-radius:4px; color:#f5f5f0; font:500 clamp(23px,6vw,32px) var(--serif); cursor:pointer; text-shadow:0 2px 8px #000; }
+.choice-journey { background:linear-gradient(145deg,#635849,#282d25); }
+.choice-stars { background:linear-gradient(145deg,#283b56,#101724); }
+.choice-exit { position:absolute; right:16px; top:calc(12px + env(safe-area-inset-top,0px)); width:44px; height:44px; border:0; background:none; color:#fff; font-size:24px; }
+.choice-card:focus-visible,.choice-exit:focus-visible { outline:2px solid #f5f5f0; outline-offset:4px; }
+.entry .entry-action { border-bottom:0; }
+.entry .entry-subtitle { color:#f5f5f0; }
