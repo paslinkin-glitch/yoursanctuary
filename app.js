@@ -611,9 +611,14 @@
     } catch (_) {}
     var parts = [];
     var theme = MUSIC_COPY[music];
-    var bed = AMB_COPY[ambience];
     if (theme) parts.push(theme[state.lang] || theme.en);
-    if (bed) parts.push(bed[state.lang] || bed.en);
+    var beds = ambience ? ambience.split('+') : [];
+    var bedNames = [];
+    beds.forEach(function (key) {
+      var bed = AMB_COPY[key];
+      if (bed) bedNames.push(bed[state.lang] || bed.en);
+    });
+    if (bedNames.length) parts.push(bedNames.join(' + '));
     if (!parts.length) return pack.stageAudio;
     return (state.lang === 'ru' ? 'ЗВУК' : 'AUDIO') + ' • ' + parts.join(' · ');
   }
@@ -2835,7 +2840,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=129', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=130', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

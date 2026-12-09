@@ -1,0 +1,62 @@
+name: Audio levels
+
+# Cloud-only EBU R128 audit of the fourteen published masters. Every file is
+# downloaded into the runner and measured with FFmpeg loudnorm: the check fails
+# if a master drifts outside -16.0 +/- 0.8 LU or its true peak goes above
+# -1 dBTP. Nothing is re-encoded, uploaded or deleted.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'audio.js'
+      - 'scripts/build_audio_v2.py'
+      - '.github/workflows/audio-levels.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: audio-levels
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  levels:
+    name: Measure the published music and ambience masters
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install FFmpeg
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
+          ffmpeg -version | head -n 1
+
+      - name: Verify the verifier compiles
+        run: python -m py_compile scripts/build_audio_v2.py
+
+      - name: Measure the fourteen release masters
+        run: python scripts/build_audio_v2.py --verify-only
+
+      - name: Upload the levels report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: audio-levels-report
+          path: audio-levels-report.md
+          if-no-files-found: warn
+          retention-days: 30

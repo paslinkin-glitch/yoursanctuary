@@ -9,9 +9,14 @@ seamless AAC-LC loops with FFmpeg and writes the public release keys:
     audio-v2/amb/<name>.m4a     128 kbps, -16 LUFS   (the engine holds it 10 dB down)
 
 Every master is a click-free loop: the tail is crossfaded onto the head, so the
-end of the file continues into its own beginning. Sizes, codecs, durations,
-public HEAD, MIME and CORS are verified in the runner before the report is
-written. Nothing outside `audio-v2/` is touched and nothing is deleted.
+end of the file continues into its own beginning. Every rendered file is then
+measured again: it must land on -16 LUFS (EBU R128) within 0.8 LU and keep a
+true peak at or below -1 dBTP. Sizes, codecs, durations, public HEAD, MIME and
+CORS are verified in the runner before the report is written. Nothing outside
+`audio-v2/` is touched and nothing is deleted.
+
+`--verify-only` downloads the fourteen published masters and checks the same
+loudness and peak limits without re-encoding anything.
 """
 
 from __future__ import annotations
@@ -61,6 +66,8 @@ MUSIC_LOUDNESS = -16.0
 AMB_LOUDNESS = -16.0
 MUSIC_BITRATE = "160k"
 AMB_BITRATE = "128k"
+TARGET_LUFS_TOLERANCE = 0.8
+TARGET_TP_CEILING = -1.0
 
 # name, kind, source object, crossfade seconds. The crossfade is the seam: the
 # last `loop` seconds of the take fade into its first `loop` seconds.
@@ -159,6 +166,23 @@ def norm_chain(loudness, measured):
     )
 
 
+def check_loudness(path, expected, label):
+    """Measure a finished file with EBU R128 and enforce the release limits."""
+    measured = measure_loudness(path, expected)
+    try:
+        level = float(measured.get("input_i"))
+        peak = float(measured.get("input_tp"))
+    except (TypeError, ValueError):
+        raise BuildError("unreadable loudness for " + label)
+    if abs(level - expected) > TARGET_LUFS_TOLERANCE:
+        raise BuildError("%s is %.2f LUFS, expected %.1f +/- %.1f" % (
+            label, level, expected, TARGET_LUFS_TOLERANCE))
+    if peak > TARGET_TP_CEILING:
+        raise BuildError("%s true peak %.2f dBTP, above %.1f" % (
+            label, peak, TARGET_TP_CEILING))
+    return {"lufs": round(level, 2), "true_peak": round(peak, 2)}
+
+
 def render(source, target, kind, cross):
     """Render one seamless loop and return its measured properties."""
     info = probe(source)
@@ -219,11 +243,14 @@ def render(source, target, kind, cross):
             result["duration"], expected, target.name))
     if result["size"] < MIN_SIZE[kind]:
         raise BuildError("%s is only %d bytes" % (target.name, result["size"]))
+    emitted = check_loudness(target, loudness, target.name)
     return {
         "duration": round(result["duration"], 3),
         "bit_rate": result["bit_rate"],
         "size": result["size"],
         "loudness": loudness,
+        "emitted_lufs": emitted["lufs"],
+        "emitted_tp": emitted["true_peak"],
         "seam": round(seam, 3) if duration >= seam * 4 else 0.0,
         "source_duration": round(duration, 3),
     }
@@ -325,11 +352,102 @@ def public_range(url):
         }
 
 
+def public_download(url, target):
+    """Fetch one published master into the runner's temp directory."""
+    last = None
+    for attempt in range(3):
+        try:
+            request = urllib.request.Request(url, headers={
+                "User-Agent": USER_AGENT,
+                "Origin": ORIGIN,
+            })
+            with urllib.request.urlopen(request, timeout=90) as response:
+                if response.status != 200:
+                    raise BuildError("GET %s for %s" % (response.status, url))
+                body = response.read()
+                if not body:
+                    raise BuildError("empty body for " + url)
+                Path(target).write_bytes(body)
+                return len(body)
+        except (urllib.error.HTTPError, urllib.error.URLError, OSError, BuildError) as error:
+            last = error
+        if attempt < 2:
+            time.sleep(1.5 * (attempt + 1))
+    raise BuildError("download failed for %s: %s" % (url, last))
+
+
+def verify_release(plan, report_path):
+    """Measure the fourteen published masters without re-encoding them."""
+    workdir = Path(tempfile.mkdtemp(prefix="ys-audio-check-"))
+    rows = []
+    failures = []
+    try:
+        for kind, name, _source, _cross in plan:
+            key = "audio-v2/%s/%s.m4a" % (kind, name)
+            url = PUBLIC_BASE + key
+            target = workdir / (kind + "-" + name + ".m4a")
+            expected = MUSIC_LOUDNESS if kind == "music" else AMB_LOUDNESS
+            try:
+                size = public_download(url, target)
+                info = probe(target)
+                emitted = check_loudness(target, expected, name)
+                rows.append({
+                    "name": name, "kind": kind, "key": key, "url": url,
+                    "size": size, "duration": info["duration"],
+                    "lufs": emitted["lufs"], "true_peak": emitted["true_peak"],
+                    "status": "ok",
+                })
+                log("%-12s %-5s %6.2f LUFS  %6.2f dBTP  %7.1f KB  %s" % (
+                    name, kind, emitted["lufs"], emitted["true_peak"],
+                    size / 1024.0, url))
+            except (BuildError, BotoCoreError, ClientError, OSError) as error:
+                failures.append("%s/%s: %s" % (kind, name, error))
+                log("FAILED %s/%s: %s" % (kind, name, error))
+                rows.append({"name": name, "kind": kind, "key": key, "url": url,
+                             "status": "failed", "error": str(error)})
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    lines = [
+        "# Yoursanctuary audio levels — " + stamp,
+        "",
+        "EBU R128 check of the fourteen published masters. Music and ambience are "
+        "both rendered to %.1f LUFS; the engine holds the ambience 10 dB lower, so "
+        "the bed sits at -26 LUFS in the mix. Target: %.1f LUFS +/- %.1f LU, true "
+        "peak <= %.1f dBTP." % (MUSIC_LOUDNESS, MUSIC_LOUDNESS,
+                                TARGET_LUFS_TOLERANCE, TARGET_TP_CEILING),
+        "",
+        "| Track | Kind | LUFS | True peak | Size | URL |",
+        "| --- | --- | --- | --- | --- | --- |",
+    ]
+    for row in rows:
+        if row.get("status") != "ok":
+            lines.append("| `%s` | %s | failed | — | — | %s |" % (
+                row["name"], row["kind"], row.get("error", "")))
+            continue
+        lines.append("| `%s` | %s | %.2f | %.2f dBTP | %.1f KB | %s |" % (
+            row["name"], row["kind"], row["lufs"], row["true_peak"],
+            row["size"] / 1024.0, row["url"]))
+    lines += [
+        "",
+        "FAILURES: " + (", ".join(failures) if failures else "none"),
+        "",
+    ]
+    Path(report_path).write_text("\n".join(lines), encoding="utf-8")
+    log("\n".join(lines[-4:]))
+    if failures:
+        raise SystemExit(1)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true", help="render only, never touch the release prefix")
     parser.add_argument("--only", default="", help="comma separated names to render")
     parser.add_argument("--report", default="audio-v2-report.md")
+    parser.add_argument("--verify-only", action="store_true",
+                        help="measure the published masters without re-encoding")
+    parser.add_argument("--verify-report", default="audio-levels-report.md")
     args = parser.parse_args()
 
     wanted = {name.strip() for name in args.only.split(",") if name.strip()}
@@ -337,6 +455,10 @@ def main():
     plan += [("amb", name, source, cross) for name, source, cross in AMBIENCE]
     if wanted:
         plan = [item for item in plan if item[1] in wanted]
+
+    if args.verify_only:
+        verify_release(plan, args.verify_report)
+        return
 
     workdir = Path(tempfile.mkdtemp(prefix="ys-audio-v2-"))
     s3_client = None
@@ -380,6 +502,7 @@ def main():
                     "name": name, "kind": kind, "key": key, "url": url,
                     "size": stats["size"], "duration": stats["duration"],
                     "bit_rate": stats["bit_rate"], "loudness": stats["loudness"],
+                    "emitted_lufs": stats["emitted_lufs"], "emitted_tp": stats["emitted_tp"],
                     "source_duration": stats["source_duration"], "seam": stats["seam"],
                     "status": "ok",
                 })
@@ -400,20 +523,23 @@ def main():
     lines = [
         "# Yoursanctuary audio v2 — " + stamp,
         "",
-        "Music: AAC-LC `%s`, %.0f LUFS, seamless loop. Ambience: AAC-LC `%s`, %.0f LUFS, "
-        "seamless loop, held 10 dB under the music bus by the engine." % (MUSIC_BITRATE, MUSIC_LOUDNESS,
-                                                    AMB_BITRATE, AMB_LOUDNESS),
+        "Music: AAC-LC `%s`, %.0f LUFS measured after encoding, seamless loop. "
+        "Ambience: AAC-LC `%s`, %.0f LUFS measured after encoding, seamless loop, "
+        "held 10 dB under the music bus by the engine. Every file keeps a true "
+        "peak <= %.1f dBTP." % (MUSIC_BITRATE, MUSIC_LOUDNESS, AMB_BITRATE,
+                                AMB_LOUDNESS, TARGET_TP_CEILING),
         "",
-        "| Track | Kind | Duration | Bitrate | Size | URL |",
-        "| --- | --- | --- | --- | --- | --- |",
+        "| Track | Kind | Duration | Bitrate | Size | LUFS | dBTP | URL |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for row in music + amb:
         if row.get("status") != "ok":
-            lines.append("| `%s` | %s | failed | — | — | %s |" % (row["name"], row["kind"], row.get("error", "")))
+            lines.append("| `%s` | %s | failed | — | — | — | — | %s |" % (
+                row["name"], row["kind"], row.get("error", "")))
             continue
-        lines.append("| `%s` | %s | %.1f s | %.0f kbps | %.1f KB | %s |" % (
+        lines.append("| `%s` | %s | %.1f s | %.0f kbps | %.1f KB | %.2f | %.2f | %s |" % (
             row["name"], row["kind"], row["duration"], row["bit_rate"] / 1000.0,
-            row["size"] / 1024.0, row["url"]))
+            row["size"] / 1024.0, row["emitted_lufs"], row["emitted_tp"], row["url"]))
     lines += [
         "",
         "Sources were read from `s3://%s/%s` and nothing was deleted." % (bucket, SOURCE_PREFIX),

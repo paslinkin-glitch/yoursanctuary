@@ -303,10 +303,12 @@ check('stars: the final frame holds and opens the Return screen',
   /function handlePlayerEnd/.test(appSource) && /function openStarsFinale/.test(appSource));
 check('stars: scene 20 start offset is applied by the player',
   /startTimeFor/.test(playerSource) && /incoming\.currentTime = startAt/.test(playerSource));
-check('stars: the route climbs through three star themes and closes on hope',
-  /repeat\('stars_dark', 6\)/.test(audioSource) &&
-  /repeat\('stars_rise', 6\)/.test(audioSource) &&
-  /repeat\('stars_light', 5\)/.test(audioSource) &&
+check('stars: the route climbs through dark, abyss, rise, light and hope',
+  /repeat\('stars_dark', 2\)/.test(audioSource) &&
+  /repeat\('stars_dark', 3\)/.test(audioSource) &&
+  /repeat\('abyss', 3\)/.test(audioSource) &&
+  /repeat\('stars_rise', 3\)/.test(audioSource) &&
+  /repeat\('stars_light', 3\)/.test(audioSource) &&
   /repeat\('hope', 3\)/.test(audioSource));
 check('audio: smoothstep envelopes have sixteen segments',
   /function easeGain/.test(audioSource) && /i <= 16/.test(audioSource) &&
@@ -360,14 +362,23 @@ const musicGain = Number((audioSource.match(/var MUSIC_GAIN = ([\d.]+);/) || [])
 check('audio: the master leaves headroom for a two-voice music crossfade',
   isFinite(musicGain) && musicGain > 0 && musicGain <= 0.30 && musicGain * 2 <= 1,
   String(musicGain));
-check('audio: the music crossfades overlap instead of cutting',
-  /var MUSIC_IN = 2\.2;/.test(audioSource) && /var MUSIC_OUT = 1\.8;/.test(audioSource) &&
+check('audio: every scene-block change is a one-second crossfade',
+  /var CROSSFADE = 1\.0;/.test(audioSource) &&
+  /var MUSIC_IN = CROSSFADE;/.test(audioSource) && /var MUSIC_OUT = CROSSFADE;/.test(audioSource) &&
+  /var AMB_IN = CROSSFADE;/.test(audioSource) && /var AMB_OUT = CROSSFADE;/.test(audioSource) &&
   /startVoice\(record, MUSIC_IN\)/.test(audioSource) &&
   /fadeVoice\(previous, MUSIC_OUT\)/.test(audioSource));
-check('audio: the ambience changes more slowly than the music',
-  /var AMB_IN = 3\.0;/.test(audioSource) && /var AMB_OUT = 2\.4;/.test(audioSource) &&
-  /startVoice\(record, AMB_IN\)/.test(audioSource) &&
-  /fadeVoice\(previous, AMB_OUT\)/.test(audioSource));
+check('audio: the ambience can layer the two beds the designer asked for',
+  /var MAX_AMB_VOICES = 2;/.test(audioSource) &&
+  /split\('\+'\)/.test(audioSource) && /function ambList/.test(audioSource) &&
+  /function ambTrim/.test(audioSource));
+check('audio: a limiter and a -1 dB ceiling protect the master from clipping',
+  /var CEILING_DB = -1;/.test(audioSource) &&
+  /var CEILING = Math\.pow\(10, CEILING_DB \/ 20\);/.test(audioSource) &&
+  /createDynamicsCompressor/.test(audioSource) && /createWaveShaper/.test(audioSource) &&
+  /limiter\.ratio\.value = 20;/.test(audioSource) &&
+  /master\.connect\(limiter\)/.test(audioSource) &&
+  /ceiling\.connect\(ctx\.destination\)/.test(audioSource));
 check('audio: a theme is never restarted while it already sounds',
   /if \(key === musicKey && current && !current\.failed\)/.test(audioSource) &&
   /if \(!current\.live \|\| current\.el\.paused\) startVoice\(current, RESUME_FADE\)/.test(audioSource));
@@ -2911,6 +2922,8 @@ function makeAudioHarness(options) {
   const gains = [];
   const filters = [];
   const audios = [];
+  const compressors = [];
+  const shapers = [];
   const listeners = {};
   let context = null;
 
@@ -3029,6 +3042,23 @@ function makeAudioHarness(options) {
       return created;
     };
     this.createMediaElementSource = () => node();
+    this.createDynamicsCompressor = () => {
+      const created = Object.assign(node(), {
+        threshold: audioParam(-24),
+        knee: audioParam(30),
+        ratio: audioParam(12),
+        attack: audioParam(0.003),
+        release: audioParam(0.25),
+        reduction: 0
+      });
+      compressors.push(created);
+      return created;
+    };
+    this.createWaveShaper = () => {
+      const created = Object.assign(node(), { curve: null, oversample: 'none' });
+      shapers.push(created);
+      return created;
+    };
     this.resume = () => {
       const self = this;
       return new Promise((resolve) => {
@@ -3056,6 +3086,7 @@ function makeAudioHarness(options) {
 
   const sandbox = {
     console, Promise, Map, Math, Number, String, Boolean, isFinite, JSON, Object, Array,
+    Float32Array,
     document: doc,
     setTimeout: scheduleTimer,
     clearTimeout: unscheduleTimer
@@ -3080,8 +3111,11 @@ function makeAudioHarness(options) {
     gains,
     filters,
     audios,
+    compressors,
+    shapers,
     context: () => context,
     master: () => gains.filter((item) => item.__master)[0] || null,
+    bus: (name) => gains.filter((item) => item.__bus === name)[0] || null,
     active: () => audios.filter((item) => !item.paused),
     findMusic: (key) => audioOf('/music/' + key + '.m4a'),
     findAmb: (key) => audioOf('/amb/' + key + '.m4a'),
@@ -3103,12 +3137,22 @@ function makeAudioHarness(options) {
 }
 
 const JOURNEY_AMB_TABLE = [0,
-  'fire', 'wind', 'wind', 'night', 'night', 'wind', 'wind', 'river', 'wind', 'wind',
-  'night', 'night', 'rain', 'river', 'night', 'wind', 'ocean', 'ocean', 'ocean', 'ocean'
+  'fire', 'wind',
+  'wind', 'wind', 'wind',
+  'wind+rain', 'wind+rain', 'wind+rain',
+  'river', 'river', 'river',
+  'night+rain', 'night+rain', 'night+rain',
+  'rain+wind', 'rain+wind', 'rain+wind',
+  'ocean+wind', 'ocean+wind', 'ocean+wind'
 ];
 const STARS_AMB_TABLE = [0,
-  'space', 'space', 'space', 'space', 'space', 'space', 'wind', 'wind', 'space', 'space',
-  'space', 'space', 'space', 'wind', 'wind', 'wind', 'wind', 'wind', 'wind', 'wind'
+  'night+space', 'night+space',
+  'river', 'river', 'river',
+  'fire+wind', 'fire+wind', 'fire+wind',
+  'river', 'river', 'river',
+  'wind+space', 'wind+space', 'wind+space',
+  'space', 'space', 'space',
+  'space+wind', 'space+wind', 'space+wind'
 ];
 const FATE_AMB_TABLE = [0].concat(
   ['night', 'night', 'rain', 'night', 'river', 'ocean', 'night', 'river', 'ocean', 'river',
@@ -3124,9 +3168,16 @@ function repeatKey(key, count) {
 }
 
 const JOURNEY_MUSIC_TABLE = [0].concat(
-  repeatKey('journey', 4), repeatKey('tension', 5), repeatKey('abyss', 6), repeatKey('hope', 5));
+  repeatKey('journey', 2), repeatKey('journey', 3),
+  repeatKey('tension', 3), repeatKey('tension', 3),
+  repeatKey('abyss', 3), repeatKey('abyss', 3),
+  repeatKey('hope', 3));
 const STARS_MUSIC_TABLE = [0].concat(
-  repeatKey('stars_dark', 6), repeatKey('stars_rise', 6), repeatKey('stars_light', 5), repeatKey('hope', 3));
+  repeatKey('stars_dark', 2), repeatKey('stars_dark', 3),
+  repeatKey('abyss', 3),
+  repeatKey('stars_rise', 3), repeatKey('stars_rise', 3),
+  repeatKey('stars_light', 3),
+  repeatKey('hope', 3));
 const FATE_MUSIC_TABLE = [0].concat(
   repeatKey('journey', 6), repeatKey('tension', 11), repeatKey('abyss', 13),
   repeatKey('hope', 16), repeatKey('journey', 8), repeatKey('hope', 6));
@@ -3156,7 +3207,8 @@ async function auditRouteTables() {
       }
     }
     const musicThemes = new Set(table.music.slice(1));
-    const ambBeds = new Set(table.amb.slice(1));
+    const ambBeds = new Set();
+    table.amb.slice(1).forEach((spec) => String(spec).split('+').forEach((key) => ambBeds.add(key)));
     check('music map: the ' + route + ' route plays the approved theme on every frame',
       musicMisses.length === 0, musicMisses.slice(0, 6).join(' '));
     check('ambience map: the ' + route + ' route plays the approved bed on every frame',
@@ -3179,10 +3231,13 @@ async function auditRouteTables() {
       musicCalls[key] = item.playCalls;
     });
     const bedEpisodes = {};
-    previous = '';
-    table.amb.slice(1).forEach((key) => {
-      if (key !== previous) bedEpisodes[key] = (bedEpisodes[key] || 0) + 1;
-      previous = key;
+    let previousBeds = [];
+    table.amb.slice(1).forEach((spec) => {
+      const beds = String(spec).split('+');
+      beds.forEach((key) => {
+        if (previousBeds.indexOf(key) === -1) bedEpisodes[key] = (bedEpisodes[key] || 0) + 1;
+      });
+      previousBeds = beds;
     });
     const ambCalls = {};
     h.audios.filter((item) => item.src.indexOf('/amb/') !== -1).forEach((item) => {
@@ -3225,6 +3280,18 @@ async function auditAudioEngine() {
     h.audio.snapshot().offsetDb === 10 &&
     Math.abs(h.audio.snapshot().ambienceLevel / h.audio.snapshot().level - 0.3162) < 0.002,
     String(h.audio.snapshot().ambienceLevel / h.audio.snapshot().level));
+  const shaper = h.shapers[0];
+  let ceilingValue = 0;
+  if (shaper && shaper.curve) {
+    for (let i = 0; i < shaper.curve.length; i += 1) {
+      ceilingValue = Math.max(ceilingValue, Math.abs(shaper.curve[i]));
+    }
+  }
+  check('audio engine: the master limiter caps the ceiling at -1 dBFS',
+    Boolean(shaper) && Math.abs(ceilingValue - Math.pow(10, -1 / 20)) < 0.002 &&
+    h.compressors.length === 1 && h.compressors[0].ratio.value === 20 &&
+    h.compressors[0].threshold.value === -3,
+    ceilingValue + ' / ' + h.compressors.length);
 
   const journey = h.findMusic('journey')[0];
   h.audio.play(2);
@@ -3241,9 +3308,14 @@ async function auditAudioEngine() {
   check('audio engine: the ambience changes on the new frame without a second element',
     h.findAmb('wind').length === 1 && h.audio.ambience() === 'wind');
 
-  h.audio.play(5);
+  h.audio.play(6);
   await h.wait(10);
   const tension = h.findMusic('tension')[0];
+  check('audio engine: two layered beds are power-trimmed under the music',
+    h.audio.ambience() === 'wind+rain' &&
+    h.findAmb('wind').length === 1 && h.findAmb('rain').length === 1 &&
+    Math.abs(h.bus('amb').gain.value - Math.pow(10, -10 / 20) * Math.SQRT1_2) < 0.002,
+    h.audio.ambience() + ' ' + String(h.bus('amb').gain.value));
   check('audio engine: the next episode enters while the old one still sounds',
     Boolean(tension) && tension.paused === false && journey.paused === false,
     (tension ? '' : 'no tension ') + String(journey.paused));
@@ -3255,15 +3327,15 @@ async function auditAudioEngine() {
     String(journey.paused) + ' / ' + String(tension.paused));
 
   const wind = h.findAmb('wind')[0];
-  h.audio.play(4);
+  h.audio.play(9);
   await h.wait(10);
   check('audio engine: a bed and the bed it replaces overlap during the change',
-    h.audio.ambience() === 'night' && h.findAmb('night').length === 1 &&
-    h.findAmb('night')[0].paused === false && wind.paused === false);
+    h.audio.ambience() === 'river' && h.findAmb('river').length === 1 &&
+    h.findAmb('river')[0].paused === false && wind.paused === false);
   await h.wait(2500);
-  check('audio engine: the replaced bed is paused after its slower fade',
-    wind.paused === true && h.findAmb('night')[0].paused === false,
-    String(wind.paused) + ' / ' + String(h.findAmb('night')[0].paused));
+  check('audio engine: the replaced bed is paused after its fade',
+    wind.paused === true && h.findAmb('river')[0].paused === false,
+    String(wind.paused) + ' / ' + String(h.findAmb('river')[0].paused));
 
   h.audio.setHold(true);
   check('audio engine: holding ducks the whole bed to 45%',
@@ -3291,16 +3363,16 @@ async function auditAudioEngine() {
 
   const mute = makeAudioHarness();
   mute.audio.unlock();
-  mute.audio.play(10);
+  mute.audio.play(13);
   await mute.wait(20);
   mute.audio.setMuted(true);
   check('audio mute: muting silences the theme at once',
     mute.audio.current() === '' && mute.audio.snapshot().playing === false);
   check('audio mute: a gesture while muted starts nothing',
-    mute.audio.play(11) === false && mute.audio.current() === '');
+    mute.audio.play(14) === false && mute.audio.current() === '');
   mute.audio.setMuted(false);
   check('audio mute: unmuting alone starts nothing', mute.audio.current() === '');
-  mute.audio.play(11);
+  mute.audio.play(14);
   await mute.wait(20);
   check('audio mute: the next explicit gesture returns after unmute',
     mute.audio.current() === 'abyss');
@@ -3308,7 +3380,7 @@ async function auditAudioEngine() {
 
   const paused = makeAudioHarness();
   paused.audio.unlock();
-  paused.audio.play(10);
+  paused.audio.play(13);
   await paused.wait(20);
   const abyss = paused.findMusic('abyss')[0];
   paused.audio.setPaused(true);
@@ -3361,7 +3433,7 @@ async function auditAudioEngine() {
   route.audio.play(1);
   await route.wait(20);
   check('audio route: the stars route opens on its own dark theme and the space bed',
-    route.audio.current() === 'stars_dark' && route.audio.ambience() === 'space');
+    route.audio.current() === 'stars_dark' && route.audio.ambience() === 'night+space');
 
   const broken = makeAudioHarness();
   broken.audio.unlock();

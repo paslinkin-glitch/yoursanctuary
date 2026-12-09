@@ -7,9 +7,9 @@
   var FORMAT = 'm4a';
 
   /* The master gain is the whole bed. The music bus sits at unity under it and
-     the ambience bus is held exactly 10 dB lower, inside the 8–12 dB window the
-     mix was designed around: 0.30 × 10^(-10/20) ≈ 0.0949 before the per-layer
-     level, so a music track and its ambience can never trade places by accident. */
+     the ambience bus is held 10 dB lower, inside the 8–12 dB window the mix was
+     designed around: 0.30 × 10^(-10/20) ≈ 0.0949. A block with two beds trims
+     each one by 1/sqrt(count) so the combined bed keeps that same 10 dB offset. */
   var MUSIC_GAIN = 0.30;
   var AMB_OFFSET_DB = 10;
   var AMB_BUS = Math.pow(10, -AMB_OFFSET_DB / 20);
@@ -19,15 +19,30 @@
   var HOLD_RAMP = 0.3;
   var PAUSE_FADE = 0.3;
   var RESUME_FADE = 0.9;
-  var MUSIC_IN = 2.2;
-  var MUSIC_OUT = 1.8;
-  var AMB_IN = 3.0;
-  var AMB_OUT = 2.4;
+  /* One second is the designed scene-block handover: a new theme enters while
+     the old one leaves, and the two ramps span the same second. */
+  var CROSSFADE = 1.0;
+  var MUSIC_IN = CROSSFADE;
+  var MUSIC_OUT = CROSSFADE;
+  var AMB_IN = CROSSFADE;
+  var AMB_OUT = CROSSFADE;
   var STOP_FADE = 4.2;
   var OPEN_TONE = 12000;
   var AMB_TONE = 7000;
   var MUSIC_RUMBLE = 45;
   var AMB_RUMBLE = 90;
+
+  /* Two beds may sound together ("wind+rain"). Uncorrelated recordings add as
+     power, so every bed is trimmed by 1/sqrt(count); the combined ambience
+     stays exactly AMB_OFFSET_DB under the music instead of climbing 3 dB. */
+  var MAX_AMB_VOICES = 2;
+
+  /* Master safety: a fast compressor catches transients, then a soft ceiling
+     curve caps the signal at -1 dBFS before it reaches the destination. */
+  var CEILING_DB = -1;
+  var CEILING = Math.pow(10, CEILING_DB / 20);
+  var LIMIT_KNEE = 0.70;
+  var LIMIT_STEPS = 8192;
 
   /* Seven continuous themes. Every master is a seamless AAC loop rendered from
      the owner's own takes; a theme is never restarted while it is playing. */
@@ -63,21 +78,29 @@
     return out;
   }
 
-  /* Journey, 20 frames: arrival, the tightening path, the wet descent, the open
-     horizon. Index 0 is unused so a scene number can address the table. */
+  /* Journey, 20 frames, seven designer blocks. Two neighbouring blocks may
+     share a theme; the engine then keeps the running element, so a block
+     boundary only crossfades when the theme really changes. */
   var JOURNEY_MUSIC = [0].concat(
-    repeat('journey', 4),
-    repeat('tension', 5),
-    repeat('abyss', 6),
-    repeat('hope', 5)
+    repeat('journey', 2),    /* 1-2   entrance */
+    repeat('journey', 3),    /* 3-5   the path */
+    repeat('tension', 3),    /* 6-8   the obstacle */
+    repeat('tension', 3),    /* 9-11  the meeting */
+    repeat('abyss', 3),      /* 12-14 the loss */
+    repeat('abyss', 3),      /* 15-17 the path again */
+    repeat('hope', 3)        /* 18-20 the absorption */
   );
 
-  /* To the stars, 20 frames: dark approach, the rising ridge, starlight, home. */
+  /* To the stars, 20 frames, the same seven-block dramaturgy. The abyss block
+     takes the abyss master, the darker of the two the designer allows. */
   var STARS_MUSIC = [0].concat(
-    repeat('stars_dark', 6),
-    repeat('stars_rise', 6),
-    repeat('stars_light', 5),
-    repeat('hope', 3)
+    repeat('stars_dark', 2),  /* 1-2   awakening */
+    repeat('stars_dark', 3),  /* 3-5   the descent */
+    repeat('abyss', 3),       /* 6-8   the abyss */
+    repeat('stars_rise', 3),  /* 9-11  purification */
+    repeat('stars_rise', 3),  /* 12-14 the ascent */
+    repeat('stars_light', 3), /* 15-17 the light */
+    repeat('hope', 3)         /* 18-20 rebirth */
   );
 
   /* Fate, 60 frames: two circles of the same dramaturgy, the second one already
@@ -91,14 +114,25 @@
     repeat('hope', 6)
   );
 
+  /* A bare key is one bed; "a+b" layers the two beds the block asks for. */
   var JOURNEY_AMB = [0,
-    'fire', 'wind', 'wind', 'night', 'night', 'wind', 'wind', 'river', 'wind', 'wind',
-    'night', 'night', 'rain', 'river', 'night', 'wind', 'ocean', 'ocean', 'ocean', 'ocean'
+    /* 1-2   entrance      */ 'fire', 'wind',
+    /* 3-5   the path      */ 'wind', 'wind', 'wind',
+    /* 6-8   the obstacle  */ 'wind+rain', 'wind+rain', 'wind+rain',
+    /* 9-11  the meeting   */ 'river', 'river', 'river',
+    /* 12-14 the loss      */ 'night+rain', 'night+rain', 'night+rain',
+    /* 15-17 the path again*/ 'rain+wind', 'rain+wind', 'rain+wind',
+    /* 18-20 absorption    */ 'ocean+wind', 'ocean+wind', 'ocean+wind'
   ];
 
   var STARS_AMB = [0,
-    'space', 'space', 'space', 'space', 'space', 'space', 'wind', 'wind', 'space', 'space',
-    'space', 'space', 'space', 'wind', 'wind', 'wind', 'wind', 'wind', 'wind', 'wind'
+    /* 1-2   awakening     */ 'night+space', 'night+space',
+    /* 3-5   the descent   */ 'river', 'river', 'river',
+    /* 6-8   the abyss     */ 'fire+wind', 'fire+wind', 'fire+wind',
+    /* 9-11  purification  */ 'river', 'river', 'river',
+    /* 12-14 the ascent    */ 'wind+space', 'wind+space', 'wind+space',
+    /* 15-17 the light     */ 'space', 'space', 'space',
+    /* 18-20 rebirth       */ 'space+wind', 'space+wind', 'space+wind'
   ];
 
   /* One Pexels circle, thirty frames, matched to the picture: fog and moss to the
@@ -129,7 +163,7 @@
   var musicVoices = {};
   var ambVoices = {};
   var musicKey = '';
-  var ambKey = '';
+  var ambKeys = [];
   var activeRoute = 'journey';
   var activeScene = 0;
   var pendingScene = 0;
@@ -157,12 +191,13 @@
     stop: stop,
     isUnlocked: function () { return unlocked; },
     current: function () { return musicKey; },
-    ambience: function () { return ambKey; },
+    ambience: function () { return ambKeys.join('+'); },
     scene: function () { return activeScene; },
     format: function () { return FORMAT; },
     position: position,
     gain: function () { return MUSIC_GAIN; },
     ambienceGain: function () { return MUSIC_GAIN * AMB_BUS; },
+    limiter: function () { return CEILING_DB; },
     gainOffset: function () { return AMB_OFFSET_DB; },
     snapshot: snapshot,
     onChange: null
@@ -197,9 +232,50 @@
     return table[number] || '';
   }
 
+  /* "wind+rain" becomes ["wind", "rain"]; duplicate or unknown keys are
+     dropped, and no block can ever open more than MAX_AMB_VOICES beds. */
+  function ambList(spec) {
+    var parts = Array.isArray(spec) ? spec : String(spec || '').split('+');
+    var keys = [];
+    for (var i = 0; i < parts.length; i += 1) {
+      var key = String(parts[i] || '').trim();
+      if (key && AMB[key] && keys.indexOf(key) === -1) keys.push(key);
+    }
+    return keys.slice(0, MAX_AMB_VOICES);
+  }
+
+  function sameAmb(list) {
+    if (list.length !== ambKeys.length) return false;
+    for (var i = 0; i < list.length; i += 1) {
+      if (ambKeys.indexOf(list[i]) === -1) return false;
+    }
+    return true;
+  }
+
+  /* Power-normalise the active beds: one bed at unity, two at -3 dB each. */
+  function ambTrim(count) {
+    return Math.pow(Math.max(1, count), -0.5);
+  }
+
+  /* The soft ceiling is exactly unity below LIMIT_KNEE and bends smoothly to
+     CEILING above it; the curve's largest absolute value is CEILING itself. */
+  function limitCurve(steps) {
+    var curve = new Float32Array(steps);
+    var span = CEILING - LIMIT_KNEE;
+    var norm = Math.tanh((1 - LIMIT_KNEE) / span);
+    for (var i = 0; i < steps; i += 1) {
+      var x = (i * 2) / (steps - 1) - 1;
+      var ax = Math.abs(x);
+      var y = ax;
+      if (ax > LIMIT_KNEE) y = LIMIT_KNEE + span * Math.tanh((ax - LIMIT_KNEE) / span) / norm;
+      curve[i] = x < 0 ? -y : y;
+    }
+    return curve;
+  }
+
   function fireChange() {
     if (typeof api.onChange !== 'function') return;
-    try { api.onChange(musicKey, ambKey); } catch (_) {}
+    try { api.onChange(musicKey, ambKeys.join('+')); } catch (_) {}
   }
 
   function easeGain(t) { return t * t * (3 - 2 * t); }
@@ -258,8 +334,10 @@
     master.__master = true;
     musicBus = ctx.createGain();
     musicBus.gain.value = 1;
+    musicBus.__bus = 'music';
     ambBus = ctx.createGain();
     ambBus.gain.value = AMB_BUS;
+    ambBus.__bus = 'amb';
     var musicRumble = ctx.createBiquadFilter();
     musicRumble.type = 'highpass';
     musicRumble.frequency.value = MUSIC_RUMBLE;
@@ -282,7 +360,18 @@
     ambBus.connect(ambRumble);
     ambRumble.connect(ambAir);
     ambAir.connect(master);
-    master.connect(ctx.destination);
+    var limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -3;
+    limiter.knee.value = 0;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.25;
+    var ceiling = ctx.createWaveShaper();
+    ceiling.curve = limitCurve(LIMIT_STEPS);
+    ceiling.oversample = '4x';
+    master.connect(limiter);
+    limiter.connect(ceiling);
+    ceiling.connect(ctx.destination);
     return ctx;
   }
 
@@ -298,7 +387,7 @@
   }
 
   function busGainFor(layer) {
-    return layer === 'music' ? 1 : AMB_BUS;
+    return layer === 'music' ? 1 : AMB_BUS * ambTrim(ambKeys.length);
   }
 
   function voiceTarget(record) {
@@ -438,19 +527,31 @@
     return true;
   }
 
-  function setAmbience(key) {
-    if (!ctx || !key || !AMB[key]) return false;
-    var current = ambVoices[ambKey] || null;
-    if (key === ambKey && current && !current.failed) {
-      if (!current.live || current.el.paused) startVoice(current, RESUME_FADE);
+  function setAmbience(spec) {
+    if (!ctx) return false;
+    var next = ambList(spec);
+    if (!next.length) return false;
+    if (sameAmb(next)) {
+      ambKeys = next;
+      for (var n = 0; n < next.length; n += 1) {
+        var held = ambVoices[next[n]];
+        if (held && !held.failed && (!held.live || held.el.paused)) startVoice(held, RESUME_FADE);
+      }
       return true;
     }
-    var record = voiceFor('amb', key);
-    if (!record) return false;
-    var previous = current;
-    ambKey = key;
-    startVoice(record, AMB_IN);
-    if (previous && previous !== record) fadeVoice(previous, AMB_OUT);
+    var previous = ambKeys.slice();
+    ambKeys = next;
+    rampParam(ambBus.gain, AMB_BUS * ambTrim(next.length), AMB_IN);
+    for (var i = 0; i < next.length; i += 1) {
+      if (previous.indexOf(next[i]) !== -1) continue;
+      var record = voiceFor('amb', next[i]);
+      if (record) startVoice(record, AMB_IN);
+    }
+    /* A bed that also belongs to the new block keeps running; only the beds
+       that really leave are faded, so "wind" becomes "wind+rain" seamlessly. */
+    for (var p = 0; p < previous.length; p += 1) {
+      if (next.indexOf(previous[p]) === -1) fadeVoice(ambVoices[previous[p]], AMB_OUT);
+    }
     fireChange();
     return true;
   }
@@ -462,9 +563,13 @@
   }
 
   function stopAmbience(seconds) {
-    var record = ambVoices[ambKey];
-    if (record) fadeVoice(record, seconds || AMB_OUT);
-    ambKey = '';
+    var fade = seconds || AMB_OUT;
+    for (var i = 0; i < ambKeys.length; i += 1) {
+      var record = ambVoices[ambKeys[i]];
+      if (record) fadeVoice(record, fade);
+    }
+    ambKeys = [];
+    if (ambBus && ctx) rampParam(ambBus.gain, AMB_BUS, fade);
   }
 
   function eachVoice(fn) {
@@ -491,7 +596,7 @@
   function resumeLiveVoices() {
     eachVoice(function (record) {
       if (record.live || record.failed) return;
-      if (record.key !== musicKey && record.key !== ambKey) return;
+      if (record.key !== musicKey && ambKeys.indexOf(record.key) === -1) return;
       if (record.gain && (Number(record.gain.gain.value) || 0) > 0.001) return;
       startVoice(record, RESUME_FADE);
     });
@@ -502,8 +607,14 @@
     pendingScene = 0;
     activeScene = 0;
     musicKey = '';
-    ambKey = '';
+    ambKeys = [];
     if (master && ctx) rampParam(master.gain, 0, 0.08);
+    if (ambBus && ctx) {
+      try {
+        ambBus.gain.cancelScheduledValues(ctx.currentTime);
+        ambBus.gain.value = AMB_BUS;
+      } catch (_) {}
+    }
     eachVoice(function (record) {
       record.live = false;
       window.clearTimeout(record.timer);
@@ -553,8 +664,10 @@
     var number = Math.round(Number(scene) || 0);
     var key = musicFor(number);
     if (key && key !== musicKey) voiceFor('music', key);
-    var amb = ambFor(number);
-    if (amb && amb !== ambKey) voiceFor('amb', amb);
+    var beds = ambList(ambFor(number));
+    for (var i = 0; i < beds.length; i += 1) {
+      if (ambKeys.indexOf(beds[i]) === -1) voiceFor('amb', beds[i]);
+    }
     return true;
   }
 
@@ -635,7 +748,8 @@
       scheduleVoicePause(record, fade);
     });
     musicKey = '';
-    ambKey = '';
+    ambKeys = [];
+    if (ambBus && ctx) rampParam(ambBus.gain, AMB_BUS, fade);
     window.clearTimeout(masterTimer);
     masterTimer = window.setTimeout(function () {
       masterTimer = 0;
@@ -726,13 +840,14 @@
       scene: activeScene,
       pending: pendingScene,
       music: musicKey,
-      ambience: ambKey,
+      ambience: ambKeys.join('+'),
       playing: Boolean(musicKey) && Boolean(musicVoices[musicKey] && musicVoices[musicKey].live),
       offset: Math.round(position() * 1000) / 1000,
       format: FORMAT,
       level: Math.round(MUSIC_GAIN * 1000) / 1000,
       ambienceLevel: (Math.round(MUSIC_GAIN * AMB_BUS * 10000) / 10000),
       offsetDb: AMB_OFFSET_DB,
+      ceilingDb: CEILING_DB,
       depth: depth,
       hold: hold,
       muted: muted,
