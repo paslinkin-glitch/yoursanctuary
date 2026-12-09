@@ -2152,3 +2152,5 @@ body.is-stars-finale .finale {
 .choice-card:active { transform:scale(.98); filter:brightness(1.12); }
 .choice-exit { z-index:2; }
 @media(prefers-reduced-motion:reduce) { .story-choice:not([hidden]) .choice-card { animation:none; transition:none; } }
+
+.entry-brand-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;pointer-events:none}.entry-brand-video.is-playing{opacity:1}body.is-inside .entry-brand-video{visibility:hidden}
