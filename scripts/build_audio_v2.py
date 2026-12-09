@@ -6,7 +6,7 @@ Cloud-only, GitHub Actions (`ubuntu-latest`): the raw 256 kbps sources live in
 seamless AAC-LC loops with FFmpeg and writes the public release keys:
 
     audio-v2/music/<name>.m4a   160 kbps, -16 LUFS
-    audio-v2/amb/<name>.m4a     128 kbps, -16 LUFS   (the engine holds it 10 dB down)
+    audio-v2/amb/<name>.m4a     128 kbps, -16 LUFS   (the engine holds it 14 dB down)
 
 Every master is a click-free loop: the tail is crossfaded onto the head, so the
 end of the file continues into its own beginning. Every rendered file is then
@@ -480,8 +480,8 @@ def verify_release(plan, report_path):
         "# Yoursanctuary audio levels — " + stamp,
         "",
         "EBU R128 check of the fourteen published masters. Music and ambience are "
-        "both rendered to %.1f LUFS; the engine holds the ambience 10 dB lower, so "
-        "the bed sits at -26 LUFS in the mix. Target: %.1f LUFS +/- %.1f LU, true "
+        "both rendered to %.1f LUFS; the engine holds the ambience 14 dB lower, so "
+        "the bed sits at -30 LUFS in the mix. Target: %.1f LUFS +/- %.1f LU, true "
         "peak <= %.1f dBTP." % (MUSIC_LOUDNESS, MUSIC_LOUDNESS,
                                 TARGET_LUFS_TOLERANCE, TARGET_TP_CEILING),
         "",
@@ -601,7 +601,7 @@ def main():
         "",
         "Music: AAC-LC `%s`, %.0f LUFS measured after encoding, seamless loop. "
         "Ambience: AAC-LC `%s`, %.0f LUFS measured after encoding, seamless loop, "
-        "held 10 dB under the music bus by the engine. Every file keeps a true "
+        "held 14 dB under the music bus by the engine. Every file keeps a true "
         "peak <= %.1f dBTP." % (MUSIC_BITRATE, MUSIC_LOUDNESS, AMB_BITRATE,
                                 AMB_LOUDNESS, TARGET_TP_CEILING),
         "",

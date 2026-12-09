@@ -1436,6 +1436,9 @@
   }
 
   function depthFor(index, total) {
+    /* A continuous story master owns its own closing tail; only the looping
+       Fate takes use the three-step engine duck. */
+    if (state.route === 'journey' || state.route === 'stars') return 1;
     if (total > 3 && index >= total - 3) {
       return [0.82, 0.65, 0.48][index - (total - 3)] || 0.48;
     }
@@ -2840,7 +2843,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=132', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=133', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

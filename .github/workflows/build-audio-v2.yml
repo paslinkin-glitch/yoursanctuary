@@ -4,7 +4,7 @@ name: Build the v2 music and ambience
 # The runner reads them there, folds each one into a seamless AAC loop, normalises
 # both the music and the ambience to -16 LUFS (EBU R128, TP -2 dB), verifies every
 # encoded file again, and writes audio-v2/music/ and audio-v2/amb/. The engine then
-# holds the ambience bus 10 dB under the music. Sizes, codecs, loudness, true peak,
+# holds the ambience bus 14 dB under the music. Sizes, codecs, loudness, true peak,
 # public HEAD, MIME and CORS are verified inside the runner and reported in
 # audio-v2-report.md.
 

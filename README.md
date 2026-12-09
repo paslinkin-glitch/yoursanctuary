@@ -56,7 +56,9 @@ are rendered by `.github/workflows/build-story-masters.yml` from the approved
 `audio-v2/music/` takes: 20 frames × 7 s = 140 s, a 1 s cloud crossfade on every
 segment seam, `afade` in 2.5 s / out 5 s, `loudnorm=I=-17:TP=-2`. The episode
 seams therefore open on frames 3, 6, 9, 12, 15 and 18. The engine adds only a
-0.6 s join ramp, so the master entry is never faded twice.
+0.6 s join ramp, so the master entry is never faded twice. The last three
+frames stay at unity: the master's own 5 s tail is the only fade on the ocean,
+while the 0.82 / 0.65 / 0.48 closing depths belong to the looping Fate takes.
 
 Between frames the engine follows the presented video (`currentTime`), falling
 back to `(scene - 1) * 7 + elapsedSceneTime`. A drift below 0.3 s is ignored;
@@ -68,8 +70,10 @@ The legacy music masters live in `audio-v2/music/`, rendered by
 `scripts/build_audio_v2.py` through `.github/workflows/build-audio-v2.yml`
 from the owner's own takes in `source-audio-v2/`. They are normalised to
 `-16 LUFS` at `160 kbps`; ambience is normalised to the same loudness at
-`128 kbps`, held 10 dB lower by the engine (`AMB_OFFSET_DB = 10`), inside the
-approved 8–12 dB window, and handed over in `0.75 s`.
+`128 kbps`, held 14 dB lower by the engine (`AMB_OFFSET_DB = 14`), inside the
+12–15 dB window, and handed over in `0.75 s`. The field recordings are dense
+and read louder than the low score on a phone speaker, so the electrical 14 dB
+keeps the designer's 10–12 dB perceived gap.
 
 ### Frame blocks
 

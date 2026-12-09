@@ -1,7 +1,7 @@
-/* Yoursanctuary — service worker (sanctuary-shell-v132). */
+/* Yoursanctuary — service worker (sanctuary-shell-v133). */
 'use strict';
 
-const VERSION = '132';
+const VERSION = '133';
 const CACHE = 'sanctuary-shell-v' + VERSION;
 const CACHE_PREFIX = 'sanctuary-shell-';
 const NETWORK_TIMEOUT_MS = 4200;
@@ -9,19 +9,19 @@ const NETWORK_TIMEOUT_MS = 4200;
 /* Every shell file carries the same version marker as index.html. The whole
    list is mandatory: a partial shell must not activate. */
 const SHELL = [
-  './index.html?v=132',
-  './style.css?v=132',
-  './app.js?v=132',
-  './diagnostics.js?v=132',
-  './player.js?v=132',
-  './audio.js?v=132',
-  './videos-data.js?v=132',
-  './videos-pexels.js?v=132',
-  './videos-unified.js?v=132',
-  './manifest.json?v=132',
-  './assets/sanctuary-mark.png?v=132',
-  './assets/entry-bay.jpg?v=132',
-  './assets/entry-bay-4k.webp?v=132',
+  './index.html?v=133',
+  './style.css?v=133',
+  './app.js?v=133',
+  './diagnostics.js?v=133',
+  './player.js?v=133',
+  './audio.js?v=133',
+  './videos-data.js?v=133',
+  './videos-pexels.js?v=133',
+  './videos-unified.js?v=133',
+  './manifest.json?v=133',
+  './assets/sanctuary-mark.png?v=133',
+  './assets/entry-bay.jpg?v=133',
+  './assets/entry-bay-4k.webp?v=133',
   './fonts/cormorant-garamond-cyrillic.woff2',
   './fonts/cormorant-garamond-latin.woff2',
   './fonts/manrope-cyrillic.woff2',

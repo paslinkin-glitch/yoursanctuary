@@ -1,4 +1,4 @@
-/* Yoursanctuary — streaming score and scene ambience (v132). */
+/* Yoursanctuary — streaming score and scene ambience (v133). */
 (function () {
   'use strict';
 
@@ -7,11 +7,15 @@
   var FORMAT = 'm4a';
 
   /* The master gain is the whole bed. The music bus sits at unity under it and
-     the ambience bus is held 10 dB lower, inside the 8–12 dB window the mix was
-     designed around: 0.30 × 10^(-10/20) ≈ 0.0949. A block with two beds trims
-     each one by 1/sqrt(count) so the combined bed keeps that same 10 dB offset. */
+     the ambience bus is held 14 dB lower (attenuation magnitude, so the bus
+     multiplies by 10^(-14/20) ≈ 0.1995): 0.30 × 0.1995 ≈ 0.0598. Both source
+     families are normalised to -16 LUFS and the story masters to -17 LUFS, so
+     the field recordings read hotter than the score; 14 dB of electrical
+     offset keeps the designer's 10-12 dB perceived gap on a phone speaker. A
+     block with two beds trims each one by 1/sqrt(count) so the combined bed
+     keeps the same offset. */
   var MUSIC_GAIN = 0.30;
-  var AMB_OFFSET_DB = 10;
+  var AMB_OFFSET_DB = 14;
   var AMB_BUS = Math.pow(10, -AMB_OFFSET_DB / 20);
 
   var HOLD_LEVEL = 0.45;
@@ -43,7 +47,9 @@
   var MASTER_ENTRY = 2.5;
   /* The masters already open over 2.5 s and close over 5 s. Adding a long gain
      ramp on top would double the fade, so the engine only shapes the edge:
-     a short join ramp and a short leave ramp, never a second artistic fade. */
+     a short join ramp and a short leave ramp, never a second artistic fade.
+     The three closing depths belong to the looping Fate takes alone; a
+     continuous story master keeps unity so its own tail is the only fade. */
   var MASTER_IN = 0.6;
   var MASTER_OUT = 0.8;
 
