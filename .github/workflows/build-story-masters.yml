@@ -1,0 +1,51 @@
+name: Build story masters
+on:
+  push:
+    paths:
+      - '.github/workflows/build-story-masters.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_KEY }}
+      AWS_DEFAULT_REGION: ru-1
+      AWS_EC2_METADATA_DISABLED: 'true'
+    steps:
+      - name: Download approved sources and render masters
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v aws
+          command -v ffmpeg
+          endpoint=https://s3.twcstorage.ru
+          root=s3://digital-sanctuary/audio-v2/music
+          for t in journey tension abyss hope stars_dark stars_rise stars_light; do
+            aws --endpoint-url "$endpoint" s3 cp "$root/$t.m4a" "$t.m4a" --only-show-errors
+            ffprobe -v error -show_entries format=duration -of csv=p=0 "$t.m4a"
+          done
+          render() {
+            local out=$1
+            shift
+            local i=0
+            for t in "$@"; do
+              local len=22
+              if [ "$i" = 0 ]; then len=15; fi
+              if [ "$i" = 6 ]; then len=21; fi
+              ffmpeg -v error -y -stream_loop -1 -i "$t.m4a" -t "$len" -af 'aresample=48000,aformat=channel_layouts=stereo' -c:a pcm_s24le "$out-$i.wav"
+              i=$((i+1))
+            done
+            ffmpeg -v error -y -i "$out-0.wav" -i "$out-1.wav" -i "$out-2.wav" -i "$out-3.wav" -i "$out-4.wav" -i "$out-5.wav" -i "$out-6.wav" -filter_complex '[0:a][1:a]acrossfade=d=1:c1=tri:c2=tri[a];[a][2:a]acrossfade=d=1:c1=tri:c2=tri[b];[b][3:a]acrossfade=d=1:c1=tri:c2=tri[c];[c][4:a]acrossfade=d=1:c1=tri:c2=tri[d];[d][5:a]acrossfade=d=1:c1=tri:c2=tri[e];[e][6:a]acrossfade=d=1:c1=tri:c2=tri,afade=t=in:d=2.5,afade=t=out:st=135:d=5,loudnorm=I=-17:TP=-2:LRA=11,aresample=48000[m]' -map '[m]' -c:a aac -b:a 192k -movflags +faststart "$out.m4a"
+            ffmpeg -v error -xerror -i "$out.m4a" -f null -
+            ffprobe -v error -show_entries format=duration,size -of json "$out.m4a"
+            ffmpeg -hide_banner -i "$out.m4a" -af ebur128=peak=true -f null - 2>&1 | tail -20
+          }
+          render journey_master journey journey tension journey abyss tension abyss
+          render stars_master stars_dark stars_dark abyss stars_rise stars_rise stars_light hope
+          for t in journey_master stars_master; do
+            aws --endpoint-url "$endpoint" s3 cp "$t.m4a" "$root/$t.m4a" --content-type audio/mp4 --only-show-errors
+            curl --fail --retry 2 --max-time 90 -o /dev/null "https://s3.twcstorage.ru/digital-sanctuary/audio-v2/music/$t.m4a"
+          done
