@@ -1,4 +1,4 @@
-/* Yoursanctuary — streaming score and scene ambience (v130). */
+/* Yoursanctuary — streaming score and scene ambience (v131). */
 (function () {
   'use strict';
 
@@ -47,6 +47,8 @@
   /* Seven continuous themes. Every master is a seamless AAC loop rendered from
      the owner's own takes; a theme is never restarted while it is playing. */
   var MUSIC = {
+    journey_master: { file: 'journey_master', level: 1 },
+    stars_master: { file: 'stars_master', level: 1 },
     journey: { file: 'journey', level: 1 },
     tension: { file: 'tension', level: 1 },
     abyss: { file: 'abyss', level: 0.94 },
@@ -175,6 +177,9 @@
   var hold = false;
   var depth = 1;
   var masterTimer = 0;
+  var musicRequest = 0;
+  var ambienceTimer = 0;
+  var lastMusicScene = 0;
 
   var api = {
     unlock: unlock,
@@ -222,7 +227,7 @@
     var table = SCENE_MUSIC[activeRoute] || JOURNEY_MUSIC;
     var number = Math.round(Number(scene) || 0);
     if (number < 1 || number >= table.length) return '';
-    return table[number] || '';
+    return activeRoute === 'fate' ? table[number] || '' : activeRoute + '_master';
   }
 
   function ambFor(scene) {
@@ -312,8 +317,8 @@
   }
 
   function rampMaster(seconds) {
-    if (!master) return;
-    rampParam(master.gain, stopped ? 0 : masterTarget(), seconds || MASTER_RAMP);
+    if (!master || stopped) return;
+    rampParam(master.gain, (muted || uiPaused || hiddenPause || hidden()) ? 0 : masterTarget(), seconds || MASTER_RAMP);
   }
 
   function ensureContext() {
@@ -440,8 +445,8 @@
       record.node.connect(record.gain);
       record.gain.connect(layer === 'music' ? musicBus : ambBus);
     } catch (_) {
-      record.direct = true;
-      try { el.volume = 0; } catch (__) {}
+      record.failed = true;
+      try { el.muted = true; } catch (__) {}
     }
     el.addEventListener('error', function () { retryVoice(record); });
     store[key] = record;
@@ -451,13 +456,18 @@
 
   function retryVoice(record) {
     if (!record || record.failed) return;
-    if (record.retries >= 1) {
+    if (record.retries >= 2) {
       record.failed = true;
       record.live = false;
       return;
     }
     record.retries += 1;
     try {
+      var offset = record.el.currentTime || 0;
+      record.el.addEventListener('loadedmetadata', function restore() {
+        record.el.removeEventListener('loadedmetadata', restore);
+        if (record.live && offset < record.el.duration) record.el.currentTime = offset;
+      });
       record.el.src = record.url;
       if (typeof record.el.load === 'function') record.el.load();
       if (record.live) {
@@ -509,21 +519,72 @@
   }
 
   function setMusic(key) {
-    if (!ctx || !key || !MUSIC[key]) return false;
-    var current = musicVoices[musicKey] || null;
-    if (key === musicKey && current && !current.failed) {
-      /* A refused or stalled play() is retried by the next frame instead of
-         leaving the layer silent for the rest of the episode. */
-      if (!current.live || current.el.paused) startVoice(current, RESUME_FADE);
+    if (!ctx || !MUSIC[key]) return false;
+    var token = ++musicRequest;
+    var previous = musicVoices[musicKey];
+    var record = voiceFor('music', key);
+    if (!record || record.failed) return false;
+    var scene = activeScene;
+    var story = /_master$/.test(key);
+    var valid = function () {
+      return token === musicRequest && !stopped && !muted && !uiPaused && !hidden() && !hiddenPause;
+    };
+    function sync() {
+      if (!story || !valid()) return;
+      var target = (scene - 1) * 7;
+      var delta = target - record.el.currentTime;
+      var jump = Math.abs(scene - lastMusicScene) > 1;
+      if (record !== previous || (jump && Math.abs(delta) > 14)) {
+        if (isFinite(record.el.duration) && record.el.duration > target) {
+          try { record.el.currentTime = target; } catch (_) {}
+        }
+      }
+      record.el.playbackRate = Math.abs(delta) < 2 ? 1 : delta > 0 ? 1.02 : 0.98;
+      lastMusicScene = scene;
+    }
+    if (record === previous && record.live && !record.el.paused) {
+      sync();
       return true;
     }
-    var record = voiceFor('music', key);
-    if (!record) return false;
-    var previous = current;
-    musicKey = key;
-    startVoice(record, MUSIC_IN);
-    if (previous && previous !== record) fadeVoice(previous, MUSIC_OUT);
-    fireChange();
+    window.clearTimeout(record.timer);
+    record.el.preload = 'auto';
+    var timer;
+    var settled = false;
+    function cleanup() {
+      window.clearTimeout(timer);
+      record.el.removeEventListener('canplay', ready);
+      record.el.removeEventListener('error', fail);
+    }
+    function fail() {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (valid() && record !== previous && musicKey !== key) fadeVoice(record, 0.05);
+    }
+    function ready() {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (!valid()) return;
+      sync();
+      var attempt;
+      try { attempt = record.el.play(); } catch (_) { return; }
+      Promise.resolve(attempt).then(function () {
+        if (!valid()) {
+          if (musicKey !== key && musicFor(activeScene) !== key) fadeVoice(record, 0.05);
+          return;
+        }
+        record.live = true;
+        musicKey = key;
+        rampParam(record.gain.gain, voiceTarget(record), MUSIC_IN);
+        if (previous && previous !== record) fadeVoice(previous, MUSIC_OUT);
+        fireChange();
+      }, noop);
+    }
+    record.el.addEventListener('canplay', ready);
+    record.el.addEventListener('error', fail);
+    timer = window.setTimeout(fail, 15000);
+    if (record.el.readyState >= 3) ready();
     return true;
   }
 
@@ -603,6 +664,10 @@
   }
 
   function hardStop() {
+    musicRequest += 1;
+    lastMusicScene = 0;
+    window.clearTimeout(ambienceTimer);
+    window.clearTimeout(masterTimer);
     stopped = true;
     pendingScene = 0;
     activeScene = 0;
@@ -639,6 +704,7 @@
     if (!ensureContext()) return false;
     if (!unlocked) unlock();
     stopped = false;
+    window.clearTimeout(masterTimer);
     if (uiPaused || hidden()) {
       pendingScene = number;
       return true;
@@ -652,9 +718,13 @@
     activeScene = number;
     rampMaster(MASTER_RAMP);
     setMusic(key);
-    var amb = ambFor(number);
-    if (amb) setAmbience(amb);
-    else stopAmbience(AMB_OUT);
+    window.clearTimeout(ambienceTimer);
+    ambienceTimer = window.setTimeout(function () {
+      if (stopped || muted || uiPaused || hidden() || activeScene !== number) return;
+      var amb = ambFor(number);
+      if (amb) setAmbience(amb);
+      else stopAmbience(AMB_OUT);
+    }, 800);
     return true;
   }
 
@@ -664,10 +734,7 @@
     var number = Math.round(Number(scene) || 0);
     var key = musicFor(number);
     if (key && key !== musicKey) voiceFor('music', key);
-    var beds = ambList(ambFor(number));
-    for (var i = 0; i < beds.length; i += 1) {
-      if (ambKeys.indexOf(beds[i]) === -1) voiceFor('amb', beds[i]);
-    }
+    /* Do not preload ambience while video is buffering. */
     return true;
   }
 
@@ -714,13 +781,11 @@
 
   function setMuted(value) {
     muted = Boolean(value);
-    if (!muted) return;
-    pendingScene = 0;
-    stopMusic(0.35);
-    stopAmbience(0.35);
-    stopped = true;
-    activeScene = 0;
+    if (!muted) { if (ctx) resumeContext(); else unlock(); return; }
+    musicRequest += 1;
+    if (activeScene) pendingScene = activeScene;
     rampParam(master && master.gain, 0, 0.35);
+    pauseLiveVoices(0.35);
     fireChange();
   }
 
@@ -739,22 +804,33 @@
   function stop(seconds) {
     var fade = Math.max(0.1, Number(seconds) || STOP_FADE);
     stopped = true;
+    musicRequest += 1;
+    window.clearTimeout(ambienceTimer);
+    lastMusicScene = 0;
     pendingScene = 0;
     activeScene = 0;
     if (master && ctx) rampParam(master.gain, 0, fade);
     eachVoice(function (record) {
-      if (record.gain && record.live) rampParam(record.gain.gain, 0, fade);
+      if (record.gain && ctx) {
+        var p = record.gain.gain;
+        if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(ctx.currentTime);
+        else { var v = p.value; p.cancelScheduledValues(ctx.currentTime); p.setValueAtTime(v, ctx.currentTime); }
+      }
       record.live = false;
       scheduleVoicePause(record, fade);
     });
     musicKey = '';
     ambKeys = [];
-    if (ambBus && ctx) rampParam(ambBus.gain, AMB_BUS, fade);
     window.clearTimeout(masterTimer);
     masterTimer = window.setTimeout(function () {
       masterTimer = 0;
       if (!stopped || !master) return;
       try { master.gain.value = 0; } catch (_) {}
+      eachVoice(function (record) {
+        record.el.pause();
+        try { record.el.currentTime = 0; record.el.playbackRate = 1; } catch (_) {}
+        if (record.gain) record.gain.gain.value = 0;
+      });
     }, fade * 1000 + 120);
     fireChange();
   }
@@ -762,7 +838,12 @@
   function setRoute(route, options) {
     var next = route === 'stars' || route === 'fate' ? route : 'journey';
     var keepFade = Boolean(options && options.keepFade);
-    if (next !== activeRoute && !keepFade) hardStop();
+    if (next !== activeRoute) {
+      musicRequest += 1;
+      lastMusicScene = 0;
+      window.clearTimeout(ambienceTimer);
+      if (!keepFade) hardStop();
+    }
     activeRoute = next;
     pendingScene = 0;
     activeScene = 0;
