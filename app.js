@@ -346,6 +346,54 @@
     { ru: 'Недостижимое здесь обретает плоть.', en: 'The unattainable here turns into deed.', stages: ['path'], sounds: ['road'] }
   ];
 
+  var JOURNEY_CAPTIONS = [
+    { ru: 'Там начиналось что-то новое', en: 'Something new was beginning there' },
+    { ru: 'Мир оказался гораздо больше', en: 'The world was much bigger' },
+    { ru: 'Неизвестность манила за собой', en: 'The unknown was calling' },
+    { ru: 'Хотелось узнать, что дальше', en: 'I wondered what lay ahead' },
+    { ru: 'Время текло вместе с нами', en: 'Time flowed along with us' },
+    { ru: 'Дорога постепенно теряла очертания', en: 'The path slowly lost definition' },
+    { ru: 'Мир вдруг стал таким далёким', en: 'The world suddenly felt distant' },
+    { ru: 'Небо больше не указывало путь', en: 'The sky no longer guided' },
+    { ru: 'И вдруг вернулось тепло', en: 'And suddenly warmth returned' },
+    { ru: 'Счастье оказалось совсем рядом', en: 'Happiness was closer than expected' },
+    { ru: 'Хотелось остаться здесь навсегда', en: 'I wanted to stay forever' },
+    { ru: 'Но тепло снова исчезало', en: 'But warmth was fading again' },
+    { ru: 'Знакомый мир становился чужим', en: 'The familiar world felt strange' },
+    { ru: 'Тишина больше не утешала', en: 'Silence no longer brought comfort' },
+    { ru: 'Каждый шаг давался труднее', en: 'Every step was growing harder' },
+    { ru: 'Мир больше не оберегал', en: 'The world offered no shelter' },
+    { ru: 'Последнее тепло растворялось в сумерках', en: 'The last warmth faded away' },
+    { ru: 'Впереди не осталось ничего знакомого', en: 'Nothing familiar lay ahead' },
+    { ru: 'Всё, что держало, рушилось', en: 'Everything holding us was crumbling' },
+    { ru: 'Мир поглотил последний свет', en: 'The world swallowed the light' }
+  ];
+
+  var STARS_CAPTIONS = [
+    { ru: 'Всё началось с неизвестности', en: 'Everything began with the unknown' },
+    { ru: 'Прошлое больше не указывало путь', en: 'The past offered no direction' },
+    { ru: 'Свет оставался где-то наверху', en: 'Light remained somewhere far above' },
+    { ru: 'Течение было сильнее воли', en: 'The current overpowered the will' },
+    { ru: 'Обратный путь уже исчез', en: 'The way back had vanished' },
+    { ru: 'От прошлого остались искры', en: 'Only sparks of yesterday remained' },
+    { ru: 'Мир терял привычную форму', en: 'The world lost its shape' },
+    { ru: 'Темнота оказалась глубже страха', en: 'Darkness reached deeper than fear' },
+    { ru: 'И вдруг стало легче', en: 'And suddenly the weight lifted' },
+    { ru: 'Мир возвращался по капле', en: 'The world returned drop by drop' },
+    { ru: 'В тишине зарождалось утро', en: 'Morning was born in silence' },
+    { ru: 'Земля снова держала нас', en: 'The earth held us again' },
+    { ru: 'Страх остался где-то внизу', en: 'Fear remained somewhere far below' },
+    { ru: 'Больше ничто не сдерживало', en: 'Nothing held us back anymore' },
+    { ru: 'Свет наконец стал родным', en: 'Light finally felt like home' },
+    { ru: 'Мир снова наполнился цветом', en: 'The world filled with color' },
+    { ru: 'Тепло вернулось без обещаний', en: 'Warmth returned without any promises' },
+    { ru: 'Больше некуда было спешить', en: 'There was nowhere to hurry' },
+    { ru: 'Темнота больше не пугала', en: 'Darkness was no longer frightening' },
+    { ru: 'Мы тоже часть бесконечности', en: 'We too belong to infinity' }
+  ];
+
+  var FATE_CAPTION_POOL = JOURNEY_CAPTIONS.concat(STARS_CAPTIONS);
+
   /* The HUD line names the two layers that are actually playing: the music
      theme and the ambience bed the engine holds 10 dB under it. */
   var MUSIC_COPY = {
@@ -1081,6 +1129,14 @@
     return 'journey';
   }
 
+  function bindCaptions(clips, captions) {
+    for (var i = 0; i < clips.length && i < captions.length; i += 1) {
+      clips[i].caption_en = captions[i].en;
+      clips[i].caption_ru = captions[i].ru;
+    }
+    return clips;
+  }
+
   function buildSession(route) {
     var name = routeName(route);
     state.route = name;
@@ -1096,17 +1152,17 @@
         }
       }
       if (starClips.length !== STARS_TOTAL) return [];
-      return starClips;
+      return bindCaptions(starClips, STARS_CAPTIONS);
     }
     var list = window.VIDEOS_PROD_02;
     if (!list || !list.length) return [];
     var clips = [];
     for (var i = 0; i < list.length && clips.length < TOTAL; i += 1) {
       var clip = list[i];
-      if (clip && clip.url) clips.push(clip);
+      if (clip && clip.url) clips.push(copyClip(clip));
     }
     if (!clips.length) return [];
-    return clips;
+    return bindCaptions(clips, JOURNEY_CAPTIONS);
   }
 
   function startSession(route) {
@@ -1554,7 +1610,22 @@
     intendSwipe(state.pointer.intent);
   }
 
+  function fateCaptionIndex(clip, index) {
+    var frame = typeof index === 'number' ? index : state.index;
+    var key = String((clip && clip.id) || '') + '|' + String(Number(frame) || 0) + '|' + String(state.fate.seed || 0);
+    var hash = 2166136261;
+    for (var i = 0; i < key.length; i += 1) {
+      hash ^= key.charCodeAt(i);
+      hash = Math.imul(hash, 16777619) >>> 0;
+    }
+    return hash % FATE_CAPTION_POOL.length;
+  }
+
   function captionForClip(clip, index, lang) {
+    if (state.route === 'fate' && FATE_CAPTION_POOL.length) {
+      var fateEntry = FATE_CAPTION_POOL[fateCaptionIndex(clip, index)];
+      if (fateEntry) return lang === 'ru' ? fateEntry.ru : fateEntry.en;
+    }
     if (clip && (clip.caption_en || clip.caption_ru)) {
       if (lang === 'ru') return clip.caption_ru || clip.caption_en || '';
       return clip.caption_en || clip.caption_ru || '';
@@ -2843,7 +2914,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=135', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=136', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

@@ -3996,26 +3996,26 @@ async function auditSceneLifecycle() {
 /* ------------------------------------------------ production route (runtime) */
 
 const PROD_CAPTIONS = [
-  ["It's lighter beyond the opening", "За проёмом светлее"],
-  ["you step into the light", "я выхожу на свет"],
-  ["the path leads into the woods", "тропа ведёт в лес"],
-  ["ahead, the path is barely visible", "дальше тропу едва видно"],
-  ["only what's close is clear", "я различаю только то, что рядом"],
-  ["that's enough for one step", "этого хватает на один шаг"],
-  ["light comes through the branches", "между ветвями проступает свет"],
-  ["a little warmth lingers by the water", "у воды ещё держится тепло"],
-  ["you want to stay here a little longer", "здесь хочется задержаться"],
-  ["but the light fades", "но свет уходит"],
-  ["you look back to where the light was", "я оглядываюсь туда, где было светло"],
-  ["now there's only mist behind you", "теперь за спиной только туман"],
-  ["beneath the rain, you hear a river", "за шумом дождя слышна река"],
-  ["you follow the sound", "я иду на звук"],
-  ["the path disappears again", "тропа снова исчезает"],
-  ["beyond the mist, a valley opens up", "за туманом открывается долина"],
-  ["beyond the cliffs, the sea roars", "за скалами гремит море"],
-  ["the waves reach farther up the shore", "волны доходят всё дальше"],
-  ["for a moment, even the horizon disappears", "на миг исчезает даже горизонт"],
-  ["the water falls, and you take a step.", "вода падает, и я делаю шаг."]
+  ["Something new was beginning there", "Там начиналось что-то новое"],
+  ["The world was much bigger", "Мир оказался гораздо больше"],
+  ["The unknown was calling", "Неизвестность манила за собой"],
+  ["I wondered what lay ahead", "Хотелось узнать, что дальше"],
+  ["Time flowed along with us", "Время текло вместе с нами"],
+  ["The path slowly lost definition", "Дорога постепенно теряла очертания"],
+  ["The world suddenly felt distant", "Мир вдруг стал таким далёким"],
+  ["The sky no longer guided", "Небо больше не указывало путь"],
+  ["And suddenly warmth returned", "И вдруг вернулось тепло"],
+  ["Happiness was closer than expected", "Счастье оказалось совсем рядом"],
+  ["I wanted to stay forever", "Хотелось остаться здесь навсегда"],
+  ["But warmth was fading again", "Но тепло снова исчезало"],
+  ["The familiar world felt strange", "Знакомый мир становился чужим"],
+  ["Silence no longer brought comfort", "Тишина больше не утешала"],
+  ["Every step was growing harder", "Каждый шаг давался труднее"],
+  ["The world offered no shelter", "Мир больше не оберегал"],
+  ["The last warmth faded away", "Последнее тепло растворялось в сумерках"],
+  ["Nothing familiar lay ahead", "Впереди не осталось ничего знакомого"],
+  ["Everything holding us was crumbling", "Всё, что держало, рушилось"],
+  ["The world swallowed the light", "Мир поглотил последний свет"]
 ];
 
 async function auditProductionRoute() {
@@ -4046,17 +4046,12 @@ async function auditProductionRoute() {
   check('production: captionForClip and updateCaption render all twenty lines in both languages',
     renderMisses.length === 0, renderMisses.length ? renderMisses.join(',') : '40/40 rendered');
 
-  const caseOk = clips.every((clip, index) => {
-    const test = index === 0 ? /^[A-ZА-ЯЁ]/ : /^[a-zа-яё]/;
-    return test.test(clip.caption_en || '') && test.test(clip.caption_ru || '');
-  });
-  check('production: only scene 1 opens with a capital letter', caseOk);
-  const periodOk = clips.every((clip, index) => {
-    const test = index === 19 ? /\.$/ : /[.!?]$/;
-    return test.test(clip.caption_en || '') === (index === 19) &&
-      test.test(clip.caption_ru || '') === (index === 19);
-  });
-  check('production: only scene 20 closes with a full stop', periodOk);
+  const caseOk = clips.every((clip) =>
+    /^[A-ZА-ЯЁ]/.test(clip.caption_en || '') && /^[A-ZА-ЯЁ]/.test(clip.caption_ru || ''));
+  check('production: every approved line opens with a capital letter', caseOk);
+  const periodOk = clips.every((clip) =>
+    !/[.!?]$/.test(clip.caption_en || '') && !/[.!?]$/.test(clip.caption_ru || ''));
+  check('production: the approved script carries no terminal full stops', periodOk);
 
   h.app().applyLanguage('en', false);
   h.app().applyLanguage('ru', false);
