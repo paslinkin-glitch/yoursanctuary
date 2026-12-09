@@ -548,10 +548,14 @@ def main():
                     name, kind, stats["duration"], stats["bit_rate"] / 1000.0,
                     stats["size"] / 1024.0, stats["mode"], stats["emitted_lufs"], url))
             except (BuildError, BotoCoreError, ClientError, OSError) as error:
-                failures.append("%s/%s: %s" % (kind, name, error))
-                log("FAILED %s/%s: %s" % (kind, name, error))
+                text = str(error)
+                failures.append("%s/%s: %s" % (kind, name, text))
+                log("FAILED %s/%s: %s" % (kind, name, text))
+                if os.environ.get("GITHUB_ACTIONS") == "true":
+                    print("::error title=Audio render::" + text.replace("%", "%25").replace(
+                        "\r", "").replace("\n", "%0A"), flush=True)
                 rows.append({"name": name, "kind": kind, "key": key, "url": url, "status": "failed",
-                             "error": str(error)})
+                             "error": text})
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
 
@@ -586,6 +590,10 @@ def main():
         "",
     ]
     Path(args.report).write_text("\n".join(lines), encoding="utf-8")
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as handle:
+            handle.write("\n".join(lines) + "\n")
     log("\n".join(lines[-6:]))
     if failures:
         raise SystemExit(1)
