@@ -834,7 +834,7 @@ body.is-finale-open .route-exit {
   inset: 0;
   z-index: 0;
   background-color: var(--void);
-  background-image: url("./assets/entry-bay.jpg?v=143");
+  background-image: url("./assets/entry-bay.jpg?v=144");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -844,12 +844,12 @@ body.is-finale-open .route-exit {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=143") 1x,
-      url("./assets/entry-bay.jpg?v=143") 1x
+      url("./assets/entry-bay-4k.webp?v=144") 1x,
+      url("./assets/entry-bay.jpg?v=144") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=143") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=143") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=144") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=144") type("image/jpeg")
     );
   }
 }
@@ -2191,3 +2191,22 @@ body.is-stars-finale .finale {
 @media(prefers-reduced-motion:reduce){.portal-enter,.entry #fateBtn{animation:none;transition:none}}
 
 .portal-top img,.entry-brand-mark{width:52px;height:58px;object-fit:contain}.entry-brand-mark{top:calc(12px + env(safe-area-inset-top,0px))}.portal-top{min-height:58px}.entry .entry-foot{top:calc(74px + env(safe-area-inset-top,0px) + clamp(20px,5svh,52px))}.boot-mark{width:112px;height:124px;object-fit:contain}
+
+/* v144 — compact balanced portal */
+body.portal-landing .portal-page{padding-inline:16px}
+body.portal-landing .portal-top{min-height:44px}
+.portal-top img,.entry-brand-mark{width:24px;height:27px}
+.entry-brand-mark{left:16px;top:calc(24px + env(safe-area-inset-top,0px))}
+.entry-menu{right:16px;top:calc(16px + env(safe-area-inset-top,0px))}
+body.portal-landing .portal-copy{margin-top:18px}
+.entry .entry-foot{inset:calc(78px + env(safe-area-inset-top,0px)) 16px auto;height:auto}
+body.portal-landing .portal-copy h1.portal-heading,.entry .entry-subtitle{font-weight:400;margin:0 0 8px;font-size:clamp(30px,8vw,54px);line-height:1.12}
+.portal-heading em,.entry-subtitle em{font-style:oblique 14deg;font-synthesis:style}
+body.portal-landing .portal-copy .portal-tagline,.entry .portal-tagline{font:300 13px/1.5 Manrope,sans-serif;color:#fff;margin:0;text-shadow:0 1px 6px #0009}
+body.portal-landing .portal-enter,.entry #fateBtn{position:fixed;left:16px;bottom:calc(10dvh + env(safe-area-inset-bottom,0px));width:70px;min-width:70px;max-width:70px;height:44px;min-height:44px;padding:0;border:0;background:none;border-radius:2px;font:500 12px Manrope,sans-serif;box-sizing:border-box;isolation:isolate;animation:none;z-index:6;display:inline-flex;align-items:center;justify-content:center}
+body.portal-landing .portal-enter::before,.entry #fateBtn::before{content:"";position:absolute;inset:8px 0;border:1px solid #ffffff80;border-radius:2px;pointer-events:none;animation:portal-border-breathe 4s ease-in-out infinite}
+@keyframes portal-border-breathe{0%,100%{border-color:#ffffff66}50%{border-color:#fff;box-shadow:0 0 5px #ffffff30}}
+.entry #fateBtn::after{display:none}
+body.portal-landing .portal-enter:active,.entry #fateBtn:active{transform:scale(.97);opacity:.75}
+body.portal-landing .portal-page:after,.entry .entry-bg::after{background:linear-gradient(180deg,#080c0d99,transparent 48%,transparent 72%,#080c0d80)}
+@media(prefers-reduced-motion:reduce){body.portal-landing .portal-enter::before,.entry #fateBtn::before{animation:none}}
