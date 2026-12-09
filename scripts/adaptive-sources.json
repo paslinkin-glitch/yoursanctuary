@@ -5,7 +5,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-01.mp4",
     "key": "new_relise_v2/random/sc-01.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-01-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-01-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-01-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "sc-02",
@@ -13,7 +14,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-02.mp4",
     "key": "new_relise_v2/random/sc-02.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-02-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-02-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-02-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "sc-03",
@@ -21,7 +23,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-03.mp4",
     "key": "new_relise_v2/random/sc-03.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-03-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-03-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-03-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "sc-04",
@@ -29,7 +32,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-04.mp4",
     "key": "new_relise_v2/random/sc-04.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-04-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-04-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-04-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "sc-05",
@@ -37,7 +41,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-05.mp4",
     "key": "new_relise_v2/random/sc-05.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-05-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-05-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-05-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "sc-06",
@@ -45,7 +50,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-06.mp4",
     "key": "new_relise_v2/random/sc-06.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-06-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-06-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-06-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "sc-07",
@@ -53,7 +59,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-07.mp4",
     "key": "new_relise_v2/random/sc-07.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-07-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-07-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-07-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "sc-08",
@@ -61,7 +68,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-08.mp4",
     "key": "new_relise_v2/random/sc-08.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-08-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-08-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-08-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "sc-09",
@@ -69,7 +77,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-09.mp4",
     "key": "new_relise_v2/random/sc-09.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-09-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-09-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-09-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "sc-10",
@@ -77,7 +86,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-10.mp4",
     "key": "new_relise_v2/random/sc-10.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-10-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-10-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-10-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "sc-11",
@@ -85,7 +95,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-11.mp4",
     "key": "new_relise_v2/random/sc-11.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-11-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-11-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-11-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "sc-12",
@@ -93,7 +104,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-12.mp4",
     "key": "new_relise_v2/random/sc-12.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-12-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-12-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-12-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "sc-13",
@@ -101,7 +113,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-13.mp4",
     "key": "new_relise_v2/random/sc-13.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-13-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-13-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-13-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "sc-14",
@@ -109,7 +122,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-14.mp4",
     "key": "new_relise_v2/random/sc-14.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-14-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-14-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-14-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "sc-15",
@@ -117,7 +131,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-15.mp4",
     "key": "new_relise_v2/random/sc-15.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-15-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-15-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-15-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "sc-16",
@@ -125,7 +140,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-16.mp4",
     "key": "new_relise_v2/random/sc-16.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-16-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-16-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-16-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "sc-17",
@@ -133,7 +149,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-17.mp4",
     "key": "new_relise_v2/random/sc-17.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-17-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-17-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-17-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "sc-18",
@@ -141,7 +158,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-18.mp4",
     "key": "new_relise_v2/random/sc-18.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-18-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-18-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-18-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "sc-19",
@@ -149,7 +167,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-19.mp4",
     "key": "new_relise_v2/random/sc-19.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-19-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-19-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-19-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "sc-20",
@@ -157,7 +176,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-20.mp4",
     "key": "new_relise_v2/random/sc-20.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-20-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-20-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-20-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "sc-21",
@@ -165,7 +185,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-21.mp4",
     "key": "new_relise_v2/random/sc-21.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-21-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-21-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-21-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "sc-22",
@@ -173,7 +194,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-22.mp4",
     "key": "new_relise_v2/random/sc-22.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-22-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-22-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-22-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "sc-23",
@@ -181,7 +203,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-23.mp4",
     "key": "new_relise_v2/random/sc-23.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-23-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-23-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-23-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "sc-24",
@@ -189,7 +212,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-24.mp4",
     "key": "new_relise_v2/random/sc-24.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-24-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-24-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-24-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "sc-25",
@@ -197,7 +221,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-25.mp4",
     "key": "new_relise_v2/random/sc-25.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-25-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-25-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-25-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "sc-26",
@@ -205,7 +230,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-26.mp4",
     "key": "new_relise_v2/random/sc-26.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-26-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-26-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-26-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "sc-27",
@@ -213,7 +239,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-27.mp4",
     "key": "new_relise_v2/random/sc-27.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-27-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-27-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-27-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "sc-28",
@@ -221,7 +248,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-28.mp4",
     "key": "new_relise_v2/random/sc-28.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-28-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-28-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-28-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "sc-29",
@@ -229,7 +257,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-29.mp4",
     "key": "new_relise_v2/random/sc-29.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-29-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-29-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-29-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "sc-30",
@@ -237,7 +266,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-30.mp4",
     "key": "new_relise_v2/random/sc-30.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-30-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-30-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/sc-30-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "px-01-28716851",
@@ -245,7 +275,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-01-28716851.mp4",
     "key": "new_relise_v2/random/px-01-28716851.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-01-28716851-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-01-28716851-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-01-28716851-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "px-02-38839630",
@@ -253,7 +284,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-02-38839630.mp4",
     "key": "new_relise_v2/random/px-02-38839630.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-02-38839630-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-02-38839630-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-02-38839630-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "px-03-30682768",
@@ -261,7 +293,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-03-30682768.mp4",
     "key": "new_relise_v2/random/px-03-30682768.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-03-30682768-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-03-30682768-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-03-30682768-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "px-04-28462206",
@@ -269,7 +302,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-04-28462206.mp4",
     "key": "new_relise_v2/random/px-04-28462206.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-04-28462206-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-04-28462206-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-04-28462206-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "px-05-5873218",
@@ -277,7 +311,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-05-5873218.mp4",
     "key": "new_relise_v2/random/px-05-5873218.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-05-5873218-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-05-5873218-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-05-5873218-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "px-06-27692774",
@@ -285,7 +320,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-06-27692774.mp4",
     "key": "new_relise_v2/random/px-06-27692774.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-06-27692774-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-06-27692774-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-06-27692774-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "px-07-36805605",
@@ -293,7 +329,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-07-36805605.mp4",
     "key": "new_relise_v2/random/px-07-36805605.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-07-36805605-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-07-36805605-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-07-36805605-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "px-08-8859850",
@@ -301,7 +338,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-08-8859850.mp4",
     "key": "new_relise_v2/random/px-08-8859850.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-08-8859850-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-08-8859850-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-08-8859850-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "px-09-28992162",
@@ -309,7 +347,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-09-28992162.mp4",
     "key": "new_relise_v2/random/px-09-28992162.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-09-28992162-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-09-28992162-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-09-28992162-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "px-10-38952301",
@@ -317,7 +356,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-10-38952301.mp4",
     "key": "new_relise_v2/random/px-10-38952301.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-10-38952301-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-10-38952301-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-10-38952301-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "px-11-40323728",
@@ -325,7 +365,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-11-40323728.mp4",
     "key": "new_relise_v2/random/px-11-40323728.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-11-40323728-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-11-40323728-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-11-40323728-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "px-12-28903256",
@@ -333,7 +374,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-12-28903256.mp4",
     "key": "new_relise_v2/random/px-12-28903256.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-12-28903256-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-12-28903256-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-12-28903256-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "px-13-31862745",
@@ -341,7 +383,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-13-31862745.mp4",
     "key": "new_relise_v2/random/px-13-31862745.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-13-31862745-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-13-31862745-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-13-31862745-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "px-14-17701266",
@@ -349,7 +392,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-14-17701266.mp4",
     "key": "new_relise_v2/random/px-14-17701266.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-14-17701266-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-14-17701266-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-14-17701266-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "px-15-36687354",
@@ -357,7 +401,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-15-36687354.mp4",
     "key": "new_relise_v2/random/px-15-36687354.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-15-36687354-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-15-36687354-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-15-36687354-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "px-16-32039323",
@@ -365,7 +410,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-16-32039323.mp4",
     "key": "new_relise_v2/random/px-16-32039323.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-16-32039323-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-16-32039323-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-16-32039323-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "px-17-35319003",
@@ -373,7 +419,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-17-35319003.mp4",
     "key": "new_relise_v2/random/px-17-35319003.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-17-35319003-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-17-35319003-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-17-35319003-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "px-18-16546157",
@@ -381,7 +428,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-18-16546157.mp4",
     "key": "new_relise_v2/random/px-18-16546157.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-18-16546157-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-18-16546157-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-18-16546157-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "px-19-16193169",
@@ -389,7 +437,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-19-16193169.mp4",
     "key": "new_relise_v2/random/px-19-16193169.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-19-16193169-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-19-16193169-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-19-16193169-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "px-20-34461995",
@@ -397,7 +446,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-20-34461995.mp4",
     "key": "new_relise_v2/random/px-20-34461995.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-20-34461995-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-20-34461995-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-20-34461995-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "px-21-20545943",
@@ -405,7 +455,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-21-20545943.mp4",
     "key": "new_relise_v2/random/px-21-20545943.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-21-20545943-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-21-20545943-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-21-20545943-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "px-22-40384693",
@@ -413,7 +464,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-22-40384693.mp4",
     "key": "new_relise_v2/random/px-22-40384693.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-22-40384693-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-22-40384693-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-22-40384693-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "px-23-32995163",
@@ -421,7 +473,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-23-32995163.mp4",
     "key": "new_relise_v2/random/px-23-32995163.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-23-32995163-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-23-32995163-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-23-32995163-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "px-24-32282066",
@@ -429,7 +482,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-24-32282066.mp4",
     "key": "new_relise_v2/random/px-24-32282066.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-24-32282066-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-24-32282066-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-24-32282066-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "px-25-32043628",
@@ -437,7 +491,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-25-32043628.mp4",
     "key": "new_relise_v2/random/px-25-32043628.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-25-32043628-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-25-32043628-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-25-32043628-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "px-26-40346192",
@@ -445,7 +500,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-26-40346192.mp4",
     "key": "new_relise_v2/random/px-26-40346192.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-26-40346192-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-26-40346192-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-26-40346192-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "px-27-30830800",
@@ -453,7 +509,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-27-30830800.mp4",
     "key": "new_relise_v2/random/px-27-30830800.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-27-30830800-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-27-30830800-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-27-30830800-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "px-28-26974682",
@@ -461,7 +518,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-28-26974682.mp4",
     "key": "new_relise_v2/random/px-28-26974682.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-28-26974682-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-28-26974682-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-28-26974682-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "px-29-27977624",
@@ -469,7 +527,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-29-27977624.mp4",
     "key": "new_relise_v2/random/px-29-27977624.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-29-27977624-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-29-27977624-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-29-27977624-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "px-30-38391515",
@@ -477,7 +536,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-30-38391515.mp4",
     "key": "new_relise_v2/random/px-30-38391515.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-30-38391515-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-30-38391515-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/px-30-38391515-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "p02-01",
@@ -485,7 +545,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-01.mp4",
     "key": "new_relise_v2/story 1/1-01.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-01-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-01-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-01-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "p02-02",
@@ -493,7 +554,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-02.mp4",
     "key": "new_relise_v2/story 1/1-02.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-02-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-02-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-02-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "p02-03",
@@ -501,7 +563,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-03.mp4",
     "key": "new_relise_v2/story 1/1-03.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-03-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-03-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-03-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "p02-04",
@@ -509,7 +572,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-04.mp4",
     "key": "new_relise_v2/story 1/1-04.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-04-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-04-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-04-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "p02-05",
@@ -517,7 +581,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-05.mp4",
     "key": "new_relise_v2/story 1/1-05.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-05-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-05-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-05-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "p02-06",
@@ -525,7 +590,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-06.mp4",
     "key": "new_relise_v2/story 1/1-06.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-06-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-06-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-06-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "p02-07",
@@ -533,7 +599,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-07.mp4",
     "key": "new_relise_v2/story 1/1-07.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-07-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-07-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-07-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "p02-08",
@@ -541,7 +608,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-08.mp4",
     "key": "new_relise_v2/story 1/1-08.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-08-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-08-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-08-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "p02-09",
@@ -549,7 +617,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-09.mp4",
     "key": "new_relise_v2/story 1/1-09.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-09-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-09-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-09-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "p02-10",
@@ -557,7 +626,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-10.mp4",
     "key": "new_relise_v2/story 1/1-10.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-10-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-10-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-10-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "p02-11",
@@ -565,7 +635,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-11.mp4",
     "key": "new_relise_v2/story 1/1-11.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-11-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-11-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-11-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "p02-12",
@@ -573,7 +644,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-12.mp4",
     "key": "new_relise_v2/story 1/1-12.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-12-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-12-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-12-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "p02-13",
@@ -581,7 +653,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-13.mp4",
     "key": "new_relise_v2/story 1/1-13.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-13-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-13-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-13-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "p02-14",
@@ -589,7 +662,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-14.mp4",
     "key": "new_relise_v2/story 1/1-14.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-14-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-14-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-14-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "p02-15",
@@ -597,7 +671,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-15.mp4",
     "key": "new_relise_v2/story 1/1-15.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-15-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-15-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-15-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "p02-16",
@@ -605,7 +680,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-16.mp4",
     "key": "new_relise_v2/story 1/1-16.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-16-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-16-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-16-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "p02-17",
@@ -613,7 +689,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-17.mp4",
     "key": "new_relise_v2/story 1/1-17.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-17-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-17-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-17-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "p02-18",
@@ -621,7 +698,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-18.mp4",
     "key": "new_relise_v2/story 1/1-18.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-18-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-18-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-18-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "p02-19",
@@ -629,7 +707,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-19.mp4",
     "key": "new_relise_v2/story 1/1-19.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-19-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-19-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-19-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "p02-20",
@@ -637,7 +716,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-20.mp4",
     "key": "new_relise_v2/story 1/1-20.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-20-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-20-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-20-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "stars-01",
@@ -645,7 +725,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-01.mp4",
     "key": "new_relise_v2/story 2/2-01.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-01-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-01-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-01-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "stars-02",
@@ -653,7 +734,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-02.mp4",
     "key": "new_relise_v2/story 2/2-02.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-02-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-02-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-02-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "stars-03",
@@ -661,7 +743,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-03.mp4",
     "key": "new_relise_v2/story 2/2-03.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-03-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-03-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-03-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "stars-04",
@@ -669,7 +752,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-04.mp4",
     "key": "new_relise_v2/story 2/2-04.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-04-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-04-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-04-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "stars-05",
@@ -677,7 +761,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-05.mp4",
     "key": "new_relise_v2/story 2/2-05.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-05-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-05-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-05-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "stars-06",
@@ -685,7 +770,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-06.mp4",
     "key": "new_relise_v2/story 2/2-06.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-06-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-06-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-06-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "stars-07",
@@ -693,7 +779,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-07.mp4",
     "key": "new_relise_v2/story 2/2-07.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-07-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-07-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-07-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "stars-08",
@@ -701,7 +788,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-08.mp4",
     "key": "new_relise_v2/story 2/2-08.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-08-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-08-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-08-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "stars-09",
@@ -709,7 +797,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-09.mp4",
     "key": "new_relise_v2/story 2/2-09.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-09-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-09-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-09-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "stars-10",
@@ -717,7 +806,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-10.mp4",
     "key": "new_relise_v2/story 2/2-10.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-10-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-10-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-10-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "stars-11",
@@ -725,7 +815,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-11.mp4",
     "key": "new_relise_v2/story 2/2-11.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-11-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-11-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-11-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "stars-12",
@@ -733,7 +824,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-12.mp4",
     "key": "new_relise_v2/story 2/2-12.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-12-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-12-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-12-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "stars-13",
@@ -741,7 +833,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-13.mp4",
     "key": "new_relise_v2/story 2/2-13.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-13-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-13-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-13-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "stars-14",
@@ -749,7 +842,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-14.mp4",
     "key": "new_relise_v2/story 2/2-14.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-14-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-14-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-14-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "stars-15",
@@ -757,7 +851,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-15.mp4",
     "key": "new_relise_v2/story 2/2-15.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-15-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-15-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-15-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "stars-16",
@@ -765,7 +860,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-16.mp4",
     "key": "new_relise_v2/story 2/2-16.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-16-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-16-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-16-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "stars-17",
@@ -773,7 +869,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-17.mp4",
     "key": "new_relise_v2/story 2/2-17.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-17-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-17-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-17-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "stars-18",
@@ -781,7 +878,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-18.mp4",
     "key": "new_relise_v2/story 2/2-18.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-18-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-18-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-18-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "stars-19",
@@ -789,7 +887,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-19.mp4",
     "key": "new_relise_v2/story 2/2-19.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-19-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-19-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-19-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "stars-20",
@@ -797,7 +896,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-20.mp4",
     "key": "new_relise_v2/story 2/2-20.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-20-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-20-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-20-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "ar-01",
@@ -805,7 +905,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-01.mp4",
     "key": "new_relise_v2/random/ar-01.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-01-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-01-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-01-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "ar-02",
@@ -813,7 +914,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-02.mp4",
     "key": "new_relise_v2/random/ar-02.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-02-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-02-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-02-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "ar-03",
@@ -821,7 +923,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-03.mp4",
     "key": "new_relise_v2/random/ar-03.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-03-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-03-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-03-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "ar-04",
@@ -829,7 +932,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-04.mp4",
     "key": "new_relise_v2/random/ar-04.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-04-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-04-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-04-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "ar-05",
@@ -837,7 +941,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-05.mp4",
     "key": "new_relise_v2/random/ar-05.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-05-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-05-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-05-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "ar-06",
@@ -845,7 +950,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-06.mp4",
     "key": "new_relise_v2/random/ar-06.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-06-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-06-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-06-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "ar-07",
@@ -853,7 +959,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-07.mp4",
     "key": "new_relise_v2/random/ar-07.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-07-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-07-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-07-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "ar-08",
@@ -861,7 +968,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-08.mp4",
     "key": "new_relise_v2/random/ar-08.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-08-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-08-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-08-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "ar-09",
@@ -869,7 +977,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-09.mp4",
     "key": "new_relise_v2/random/ar-09.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-09-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-09-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-09-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "ar-10",
@@ -877,7 +986,8 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-10.mp4",
     "key": "new_relise_v2/random/ar-10.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-10-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-10-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-10-1080.mp4",
+    "duration": 7.0
   },
   {
     "id": "ar-11",
@@ -885,6 +995,7 @@
     "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-11.mp4",
     "key": "new_relise_v2/random/ar-11.mp4",
     "url720": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-11-720.mp4",
-    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-11-1080.mp4"
+    "url1080": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/ar-11-1080.mp4",
+    "duration": 7.0
   }
 ]

@@ -31,8 +31,10 @@ WORKERS = max(1, int(os.environ.get("ADAPTIVE_WORKERS", "3")))
 PRINT_LOCK = threading.Lock()
 
 LADDER = (
-    {"name": "720", "width": 720, "height": 1280, "crf": 22, "level": "4.0"},
-    {"name": "1080", "width": 1080, "height": 1920, "crf": 18, "level": "4.2"},
+    {"name": "720", "width": 720, "height": 1280, "crf": 22, "level": "4.0",
+     "ratio": 0.70, "cap_max": 2400, "cap_min": 450},
+    {"name": "1080", "width": 1080, "height": 1920, "crf": 18, "level": "4.2",
+     "ratio": 1.05, "cap_max": 6500, "cap_min": 800},
 )
 
 
@@ -121,7 +123,24 @@ def ffprobe(path):
     }
 
 
-def encode(source, target, spec):
+def ladder_kbps(spec, source_bytes, duration):
+    source_kbps = (source_bytes * 8.0) / max(1.0, duration) / 1000.0
+    return int(min(spec["cap_max"], max(spec["cap_min"], source_kbps * spec["ratio"])))
+
+
+def cap_bytes(spec, source_bytes, duration):
+    return int(ladder_kbps(spec, source_bytes, duration) * 125 * duration)
+
+
+def remote_size(url):
+    request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "yoursanctuary-adaptive/161"})
+    with urllib.request.urlopen(request, timeout=60) as response:
+        if response.status != 200:
+            raise RuntimeError("HTTP %s" % response.status)
+        return int(response.headers.get("Content-Length") or 0)
+
+
+def encode(source, target, spec, kbps):
     width = spec["width"]
     height = spec["height"]
     video_filter = (
@@ -136,6 +155,7 @@ def encode(source, target, spec):
         "-vf", video_filter,
         "-c:v", "libx264", "-preset", "medium",
         "-crf", str(spec["crf"]),
+        "-maxrate", "%dk" % kbps, "-bufsize", "%dk" % (kbps * 2),
         "-pix_fmt", "yuv420p",
         "-profile:v", "high", "-level", spec["level"],
         "-g", "30", "-keyint_min", "30", "-sc_threshold", "0",
@@ -164,29 +184,37 @@ def process(item, force):
     started = time.time()
     source_key = item["key"]
     stem = source_key[:-4] if source_key.endswith(".mp4") else source_key
+    duration = float(item.get("duration") or 7.0)
+    source_size = remote_size(item["url"])
+    if source_size < 50000:
+        raise RuntimeError("source is too small: %d bytes" % source_size)
     outputs = {}
     missing = []
     for spec in LADDER:
         key = stem + "-" + spec["name"] + ".mp4"
         size = head_size(client, key)
-        if size > 20000 and not force:
+        limit = cap_bytes(spec, source_size, duration)
+        if size > 20000 and not force and size <= int(limit * 1.03):
             outputs[spec["name"]] = {"key": key, "bytes": size, "reused": True}
         else:
             missing.append((spec, key))
     if not missing:
         elapsed = round(time.time() - started, 1)
-        log("[skip] %-40s both formats already on S3 (%.1fs)" % (item["id"], elapsed))
+        log("[skip] %-40s both formats already within budget (%.1fs)" % (item["id"], elapsed))
         return {"id": item["id"], "group": item["group"], "source": item["key"],
-                "seconds": elapsed, "outputs": outputs}
+                "source_bytes": source_size, "seconds": elapsed, "outputs": outputs}
 
     with tempfile.TemporaryDirectory(prefix="adaptive-") as folder:
         folder = Path(folder)
         source = folder / "source.mp4"
         download(item["url"], source)
+        downloaded = source.stat().st_size
         info = ffprobe(source)
+        actual_duration = info["duration"] or duration
         for spec, key in missing:
             target = folder / ("out-%s.mp4" % spec["name"])
-            encode(source, target, spec)
+            kbps = ladder_kbps(spec, downloaded, actual_duration)
+            encode(source, target, spec, kbps)
             encoded = ffprobe(target)
             client.upload_file(
                 str(target), BUCKET, key,
@@ -204,6 +232,7 @@ def process(item, force):
                 "key": key,
                 "url": public_url(key),
                 "bytes": size,
+                "kbps": kbps,
                 "width": encoded["width"],
                 "height": encoded["height"],
                 "duration": encoded["duration"],
@@ -214,8 +243,7 @@ def process(item, force):
         " ".join("%s:%dKB" % (name, outputs[name]["bytes"] // 1024) for name in outputs),
         elapsed))
     return {"id": item["id"], "group": item["group"], "source": item["key"],
-            "source_bytes": source.stat().st_size if source.exists() else None,
-            "seconds": elapsed, "outputs": outputs}
+            "source_bytes": downloaded, "seconds": elapsed, "outputs": outputs}
 
 
 def main():
