@@ -1,0 +1,404 @@
+#!/usr/bin/env python3
+"""Encode the v2 music and ambience beds in the cloud and publish them to S3.
+
+Cloud-only, GitHub Actions (`ubuntu-latest`): the raw 256 kbps sources live in
+`s3://digital-sanctuary/source-audio-v2/`, the runner reads them there, renders
+seamless AAC-LC loops with FFmpeg and writes the public release keys:
+
+    audio-v2/music/<name>.m4a   160 kbps, -16 LUFS
+    audio-v2/amb/<name>.m4a     128 kbps, -26 LUFS   (10 dB under the music)
+
+Every master is a click-free loop: the tail is crossfaded onto the head, so the
+end of the file continues into its own beginning. Sizes, codecs, durations,
+public HEAD, MIME and CORS are verified in the runner before the report is
+written. Nothing outside `audio-v2/` is touched and nothing is deleted.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+try:
+    import boto3
+    from botocore.config import Config
+    from botocore.exceptions import BotoCoreError, ClientError
+except ImportError:  # pragma: no cover - the workflow installs boto3 first
+    boto3 = None
+    Config = None
+
+    class BotoCoreError(Exception):
+        pass
+
+    class ClientError(Exception):
+        pass
+
+
+BUCKET = "digital-sanctuary"
+ENDPOINT = "https://s3.twcstorage.ru"
+REGION = "ru-1"
+PUBLIC_BASE = ENDPOINT + "/" + BUCKET + "/"
+SOURCE_PREFIX = "source-audio-v2/"
+CACHE_CONTROL = "public, max-age=31536000, immutable"
+ORIGIN = "https://yoursanctuary.ru"
+USER_AGENT = "YoursanctuaryAudioBot/v2 (+https://yoursanctuary.ru; cloud audio renderer)"
+SAMPLE_RATE = 44100
+CHANNELS = 2
+TARGET_PEAK = -2.0
+MUSIC_LOUDNESS = -16.0
+AMB_LOUDNESS = -26.0
+MUSIC_BITRATE = "160k"
+AMB_BITRATE = "128k"
+
+# name, kind, source object, crossfade seconds. The crossfade is the seam: the
+# last `loop` seconds of the take fade into its first `loop` seconds.
+MUSIC = [
+    ("journey", "music/journey.mp3", 4.0),
+    ("tension", "music/tension.mp3", 4.0),
+    ("abyss", "music/abyss.mp3", 4.0),
+    ("stars_dark", "music/stars_dark.mp3", 4.0),
+    ("stars_rise", "music/stars_rise.mp3", 4.0),
+    ("stars_light", "music/stars_light.mp3", 4.0),
+    ("hope", "music/hope.mp3", 4.0),
+]
+
+AMBIENCE = [
+    ("wind", "amb/wind.mp3", 2.0),
+    ("rain", "amb/rain.mp3", 2.0),
+    ("river", "amb/river.mp3", 2.0),
+    ("ocean", "amb/ocean.mp3", 2.0),
+    ("fire", "amb/fire.mp3", 2.0),
+    ("night", "amb/night.mp3", 2.0),
+    ("space", "amb/space.mp3", 2.0),
+]
+
+MIN_SIZE = {"music": 180_000, "amb": 24_000}
+
+
+class BuildError(RuntimeError):
+    pass
+
+
+def log(message):
+    print(message, flush=True)
+
+
+def run(command, capture=True):
+    result = subprocess.run(
+        command,
+        stdout=subprocess.PIPE if capture else None,
+        stderr=subprocess.PIPE if capture else None,
+        check=False,
+    )
+    if result.returncode != 0:
+        tail = (result.stderr or b"").decode("utf-8", "replace")[-1200:]
+        raise BuildError("command failed (%s): %s" % (result.returncode, tail))
+    return (result.stdout or b"").decode("utf-8", "replace"), (result.stderr or b"").decode("utf-8", "replace")
+
+
+def probe(path):
+    out, _ = run([
+        "ffprobe", "-v", "error",
+        "-select_streams", "a:0",
+        "-show_entries", "stream=codec_name,sample_rate,channels,bit_rate",
+        "-show_entries", "format=duration,bit_rate,size",
+        "-of", "json", str(path),
+    ])
+    data = json.loads(out or "{}")
+    stream = (data.get("streams") or [{}])[0]
+    fmt = data.get("format") or {}
+    return {
+        "codec": stream.get("codec_name", ""),
+        "sample_rate": int(stream.get("sample_rate") or 0),
+        "channels": int(stream.get("channels") or 0),
+        "bit_rate": int(stream.get("bit_rate") or fmt.get("bit_rate") or 0),
+        "duration": float(fmt.get("duration") or 0.0),
+        "size": int(fmt.get("size") or 0),
+    }
+
+
+def measure_loudness(path, loudness):
+    _, err = run([
+        "ffmpeg", "-hide_banner", "-nostats", "-i", str(path),
+        "-af", "loudnorm=I=%s:TP=%s:LRA=11:print_format=json" % (loudness, TARGET_PEAK),
+        "-f", "null", "-",
+    ])
+    match = re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", err)
+    if not match:
+        raise BuildError("loudness measurement failed for " + str(path))
+    return json.loads(match.group(0))
+
+
+def norm_chain(loudness, measured):
+    """Second-pass loudnorm with the measured values of the source take."""
+    return (
+        "loudnorm=I={loud}:TP={tp}:LRA=11:measured_I={mi}:measured_LRA={mlra}:"
+        "measured_TP={mtp}:measured_thresh={mth}:offset={offset}:linear=true,"
+        "aresample={rate}"
+    ).format(
+        loud=loudness,
+        tp=TARGET_PEAK,
+        mi=measured.get("input_i", loudness),
+        mlra=measured.get("input_lra", "7.0"),
+        mtp=measured.get("input_tp", "-1.0"),
+        mth=measured.get("input_thresh", "-40.0"),
+        offset=measured.get("target_offset", "0.0"),
+        rate=SAMPLE_RATE,
+    )
+
+
+def render(source, target, kind, cross):
+    """Render one seamless loop and return its measured properties."""
+    info = probe(source)
+    duration = info["duration"]
+    if duration <= 0:
+        raise BuildError("no duration: " + str(source))
+    loudness = MUSIC_LOUDNESS if kind == "music" else AMB_LOUDNESS
+    bitrate = MUSIC_BITRATE if kind == "music" else AMB_BITRATE
+    measured = measure_loudness(source, loudness)
+
+    seam = min(cross, max(1.0, duration / 6.0))
+    normalise = norm_chain(loudness, measured)
+    if duration < seam * 4:
+        # Too short to fold: keep the whole take and feather both edges so a
+        # native loop can never click.
+        graph = (
+            "[0:a]afade=t=in:st=0:d=1.2,"
+            "afade=t=out:st={out}:d=1.2,"
+            "{normalise}[out]"
+        ).format(out="%.3f" % max(0.0, duration - 1.2), normalise=normalise)
+        expected = duration
+    else:
+        c = seam
+        head_end = c
+        body_end = duration - c
+        graph = (
+            "[0:a]atrim=start=0:end={head_end},asetpts=PTS-STARTPTS[head];"
+            "[0:a]atrim=start={body_end}:end={duration},asetpts=PTS-STARTPTS[tail];"
+            "[tail][head]acrossfade=d={c}:c1=tri:c2=tri[xf];"
+            "[0:a]atrim=start={c}:end={body_end},asetpts=PTS-STARTPTS[body];"
+            "[body][xf]concat=n=2:v=0:a=1[loop];"
+            "[loop]{normalise}[out]"
+        ).format(
+            head_end="%.3f" % head_end,
+            body_end="%.3f" % body_end,
+            duration="%.3f" % duration,
+            c="%.3f" % c,
+            normalise=normalise,
+        )
+        expected = duration - c
+
+    command = [
+        "ffmpeg", "-hide_banner", "-nostats", "-y", "-i", str(source),
+        "-filter_complex", graph, "-map", "[out]",
+        "-c:a", "aac", "-profile:a", "aac_low", "-b:a", bitrate,
+        "-ac", str(CHANNELS), "-ar", str(SAMPLE_RATE),
+        "-movflags", "+faststart", str(target),
+    ]
+    run(command)
+    result = probe(target)
+    if result["codec"] != "aac":
+        raise BuildError("codec %s in %s" % (result["codec"], target.name))
+    if result["sample_rate"] != SAMPLE_RATE or result["channels"] != CHANNELS:
+        raise BuildError("unexpected stream %s Hz / %s ch in %s" % (
+            result["sample_rate"], result["channels"], target.name))
+    if abs(result["duration"] - expected) > 0.35:
+        raise BuildError("duration %.2f s, expected %.2f s in %s" % (
+            result["duration"], expected, target.name))
+    if result["size"] < MIN_SIZE[kind]:
+        raise BuildError("%s is only %d bytes" % (target.name, result["size"]))
+    return {
+        "duration": round(result["duration"], 3),
+        "bit_rate": result["bit_rate"],
+        "size": result["size"],
+        "loudness": loudness,
+        "seam": round(seam, 3) if duration >= seam * 4 else 0.0,
+        "source_duration": round(duration, 3),
+    }
+
+
+def client():
+    access = os.environ.get("S3_ACCESS_KEY", "").strip()
+    secret = os.environ.get("S3_SECRET_KEY", "").strip()
+    endpoint = (os.environ.get("S3_ENDPOINT", ENDPOINT).strip() or ENDPOINT).rstrip("/")
+    region = os.environ.get("S3_REGION", REGION).strip() or REGION
+    bucket = os.environ.get("S3_BUCKET", BUCKET).strip() or BUCKET
+    missing = [name for name, value in (
+        ("S3_ACCESS_KEY", access), ("S3_SECRET_KEY", secret)) if not value]
+    if missing:
+        raise BuildError("missing " + ", ".join(missing))
+    if boto3 is None:
+        raise BuildError("boto3 is not installed")
+    session = boto3.session.Session()
+    return session.client(
+        "s3",
+        endpoint_url=endpoint,
+        region_name=region,
+        aws_access_key_id=access,
+        aws_secret_access_key=secret,
+        config=Config(signature_version="s3v4", retries={"max_attempts": 5, "mode": "standard"}),
+    ), bucket
+
+
+def download(s3_client, bucket, key, target):
+    try:
+        s3_client.download_file(bucket, SOURCE_PREFIX + key, str(target))
+    except (BotoCoreError, ClientError) as error:
+        raise BuildError("source s3://%s/%s%s missing: %s" % (bucket, SOURCE_PREFIX, key, error))
+
+
+def upload(s3_client, bucket, key, path):
+    s3_client.upload_file(
+        str(path), bucket, key,
+        ExtraArgs={"ContentType": "audio/mp4", "CacheControl": CACHE_CONTROL},
+    )
+
+
+def public_head(url):
+    last = None
+    for attempt in range(3):
+        try:
+            request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": USER_AGENT})
+            with urllib.request.urlopen(request, timeout=20) as response:
+                return {
+                    "status": response.status,
+                    "length": int(response.headers.get("Content-Length") or 0),
+                    "type": response.headers.get("Content-Type") or "",
+                    "cors": response.headers.get("Access-Control-Allow-Origin") or "",
+                }
+        except urllib.error.HTTPError as error:
+            last = error
+        except Exception as error:  # noqa: BLE001 - network retry
+            last = error
+        if attempt < 2:
+            time.sleep(1.5 * (attempt + 1))
+    raise BuildError("HEAD failed for %s: %s" % (url, last))
+
+
+def public_range(url):
+    request = urllib.request.Request(url, headers={"Range": "bytes=0-0", "Origin": ORIGIN,
+                                                  "User-Agent": USER_AGENT})
+    with urllib.request.urlopen(request, timeout=20) as response:
+        body = response.read(1)
+        return {
+            "status": response.status,
+            "range": response.headers.get("Content-Range") or "",
+            "cors": response.headers.get("Access-Control-Allow-Origin") or "",
+            "byte": body[:1],
+        }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dry-run", action="store_true", help="render only, never touch the release prefix")
+    parser.add_argument("--only", default="", help="comma separated names to render")
+    parser.add_argument("--report", default="audio-v2-report.md")
+    args = parser.parse_args()
+
+    wanted = {name.strip() for name in args.only.split(",") if name.strip()}
+    plan = [("music", name, source, cross) for name, source, cross in MUSIC]
+    plan += [("amb", name, source, cross) for name, source, cross in AMBIENCE]
+    if wanted:
+        plan = [item for item in plan if item[1] in wanted]
+
+    workdir = Path(tempfile.mkdtemp(prefix="ys-audio-v2-"))
+    s3_client = None
+    bucket = BUCKET
+    if not args.dry_run:
+        s3_client, bucket = client()
+
+    rows = []
+    failures = []
+    try:
+        for kind, name, source_key, cross in plan:
+            target = workdir / (name + ".m4a")
+            source = workdir / ("source-" + name + ".mp3")
+            key = "audio-v2/%s/%s.m4a" % (kind, name)
+            url = PUBLIC_BASE + key
+            try:
+                if s3_client is None:
+                    log("dry run: %s/%s would be rendered from %s" % (kind, name, source_key))
+                    rows.append({"name": name, "kind": kind, "key": key, "url": url, "status": "dry"})
+                    continue
+                download(s3_client, bucket, source_key, source)
+                stats = render(source, target, kind, cross)
+                upload(s3_client, bucket, key, target)
+                head = public_head(url)
+                if head["status"] != 200:
+                    raise BuildError("HEAD %s for %s" % (head["status"], url))
+                if head["length"] != stats["size"]:
+                    raise BuildError("HEAD size %s != %s for %s" % (head["length"], stats["size"], url))
+                if "audio/mp4" not in head["type"]:
+                    raise BuildError("MIME %s for %s" % (head["type"], url))
+                if head["cors"] not in ("*", ORIGIN):
+                    raise BuildError("CORS %s for %s" % (head["cors"], url))
+                ranged = public_range(url)
+                if ranged["status"] != 206 or not ranged["range"].startswith("bytes 0-0/"):
+                    raise BuildError("Range %s for %s" % (ranged["status"], url))
+                if ranged["cors"] not in ("*", ORIGIN):
+                    raise BuildError("Range CORS %s for %s" % (ranged["cors"], url))
+                rows.append({
+                    "name": name, "kind": kind, "key": key, "url": url,
+                    "size": stats["size"], "duration": stats["duration"],
+                    "bit_rate": stats["bit_rate"], "loudness": stats["loudness"],
+                    "source_duration": stats["source_duration"], "seam": stats["seam"],
+                    "status": "ok",
+                })
+                log("%-12s %-5s %7.1f s  %6.0f kbps  %7.1f KB  %s" % (
+                    name, kind, stats["duration"], stats["bit_rate"] / 1000.0,
+                    stats["size"] / 1024.0, url))
+            except (BuildError, BotoCoreError, ClientError, OSError) as error:
+                failures.append("%s/%s: %s" % (kind, name, error))
+                log("FAILED %s/%s: %s" % (kind, name, error))
+                rows.append({"name": name, "kind": kind, "key": key, "url": url, "status": "failed",
+                             "error": str(error)})
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    music = [row for row in rows if row["kind"] == "music"]
+    amb = [row for row in rows if row["kind"] == "amb"]
+    lines = [
+        "# Yoursanctuary audio v2 — " + stamp,
+        "",
+        "Music: AAC-LC `%s`, %.0f LUFS, seamless loop. Ambience: AAC-LC `%s`, %.0f LUFS "
+        "(10 dB under the music), seamless loop." % (MUSIC_BITRATE, MUSIC_LOUDNESS,
+                                                    AMB_BITRATE, AMB_LOUDNESS),
+        "",
+        "| Track | Kind | Duration | Bitrate | Size | URL |",
+        "| --- | --- | --- | --- | --- | --- |",
+    ]
+    for row in music + amb:
+        if row.get("status") != "ok":
+            lines.append("| `%s` | %s | failed | — | — | %s |" % (row["name"], row["kind"], row.get("error", "")))
+            continue
+        lines.append("| `%s` | %s | %.1f s | %.0f kbps | %.1f KB | %s |" % (
+            row["name"], row["kind"], row["duration"], row["bit_rate"] / 1000.0,
+            row["size"] / 1024.0, row["url"]))
+    lines += [
+        "",
+        "Sources were read from `s3://%s/%s` and nothing was deleted." % (bucket, SOURCE_PREFIX),
+        "",
+        "FAILURES: " + (", ".join(failures) if failures else "none"),
+        "",
+    ]
+    Path(args.report).write_text("\n".join(lines), encoding="utf-8")
+    log("\n".join(lines[-6:]))
+    if failures:
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()
