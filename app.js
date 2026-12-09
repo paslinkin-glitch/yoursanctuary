@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v161). */
+/* Yoursanctuary — application shell (v162). */
 (function () {
   'use strict';
 
@@ -150,6 +150,8 @@
       fateAction: 'Enter',
       starsAction: 'To the stars',
       entryGroup: 'Choose a route',
+      choiceTitle: 'Choose your path',
+      choiceGroup: 'Choose a story',
       swipeHint: 'Swipe',
       fateWhisper: 'The first circle is complete. Now the dream sinks deeper.',
       fateFinaleKicker: 'THE SECOND CIRCLE IS COMPLETE · 60 OF 60',
@@ -236,6 +238,8 @@
       fateAction: 'Войти',
       starsAction: 'К звёздам',
       entryGroup: 'Выберите маршрут',
+      choiceTitle: 'Выбери свой путь',
+      choiceGroup: 'Выберите историю',
       swipeHint: 'Свайпните',
       fateWhisper: 'Первый круг завершён. Теперь сон опускается глубже.',
       fateFinaleKicker: 'ВТОРОЙ КРУГ ЗАВЕРШЁН · 60 ИЗ 60',
@@ -1636,10 +1640,15 @@
     el.stage.classList.add('is-story-active');
     panel.hidden = false;
     var ru = state.lang === 'ru';
+    var pack = I18N[state.lang] || I18N.en;
     byId('chooseJourney').textContent = ru ? 'Путешествие' : 'Journey';
     byId('chooseStars').textContent = ru ? 'К звёздам' : 'To the stars';
+    var title = byId('choiceTitle');
+    if (title) title.textContent = pack.choiceTitle || 'Choose your path';
+    panel.setAttribute('aria-label', pack.choiceGroup || 'Choose a story');
     byId('choiceExit').setAttribute('aria-label', ru ? 'Выйти' : 'Exit');
-    byId('chooseJourney').focus({preventScroll:true});
+    var shell = byId('choicePanel');
+    if (shell && typeof shell.focus === 'function') shell.focus({preventScroll:true});
   }
 
   function selectStory(route) {
@@ -2161,7 +2170,7 @@
       }
       if (event.key === 'ArrowDown' && state.inside && !state.finaleOpen && !state.paused && !state.errorOpen) nextFrame();
       if (event.key === 'ArrowUp' && state.inside && !state.finaleOpen && !state.paused && !state.errorOpen) previousFrame();
-      if (state.inside && !state.finaleOpen && !state.errorOpen) {
+      if (state.inside && !state.finaleOpen && !state.errorOpen && !state.storyActive) {
         if (event.key === 'm' || event.key === 'M') toggleMute();
         if (event.key === ' ' || event.key === 'p' || event.key === 'P') {
           var tag = event.target && event.target.tagName ? String(event.target.tagName).toUpperCase() : '';
@@ -3006,7 +3015,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=161', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=162', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

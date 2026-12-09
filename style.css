@@ -2107,14 +2107,100 @@ body.is-stars-finale .finale {
 .fate-finale-kicker { display:none !important; }
 @media(prefers-reduced-motion:reduce) { .stage .stage-progress-tick.is-active { animation:none; } }
 
+/* v162 — the choice screen: two identical liquid-glass cards, an airy serif
+   title, a hairline close icon and safe-area rhythm on every edge. */
 .story-choice[hidden] { display:none !important; }
-.story-choice { position:absolute; inset:0; z-index:40; display:grid; align-items:center; padding:24px; background:rgba(12,17,16,.82); }
-.choice-cards { display:grid; gap:16px; width:min(100%,420px); margin:auto; }
-.choice-card { min-height:clamp(110px,24dvh,220px); border:1px solid rgba(245,245,240,.22); border-radius:4px; color:#f5f5f0; font:500 clamp(23px,6vw,32px) var(--serif); cursor:pointer; text-shadow:0 2px 8px #000; }
-.choice-journey { background:linear-gradient(145deg,#635849,#282d25); }
-.choice-stars { background:linear-gradient(145deg,#283b56,#101724); }
-.choice-exit { position:absolute; right:16px; top:calc(12px + env(safe-area-inset-top,0px)); width:44px; height:44px; border:0; background:none; color:#fff; font-size:24px; }
-.choice-card:focus-visible,.choice-exit:focus-visible { outline:2px solid #f5f5f0; outline-offset:4px; }
+.story-choice {
+  position:absolute; inset:0; z-index:40;
+  display:grid; place-items:center;
+  padding:
+    calc(64px + env(safe-area-inset-top,0px))
+    max(20px, calc(12px + env(safe-area-inset-right,0px)))
+    calc(40px + env(safe-area-inset-bottom,0px))
+    max(20px, calc(12px + env(safe-area-inset-left,0px)));
+  background:
+    radial-gradient(125% 90% at 50% 8%, rgba(22,29,27,.52), rgba(9,12,11,.86) 58%, rgba(6,8,8,.94));
+}
+.choice-panel { width:min(100%,440px); outline:none; }
+.choice-title {
+  margin:0 0 clamp(18px,2.8dvh,26px);
+  font:300 clamp(11px,3vw,13px)/1.2 var(--serif);
+  letter-spacing:.28em; text-transform:uppercase; text-align:center;
+  color:#f5f5f0; opacity:.8;
+  text-shadow:0 1px 14px rgba(0,0,0,.55);
+}
+.choice-cards { display:grid; grid-auto-rows:1fr; gap:14px; width:100%; margin:0; }
+.choice-card {
+  position:relative; isolation:isolate; overflow:hidden; box-sizing:border-box;
+  display:flex; align-items:flex-end; justify-content:flex-start;
+  width:100%; min-height:clamp(128px,27dvh,250px);
+  margin:0; padding:clamp(18px,4.4vw,26px);
+  border:1px solid rgba(255,255,255,.2);
+  border-radius:18px;
+  background:rgba(18,22,20,.45);
+  color:#f5f5f0;
+  font:300 clamp(26px,6.6vw,36px)/1.05 var(--serif);
+  letter-spacing:.012em; text-align:left;
+  text-shadow:0 2px 16px rgba(0,0,0,.55), 0 1px 2px rgba(0,0,0,.4);
+  cursor:pointer; -webkit-tap-highlight-color:transparent;
+  box-shadow:0 18px 44px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.12);
+  transition:transform 220ms var(--ease), box-shadow 220ms ease, filter 220ms ease;
+}
+.choice-card::before {
+  content:""; position:absolute; inset:0; z-index:-1; border-radius:inherit;
+  background-size:cover; background-position:center; background-repeat:no-repeat;
+  opacity:.9;
+}
+.choice-card::after {
+  content:""; position:absolute; inset:0; z-index:-1; border-radius:inherit; pointer-events:none;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.02) 26%, rgba(255,255,255,0) 52%),
+    linear-gradient(0deg, rgba(5,7,7,.86), rgba(5,7,7,.46) 30%, rgba(5,7,7,0) 64%);
+}
+.choice-journey { background-color:rgba(60,66,55,.5); }
+.choice-journey::before { background-image:url('./assets/story-journey.webp'); }
+.choice-stars { background-color:rgba(26,36,52,.5); }
+.choice-stars::before { background-image:url('./assets/story-stars.webp'); }
+/* The photograph is only nine tenths opaque, so the two cards behave like
+   matte glass. The blur is limited to fine pointers: on touch it would re-blur
+   the running video behind the overlay on every frame. */
+@media (hover:hover) and (pointer:fine) {
+  .choice-card {
+    -webkit-backdrop-filter:blur(10px) saturate(1.12);
+    backdrop-filter:blur(10px) saturate(1.12);
+  }
+  .choice-card:hover { transform:translateY(-2px); box-shadow:0 22px 50px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.16); }
+}
+.choice-card:active { transform:scale(.985); filter:brightness(1.06); }
+.choice-card:focus-visible, .choice-exit:focus-visible { outline:1px solid rgba(245,245,240,.72); outline-offset:3px; }
+.choice-exit {
+  position:absolute; z-index:2;
+  top:calc(8px + env(safe-area-inset-top,0px));
+  right:max(12px, calc(8px + env(safe-area-inset-right,0px)));
+  display:grid; place-items:center;
+  width:48px; height:48px; min-width:48px; min-height:48px;
+  margin:0; padding:0;
+  border:0; border-radius:50%; background:none;
+  color:rgba(245,245,240,.86);
+  cursor:pointer; -webkit-tap-highlight-color:transparent; touch-action:manipulation;
+  transition:color 180ms ease, opacity 180ms ease;
+}
+.choice-exit-icon { display:block; width:20px; height:20px; }
+@media (hover:hover) and (pointer:fine) { .choice-exit:hover { color:#fff; } }
+.story-choice:not([hidden]) .choice-title { animation:choice-title-in 700ms ease both; }
+.story-choice:not([hidden]) .choice-card { animation:choice-arrive 650ms ease both; }
+.story-choice:not([hidden]) .choice-stars { animation-delay:160ms; }
+@keyframes choice-arrive { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+@keyframes choice-title-in { from { opacity:0; transform:translateY(6px); } to { opacity:.8; transform:translateY(0); } }
+@media (max-height:600px) {
+  .choice-card { min-height:clamp(104px,24dvh,150px); }
+  .choice-title { margin-bottom:12px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .story-choice:not([hidden]) .choice-title,
+  .story-choice:not([hidden]) .choice-card { animation:none; }
+  .choice-card, .choice-exit { transition:none; }
+}
 .entry .entry-action { border-bottom:0; }
 .entry .entry-subtitle { color:#f5f5f0; }
 
@@ -2123,18 +2209,7 @@ body.is-stars-finale .finale {
 .stage #caption.is-visible { opacity:1; animation:none; transition-duration:650ms; }
 @media (prefers-reduced-motion:reduce) { .stage #caption { transition-duration:0ms; } }
 
-/* v140 — cinematic story selection, static poster assets. */
-.story-choice { background:linear-gradient(180deg,rgba(9,15,17,.55),rgba(9,15,17,.84)); padding:clamp(20px,6vw,32px); }
-.choice-cards { gap:12px; width:min(100%,440px); }
-.choice-card { position:relative; isolation:isolate; overflow:hidden; min-height:clamp(130px,29dvh,260px); border:0; border-radius:12px; text-align:left; display:flex; align-items:flex-end; padding:22px; font-size:clamp(24px,6vw,34px); background-size:cover; background-position:center; box-shadow:0 12px 32px rgba(0,0,0,.24); transition:transform 220ms ease,filter 220ms ease; }
-.choice-journey { background-image:linear-gradient(0deg,rgba(7,12,10,.78),transparent 70%),url('./assets/story-journey.webp'); background-color:#414638; }
-.choice-stars { background-image:linear-gradient(0deg,rgba(7,12,20,.8),transparent 70%),url('./assets/story-stars.webp'); background-color:#17263c; }
-.story-choice:not([hidden]) .choice-card { animation:choice-arrive 650ms ease both; }
-.story-choice:not([hidden]) .choice-stars { animation-delay:180ms; }
-@keyframes choice-arrive { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
-.choice-card:active { transform:scale(.98); filter:brightness(1.12); }
-.choice-exit { z-index:2; }
-@media(prefers-reduced-motion:reduce) { .story-choice:not([hidden]) .choice-card { animation:none; transition:none; } }
+/* v140 story posters are folded into the v162 choice block above. */
 
 .entry-brand-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:1;pointer-events:none}.entry-brand-video.is-playing{opacity:1}.entry-brand-video.is-poster{opacity:0}body.is-inside .entry-brand-video{visibility:hidden}
 
