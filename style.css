@@ -2102,3 +2102,24 @@ body.is-stars-finale .finale {
 .fate-finale:not(.is-actions) .fate-finale-actions,
 .fate-finale:not(.is-actions) .fate-finale-lock { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .fate-finale.is-closing { animation: none; } }
+
+/* Immersive HUD: seven episode dots, no persistent chrome. */
+.stage .stage-caption-row::before { display:none !important; }
+.stage .caption, .stage #caption { font-size:clamp(21px,5.5vw,30px); transition:opacity 350ms ease; }
+.stage .stage-bottom-bar { border-top:0 !important; }
+.stage .stage-progress, .stage.is-zero-ui .stage-progress { display:grid; width:112px; gap:10px; margin:0 auto 8px; height:12px; align-items:center; background:none; border:0; }
+.stage .stage-progress-tick { width:4px; height:4px; border-radius:50%; background:rgba(245,245,240,.3); justify-self:center; }
+.stage .stage-progress-tick.is-on { background:rgba(245,245,240,.65); }
+.stage .stage-progress-tick.is-active { background:#f5f5f0; transform:scale(1.5); animation:episode-pulse 2s ease-in-out infinite; }
+@keyframes episode-pulse { 50% { transform:scale(2); opacity:.7; } }
+.stage:not(.is-controls-visible) .stage-progress,
+.stage:not(.is-controls-visible) .stage-bottom-bar,
+.stage:not(.is-controls-visible) .stage-exit { opacity:0 !important; visibility:hidden; pointer-events:none !important; }
+.stage.is-controls-visible .stage-progress,
+.stage.is-controls-visible .stage-bottom-bar,
+.stage.is-controls-visible .stage-exit { opacity:1; visibility:visible; }
+.stage .stage-progress,.stage .stage-bottom-bar,.stage .stage-exit { transition:opacity 300ms ease,visibility 300ms; }
+.stage.is-story-active .stage-progress,.stage.is-story-active .stage-bottom-bar { display:none !important; }
+.stage .stage-exit.route-exit { font-size:24px; }
+.fate-finale-kicker { display:none !important; }
+@media(prefers-reduced-motion:reduce) { .stage .stage-progress-tick.is-active { animation:none; } }
