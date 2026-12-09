@@ -10,12 +10,6 @@ name: Build the v2 music and ambience
 
 on:
   workflow_dispatch:
-  # A renderer change re-renders the fourteen masters once; ordinary shell
-  # commits never touch the cloud audio pipeline.
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/build_audio_v2.py'
 
 concurrency:
   group: build-audio-v2
@@ -62,7 +56,7 @@ jobs:
           S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
           S3_BUCKET: ${{ secrets.S3_BUCKET }}
           S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
-        run: python scripts/build_audio_v2.py --only fire,wind
+        run: python scripts/build_audio_v2.py
 
       - name: Verify the published levels
         run: python scripts/build_audio_v2.py --verify-only
