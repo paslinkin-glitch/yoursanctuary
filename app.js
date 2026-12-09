@@ -1465,6 +1465,8 @@
     state.audioPending = state.muted ? null : {
       scene: index + 1
     };
+    hideCaption();
+    if (el.captionText) el.captionText.textContent = captionForClip(clip, index, state.lang) || '';
     window.SanctuaryPlayer.show(clip, following, {
       fadeMs: fadeMs,
       retry: Boolean(opts.retry),
@@ -1481,8 +1483,6 @@
     state.storyActive = false;
     if (el.stage) el.stage.classList.remove('is-story-active');
 
-    hideCaption();
-    if (el.captionText) el.captionText.textContent = captionForClip(clip, index, state.lang) || '';
     updateStageHud(index, clip);
     updateStageAudio(clip);
 
@@ -1705,7 +1705,7 @@
     captionShowTimer = window.setTimeout(function () {
       if (!state.inside || state.index !== index || state.finaleOpen || state.storyActive) return;
       if (el.caption) el.caption.classList.add('is-visible');
-      captionHideTimer = window.setTimeout(hideCaption, 5000);
+      captionHideTimer = window.setTimeout(hideCaption, 4000);
     }, 1000);
   }
   function hideCaption() {
@@ -2931,7 +2931,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=138', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=139', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
