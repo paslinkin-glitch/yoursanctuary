@@ -20,6 +20,8 @@ jobs:
         run: |
           set -euo pipefail
           command -v aws
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
           command -v ffmpeg
           endpoint=https://s3.twcstorage.ru
           root=s3://digital-sanctuary/audio-v2/music
