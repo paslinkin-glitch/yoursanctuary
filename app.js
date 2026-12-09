@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v162). */
+/* Yoursanctuary — application shell (v163). */
 (function () {
   'use strict';
 
@@ -152,6 +152,9 @@
       entryGroup: 'Choose a route',
       choiceTitle: 'Choose your path',
       choiceGroup: 'Choose a story',
+      choiceJourneyMeta: '2 min 20 s · from light to storm',
+      choiceStarsMeta: '2 min 20 s · from dark to light',
+      choiceContinue: 'Stay in the flow',
       swipeHint: 'Swipe',
       fateWhisper: 'The first circle is complete. Now the dream sinks deeper.',
       fateFinaleKicker: 'THE SECOND CIRCLE IS COMPLETE · 60 OF 60',
@@ -240,6 +243,9 @@
       entryGroup: 'Выберите маршрут',
       choiceTitle: 'Выбери свой путь',
       choiceGroup: 'Выберите историю',
+      choiceJourneyMeta: '2 мин 20 с · от света к буре',
+      choiceStarsMeta: '2 мин 20 с · из тьмы к свету',
+      choiceContinue: 'Остаться в потоке',
       swipeHint: 'Свайпните',
       fateWhisper: 'Первый круг завершён. Теперь сон опускается глубже.',
       fateFinaleKicker: 'ВТОРОЙ КРУГ ЗАВЕРШЁН · 60 ИЗ 60',
@@ -1641,14 +1647,25 @@
     panel.hidden = false;
     var ru = state.lang === 'ru';
     var pack = I18N[state.lang] || I18N.en;
-    byId('chooseJourney').textContent = ru ? 'Путешествие' : 'Journey';
-    byId('chooseStars').textContent = ru ? 'К звёздам' : 'To the stars';
+    byId('chooseJourneyTitle').textContent = ru ? 'Путешествие' : 'Journey';
+    byId('chooseStarsTitle').textContent = ru ? 'К звёздам' : 'To the stars';
+    byId('chooseJourneyMeta').textContent = pack.choiceJourneyMeta || '2 min 20 s';
+    byId('chooseStarsMeta').textContent = pack.choiceStarsMeta || '2 min 20 s';
+    byId('continueFlow').textContent = pack.choiceContinue || 'Stay in the flow';
     var title = byId('choiceTitle');
     if (title) title.textContent = pack.choiceTitle || 'Choose your path';
     panel.setAttribute('aria-label', pack.choiceGroup || 'Choose a story');
     byId('choiceExit').setAttribute('aria-label', ru ? 'Выйти' : 'Exit');
     var shell = byId('choicePanel');
     if (shell && typeof shell.focus === 'function') shell.focus({preventScroll:true});
+  }
+
+  function continueRandom() {
+    if (!state.storyActive || !state.inside) return;
+    closeStoryChoice();
+    nextFrame();
+    if (el.stage && typeof el.stage.focus === 'function') el.stage.focus({preventScroll:true});
+    if (state.route === 'fate') startFateIdle(FATE_IDLE_MS);
   }
 
   function selectStory(route) {
@@ -2911,6 +2928,7 @@
   function bindCompass() {
     on(byId('chooseJourney'), 'click', function () { selectStory('journey'); });
     on(byId('chooseStars'), 'click', function () { selectStory('stars'); });
+    on(byId('continueFlow'), 'click', function () { continueRandom(); });
     on(byId('choiceExit'), 'click', function () { closeStoryChoice(); abortSession('choice_exit'); });
     updateEntryControlVisibility();
     on(el.entryCompass, 'click', enterFromCompass);
@@ -3015,7 +3033,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=162', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=163', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

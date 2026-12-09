@@ -4595,15 +4595,28 @@ async function auditFateRoute() {
   h.app().nextFrame();
   await h.wait(3300);
   check('fate: scene 31 opens story choice', state.index === 29 && state.storyActive && h.element('storyChoice').hidden === false);
-  check('fate: both story choices are localized', (state.lang === 'ru' ? h.element('chooseJourney').textContent === 'Путешествие' && h.element('chooseStars').textContent === 'К звёздам' : h.element('chooseJourney').textContent === 'Journey' && h.element('chooseStars').textContent === 'To the stars'));
+  check('fate: both story choices are localized', (state.lang === 'ru' ? h.element('chooseJourneyTitle').textContent === 'Путешествие' && h.element('chooseStarsTitle').textContent === 'К звёздам' : h.element('chooseJourneyTitle').textContent === 'Journey' && h.element('chooseStarsTitle').textContent === 'To the stars'));
+  check('fate: the story cards describe their duration and direction',
+    h.element('chooseJourneyMeta').textContent.indexOf('2') === 0 &&
+    h.element('chooseStarsMeta').textContent.indexOf('2') === 0);
+  check('fate: the stay-in-the-flow option is localized',
+    h.element('continueFlow').textContent === (state.lang === 'ru' ? 'Остаться в потоке' : 'Stay in the flow'));
   check('fate: no overlapping whisper', state.fate.whisperShown === false && h.element('fateWhisper').hidden === true);
   check('fate: idle timer stops during choice', !state.fate.idleTimer);
   h.app().nextFrame();
   check('fate: swipe cannot bypass choice', state.index === 29 && state.storyActive);
-  // Continue legacy random-feed coverage independently of the new choice gate.
-  state.storyActive = false;
-  h.element('storyChoice').hidden = true;
-  h.app().showFrame(30);
+  const audioBeforeContinue = h.audioCalls.length;
+  const routesBeforeContinue = h.routeCalls.length;
+  const stopsBeforeContinue = h.stopCalls.length;
+  h.element('continueFlow').fire('click');
+  await h.wait(30);
+  check('fate: staying in the flow closes the choice and shows scene 31',
+    state.storyActive === false && h.element('storyChoice').hidden === true && state.index === 30);
+  check('fate: staying in the flow keeps the random route and never stops the score',
+    state.route === 'fate' && h.routeCalls.length === routesBeforeContinue && h.stopCalls.length === stopsBeforeContinue);
+  h.player.onReady(state.session.clips[30]);
+  check('fate: scene 31 continues the random score without a restart',
+    h.audioCalls.length === audioBeforeContinue + 1 && Number(h.audioCalls[h.audioCalls.length - 1]) === 31);
 
   const order = state.session.clips.map((clip) => clip.id);
   h.app().showFrame(40);
