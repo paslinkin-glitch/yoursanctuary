@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell. */
+/* Yoursanctuary — application shell (v159). */
 (function () {
   'use strict';
 
@@ -150,6 +150,7 @@
       fateAction: 'Enter',
       starsAction: 'To the stars',
       entryGroup: 'Choose a route',
+      swipeHint: 'Swipe',
       fateWhisper: 'The first circle is complete. Now the dream sinks deeper.',
       fateFinaleKicker: 'THE SECOND CIRCLE IS COMPLETE · 60 OF 60',
       fateTitle: 'THE FATE IS COMPLETE',
@@ -235,6 +236,7 @@
       fateAction: 'Войти',
       starsAction: 'К звёздам',
       entryGroup: 'Выберите маршрут',
+      swipeHint: 'Свайпните',
       fateWhisper: 'Первый круг завершён. Теперь сон опускается глубже.',
       fateFinaleKicker: 'ВТОРОЙ КРУГ ЗАВЕРШЁН · 60 ИЗ 60',
       fateTitle: 'СУДЬБА ЗАВЕРШЕНА',
@@ -464,6 +466,16 @@
     }
   }
 
+  function isPwaMode() {
+    try {
+      if (window.matchMedia('(display-mode: standalone)').matches) return true;
+      if (navigator.standalone === true) return true;
+      return new URLSearchParams(window.location.search).has('app');
+    } catch (_) {
+      return false;
+    }
+  }
+
   function storageGet(key) {
     try {
       return window.localStorage.getItem(key);
@@ -517,6 +529,7 @@
     if (document.getElementById('portalTagline')) document.getElementById('portalTagline').textContent = pack.subtitle === 'Смени мир свайпом' ? 'За пределами привычного' : 'Beyond the familiar';
     if (el.entrySubtitle) { el.entrySubtitle.textContent = pack.subtitle; if (typeof el.entrySubtitle.replaceChildren === 'function') { var parts = pack.subtitle === I18N.ru.subtitle ? ['Смени', 'мир ', 'свайпом'] : ['Change your', 'world with a ', 'swipe']; var emphasis = document.createElement('em'); emphasis.textContent = parts[2]; el.entrySubtitle.replaceChildren(parts[0], document.createElement('br'), parts[1], emphasis); } }
     if (el.entryActions) el.entryActions.setAttribute('aria-label', pack.entryGroup || 'Choose a route');
+    if (el.swipeHintText) el.swipeHintText.textContent = pack.swipeHint || 'Swipe';
     if (el.journeyLabel) el.journeyLabel.textContent = pack.journeyAction || pack.enterLabel;
     if (el.fateLabel) el.fateLabel.textContent = pack.fateAction || 'Leave it to fate';
     if (el.starsLabel) el.starsLabel.textContent = pack.starsAction || 'To the stars';
@@ -619,7 +632,7 @@
     var act = current < circle ? 1 : 2;
     var inAct = current - (act === 1 ? 0 : circle);
     if (el.stageSceneMeta) {
-      el.stageSceneMeta.textContent = pack.scene + ' ' + pad2(current + 1) + ' • '
+      el.stageSceneMeta.textContent = state.route === 'fate' ? '' : pack.scene + ' ' + pad2(current + 1) + ' • '
         + pack.act + ' ' + (act === 1 ? 'I' : 'II');
     }
     if (el.stageProgress) {
@@ -1223,6 +1236,7 @@
     renderEntryNote();
     if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding', 'is-story-active', 'is-prick');
     if (el.stage) el.stage.classList.toggle('is-stars-route', name === 'stars');
+    if (el.stage) el.stage.classList.toggle('is-fate-route', name === 'fate');
     stopPresence();
     pushHistory();
 
@@ -1661,10 +1675,7 @@
   }
 
   function captionForClip(clip, index, lang) {
-    if (state.route === 'fate' && FATE_CAPTION_POOL.length) {
-      var fateEntry = FATE_CAPTION_POOL[fateCaptionIndex(clip, index)];
-      if (fateEntry) return lang === 'ru' ? fateEntry.ru : fateEntry.en;
-    }
+    if (state.route === 'fate') return '';
     if (clip && (clip.caption_en || clip.caption_ru)) {
       if (lang === 'ru') return clip.caption_ru || clip.caption_en || '';
       return clip.caption_en || clip.caption_ru || '';
@@ -1698,6 +1709,10 @@
   var captionShowTimer = 0, captionHideTimer = 0;
   function updateCaption(clip, frameIndex) {
     hideCaption();
+    if (state.route === 'fate') {
+      if (el.captionText) el.captionText.textContent = '';
+      return;
+    }
     if (!el.captionText || !state.frameReady || state.finaleOpen || state.storyActive) return;
     var index = typeof frameIndex === 'number' ? frameIndex : state.index;
     var text = captionForClip(clip || currentClip(), index, state.lang);
@@ -1798,7 +1813,7 @@
 
   function bindGestures() {
     on(el.entry, 'touchstart', function (event) {
-      if (!state.locked) return;
+      if (!state.locked && !document.body.classList.contains('is-pwa')) return;
       if (!event.touches || !event.touches.length) return;
       if (isSystemBottomTouch(event.touches[0])) { state.pointer = null; return; }
       state.pointer = { x: event.touches[0].clientX, y: event.touches[0].clientY, at: nowMs() };
@@ -2549,9 +2564,10 @@
       el.entry.inert = false;
       el.entry.classList.remove('is-leaving');
     }
+    document.body.classList.remove('is-hint-gone');
     if (el.entryHead) el.entryHead.hidden = false;
     if (el.entryLock) el.entryLock.hidden = true;
-    if (el.stage) el.stage.classList.remove('is-controls-visible', 'is-error', 'is-zero-ui');
+    if (el.stage) el.stage.classList.remove('is-controls-visible', 'is-error', 'is-zero-ui', 'is-fate-route');
     resetStarsRoute();
     state.route = 'journey';
     if (window.SanctuaryAudio && typeof window.SanctuaryAudio.setRoute === 'function') {
@@ -2632,9 +2648,10 @@
       el.entry.inert = false;
       el.entry.classList.remove('is-leaving');
     }
+    document.body.classList.remove('is-hint-gone');
     if (el.entryHead) el.entryHead.hidden = false;
     if (el.entryLock) el.entryLock.hidden = true;
-    if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding', 'is-story-active', 'is-prick', 'is-controls-visible', 'is-error', 'is-zero-ui');
+    if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding', 'is-story-active', 'is-prick', 'is-controls-visible', 'is-error', 'is-zero-ui', 'is-fate-route');
     applyPausedState();
     updateEntryControlVisibility();
     startPresence();
@@ -2869,6 +2886,11 @@
   }
 
   function bindEntry() {
+    var dismissHint = function () {
+      document.body.classList.add('is-hint-gone');
+    };
+    on(el.entry, 'touchstart', dismissHint, { passive: true });
+    on(el.entry, 'pointerdown', dismissHint, { passive: true });
     on(el.lang, 'click', function (event) {
       var button = event.target.closest ? event.target.closest('[data-lang]') : null;
       if (!button) return;
@@ -2932,7 +2954,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=156', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=159', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -2956,6 +2978,8 @@
     el.entrySubtitle = byId('entrySubtitle');
     el.entryFooter = byId('entryFooter');
     el.entryNote = byId('entryNote');
+    el.swipeHint = byId('swipeHint');
+    el.swipeHintText = byId('swipeHintText');
     el.iosSheet = byId('iosSheet');
     el.iosSheetStep = byId('iosSheetStep');
     el.entryCompass = byId('installBtn');
@@ -3023,6 +3047,7 @@
 
   function boot() {
     cacheElements();
+    if (isPwaMode()) document.body.classList.add('is-pwa');
     state.gift = readGift();
     state.muted = storageGet(MUTE_KEY) === '1';
     storageRemove(LEGACY_LOCK_KEY);

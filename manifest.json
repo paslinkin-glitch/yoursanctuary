@@ -14,8 +14,8 @@
     "minimal-ui"
   ],
   "orientation": "portrait",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "background_color": "#161715",
+  "theme_color": "#161715",
   "prefer_related_applications": false,
   "categories": [
     "lifestyle",
@@ -24,25 +24,25 @@
   ],
   "icons": [
     {
-      "src": "./assets/brand-icon.svg?v=156",
+      "src": "./assets/brand-icon.svg?v=159",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "./icon-192.png?v=156",
+      "src": "./icon-192.png?v=159",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icon-512.png?v=156",
+      "src": "./icon-512.png?v=159",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "./icon-512-maskable.png?v=156",
+      "src": "./icon-512-maskable.png?v=159",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

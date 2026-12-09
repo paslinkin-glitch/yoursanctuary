@@ -1,7 +1,7 @@
-/* Yoursanctuary — service worker (sanctuary-shell-v156). */
+/* Yoursanctuary — service worker (sanctuary-shell-v159). */
 'use strict';
 
-const VERSION = '156';
+const VERSION = '159';
 const CACHE = 'sanctuary-shell-v' + VERSION;
 const CACHE_PREFIX = 'sanctuary-shell-';
 const NETWORK_TIMEOUT_MS = 4200;
@@ -9,31 +9,28 @@ const NETWORK_TIMEOUT_MS = 4200;
 /* Every shell file carries the same version marker as index.html. The whole
    list is mandatory: a partial shell must not activate. */
 const SHELL = [
-  './index.html?v=156',
-  './landing.html?v=156',
-  './style.css?v=156',
-  './app.js?v=156',
-  './diagnostics.js?v=156',
-  './brand-video.js?v=156',
-  './player.js?v=156',
-  './audio.js?v=156',
-  './videos-data.js?v=156',
-  './videos-pexels.js?v=156',
-  './videos-unified.js?v=156',
-  './manifest.json?v=156',
-  './assets/sanctuary-mark.svg?v=156',
+  './index.html?v=159',
+  './landing.html?v=159',
+  './style.css?v=159',
+  './app.js?v=159',
+  './diagnostics.js?v=159',
+  './brand-video.js?v=159',
+  './player.js?v=159',
+  './audio.js?v=159',
+  './videos-data.js?v=159',
+  './videos-pexels.js?v=159',
+  './videos-unified.js?v=159',
+  './manifest.json?v=159',
+  './assets/sanctuary-mark.svg?v=159',
   './fonts/cormorant-garamond-cyrillic.woff2',
   './fonts/cormorant-garamond-latin.woff2',
   './fonts/manrope-cyrillic.woff2',
   './fonts/manrope-latin.woff2',
-  './assets/entry-bay.jpg?v=156',
-  './assets/entry-bay-poster.webp?v=156',
-  './assets/entry-bay-4k.webp?v=156',
-  './icon-192.png?v=156',
-  './icon-512.png?v=156',
-  './icon-512-maskable.png?v=156',
+  './icon-192.png?v=159',
+  './icon-512.png?v=159',
+  './icon-512-maskable.png?v=159',
   './apple-touch-icon.png',
-  './favicon.ico', './assets/brand-icon.svg?v=156', './favicon-48.png?v=156'
+  './favicon.ico', './assets/brand-icon.svg?v=159', './favicon-48.png?v=159'
 ];
 
 function isCacheable(response) {
@@ -114,13 +111,15 @@ self.addEventListener('fetch', function (event) {
   if (/\.(mp4|m4v|webm|m4a|mp3|aac)(?:\?|$)/i.test(url.pathname)) return;
   if (request.destination === 'video' || request.destination === 'audio') return;
 
-  if (request.mode === 'navigate') {
+  /* HTML is always Network-First: a release is visible on the next visit,
+     while the versioned shell stays as the offline fallback. */
+  if (isHtmlRequest(request, url)) {
     event.respondWith(fetchNavigation(request).then(function(response) {
       if (!response.ok) throw new Error('navigation');
       return response;
     }).catch(function() {
       const isApp = url.searchParams.has('app') || url.pathname.endsWith('/index.html');
-      return matchInCurrentCache(isApp ? './index.html?v=156' : './landing.html?v=156', false).then(function(hit) {
+      return matchInCurrentCache(isApp ? './index.html?v=159' : './landing.html?v=159', false).then(function(hit) {
         return hit || offlineFallback();
       });
     }));
@@ -136,6 +135,12 @@ self.addEventListener('fetch', function (event) {
 
   event.respondWith(networkFirst(event, request));
 });
+
+function isHtmlRequest(request, url) {
+  return request.mode === 'navigate' ||
+    request.destination === 'document' ||
+    /\.html?$/i.test(url.pathname);
+}
 
 function fetchNavigation(request) {
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
@@ -172,7 +177,7 @@ function cachedFallback(request) {
   return matchInCurrentCache(request, false).then(function (hit) {
     if (hit) return hit;
     if (request.mode !== 'navigate') return Response.error();
-    return matchInCurrentCache('./index.html?v=156', false).then(function (shell) {
+    return matchInCurrentCache('./index.html?v=159', false).then(function (shell) {
       return shell || offlineFallback();
     });
   });

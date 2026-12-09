@@ -833,25 +833,8 @@ body.is-finale-open .route-exit {
   position: absolute;
   inset: 0;
   z-index: 0;
-  background-color: var(--void);
-  background-image: url("./assets/entry-bay.jpg?v=156");
-  background-position: center center;
-  background-size: cover;
-  background-repeat: no-repeat;
+  background: #161715;
   transition: opacity 600ms var(--ease);
-}
-
-@media (min-width: 768px), (min-resolution: 2dppx) {
-  .entry-bg {
-    background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=156") 1x,
-      url("./assets/entry-bay.jpg?v=156") 1x
-    );
-    background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=156") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=156") type("image/jpeg")
-    );
-  }
 }
 
 .entry-bg::after {
@@ -1964,7 +1947,7 @@ body.is-stars-finale .finale {
   display:block; width:88px; height:88px; object-fit:cover;
   border-radius:0; animation:mark-arrive 880ms var(--motion-ease) both;
 }
-.boot-splash { background:#080c0d url('./assets/entry-bay-poster.webp?v=156') center/cover no-repeat; gap:24px; }
+.boot-splash { background:#161715; gap:24px; }
 .boot-wordmark { animation:motion-rise 950ms var(--motion-ease) 120ms both; }
 .boot-line { animation:boot-breathe 1.7s ease-in-out infinite alternate; }
 @keyframes mark-arrive {
@@ -2220,6 +2203,66 @@ body.portal-landing .portal-enter::before,.entry #fateBtn::before{animation:port
 @media(prefers-reduced-motion:reduce){body.portal-landing .portal-enter::before,.entry #fateBtn::before{animation:none}}
 
 /* v149: never show obsolete entry artwork */
-.entry .entry-bg{background:#080c0d url('./assets/entry-bay-poster.webp?v=156') center/cover no-repeat!important}
-@media(min-width:768px){.entry .entry-bg{background-image:url('./assets/entry-bay-4k.webp?v=156')!important}}
-.entry #fateBtn{font-size:12px!important}
+.entry .entry-bg{background:#161715!important}
+
+/* v159 — premium entrance: anthracite first paint, liquid glass CTA,
+   thinner chrome and a PWA-only breathing hint. */
+.entry .entry-bg,
+body.portal-landing .portal-page{background-color:#161715}
+.entry .entry-subtitle,
+body.portal-landing .portal-copy h1.portal-heading {
+  line-height:1.1!important;
+  letter-spacing:-.02em!important;
+  text-shadow:0 2px 26px rgba(0,0,0,.58),0 1px 2px rgba(0,0,0,.48)!important;
+}
+.portal-top img,.entry-brand-mark{width:22px;height:25px;opacity:.92;filter:drop-shadow(0 1px 6px rgba(0,0,0,.42))}
+.entry-brand-mark{left:max(16px,env(safe-area-inset-left,0px));top:calc(24px + env(safe-area-inset-top,0px))}
+.entry-menu{right:max(16px,env(safe-area-inset-right,0px));top:calc(16px + env(safe-area-inset-top,0px))}
+body.portal-landing .portal-page{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.portal-menu summary{gap:5.5px}
+.portal-menu summary span{width:21px;height:1.5px;border-radius:999px;background:rgba(245,245,240,.92)}
+
+body.portal-landing .portal-enter,
+.entry #fateBtn{
+  width:auto;min-width:112px;max-width:none;height:46px;min-height:46px;padding:0 22px;
+  border:1px solid rgba(255,255,255,.28)!important;border-radius:12px!important;
+  background:rgba(255,255,255,.10)!important;
+  -webkit-backdrop-filter:blur(12px) saturate(1.15);
+  backdrop-filter:blur(12px) saturate(1.15);
+  box-shadow:0 10px 30px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.18);
+  color:#fff;font:500 12px/1 var(--sans);letter-spacing:.08em;
+  isolation:isolate;animation:none;
+  transition:transform 180ms var(--motion-ease),background-color 220ms ease,box-shadow 220ms ease,opacity 180ms ease;
+}
+body.portal-landing .portal-enter::before,
+.entry #fateBtn::before{display:none!important;animation:none!important}
+body.portal-landing .portal-enter:active,
+.entry #fateBtn:active{transform:scale(.96)!important;opacity:.92;background:rgba(255,255,255,.16)!important}
+body.portal-landing .portal-enter:focus-visible,
+.entry #fateBtn:focus-visible{outline:1px solid rgba(255,255,255,.72);outline-offset:4px}
+@media(hover:hover) and (pointer:fine){
+  body.portal-landing .portal-enter:hover,
+  .entry #fateBtn:hover{background:rgba(255,255,255,.14)!important;box-shadow:0 12px 32px rgba(0,0,0,.26),inset 0 1px 0 rgba(255,255,255,.22)}
+}
+
+.entry-swipe-hint{display:none;position:absolute;left:50%;bottom:calc(16dvh + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:8;margin:0;align-items:center;gap:10px;color:rgba(245,245,240,.82);font:300 11px/1 var(--sans);letter-spacing:.26em;text-transform:uppercase;text-shadow:0 1px 10px rgba(0,0,0,.7);pointer-events:none;white-space:nowrap}
+.entry-swipe-arrow{position:relative;display:block;width:1px;height:22px;background:linear-gradient(180deg,rgba(245,245,240,.05),rgba(245,245,240,.7))}
+.entry-swipe-arrow::after{content:"";position:absolute;left:50%;top:0;width:7px;height:7px;border-left:1.5px solid rgba(245,245,240,.8);border-top:1.5px solid rgba(245,245,240,.8);transform:translate(-50%,0) rotate(45deg)}
+body.is-pwa .entry-brand-mark,body.is-pwa .entry-menu,body.is-pwa #entryActions{display:none!important}
+body.is-pwa .entry-swipe-hint{display:inline-flex;animation:swipe-hint-breathe 2.8s var(--ease) infinite}
+body.is-pwa.is-hint-gone .entry-swipe-hint{display:none!important}
+@media(display-mode:standalone){
+  .entry-brand-mark,.entry-menu,#entryActions{display:none!important}
+  .entry-swipe-hint{display:inline-flex;animation:swipe-hint-breathe 2.8s var(--ease) infinite}
+  body.is-hint-gone .entry-swipe-hint{display:none!important}
+}
+@keyframes swipe-hint-breathe{0%,100%{opacity:.38}50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){
+  .entry-swipe-hint{animation:none!important;opacity:.8}
+  body.portal-landing .portal-enter,.entry #fateBtn{transition:none!important}
+}
+
+/* Fate is video and sound only: no captions, no scene line, no whisper. */
+.stage.is-fate-route .stage-caption-row,
+.stage.is-fate-route .fate-whisper{display:none!important}
+

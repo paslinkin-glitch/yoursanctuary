@@ -593,7 +593,7 @@ check('manifest: the app opens fullscreen in portrait with a relative start URL'
 check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
-['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json', 'assets/entry-bay.jpg', 'assets/entry-bay-4k.webp'].forEach((file) => {
+['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json'].forEach((file) => {
   check('shell covers ' + file, shellFiles.has(file));
 });
 check('service worker: the remote brand loop is never part of the shell',
@@ -754,10 +754,9 @@ check('entry: the entrance dissolves over 760 ms', /transition: opacity 760ms/.t
 check('entry: the entrance fills the dynamic viewport and keeps safe areas',
   /height: 100dvh;/.test(entryBlock) && /min-height: 100svh;/.test(entryBlock) &&
   /env\(safe-area-inset-top, 0px\)/.test(entryBlock) && /env\(safe-area-inset-bottom, 0px\)/.test(entryBlock));
-check('entry: the background photograph is static, cover and centred',
-  /background-image: url\("\.\/assets\/entry-bay\.jpg\?v=/.test(bgBlock) &&
-  /background-position: center center;/.test(bgBlock) &&
-  /background-size: cover;/.test(bgBlock) && !/animation:/.test(bgBlock) && !/transform:/.test(bgBlock));
+check('entry: the first paint is the anthracite void instead of the old photograph',
+  /background: #161715;/.test(bgBlock) && !/background-image/.test(bgBlock) &&
+  !/animation:/.test(bgBlock) && !/transform:/.test(bgBlock));
 check('entry: the foot is centred and respects the safe area',
   /top: var\(--entry-safe-top\);/.test(footBlock) && /bottom: var\(--entry-safe-bottom\);/.test(footBlock) &&
   /text-align: center;/.test(footBlock));
@@ -826,6 +825,23 @@ check('entry: the bilingual subtitle is wired through I18N',
 check('entry: two scene slots remain separate from the brand video',
   !/function previewFirstFrame/.test(appSource) &&
   (indexHtml.match(/<video\b[^>]*class="player-video"/g) || []).length === 2 && (indexHtml.match(/<video\b[^>]*id="brandVideo"/g) || []).length === 1 && (indexHtml.match(/<video\b/g) || []).length === 3);
+check('landing: the obsolete cover is gone and the page opens on #161715',
+  !/portal-world/.test(read('landing.html')) && !/entry-bay/.test(read('landing.html')) &&
+  /background:#161715/.test(read('landing.html')));
+check('video: the brand loop has no static poster that can flash before its first frame',
+  !/\bposter=/.test(brandVideoTag) && /\.entry-brand-video\.is-poster/.test(styleSource));
+check('cta: the entrance button is liquid glass with a 12 px blur and a compressed press',
+  /\.entry #fateBtn\{[\s\S]*?backdrop-filter:blur\(12px\)/.test(styleSource) &&
+  /background:rgba\(255,255,255,\.10\)!important/.test(styleSource) &&
+  /\.entry #fateBtn:active\{transform:scale\(\.96\)!important/.test(styleSource));
+check('pwa: standalone hides the brand chrome and keeps one breathing hint',
+  /body\.is-pwa \.entry-brand-mark/.test(styleSource) &&
+  /body\.is-pwa #entryActions\{display:none!important\}/.test(styleSource) &&
+  /id="swipeHint"/.test(indexHtml) && /is-hint-gone/.test(appSource) &&
+  /isPwaMode/.test(appSource));
+check('fate: captions are never rendered on the random route',
+  /if \(state\.route === 'fate'\) return '';/.test(appSource) &&
+  /\.stage\.is-fate-route \.stage-caption-row/.test(styleSource));
 
 /* ------------------------------------------------- quality selection (runtime) */
 
@@ -2900,11 +2916,22 @@ async function auditEntrance() {
   const standalone = createAppHarness({ standalone: true, fullscreen: true });
   check('compass: standalone keeps the compass visible',
     standalone.element('installBtn').hidden === false);
+  check('pwa: standalone flags the shell and localises the breathing hint',
+    standalone.document.body.classList.contains('is-pwa') &&
+    standalone.element('swipeHintText').textContent === 'Свайпните');
   standalone.element('installBtn').fire('click');
   await standalone.wait(10);
   check('compass: standalone enters without asking the Fullscreen API',
     standalone.fullscreen().requests === 0 && standalone.state().inside === true);
   standalone.cleanup();
+
+  const pwaSwipe = createAppHarness({ standalone: true });
+  pwaSwipe.element('entry').fire('touchstart', { touches: [{ clientX: 180, clientY: 700 }] });
+  pwaSwipe.element('entry').fire('touchend', { changedTouches: [{ clientX: 180, clientY: 580 }] });
+  await pwaSwipe.wait(20);
+  check('pwa: an upward swipe starts the fate session without the hidden button',
+    pwaSwipe.state().inside === true && pwaSwipe.state().route === 'fate');
+  pwaSwipe.cleanup();
 }
 
 /* ------------------------------------------- first frame continuity (player) */
@@ -4450,6 +4477,10 @@ async function auditFateRoute() {
   check('fate audio: the presented frame starts its cue once', h.audioCalls.join(',') === '1,2');
   await h.wait(820);
   check('fate: the home dissolves after the first ready frame', h.element('entry').hidden === true);
+  check('fate: the random route renders no caption and no scene line',
+    h.element('captionText').textContent === '' &&
+    !h.element('caption').classList.contains('is-visible') &&
+    h.element('stageSceneMeta').textContent === '');
 
   h.app().showFrame(28);
   h.app().nextFrame();
