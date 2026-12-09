@@ -278,6 +278,7 @@ check('unified order: both urls trace back to the source clip', UNIFIED.every((c
 const indexHtml = read('index.html');
 const swSource = SW_SOURCE;
 const appSource = read('app.js');
+const brandControllerSource = read('brand-video.js');
 const styleSource = read('style.css');
 const audioSource = read('audio.js');
 const playerSource = read('player.js');
@@ -560,14 +561,15 @@ const brandVideoTag = (indexHtml.match(/<video\b[^>]*id="brandVideo"[^>]*>/) || 
 check('index: the brand video carries autoplay, muted, loop and playsinline',
   /\bautoplay\b/.test(brandVideoTag) && /\bmuted\b/.test(brandVideoTag) &&
   /\bloop\b/.test(brandVideoTag) && /\bplaysinline\b/.test(brandVideoTag), brandVideoTag.slice(0, 220));
-check('app: the brand video falls back to the static poster on a media error',
-  /function bindBrandVideoFallback/.test(appSource) && /is-poster/.test(appSource) &&
-  /\.entry-brand-video\.is-poster/.test(styleSource));
+check('brand: the entrance loop falls back to the static poster on a media error',
+  /addEventListener\('error'/.test(brandControllerSource) && /is-poster/.test(brandControllerSource) &&
+  /\.catch\(/.test(brandControllerSource) && !/removeAttribute\('src'\)/.test(brandControllerSource) &&
+  !/\.load\(\)/.test(brandControllerSource) && /\.entry-brand-video\.is-poster/.test(styleSource));
 check('player: the surplus-slot reaper preserves the independent brand video',
   /if \(node\.id === 'brandVideo'\) continue;/.test(playerSource));
 
 const versionHits = new Set();
-[['index.html', indexHtml], ['sw.js', swSource], ['style.css', styleSource], ['app.js', appSource]].forEach(([file, text]) => {
+[['index.html', indexHtml], ['landing.html', read('landing.html')], ['sw.js', swSource], ['style.css', styleSource], ['app.js', appSource]].forEach(([file, text]) => {
   Array.from(text.matchAll(/\?v=(\d+)/g)).forEach((match) => versionHits.add(match[1]));
 });
 check('version: every ?v= marker is v' + VERSION, versionHits.size === 1 && versionHits.has(VERSION), [...versionHits].join(','));
