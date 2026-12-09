@@ -398,7 +398,7 @@ check('audio: a limiter and a -1 dB ceiling protect the master from clipping',
 check('audio: a continuous master is never restarted while it already sounds',
   /record === previous && record\.live && !record\.el\.paused/.test(audioSource) &&
   /if \(record\.starting\)/.test(audioSource) &&
-  /record\.pendingScene = Math\.max\(record\.pendingScene \|\| 0, scene\);/.test(audioSource));
+  /if \(record\.starting\) \{[\s\S]{0,220}record\.pendingScene = scene;/.test(audioSource));
 check('audio: the takes stream through media elements instead of decoded full-length buffers',
   /createMediaElementSource/.test(audioSource) && /el\.loop = !spec\.master;/.test(audioSource) &&
   audioSource.indexOf('decodeAudioData') === -1 && audioSource.indexOf('createBufferSource') === -1);
@@ -417,9 +417,10 @@ check('audio: the two story masters replace the short loops on journey and stars
   /stars_master: \{ file: 'stars_master', level: 1, master: true \}/.test(audioSource) &&
   /return activeRoute === 'fate' \? table\[number\] \|\| '' : activeRoute \+ '_master';/.test(audioSource));
 check('audio: hybrid sync reads the presented frame and falls back to the 7 s formula',
-  /function videoTime\(\)/.test(audioSource) && /player\.active\(\)/.test(audioSource) &&
-  /return \(scene - 1\) \* SCENE_SECONDS \+ elapsedFor\(scene\) \+ syncOffset;/.test(audioSource) &&
-  /return Math\.max\(0, now\(\) - sceneStartedAt\);/.test(audioSource));
+  /function videoTime/.test(audioSource) && /player\.active\(\)/.test(audioSource) &&
+  /var target = \(scene - 1\) \* SCENE_SECONDS \+ elapsedFor\(scene\) \+ syncOffset;/.test(audioSource) &&
+  /return Math\.max\(0, now\(\) - sceneStartedAt\);/.test(audioSource) &&
+  /videoRef\.base === null \? 0 : videoRef\.base/.test(audioSource));
 check('audio: within 0.3 s nothing moves, 0.3-1.0 s is closed by 0.98-1.02 and the rate returns to 1',
   /var SYNC_DEADBAND = 0\.3;/.test(audioSource) &&
   /var SYNC_SEEK_AT = 1\.0;/.test(audioSource) &&
@@ -437,8 +438,12 @@ check('audio: play() is handled as a promise and a blocked gesture is retried fr
 check('audio: unmuting resumes the AudioContext, not only the mute flag',
   /if \(ctx\) resumeContext\(\);/.test(audioSource) && /ctx\.resume\(\)/.test(audioSource));
 check('audio: the newest swipe owns an in-flight load and the stale request is dropped',
-  /if \(record\.starting\) \{/.test(audioSource) && /record\.pendingScene = Math\.max/.test(audioSource) &&
+  /if \(record\.starting\) \{/.test(audioSource) &&
+  /if \(record\.starting\) \{[\s\S]{0,220}record\.pendingScene = scene;/.test(audioSource) &&
   /token !== musicRequest/.test(audioSource));
+check('audio: a held final pixel never drags the score back and a closed session resets the depth',
+  /function videoFrozen/.test(audioSource) && /if \(videoFrozen\(\)\)/.test(audioSource) &&
+  /depth = 1;/.test(audioSource));
 check('audio: the ambience waits 800 ms and yields while the video buffers',
   /var AMB_DELAY_MS = 800;/.test(audioSource) &&
   /videoBuffering\(\) && attempts < AMB_RETRIES/.test(audioSource) &&
@@ -3544,6 +3549,25 @@ async function auditAudioEngine() {
     Math.abs(h.master().gain.value - 0.30 * 0.48) < 0.001, String(h.master().gain.value));
   h.audio.setDepth(1);
 
+  /* The Stars finale opens at 4.4 s of its clip and holds the last pixel. */
+  const finale = makeAudioHarness();
+  finale.audio.unlock();
+  finale.setVideoTime(4.4);
+  finale.audio.play(20);
+  await finale.wait(60);
+  const finaleTake = finale.findMusic('journey_master')[0];
+  check('audio sync: a finale entering at 4.4 s still opens on its own frame boundary (133 s)',
+    Math.abs(finaleTake.currentTime - 133) < 0.4, String(finaleTake.currentTime));
+  finale.findMusic('journey_master')[0].currentTime = 137;
+  finale.setVideoTime(6.95);
+  await finale.wait(1500);
+  check('audio sync: a held last pixel is not pulled back by a corrective seek',
+    Math.abs(finale.findMusic('journey_master')[0].currentTime - 137) < 0.3,
+    String(finale.findMusic('journey_master')[0].currentTime));
+  finale.audio.setDepth(0.48);
+  finale.audio.stop(0.1);
+  check('audio engine: closing a session returns the depth to full',
+    finale.audio.snapshot().depth === 1, String(finale.audio.snapshot().depth));
   const beforeStop = h.audios.filter((item) => !item.paused).length;
   h.audio.stop(4.2);
   check('audio engine: the closing fade starts from the sounding bed',
@@ -3710,6 +3734,17 @@ async function auditAudioEngine() {
     rushed.length + ' / ' + (rushed[0] ? rushed[0].playCalls : 'none'));
   check('audio rush: the surviving load opens on the newest frame',
     Math.abs(rushed[0].currentTime - 14) < 0.3, String(rushed[0].currentTime));
+
+  const back = makeAudioHarness({ loadDelay: 250 });
+  back.audio.unlock();
+  back.audio.play(1);
+  back.audio.play(2);
+  back.audio.play(1);
+  await back.wait(400);
+  check('audio rush: a backward swipe before the load lands still opens on frame 1',
+    Math.abs(back.findMusic('journey_master')[0].currentTime) < 0.3,
+    String(back.findMusic('journey_master')[0].currentTime));
+  back.audio.stop(0.1);
 
   /* The 140 s master is not an element loop: its tail returns to the frame. */
   rushed[0].finish();

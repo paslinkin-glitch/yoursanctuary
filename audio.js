@@ -221,7 +221,7 @@
      duration; the video position is the truth whenever the picture runs. */
   var sceneStartedAt = 0;
   var syncOffset = 0;
-  var videoRef = { scene: 0, last: 0, extra: 0 };
+  var videoRef = { scene: 0, base: null, last: 0, extra: 0 };
   var syncTimer = 0;
   var seekTimer = 0;
   var seekStage = 0;
@@ -494,14 +494,28 @@
   }
 
   /* The real frame position, when the picture is actually presented. */
-  function videoTime() {
+  function videoPhase() {
     var el = videoElement();
     if (!el) return null;
     var time = Number(el.currentTime);
     if (!isFinite(time) || time < 0) return null;
     var state = Number(el.readyState);
     if (isFinite(state) && state < 2) return null;
-    return time;
+    var duration = Number(el.duration);
+    return { time: time, duration: isFinite(duration) && duration > 0 ? duration : 0 };
+  }
+
+  function videoTime() {
+    var phase = videoPhase();
+    return phase ? phase.time : null;
+  }
+
+  /* A held last pixel (the Stars finale) is not a moving scene: the score is
+     never pulled back to a frozen second. */
+  function videoFrozen() {
+    var phase = videoPhase();
+    if (!phase || phase.duration <= 1) return false;
+    return phase.time >= phase.duration - 0.35;
   }
 
   function videoBuffering() {
@@ -511,28 +525,36 @@
     return isFinite(state) && state < 2;
   }
 
-  /* The picture is the truth. If it is unavailable, the formula
+  /* The picture is the truth. A frame may enter its clip at an offset (the
+     Stars finale opens at 4.4 s), so the elapsed scene time is measured from
+     the position the frame really started at. Without a picture the formula
      (scene - 1) * 7 + elapsedSceneTime keeps exactly the same mapping. */
   function elapsedFor(scene) {
-    var time = videoTime();
-    if (time === null) return Math.max(0, now() - sceneStartedAt);
+    var phase = videoPhase();
+    if (!phase) return Math.max(0, now() - sceneStartedAt);
     if (videoRef.scene !== scene) {
       videoRef.scene = scene;
-      videoRef.last = time;
+      videoRef.base = phase.time;
+      videoRef.last = phase.time;
       videoRef.extra = 0;
-      return time;
+      return 0;
     }
-    if (time + 0.5 < videoRef.last) {
+    if (videoRef.base === null) videoRef.base = phase.time;
+    if (phase.time + 0.5 < videoRef.last) {
       videoRef.extra += videoRef.last;
-      videoRef.last = time;
-      return videoRef.extra + time;
+      videoRef.last = phase.time;
+    } else {
+      videoRef.last = Math.max(videoRef.last, phase.time);
     }
-    videoRef.last = Math.max(videoRef.last, time);
-    return videoRef.extra + time;
+    return Math.max(0, videoRef.extra + phase.time - (videoRef.base === null ? 0 : videoRef.base));
   }
 
   function storyTarget(scene) {
-    return (scene - 1) * SCENE_SECONDS + elapsedFor(scene) + syncOffset;
+    var target = (scene - 1) * SCENE_SECONDS + elapsedFor(scene) + syncOffset;
+    var record = musicVoices[musicKey];
+    var duration = record ? Number(record.el.duration) : 0;
+    if (isFinite(duration) && duration > 1 && target > duration - 0.3) target = duration - 0.3;
+    return Math.max(0, target);
   }
 
   function currentStory() {
@@ -590,6 +612,14 @@
       scheduleSync();
       return;
     }
+    /* A frame held on its last pixel (the Stars finale) must not drag the
+       score back every second: it is no longer a moving scene. */
+    if (videoFrozen()) {
+      cancelSeek();
+      setRate(record, 1);
+      scheduleSync();
+      return;
+    }
     if (!seekStage && !record.el.paused && Number(record.el.readyState) >= 2) {
       var scene = activeScene;
       if (scene) {
@@ -633,7 +663,7 @@
     seekTimer = window.setTimeout(function () {
       seekTimer = 0;
       if (token !== swipeSeq) return;
-      if (stopped || muted || uiPaused || hidden() || hold) return;
+      if (stopped || muted || uiPaused || hidden() || hold || videoFrozen()) return;
       if (!activeScene || activeScene !== scene) return;
       var record = currentStory();
       if (!record || !record.live) return;
@@ -691,6 +721,7 @@
     var actual = Number(record.el.currentTime) || 0;
     syncOffset = clamp(syncOffset + actual - expected, -SYNC_OFFSET_LIMIT, SYNC_OFFSET_LIMIT);
     videoRef.scene = activeScene;
+    videoRef.base = time;
     videoRef.last = time;
     videoRef.extra = 0;
   }
@@ -708,7 +739,7 @@
     }
     try { record.el.playbackRate = 1; } catch (_) {}
     videoRef.scene = scene;
-    videoRef.last = 0;
+    videoRef.last = videoRef.base === null ? 0 : videoRef.base;
     videoRef.extra = 0;
     sceneStartedAt = now();
   }
@@ -732,6 +763,7 @@
       live: false,
       failed: false,
       retries: 0,
+      healthy: 0,
       timer: 0,
       starting: false,
       pendingScene: 0,
@@ -853,9 +885,23 @@
     if (stopped || muted || uiPaused || hidden()) return;
     /* The master is not an element loop: when the 140 s take reaches its own
        5 s tail, the score returns to the current frame with the sought fade, so
-       a long stay on the last page is never left in silence. */
+       a long stay on the last page is never left in silence. A seek that is
+       already fading is dropped first, otherwise the restart would be skipped
+       and the bed would stay silent. */
     record.live = false;
-    seekTo(record, (Math.max(1, activeScene) - 1) * SCENE_SECONDS + syncOffset, true);
+    cancelSeek(false);
+    seekTo(record, storyTarget(Math.max(1, activeScene)), true);
+  }
+
+  /* One bounded reload per failure, but a take that stays healthy for four
+     seconds earns a fresh budget for a later transient error. */
+  function markHealthy(record) {
+    if (!record) return;
+    window.clearTimeout(record.healthy);
+    record.healthy = window.setTimeout(function () {
+      record.healthy = 0;
+      record.retries = 0;
+    }, 4000);
   }
 
   function startStory(record, token) {
@@ -871,6 +917,9 @@
       record.starting = false;
       window.clearTimeout(record.timer);
       record.timer = 0;
+      record.el.removeEventListener('loadedmetadata', onReady);
+      record.el.removeEventListener('canplay', onReady);
+      record.el.removeEventListener('error', failed);
     }
     function failed(error) {
       if (settled) return;
@@ -883,10 +932,7 @@
       if (settled) return;
       if (Number(record.el.readyState) < 1) return;
       finish();
-      if (busy()) {
-        record.pendingScene = 0;
-        return;
-      }
+      if (busy()) return;
       var scene = record.pendingScene || activeScene;
       record.pendingScene = 0;
       alignStory(record, scene, true);
@@ -899,8 +945,10 @@
       }
       Promise.resolve(attempt).then(function () {
         if (busy()) {
-          try { record.el.pause(); } catch (_) {}
-          if (record.gain) rampParam(record.gain.gain, 0, 0.1);
+          if (!record.starting && !record.live) {
+            try { record.el.pause(); } catch (_) {}
+            if (record.gain) rampParam(record.gain.gain, 0, 0.1);
+          }
           return;
         }
         record.live = true;
@@ -909,15 +957,16 @@
         if (record.gain) rampParam(record.gain.gain, voiceTarget(record), MASTER_IN);
         bridge(record);
         sceneStartedAt = now();
+        markHealthy(record);
         fireChange();
         startSync();
       }, function (error) {
         playFailure(record, error);
       });
     }
-    var onReady = function () {
+    function onReady() {
       if (Number(record.el.readyState) >= 1) ready();
-    };
+    }
     record.el.addEventListener('loadedmetadata', onReady);
     record.el.addEventListener('canplay', onReady);
     record.el.addEventListener('error', failed);
@@ -938,6 +987,9 @@
       record.starting = false;
       window.clearTimeout(record.timer);
       record.timer = 0;
+      record.el.removeEventListener('loadedmetadata', onReady);
+      record.el.removeEventListener('canplay', onReady);
+      record.el.removeEventListener('error', failed);
     }
     function failed(error) {
       if (settled) return;
@@ -968,14 +1020,15 @@
         musicKey = record.key;
         rampParam(record.gain.gain, voiceTarget(record), MUSIC_IN);
         if (previous && previous !== record) fadeVoice(previous, MUSIC_OUT);
+        markHealthy(record);
         fireChange();
       }, function (error) {
         playFailure(record, error);
       });
     }
-    var onReady = function () {
+    function onReady() {
       if (Number(record.el.readyState) >= 1) ready();
-    };
+    }
     record.el.addEventListener('loadedmetadata', onReady);
     record.el.addEventListener('canplay', onReady);
     record.el.addEventListener('error', failed);
@@ -992,9 +1045,6 @@
     if (record === previous && record.live && !record.el.paused) {
       /* The same master never restarts: the new frame only re-anchors the
          clock and lets the hybrid loop remove any real drift. */
-      videoRef.scene = scene;
-      videoRef.last = 0;
-      videoRef.extra = 0;
       sceneStartedAt = now();
       if (Number(record.el.playbackRate) !== 1) setRate(record, 1);
       startSync();
@@ -1003,7 +1053,7 @@
     if (record.starting) {
       /* A newer swipe owns this element; one load finishes for the latest
          frame instead of a queue of stale requests. */
-      record.pendingScene = Math.max(record.pendingScene || 0, scene);
+      record.pendingScene = scene;
       return true;
     }
     var token = ++musicRequest;
@@ -1120,6 +1170,11 @@
     musicKey = '';
     ambKeys = [];
     syncOffset = 0;
+    depth = 1;
+    videoRef.scene = 0;
+    videoRef.base = null;
+    videoRef.last = 0;
+    videoRef.extra = 0;
     if (master && ctx) rampParam(master.gain, 0, 0.08);
     if (ambBus && ctx) {
       try {
@@ -1133,6 +1188,9 @@
       record.pendingScene = 0;
       window.clearTimeout(record.timer);
       record.timer = 0;
+      window.clearTimeout(record.healthy);
+      record.healthy = 0;
+      record.retries = 0;
       if (record.gain) {
         try { record.gain.gain.cancelScheduledValues(ctx ? ctx.currentTime : 0); } catch (_) {}
         try { record.gain.gain.value = 0; } catch (_) {}
@@ -1158,9 +1216,15 @@
     cancelSeek();
     stopped = false;
     window.clearTimeout(masterTimer);
-    videoRef.scene = number;
-    videoRef.last = 0;
-    videoRef.extra = 0;
+    if (videoRef.scene !== number) {
+      /* The frame may enter its clip at an offset (the Stars finale opens at
+         4.4 s); the scene clock starts from the position it really opened at. */
+      var phase = videoPhase();
+      videoRef.scene = number;
+      videoRef.base = phase ? phase.time : null;
+      videoRef.last = phase ? phase.time : 0;
+      videoRef.extra = 0;
+    }
     if (uiPaused || hidden()) {
       pendingScene = number;
       return true;
@@ -1223,6 +1287,12 @@
       return;
     }
     if (muted || stopped) return;
+    if (activeScene && !musicKey) {
+      /* A start that was dropped while the tab was hidden or the route was
+         changing is recovered here instead of leaving the bed silent. */
+      play(activeScene);
+      return;
+    }
     if (pendingScene && !currentStory()) {
       var scene = pendingScene;
       pendingScene = 0;
@@ -1294,10 +1364,18 @@
     pendingScene = 0;
     activeScene = 0;
     syncOffset = 0;
+    depth = 1;
+    videoRef.scene = 0;
+    videoRef.base = null;
+    videoRef.last = 0;
+    videoRef.extra = 0;
     /* The master bus carries the closing 4.2 s, the same span as the video
        curtain, so the master's own tail is never faded twice. */
     if (master && ctx) rampParam(master.gain, 0, fade);
     eachVoice(function (record) {
+      window.clearTimeout(record.healthy);
+      record.healthy = 0;
+      record.retries = 0;
       if (record.gain && ctx) {
         var p = record.gain.gain;
         if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(ctx.currentTime);
@@ -1401,6 +1479,10 @@
     if (uiPaused || stopped || muted) return;
     if (ctx.state !== 'running') {
       resumeContext();
+      return;
+    }
+    if (activeScene && !musicKey) {
+      play(activeScene);
       return;
     }
     rampMaster(RESUME_FADE);
