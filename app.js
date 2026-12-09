@@ -592,7 +592,7 @@
 
   function buildStageProgress() {
     if (!el.stageProgress) return;
-    var total = Math.max(1, sceneTotal());
+    var total = 7;
     if (el.stageProgress.children.length === total) return;
     el.stageProgress.innerHTML = '';
     el.stageProgress.style.gridTemplateColumns = 'repeat(' + total + ', minmax(0, 1fr))';
@@ -623,9 +623,11 @@
     }
     if (el.stageProgress) {
       var ticks = el.stageProgress.children;
-      var active = Math.floor(inAct * ticks.length / circle);
+      var boundaries = state.route === 'fate' ? [0,4,8,12,16,20,25] : [0,2,5,8,11,14,17];
+      var active = boundaries.reduce(function (n, start, i) { return inAct >= start ? i : n; }, 0);
       for (var i = 0; i < ticks.length; i += 1) {
         ticks[i].classList.toggle('is-on', i <= active);
+        ticks[i].classList.toggle('is-active', i === active);
       }
     }
   }
@@ -1301,6 +1303,7 @@
     if (!clip || clip !== currentClip()) return;
     if (!state.inside) return;
     state.frameReady = true;
+    updateCaption(clip, state.index);
     revealEntryOnFirstFrame();
     startPendingAudio(clip);
   }
@@ -1478,7 +1481,7 @@
     state.storyActive = false;
     if (el.stage) el.stage.classList.remove('is-story-active');
 
-    updateCaption(clip, index);
+    hideCaption();
     updateStageHud(index, clip);
     updateStageAudio(clip);
 
@@ -1559,7 +1562,7 @@
     if (state.route === 'fate') {
       if (state.index === FATE_BOUNDARY && nextIndex === FATE_SECOND && !state.fate.boundaryOpened) {
         state.fate.boundaryOpened = true;
-        state.fate.whisperPending = true;
+        state.fate.whisperPending = false;
       }
       adaptFateNext(nextIndex);
       state.fate.maxSeen = Math.max(state.fate.maxSeen, nextIndex);
@@ -1655,23 +1658,23 @@
     return lang === 'ru' ? picked.ru : picked.en;
   }
 
+  var captionShowTimer = 0, captionHideTimer = 0;
   function updateCaption(clip, frameIndex) {
-    if (!el.captionText) return;
+    hideCaption();
+    if (!el.captionText || !state.frameReady || state.finaleOpen || state.storyActive) return;
     var index = typeof frameIndex === 'number' ? frameIndex : state.index;
     var text = captionForClip(clip || currentClip(), index, state.lang);
-    if (!text) {
-      hideCaption();
-      return;
-    }
+    if (!text) return;
     el.captionText.textContent = text;
-    if (el.caption) {
-      el.caption.classList.remove('is-visible');
-      void el.caption.offsetWidth;
-      el.caption.classList.add('is-visible');
-    }
+    captionShowTimer = window.setTimeout(function () {
+      if (!state.inside || state.index !== index || state.finaleOpen || state.storyActive) return;
+      if (el.caption) el.caption.classList.add('is-visible');
+      captionHideTimer = window.setTimeout(hideCaption, 5000);
+    }, 1000);
   }
-
   function hideCaption() {
+    window.clearTimeout(captionShowTimer);
+    window.clearTimeout(captionHideTimer);
     if (el.caption) el.caption.classList.remove('is-visible');
   }
 
