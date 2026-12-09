@@ -1,7 +1,7 @@
-/* Yoursanctuary — service worker (sanctuary-shell-v152). */
+/* Yoursanctuary — service worker (sanctuary-shell-v152-r1). */
 'use strict';
 
-const VERSION = '152';
+const VERSION = '152-r1';
 const CACHE = 'sanctuary-shell-v' + VERSION;
 const CACHE_PREFIX = 'sanctuary-shell-';
 const NETWORK_TIMEOUT_MS = 4200;
