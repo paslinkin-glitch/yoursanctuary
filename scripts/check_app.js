@@ -281,6 +281,21 @@ const appSource = read('app.js');
 const styleSource = read('style.css');
 const audioSource = read('audio.js');
 const playerSource = read('player.js');
+const masterBuild = read('.github/workflows/build-story-masters.yml');
+const masterAudit = read('.github/workflows/master-audio-audit.yml');
+const sceneSeconds = Number((audioSource.match(/var SCENE_SECONDS = (\d+);/) || [])[1]);
+
+/* The cloud render joins 15 s + 22 s x 5 + 21 s with 1 s acrossfades: the
+   first join eats one second, so the seams open every 21 s from 14 s. */
+function masterSeams(lengths, fade) {
+  const seams = [];
+  let total = lengths[0];
+  for (let index = 1; index < lengths.length; index += 1) {
+    seams.push(total - fade);
+    total = total + lengths[index] - fade;
+  }
+  return seams;
+}
 
 check('stars: the third text action sits under the two existing actions',
   /id="installBtn"/.test(indexHtml) && /id="fateBtn"/.test(indexHtml) && /id="starsBtn"/.test(indexHtml) &&
@@ -362,11 +377,12 @@ const musicGain = Number((audioSource.match(/var MUSIC_GAIN = ([\d.]+);/) || [])
 check('audio: the master leaves headroom for a two-voice music crossfade',
   isFinite(musicGain) && musicGain > 0 && musicGain <= 0.30 && musicGain * 2 <= 1,
   String(musicGain));
-check('audio: every scene-block change is a one-second crossfade',
+check('audio: the ambience hands over in 0.75 s while the Fate takes keep one second',
+  /var AMB_CROSSFADE = 0\.75;/.test(audioSource) &&
+  /var AMB_IN = AMB_CROSSFADE;/.test(audioSource) && /var AMB_OUT = AMB_CROSSFADE;/.test(audioSource) &&
   /var CROSSFADE = 1\.0;/.test(audioSource) &&
   /var MUSIC_IN = CROSSFADE;/.test(audioSource) && /var MUSIC_OUT = CROSSFADE;/.test(audioSource) &&
-  /var AMB_IN = CROSSFADE;/.test(audioSource) && /var AMB_OUT = CROSSFADE;/.test(audioSource) &&
-  /startVoice\(record, MUSIC_IN\)/.test(audioSource) &&
+  /voiceTarget\(record\), MUSIC_IN\)/.test(audioSource) &&
   /fadeVoice\(previous, MUSIC_OUT\)/.test(audioSource));
 check('audio: the ambience can layer the two beds the designer asked for',
   /var MAX_AMB_VOICES = 2;/.test(audioSource) &&
@@ -379,11 +395,12 @@ check('audio: a limiter and a -1 dB ceiling protect the master from clipping',
   /limiter\.ratio\.value = 20;/.test(audioSource) &&
   /master\.connect\(limiter\)/.test(audioSource) &&
   /ceiling\.connect\(ctx\.destination\)/.test(audioSource));
-check('audio: a theme is never restarted while it already sounds',
-  /if \(key === musicKey && current && !current\.failed\)/.test(audioSource) &&
-  /if \(!current\.live \|\| current\.el\.paused\) startVoice\(current, RESUME_FADE\)/.test(audioSource));
+check('audio: a continuous master is never restarted while it already sounds',
+  /record === previous && record\.live && !record\.el\.paused/.test(audioSource) &&
+  /if \(record\.starting\)/.test(audioSource) &&
+  /if \(record\.starting\) \{[\s\S]{0,220}record\.pendingScene = scene;/.test(audioSource));
 check('audio: the takes stream through media elements instead of decoded full-length buffers',
-  /createMediaElementSource/.test(audioSource) && /el\.loop = true/.test(audioSource) &&
+  /createMediaElementSource/.test(audioSource) && /el\.loop = !spec\.master;/.test(audioSource) &&
   audioSource.indexOf('decodeAudioData') === -1 && audioSource.indexOf('createBufferSource') === -1);
 check('audio: a single M4A format replaces the old WebM branch',
   /var FORMAT = 'm4a';/.test(audioSource) && audioSource.indexOf('audio/webm') === -1);
@@ -393,6 +410,60 @@ check('audio: the scene tables address the three routes',
   /fate: FATE_MUSIC/.test(audioSource) &&
   /fate: \[0\]\.concat\(FATE_AMB_CYCLE, FATE_AMB_CYCLE\)/.test(audioSource));
 check('audio: no local audio assets are referenced', audioSource.indexOf('assets/audio') === -1);
+
+const MASTER_SEAMS = masterSeams([15, 22, 22, 22, 22, 22, 21], 1);
+check('audio: the two story masters replace the short loops on journey and stars',
+  /journey_master: \{ file: 'journey_master', level: 1, master: true \}/.test(audioSource) &&
+  /stars_master: \{ file: 'stars_master', level: 1, master: true \}/.test(audioSource) &&
+  /return activeRoute === 'fate' \? table\[number\] \|\| '' : activeRoute \+ '_master';/.test(audioSource));
+check('audio: hybrid sync reads the presented frame and falls back to the 7 s formula',
+  /function videoTime/.test(audioSource) && /player\.active\(\)/.test(audioSource) &&
+  /var target = \(scene - 1\) \* SCENE_SECONDS \+ elapsedFor\(scene\) \+ syncOffset;/.test(audioSource) &&
+  /return Math\.max\(0, now\(\) - sceneStartedAt\);/.test(audioSource) &&
+  /videoRef\.base === null \? 0 : videoRef\.base/.test(audioSource));
+check('audio: within 0.3 s nothing moves, 0.3-1.0 s is closed by 0.98-1.02 and the rate returns to 1',
+  /var SYNC_DEADBAND = 0\.3;/.test(audioSource) &&
+  /var SYNC_SEEK_AT = 1\.0;/.test(audioSource) &&
+  /var SYNC_SLOW = 0\.98;/.test(audioSource) && /var SYNC_FAST = 1\.02;/.test(audioSource) &&
+  /drift > 0 \? SYNC_FAST : SYNC_SLOW/.test(audioSource) &&
+  /setRate\(record, 1\)/.test(audioSource));
+check('audio: the one corrective seek waits 500 ms and a new swipe cancels it',
+  /var SYNC_SETTLE_MS = 500;/.test(audioSource) && /function planSeek/.test(audioSource) &&
+  /if \(token !== swipeSeq\) return;/.test(audioSource) &&
+  /var SEEK_FADE = 0\.4;/.test(audioSource) &&
+  /rampParam\(record\.gain\.gain, 0, SEEK_FADE\)/.test(audioSource));
+check('audio: play() is handled as a promise and a blocked gesture is retried from the next tap',
+  /function playFailure/.test(audioSource) && /name === 'NotAllowedError'/.test(audioSource) &&
+  /gestureNeeded = true/.test(audioSource) && /Promise\.resolve\(attempt\)\.then/.test(audioSource));
+check('audio: unmuting resumes the AudioContext, not only the mute flag',
+  /if \(ctx\) resumeContext\(\);/.test(audioSource) && /ctx\.resume\(\)/.test(audioSource));
+check('audio: the newest swipe owns an in-flight load and the stale request is dropped',
+  /if \(record\.starting\) \{/.test(audioSource) &&
+  /if \(record\.starting\) \{[\s\S]{0,220}record\.pendingScene = scene;/.test(audioSource) &&
+  /token !== musicRequest/.test(audioSource));
+check('audio: a held final pixel never drags the score back and a closed session resets the depth',
+  /function videoFrozen/.test(audioSource) && /if \(videoFrozen\(\)\)/.test(audioSource) &&
+  /depth = 1;/.test(audioSource));
+check('audio: the ambience waits 800 ms and yields while the video buffers',
+  /var AMB_DELAY_MS = 800;/.test(audioSource) &&
+  /videoBuffering\(\) && attempts < AMB_RETRIES/.test(audioSource) &&
+  /preload = layer === 'music' \? 'metadata' : 'none'/.test(audioSource));
+check('audio: Journey 18-20 is the ocean bed and never the river',
+  /\/\* 18-20 absorption    \*\/ 'ocean\+wind', 'ocean\+wind', 'ocean\+wind'/.test(audioSource));
+check('audio: the story masters are rendered to 140 s = twenty 7 s frames',
+  /local len=22/.test(masterBuild) &&
+  /if \[ "\$i" = 0 \]; then len=15; fi/.test(masterBuild) &&
+  /if \[ "\$i" = 6 \]; then len=21; fi/.test(masterBuild) &&
+  /acrossfade=d=1/.test(masterBuild) && sceneSeconds === 7, String(sceneSeconds));
+check('audio: the master episode seams land on frames 3, 6, 9, 12, 15 and 18',
+  MASTER_SEAMS.join(',') === '14,35,56,77,98,119' &&
+  MASTER_SEAMS.every((at, index) => at === ((3 + index * 3) - 1) * 7), MASTER_SEAMS.join(','));
+check('audio: the master render opens over 2.5 s, closes over 5 s and lands at -17 LUFS',
+  /afade=t=in:d=2\.5/.test(masterBuild) && /afade=t=out:st=135:d=5/.test(masterBuild) &&
+  /loudnorm=I=-17:TP=-2/.test(masterBuild) && /var CEILING_DB = -1;/.test(audioSource));
+check('audio: the published masters are audited for duration, CORS and a 206 range',
+  /d>=140 && d<=150/.test(masterAudit) && /test "\$status" = 206/.test(masterAudit) &&
+  /access-control-allow-origin/.test(masterAudit));
 check('app: the audio is called with the scene number',
   /SanctuaryAudio\.play\(state\.index \+ 1\)/.test(appSource) &&
   /SanctuaryAudio\.play\(task\.scene\)/.test(appSource) &&
@@ -447,8 +518,10 @@ check('player: ordinary scenes repeat and explicit finales hold',
   /addEventListener\('ended'/.test(playerSource) &&
   /video\.duration - 0\.05/.test(playerSource) &&
   /if \(!holdAtEnd\(currentClip\)\)/.test(playerSource));
-check('audio: every master loops natively with the seam already folded in the cloud',
-  /el\.loop = true;/.test(audioSource) &&
+check('audio: the two story masters never loop as elements; the Fate takes still fold their seam',
+  /journey_master: \{ file: 'journey_master', level: 1, master: true \}/.test(audioSource) &&
+  /stars_master: \{ file: 'stars_master', level: 1, master: true \}/.test(audioSource) &&
+  /el\.loop = !spec\.master;/.test(audioSource) &&
   /function scheduleVoicePause/.test(audioSource) &&
   /crossfade=d=/.test(read('scripts/build_audio_v2.py')));
 check('player: a blocked play() is reported instead of silently freezing',
@@ -581,7 +654,7 @@ check('finale: the 4.2 s closing fade is Web Audio automation, not a frame loop'
   /FINAL_CLOSING_FADE_MS = 4\.2/.test(appSource) &&
   /function stop\(seconds\)/.test(audioSource) &&
   /rampParam\(master\.gain, 0, fade\);/.test(audioSource) &&
-  /smoothGain\(param, current, value, now, span\);/.test(audioSource) &&
+  /smoothGain\(param, current, value, at, span\);/.test(audioSource) &&
   !/requestAnimationFrame/.test(audioSource) && !/requestAnimationFrame/.test(appSource));
 check('app: no bindings remain for the removed finale timer',
   !/finaleTimer|finaleDoorBlock|finaleDoorLabel|doorLabel/.test(appSource));
@@ -2891,12 +2964,14 @@ async function auditPauseError() {
 
 /* ------------------------------------------------- audio engine (runtime) */
 
-/* Two streaming layers: seven music masters and seven field recordings. The
- * fake Web Audio graph, the fake media elements and the virtual clock keep the
- * audit offline: no media is fetched, decoded or played. It checks the scene
- * tables of all three routes, the 10 dB ambience offset, the overlapping
- * crossfades, that a sounding theme is never restarted, the closing fade, mute,
- * pause, the tab return, the warm-up and the one-shot load retry. */
+/* Two streaming layers: the two continuous story masters, the Fate takes and
+ * seven field recordings. The fake Web Audio graph, the fake media elements, a
+ * fake presented frame and the virtual clock keep the audit offline: no media
+ * is fetched, decoded or played. It checks the scene tables of all three
+ * routes, the 10 dB ambience offset, the 0.75 s ambience handover, that a
+ * continuous master is never restarted, the hybrid sync (deadband, ±2 % rates,
+ * one faded seek after 500 ms), muting, pause, the tab return and the bounded
+ * reload. */
 
 function makeAudioHarness(options) {
   const opts = options || {};
@@ -2974,6 +3049,17 @@ function makeAudioHarness(options) {
     return { connect() { return this; }, disconnect() {} };
   }
 
+  /* The fake picture. audio.js reads the presented frame through the player,
+     exactly as it does in the browser. */
+  const video = {
+    currentTime: 0,
+    paused: false,
+    readyState: 4,
+    duration: 7
+  };
+  let videoAttached = true;
+  const denied = { on: Boolean(opts.denyPlay), count: opts.denyPlay || 0 };
+
   function FakeAudio() {
     this._src = '';
     this._crossOrigin = '';
@@ -2982,8 +3068,10 @@ function makeAudioHarness(options) {
     this.preload = '';
     this.loop = false;
     this.volume = 1;
+    this.playbackRate = 1;
     this.currentTime = 0;
     this.duration = 180;
+    this.readyState = 0;
     this.paused = true;
     this.playCalls = 0;
     this.pauseCalls = 0;
@@ -3000,16 +3088,31 @@ function makeAudioHarness(options) {
     set(value) {
       if (!this.crossOriginSet) this.srcBeforeCross += 1;
       this._src = String(value);
+      this.duration = /_master\.m4a$/.test(this._src) ? 140 : 180;
+      this.readyState = 0;
+      scheduleTimer(() => {
+        if (this._src !== value) return;
+        this.readyState = 4;
+        this.fire('loadedmetadata');
+        this.fire('canplay');
+      }, opts.loadDelay === undefined ? 0 : opts.loadDelay);
     }
   });
   FakeAudio.prototype.addEventListener = function (type, handler) {
     if (!this.handlers[type]) this.handlers[type] = [];
     this.handlers[type].push(handler);
   };
+  FakeAudio.prototype.removeEventListener = function () {};
   FakeAudio.prototype.fire = function (type) {
     (this.handlers[type] || []).slice().forEach((handler) => handler({ type }));
   };
   FakeAudio.prototype.play = function () {
+    if (denied.on && denied.count > 0) {
+      denied.count -= 1;
+      const error = new Error('gesture required');
+      error.name = 'NotAllowedError';
+      return Promise.reject(error);
+    }
     this.paused = false;
     this.playCalls += 1;
     return Promise.resolve();
@@ -3019,11 +3122,17 @@ function makeAudioHarness(options) {
     this.pauseCalls += 1;
   };
   FakeAudio.prototype.load = function () { this.loadCalls += 1; };
+  FakeAudio.prototype.finish = function () {
+    this.paused = true;
+    this.fire('ended');
+  };
 
   function Ctx() {
     context = this;
     this.state = opts.startRunning === false ? 'suspended' : 'running';
-    this.currentTime = 1;
+    Object.defineProperty(this, 'currentTime', {
+      get() { return 1 + clock.now() / 1000; }
+    });
     this.sampleRate = 48000;
     this.destination = node();
     this.createGain = () => {
@@ -3061,6 +3170,7 @@ function makeAudioHarness(options) {
     };
     this.resume = () => {
       const self = this;
+      this.resumeCalls = (this.resumeCalls || 0) + 1;
       return new Promise((resolve) => {
         scheduleTimer(() => {
           self.state = 'running';
@@ -3077,6 +3187,7 @@ function makeAudioHarness(options) {
   const doc = {
     hidden: false,
     createElement() { return { canPlayType() { return ''; } }; },
+    getElementById() { return null; },
     addEventListener(type, handler) {
       if (!listeners[type]) listeners[type] = [];
       listeners[type].push(handler);
@@ -3088,6 +3199,7 @@ function makeAudioHarness(options) {
     console, Promise, Map, Math, Number, String, Boolean, isFinite, JSON, Object, Array,
     Float32Array,
     document: doc,
+    SanctuaryPlayer: { active: () => (videoAttached ? video : null) },
     setTimeout: scheduleTimer,
     clearTimeout: unscheduleTimer
   };
@@ -3113,6 +3225,7 @@ function makeAudioHarness(options) {
     audios,
     compressors,
     shapers,
+    video,
     context: () => context,
     master: () => gains.filter((item) => item.__master)[0] || null,
     bus: (name) => gains.filter((item) => item.__bus === name)[0] || null,
@@ -3123,6 +3236,19 @@ function makeAudioHarness(options) {
     eventsFor: (key, layer) => {
       const gain = voiceGain(key, layer);
       return gain ? gain.gain.events : [];
+    },
+    allowPlay() {
+      denied.on = false;
+      denied.count = 0;
+    },
+    detachVideo() {
+      videoAttached = false;
+    },
+    setVideoTime(value) {
+      video.currentTime = Number(value) || 0;
+    },
+    setVideoBuffering(value) {
+      video.readyState = value ? 1 : 4;
     },
     async wait(ms) {
       await settle();
@@ -3167,26 +3293,25 @@ function repeatKey(key, count) {
   return Array.from({ length: count }, () => key);
 }
 
-const JOURNEY_MUSIC_TABLE = [0].concat(
-  repeatKey('journey', 2), repeatKey('journey', 3),
-  repeatKey('tension', 3), repeatKey('tension', 3),
-  repeatKey('abyss', 3), repeatKey('abyss', 3),
-  repeatKey('hope', 3));
-const STARS_MUSIC_TABLE = [0].concat(
-  repeatKey('stars_dark', 2), repeatKey('stars_dark', 3),
-  repeatKey('abyss', 3),
-  repeatKey('stars_rise', 3), repeatKey('stars_rise', 3),
-  repeatKey('stars_light', 3),
-  repeatKey('hope', 3));
+const MASTER_JOURNEY_FRAMES = [0].concat(repeatKey('journey_master', 20));
+const MASTER_STARS_FRAMES = [0].concat(repeatKey('stars_master', 20));
 const FATE_MUSIC_TABLE = [0].concat(
   repeatKey('journey', 6), repeatKey('tension', 11), repeatKey('abyss', 13),
   repeatKey('hope', 16), repeatKey('journey', 8), repeatKey('hope', 6));
 
 const ROUTE_TABLES = {
-  journey: { music: JOURNEY_MUSIC_TABLE, amb: JOURNEY_AMB_TABLE, frames: 20 },
-  stars: { music: STARS_MUSIC_TABLE, amb: STARS_AMB_TABLE, frames: 20 },
-  fate: { music: FATE_MUSIC_TABLE, amb: FATE_AMB_TABLE, frames: 60 }
+  journey: { master: 'journey_master', music: MASTER_JOURNEY_FRAMES, amb: JOURNEY_AMB_TABLE, frames: 20 },
+  stars: { master: 'stars_master', music: MASTER_STARS_FRAMES, amb: STARS_AMB_TABLE, frames: 20 },
+  fate: { master: '', music: FATE_MUSIC_TABLE, amb: FATE_AMB_TABLE, frames: 60 }
 };
+
+async function until(harness, predicate, steps) {
+  for (let i = 0; i < steps; i += 1) {
+    if (predicate()) return true;
+    await harness.wait(100);
+  }
+  return predicate();
+}
 
 async function auditRouteTables() {
   for (const route of ['journey', 'stars', 'fate']) {
@@ -3198,7 +3323,7 @@ async function auditRouteTables() {
     const ambMisses = [];
     for (let scene = 1; scene <= table.frames; scene += 1) {
       h.audio.play(scene);
-      await h.wait(1);
+      await h.wait(900);
       if (h.audio.current() !== table.music[scene]) {
         musicMisses.push(scene + ':' + h.audio.current() + '!=' + table.music[scene]);
       }
@@ -3209,11 +3334,11 @@ async function auditRouteTables() {
     const musicThemes = new Set(table.music.slice(1));
     const ambBeds = new Set();
     table.amb.slice(1).forEach((spec) => String(spec).split('+').forEach((key) => ambBeds.add(key)));
-    check('music map: the ' + route + ' route plays the approved theme on every frame',
+    check('music map: the ' + route + ' route plays the approved score on every frame',
       musicMisses.length === 0, musicMisses.slice(0, 6).join(' '));
     check('ambience map: the ' + route + ' route plays the approved bed on every frame',
       ambMisses.length === 0, ambMisses.slice(0, 6).join(' '));
-    check('music map: the ' + route + ' route runs on ' + musicThemes.size + ' continuous themes',
+    check('music map: the ' + route + ' route runs on ' + musicThemes.size + ' streams',
       h.audios.filter((item) => item.src.indexOf('/music/') !== -1).length === musicThemes.size,
       String(h.audios.filter((item) => item.src.indexOf('/music/') !== -1).length));
     check('ambience map: the ' + route + ' route runs on ' + ambBeds.size + ' field recordings',
@@ -3244,42 +3369,72 @@ async function auditRouteTables() {
       const key = item.src.split('/').pop().replace('.m4a', '');
       ambCalls[key] = item.playCalls;
     });
-    check('music map: every ' + route + ' theme starts exactly once per episode',
+    check('music map: every ' + route + ' stream starts exactly once per episode',
       Object.keys(episodes).every((key) => musicCalls[key] === episodes[key]),
       JSON.stringify(musicCalls) + ' vs ' + JSON.stringify(episodes));
     check('ambience map: every ' + route + ' bed starts exactly once per episode',
       Object.keys(bedEpisodes).every((key) => ambCalls[key] === bedEpisodes[key]),
       JSON.stringify(ambCalls) + ' vs ' + JSON.stringify(bedEpisodes));
+    if (table.master) {
+      const masters = h.audios.filter((item) => item.src.indexOf('/music/') !== -1);
+      check('story master: the ' + route + ' route runs on one continuous take',
+        masters.length === 1 && masters[0].src.indexOf('/music/' + table.master + '.m4a') !== -1 &&
+        masters[0].loop === false,
+        masters.map((item) => item.src + ' loop=' + item.loop).join(' '));
+      check('story master: the ' + route + ' route never requests the retired loops',
+        masters.length === 1 && !/\/music\/(journey|tension|abyss|hope|stars_dark|stars_rise|stars_light)\.m4a$/.test(masters[0].src),
+        masters.length ? masters[0].src : 'none');
+      check('story master: the ' + table.master + ' take is the 140 s twenty-frame master',
+        masters.length === 1 && masters[0].duration === 140, String(masters[0] && masters[0].duration));
+    } else {
+      check('music map: the fate route keeps its looping single-theme takes',
+        h.audios.filter((item) => item.src.indexOf('/music/') !== -1).every((item) => item.loop === true));
+    }
+    check('ambience map: the ' + route + ' beds keep their native loop',
+      h.audios.filter((item) => item.src.indexOf('/amb/') !== -1).every((item) => item.loop === true));
     h.audio.stop(0.1);
   }
+
+  const ocean = JOURNEY_AMB_TABLE.slice(18);
+  check('ambience map: Journey 18-20 sits on the ocean bed, never on the river',
+    ocean.every((spec) => String(spec).split('+').indexOf('ocean') !== -1) &&
+    ocean.every((spec) => String(spec).split('+').indexOf('river') === -1),
+    ocean.join(','));
 }
 
 async function auditAudioEngine() {
   const h = makeAudioHarness();
   h.audio.unlock();
   h.audio.play(1);
-  await h.wait(20);
-  check('audio engine: the first frame opens with the journey theme and the hearth',
-    h.audio.current() === 'journey' && h.audio.ambience() === 'fire',
-    h.audio.current() + ' / ' + h.audio.ambience());
+  await h.wait(40);
+  check('audio engine: the first frame opens with the journey master',
+    h.audio.current() === 'journey_master', h.audio.current());
   check('audio engine: the master is audible under the release ceiling',
     h.master().gain.value > 0.2 && h.master().gain.value <= 0.30,
     String(h.master().gain.value));
   check('audio engine: the journey master is fetched from audio-v2/music',
-    h.findMusic('journey').length === 1 &&
-    h.findMusic('journey')[0].src.indexOf('audio-v2/music/journey.m4a') !== -1,
-    h.findMusic('journey').length ? h.findMusic('journey')[0].src : 'none');
-  check('audio engine: the hearth is fetched from audio-v2/amb',
+    h.findMusic('journey_master').length === 1 &&
+    h.findMusic('journey_master')[0].src.indexOf('audio-v2/music/journey_master.m4a') !== -1,
+    h.findMusic('journey_master').length ? h.findMusic('journey_master')[0].src : 'none');
+  check('audio engine: the master streams without the element loop',
+    h.findMusic('journey_master')[0].loop === false &&
+    h.findMusic('journey_master')[0].paused === false);
+  check('audio engine: the first frame is position 0 of the master',
+    Math.abs(h.findMusic('journey_master')[0].currentTime) < 0.25,
+    String(h.findMusic('journey_master')[0].currentTime));
+
+  await h.wait(900);
+  check('audio engine: the hearth is fetched from audio-v2/amb and loops',
     h.findAmb('fire').length === 1 &&
-    h.findAmb('fire')[0].src.indexOf('audio-v2/amb/fire.m4a') !== -1,
+    h.findAmb('fire')[0].src.indexOf('audio-v2/amb/fire.m4a') !== -1 &&
+    h.findAmb('fire')[0].loop === true && h.findAmb('fire')[0].paused === false &&
+    h.audio.ambience() === 'fire',
     h.findAmb('fire').length ? h.findAmb('fire')[0].src : 'none');
-  check('audio engine: both layers stream as looped elements',
-    h.findMusic('journey')[0].loop === true && h.findAmb('fire')[0].loop === true &&
-    h.findMusic('journey')[0].paused === false && h.findAmb('fire')[0].paused === false);
   check('audio engine: the ambience bus is exactly 10 dB under the music',
     h.audio.snapshot().offsetDb === 10 &&
     Math.abs(h.audio.snapshot().ambienceLevel / h.audio.snapshot().level - 0.3162) < 0.002,
     String(h.audio.snapshot().ambienceLevel / h.audio.snapshot().level));
+
   const shaper = h.shapers[0];
   let ceilingValue = 0;
   if (shaper && shaper.curve) {
@@ -3293,11 +3448,11 @@ async function auditAudioEngine() {
     h.compressors[0].threshold.value === -3,
     ceilingValue + ' / ' + h.compressors.length);
 
-  const journey = h.findMusic('journey')[0];
+  const journey = h.findMusic('journey_master')[0];
   h.audio.play(2);
   await h.wait(5);
-  check('audio engine: a swipe inside the episode keeps the same element',
-    h.findMusic('journey').length === 1 && h.findMusic('journey')[0] === journey &&
+  check('audio engine: a swipe inside the story keeps the same master element',
+    h.findMusic('journey_master').length === 1 && h.findMusic('journey_master')[0] === journey &&
     journey.playCalls === 1);
   journey.paused = true;
   h.audio.play(3);
@@ -3305,47 +3460,114 @@ async function auditAudioEngine() {
   check('audio engine: a refused or stalled element is retried on the next frame',
     journey.playCalls === 2 && journey.paused === false,
     String(journey.playCalls));
+  await h.wait(900);
   check('audio engine: the ambience changes on the new frame without a second element',
     h.findAmb('wind').length === 1 && h.audio.ambience() === 'wind');
 
   h.audio.play(6);
-  await h.wait(10);
-  const tension = h.findMusic('tension')[0];
+  await h.wait(900);
   check('audio engine: two layered beds are power-trimmed under the music',
     h.audio.ambience() === 'wind+rain' &&
     h.findAmb('wind').length === 1 && h.findAmb('rain').length === 1 &&
     Math.abs(h.bus('amb').gain.value - Math.pow(10, -10 / 20) * Math.SQRT1_2) < 0.002,
     h.audio.ambience() + ' ' + String(h.bus('amb').gain.value));
-  check('audio engine: the next episode enters while the old one still sounds',
-    Boolean(tension) && tension.paused === false && journey.paused === false,
-    (tension ? '' : 'no tension ') + String(journey.paused));
-  check('audio engine: both music voices carry a ramp during the crossfade',
-    h.eventsFor('journey', 'music').length > 0 && h.eventsFor('tension', 'music').length > 0);
-  await h.wait(1900);
-  check('audio engine: the outgoing theme is released only after its fade',
-    journey.paused === true && tension.paused === false,
-    String(journey.paused) + ' / ' + String(tension.paused));
+  check('audio engine: the story master keeps playing across the episode seams',
+    h.findMusic('journey_master').length === 1 && journey.paused === false &&
+    h.audio.current() === 'journey_master');
 
-  const wind = h.findAmb('wind')[0];
-  h.audio.play(9);
-  await h.wait(10);
-  check('audio engine: a bed and the bed it replaces overlap during the change',
-    h.audio.ambience() === 'river' && h.findAmb('river').length === 1 &&
-    h.findAmb('river')[0].paused === false && wind.paused === false);
-  await h.wait(2500);
-  check('audio engine: the replaced bed is paused after its fade',
-    wind.paused === true && h.findAmb('river')[0].paused === false,
-    String(wind.paused) + ' / ' + String(h.findAmb('river')[0].paused));
+  /* The jump from frame 3 to frame 6 is a real drift: let that one corrective
+     seek land before the deadband and the rate are measured. */
+  await until(h, () => !h.audio.snapshot().seeking, 40);
+  await h.wait(200);
+
+  /* Hybrid sync: the deadband, the two rates and the one faded seek. */
+  const atSceneSix = h.audio.sync();
+  check('audio sync: within 0.3 s the score is left at 1.0',
+    Math.abs(atSceneSix.drift) <= 0.3 && atSceneSix.rate === 1, JSON.stringify(atSceneSix));
+  journey.currentTime = 34.4;
+  await h.wait(300);
+  check('audio sync: a lag inside one second speeds the master up to 1.02',
+    Math.abs(h.audio.sync().drift - 0.6) < 0.15 && h.audio.sync().rate === 1.02,
+    JSON.stringify(h.audio.sync()));
+  journey.currentTime = 35.5;
+  await h.wait(300);
+  check('audio sync: a lead inside one second slows the master to 0.98',
+    Math.abs(h.audio.sync().drift + 0.5) < 0.15 && h.audio.sync().rate === 0.98,
+    JSON.stringify(h.audio.sync()));
+  journey.currentTime = 35.1;
+  await h.wait(300);
+  check('audio sync: the rate returns to 1.0 once the drift is gone',
+    h.audio.sync().rate === 1 && Math.abs(h.audio.sync().drift) <= 0.3,
+    JSON.stringify(h.audio.sync()));
+  journey.currentTime = 31;
+  const sought = await until(h, () => h.audio.snapshot().seeking, 40);
+  check('audio sync: a drift over one second becomes one faded seek after the 500 ms settle',
+    sought, JSON.stringify(h.audio.sync()));
+  await until(h, () => !h.audio.snapshot().seeking, 40);
+  await h.wait(100);
+  check('audio sync: the seek lands on the frame position (6 -> 35 s)',
+    Math.abs(journey.currentTime - 35) < 0.3, String(journey.currentTime));
+  check('audio sync: the rate returns to 1.0 after the seek',
+    h.audio.sync().rate === 1, JSON.stringify(h.audio.sync()));
+
+  journey.currentTime = 30;
+  const faded = await until(h, () => h.audio.snapshot().seeking, 40);
+  const frozen = journey.currentTime;
+  h.audio.play(7);
+  await h.wait(600);
+  check('audio sync: a new swipe cancels the pending seek mid-fade',
+    faded && Math.abs(journey.currentTime - frozen) < 0.3, String(journey.currentTime));
+
+  const fresh = makeAudioHarness();
+  fresh.audio.unlock();
+  fresh.audio.play(5);
+  await fresh.wait(40);
+  check('audio sync: a late join starts the master exactly on the fifth frame',
+    Math.abs(fresh.findMusic('journey_master')[0].currentTime - 28) < 0.3,
+    String(fresh.findMusic('journey_master')[0].currentTime));
+  fresh.audio.stop(0.1);
+
+  const clockOnly = makeAudioHarness();
+  clockOnly.audio.unlock();
+  clockOnly.detachVideo();
+  clockOnly.audio.play(3);
+  await clockOnly.wait(40);
+  const clockSync = clockOnly.audio.sync();
+  check('audio sync: without a presented frame the 7 s formula drives the clock',
+    clockSync.mode === 'clock' && Math.abs(clockSync.target - 14) < 0.6,
+    JSON.stringify(clockSync));
+  clockOnly.audio.stop(0.1);
 
   h.audio.setHold(true);
-  check('audio engine: holding ducks the whole bed to 45%',
+  check('audio engine: holding ducks the whole bed to 45 %',
     Math.abs(h.master().gain.value - 0.30 * 0.45) < 0.001, String(h.master().gain.value));
   h.audio.setHold(false);
+  check('audio engine: releasing the hold restores the bed',
+    Math.abs(h.master().gain.value - 0.30) < 0.001, String(h.master().gain.value));
   h.audio.setDepth(0.48);
   check('audio engine: the closing depth multiplies the bed',
     Math.abs(h.master().gain.value - 0.30 * 0.48) < 0.001, String(h.master().gain.value));
   h.audio.setDepth(1);
 
+  /* The Stars finale opens at 4.4 s of its clip and holds the last pixel. */
+  const finale = makeAudioHarness();
+  finale.audio.unlock();
+  finale.setVideoTime(4.4);
+  finale.audio.play(20);
+  await finale.wait(60);
+  const finaleTake = finale.findMusic('journey_master')[0];
+  check('audio sync: a finale entering at 4.4 s still opens on its own frame boundary (133 s)',
+    Math.abs(finaleTake.currentTime - 133) < 0.4, String(finaleTake.currentTime));
+  finale.findMusic('journey_master')[0].currentTime = 137;
+  finale.setVideoTime(6.95);
+  await finale.wait(1500);
+  check('audio sync: a held last pixel is not pulled back by a corrective seek',
+    Math.abs(finale.findMusic('journey_master')[0].currentTime - 137) < 0.3,
+    String(finale.findMusic('journey_master')[0].currentTime));
+  finale.audio.setDepth(0.48);
+  finale.audio.stop(0.1);
+  check('audio engine: closing a session returns the depth to full',
+    finale.audio.snapshot().depth === 1, String(finale.audio.snapshot().depth));
   const beforeStop = h.audios.filter((item) => !item.paused).length;
   h.audio.stop(4.2);
   check('audio engine: the closing fade starts from the sounding bed',
@@ -3361,10 +3583,28 @@ async function auditAudioEngine() {
   check('audio engine: the master lands on silence', h.master().gain.value < 0.001,
     String(h.master().gain.value));
 
+  /* The ambience waits for the picture and yields while it buffers. */
+  const priority = makeAudioHarness();
+  priority.audio.unlock();
+  priority.setVideoBuffering(true);
+  priority.audio.play(1);
+  await priority.wait(900);
+  check('audio priority: the ambience waits while the video is still buffering',
+    priority.audio.ambience() === '', priority.audio.ambience());
+  priority.setVideoBuffering(false);
+  await priority.wait(800);
+  check('audio priority: the ambience enters once the picture is safe',
+    priority.audio.ambience() === 'fire', priority.audio.ambience());
+  const warmBefore = priority.audios.length;
+  priority.audio.warm(8);
+  check('audio priority: warming a story master starts no second download',
+    priority.audios.length === warmBefore, String(priority.audios.length - warmBefore));
+  priority.audio.stop(0.1);
+
   const mute = makeAudioHarness();
   mute.audio.unlock();
   mute.audio.play(13);
-  await mute.wait(20);
+  await mute.wait(40);
   mute.audio.setMuted(true);
   check('audio mute: muting silences the theme at once',
     mute.audio.current() === '' && mute.audio.snapshot().playing === false);
@@ -3372,31 +3612,35 @@ async function auditAudioEngine() {
     mute.audio.play(14) === false && mute.audio.current() === '');
   mute.audio.setMuted(false);
   check('audio mute: unmuting alone starts nothing', mute.audio.current() === '');
+  check('audio mute: unmuting resumes the context',
+    mute.context().resumeCalls >= 1, String(mute.context().resumeCalls));
   mute.audio.play(14);
-  await mute.wait(20);
+  await mute.wait(40);
   check('audio mute: the next explicit gesture returns after unmute',
-    mute.audio.current() === 'abyss');
+    mute.audio.current() === 'journey_master',
+    mute.audio.current());
   mute.audio.stop(0.1);
 
   const paused = makeAudioHarness();
   paused.audio.unlock();
   paused.audio.play(13);
-  await paused.wait(20);
-  const abyss = paused.findMusic('abyss')[0];
+  await paused.wait(40);
+  const abyssTake = paused.findMusic('journey_master')[0];
   paused.audio.setPaused(true);
   await paused.wait(400);
-  check('audio pause: pausing silences the bed', abyss.paused === true);
+  check('audio pause: pausing silences the bed', abyssTake.paused === true);
   paused.audio.setPaused(false);
   await paused.wait(50);
   check('audio pause: resuming keeps the same recording and continues it',
-    paused.findMusic('abyss').length === 1 && paused.findMusic('abyss')[0] === abyss &&
-    abyss.paused === false && paused.audio.current() === 'abyss');
+    paused.findMusic('journey_master').length === 1 &&
+    paused.findMusic('journey_master')[0] === abyssTake &&
+    abyssTake.paused === false && paused.audio.current() === 'journey_master');
   paused.audio.stop(0.1);
 
   const tab = makeAudioHarness();
   tab.audio.unlock();
   tab.audio.play(14);
-  await tab.wait(20);
+  await tab.wait(40);
   tab.setHidden(true);
   await tab.wait(400);
   check('audio tab: a hidden tab pauses the bed',
@@ -3404,50 +3648,112 @@ async function auditAudioEngine() {
   tab.setHidden(false);
   await tab.wait(50);
   check('audio tab: returning to the tab resumes the same theme',
-    tab.audio.current() === 'abyss' && tab.audio.snapshot().playing === true);
+    tab.audio.current() === 'journey_master' && tab.audio.snapshot().playing === true);
   tab.audio.stop(0.1);
-
-  const warm = makeAudioHarness();
-  warm.audio.unlock();
-  warm.audio.play(1);
-  await warm.wait(20);
-  warm.audio.warm(6);
-  await warm.wait(5);
-  const preloaded = warm.findMusic('tension');
-  check('audio warm: the next episode is prepared without a sound',
-    preloaded.length === 1 && preloaded[0].paused === true && preloaded[0].playCalls === 0);
-  warm.audio.play(6);
-  await warm.wait(5);
-  check('audio warm: the prepared element is the one that starts',
-    warm.findMusic('tension')[0] === preloaded[0] && preloaded[0].playCalls === 1);
-  warm.audio.stop(0.1);
 
   const route = makeAudioHarness();
   route.audio.unlock();
   route.audio.play(1);
-  await route.wait(20);
+  await route.wait(40);
   route.audio.setRoute('stars');
   check('audio route: a new route stops the previous bed and forgets its scene',
     route.audios.every((item) => item.paused) && route.audio.current() === '' &&
     route.audio.route() === 'stars');
   route.audio.play(1);
-  await route.wait(20);
-  check('audio route: the stars route opens on its own dark theme and the space bed',
-    route.audio.current() === 'stars_dark' && route.audio.ambience() === 'night+space');
+  await route.wait(40);
+  check('audio route: the stars route opens on its own master',
+    route.audio.current() === 'stars_master' &&
+    route.findMusic('stars_master').length === 1 &&
+    route.findMusic('stars_master')[0].loop === false,
+    route.audio.current());
+  await route.wait(900);
+  check('audio route: the stars opening bed is the night and the space',
+    route.audio.ambience() === 'night+space', route.audio.ambience());
+  route.audio.stop(0.1);
+
+  /* Fate keeps the legacy crossfade: the new theme enters while the old one
+     still sounds and the old element is released only after its fade. */
+  const fate = makeAudioHarness();
+  fate.audio.unlock();
+  fate.audio.setRoute('fate');
+  fate.audio.play(1);
+  await fate.wait(40);
+  const fateJourney = fate.findMusic('journey')[0];
+  fate.audio.play(7);
+  await fate.wait(20);
+  check('audio fate: the next theme enters while the old one still sounds',
+    fate.findMusic('tension').length === 1 && fate.findMusic('tension')[0].paused === false &&
+    fateJourney.paused === false,
+    String(fateJourney.paused));
+  await fate.wait(1400);
+  check('audio fate: the outgoing theme is released only after its 1 s fade',
+    fateJourney.paused === true && fate.findMusic('tension')[0].paused === false,
+    String(fateJourney.paused));
+  fate.audio.stop(0.1);
 
   const broken = makeAudioHarness();
   broken.audio.unlock();
   broken.audio.play(1);
-  await broken.wait(20);
-  const victim = broken.findMusic('journey')[0];
+  await broken.wait(40);
+  const victim = broken.findMusic('journey_master')[0];
   victim.fire('error');
   check('audio retry: a media error reloads the same master once',
-    victim.loadCalls === 1 && victim.src.indexOf('journey.m4a') !== -1,
+    victim.loadCalls === 1 && victim.src.indexOf('journey_master.m4a') !== -1,
     String(victim.loadCalls));
   victim.fire('error');
   check('audio retry: a second error stops the retry loop',
     victim.loadCalls === 1, String(victim.loadCalls));
   broken.audio.stop(0.1);
+
+  /* P0: play() is a promise, a refused gesture is retried from the next tap. */
+  const denied = makeAudioHarness({ denyPlay: 1 });
+  denied.audio.unlock();
+  denied.audio.play(1);
+  await denied.wait(40);
+  check('audio gesture: a refused play() leaves the bed silent and remembers the gesture',
+    denied.audio.current() === '' && denied.audio.snapshot().gesture === true,
+    JSON.stringify(denied.audio.snapshot()));
+  denied.allowPlay();
+  denied.audio.unlock();
+  await denied.wait(40);
+  check('audio gesture: the next tap starts the same frame',
+    denied.audio.current() === 'journey_master' && denied.audio.snapshot().gesture === false,
+    denied.audio.current());
+  denied.audio.stop(0.1);
+
+  /* P0: fast swipes coalesce into one load for the newest frame. */
+  const rush = makeAudioHarness({ loadDelay: 250 });
+  rush.audio.unlock();
+  rush.audio.play(1);
+  rush.audio.play(2);
+  rush.audio.play(3);
+  await rush.wait(400);
+  const rushed = rush.findMusic('journey_master');
+  check('audio rush: three quick swipes own one download, not three',
+    rushed.length === 1 && rushed[0].playCalls === 1 && rushed[0].loadCalls === 0,
+    rushed.length + ' / ' + (rushed[0] ? rushed[0].playCalls : 'none'));
+  check('audio rush: the surviving load opens on the newest frame',
+    Math.abs(rushed[0].currentTime - 14) < 0.3, String(rushed[0].currentTime));
+
+  const back = makeAudioHarness({ loadDelay: 250 });
+  back.audio.unlock();
+  back.audio.play(1);
+  back.audio.play(2);
+  back.audio.play(1);
+  await back.wait(400);
+  check('audio rush: a backward swipe before the load lands still opens on frame 1',
+    Math.abs(back.findMusic('journey_master')[0].currentTime) < 0.3,
+    String(back.findMusic('journey_master')[0].currentTime));
+  back.audio.stop(0.1);
+
+  /* The 140 s master is not an element loop: its tail returns to the frame. */
+  rushed[0].finish();
+  await rush.wait(900);
+  check('audio tail: the finished master returns to the current frame instead of silence',
+    rushed[0].paused === false && Math.abs(rushed[0].currentTime - 14) < 0.4 &&
+    rush.audio.current() === 'journey_master',
+    rushed[0].currentTime + ' / ' + String(rushed[0].paused));
+  rush.audio.stop(0.1);
 }
 
 /* -------------------------------------------------------------------- online */
@@ -3497,15 +3803,18 @@ async function rangeOne(url) {
 const AUDIO_V2_BASE = 'https://s3.twcstorage.ru/digital-sanctuary/audio-v2/';
 const AUDIO_V2_MUSIC = ['journey', 'tension', 'abyss', 'hope', 'stars_dark', 'stars_rise', 'stars_light'];
 const AUDIO_V2_AMB = ['wind', 'rain', 'river', 'ocean', 'fire', 'night', 'space'];
+const AUDIO_V2_STORY = ['journey_master', 'stars_master'];
 
 async function onlineAudit() {
   const hiResCount = Boolean(PROD02) ? PROD02.filter((clip) => clip.url2160).length : 0;
   check('online: the production route exposes forty base video URLs',
     Boolean(PROD02) && PROD02.length === 20 && hiResCount <= PROD02.length,
     String(PROD02 && PROD02.length * 2 + hiResCount));
-  check('online: the audio release exposes fourteen streaming masters',
+  check('online: the audio release exposes fourteen legacy masters',
     AUDIO_V2_MUSIC.length === 7 && AUDIO_V2_AMB.length === 7,
     String(AUDIO_V2_MUSIC.length + AUDIO_V2_AMB.length));
+  check('online: the v132 release adds both continuous story masters',
+    AUDIO_V2_STORY.length === 2 && AUDIO_V2_STORY.join(',') === 'journey_master,stars_master');
   const jobs = [];
   PROD02.forEach((clip) => {
     jobs.push({ url: clip.url720, size: clip.size720, range: true, label: '720 ' + clip.sourceId });
@@ -3535,6 +3844,11 @@ async function onlineAudit() {
     url: AUDIO_V2_BASE + 'amb/' + name + '.m4a',
     min: 24000, range: true, mime: /^audio\/mp4$/,
     label: 'ambience ' + name
+  }));
+  AUDIO_V2_STORY.forEach((name) => jobs.push({
+    url: AUDIO_V2_BASE + 'music/' + name + '.m4a',
+    min: 3000000, range: true, mime: /^audio\/mp4$/,
+    label: 'story master ' + name
   }));
 
   const uniqueJobs = [...new Map(jobs.map(job => [job.url, job])).values()];

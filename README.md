@@ -45,32 +45,43 @@ check_v15, check_v27 и check_v35 сохранены в истории Git; дл
 ## Music
 
 `audio.js` mixes two streaming layers under one master bus: the score and a
-quieter ambience bed. Every layer is fetching a single AAC-LC `.m4a` loop that
-was folded seamless in the cloud, so a theme is never restarted while it sounds
-and two themes always overlap through a 2.2 s / 1.8 s crossfade.
+quieter ambience bed. Journey and To the Stars each run on one continuous
+140 s master (`journey_master`, `stars_master`) rendered in the cloud; the
+element never loops (`loop = false`), so the score breathes across the whole
+story and the master's own 2.5 s entry and 5 s tail are the only long fades.
+The Fate circle keeps its seven looping takes unchanged.
 
-All masters live in `audio-v2/music/` and `audio-v2/amb/` of
-`s3://digital-sanctuary`, rendered by `scripts/build_audio_v2.py` through
-`.github/workflows/build-audio-v2.yml` from the owner's own takes in
-`source-audio-v2/`. Music is normalised to `-16 LUFS` at `160 kbps`; ambience is
-normalised to the same loudness at `128 kbps` and held 10 dB lower by the engine
-(`AMB_OFFSET_DB = 10`), inside the approved 8–12 dB window.
+Both story masters live in `audio-v2/music/` of `s3://digital-sanctuary` and
+are rendered by `.github/workflows/build-story-masters.yml` from the approved
+`audio-v2/music/` takes: 20 frames × 7 s = 140 s, a 1 s cloud crossfade on every
+segment seam, `afade` in 2.5 s / out 5 s, `loudnorm=I=-17:TP=-2`. The episode
+seams therefore open on frames 3, 6, 9, 12, 15 and 18. The engine adds only a
+0.6 s join ramp, so the master entry is never faded twice.
 
-| Scenes | Theme |
-| --- | --- |
-| 01–04 | Wayfarer |
-| 05–09 | Tension |
-| 10–15 | The Abyss |
-| 16–20 | Hope |
+Between frames the engine follows the presented video (`currentTime`), falling
+back to `(scene - 1) * 7 + elapsedSceneTime`. A drift below 0.3 s is ignored;
+0.3–1.0 s is closed by nudging `playbackRate` inside 0.98–1.02 and returning to
+1.0; a drift past one second gets one 0.4 s fade-out/seek/fade-in, only after
+the frame has been still for 500 ms, and a new swipe cancels it.
 
-### To the Stars
+The legacy music masters live in `audio-v2/music/`, rendered by
+`scripts/build_audio_v2.py` through `.github/workflows/build-audio-v2.yml`
+from the owner's own takes in `source-audio-v2/`. They are normalised to
+`-16 LUFS` at `160 kbps`; ambience is normalised to the same loudness at
+`128 kbps`, held 10 dB lower by the engine (`AMB_OFFSET_DB = 10`), inside the
+approved 8–12 dB window, and handed over in `0.75 s`.
 
-| Scenes | Theme |
-| --- | --- |
-| 01–06 | Dark Stars |
-| 07–12 | Rising Stars |
-| 13–17 | Starlight |
-| 18–20 | Hope |
+### Frame blocks
+
+| Frames | Journey block | Stars block |
+| --- | --- | --- |
+| 01–02 | entrance | awakening |
+| 03–05 | the path | the descent |
+| 06–08 | the obstacle | the abyss |
+| 09–11 | the meeting | purification |
+| 12–14 | the loss | the ascent |
+| 15–17 | the path again | the light |
+| 18–20 | the absorption | rebirth |
 
 ### The Fate circle
 
@@ -87,7 +98,7 @@ The second layer follows the picture and never competes with the score:
 | Forest wind (`wind`) | trails, clearings, ridges, the climb |
 | Rain (`rain`) | the spruce rain, the Pexels rain frame |
 | River (`river`) | rivers, lakes, waterfalls, inland water |
-| Ocean (`ocean`) | cliffs, storms, waves, Niagara, the coast |
+| Ocean (`ocean`) | cliffs, storms, waves, Niagara, the coast; Journey 18–20 |
 | Night wood (`night`) | fog, moss and dark forest frames |
 | Space (`space`) | every frame of the stars route |
 
