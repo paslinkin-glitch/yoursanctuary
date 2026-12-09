@@ -1,0 +1,27 @@
+name: Story posters
+on:
+  push:
+    branches: [ys/story-cards-v140]
+    paths: ['.github/workflows/story-posters.yml']
+permissions:
+  contents: write
+jobs:
+  posters:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          mkdir -p assets
+          curl -fL --retry 3 'https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%201/1-01.mp4' -o /tmp/journey.mp4
+          curl -fL --retry 3 'https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-01.mp4' -o /tmp/stars.mp4
+          for name in journey stars; do
+            ffmpeg -y -ss 2 -i /tmp/$name.mp4 -frames:v 1 -vf "scale=800:-2" -c:v libwebp -quality 82 assets/story-$name.webp
+            test -s assets/story-$name.webp
+          done
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add assets/story-*.webp
+          git commit -m "Add story poster frames"
+          git push
