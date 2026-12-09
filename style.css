@@ -834,7 +834,7 @@ body.is-finale-open .route-exit {
   inset: 0;
   z-index: 0;
   background-color: var(--void);
-  background-image: url("./assets/entry-bay.jpg?v=153");
+  background-image: url("./assets/entry-bay.jpg?v=155");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -844,12 +844,12 @@ body.is-finale-open .route-exit {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=153") 1x,
-      url("./assets/entry-bay.jpg?v=153") 1x
+      url("./assets/entry-bay-4k.webp?v=155") 1x,
+      url("./assets/entry-bay.jpg?v=155") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=153") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=153") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=155") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=155") type("image/jpeg")
     );
   }
 }
@@ -1964,7 +1964,7 @@ body.is-stars-finale .finale {
   display:block; width:88px; height:88px; object-fit:cover;
   border-radius:0; animation:mark-arrive 880ms var(--motion-ease) both;
 }
-.boot-splash { background:#080c0d url('./assets/entry-bay.jpg?v=153') center/cover no-repeat; gap:24px; }
+.boot-splash { background:#080c0d url('./assets/entry-bay.jpg?v=155') center/cover no-repeat; gap:24px; }
 .boot-wordmark { animation:motion-rise 950ms var(--motion-ease) 120ms both; }
 .boot-line { animation:boot-breathe 1.7s ease-in-out infinite alternate; }
 @keyframes mark-arrive {
@@ -2153,7 +2153,7 @@ body.is-stars-finale .finale {
 .choice-exit { z-index:2; }
 @media(prefers-reduced-motion:reduce) { .story-choice:not([hidden]) .choice-card { animation:none; transition:none; } }
 
-.entry-brand-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;pointer-events:none}.entry-brand-video.is-playing{opacity:1}body.is-inside .entry-brand-video{visibility:hidden}
+.entry-brand-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;pointer-events:none}.entry-brand-video.is-playing{opacity:1}.entry-brand-video.is-poster{opacity:0}body.is-inside .entry-brand-video{visibility:hidden}
 
 /* v141 portal: keep the moving subject clear, protect edge controls. */
 .entry .entry-bg::after{background:linear-gradient(180deg,rgba(8,12,13,.86),transparent 29%,transparent 55%,rgba(8,12,13,.88) 100%);pointer-events:none}
@@ -2220,5 +2220,5 @@ body.portal-landing .portal-enter::before,.entry #fateBtn::before{animation:port
 @media(prefers-reduced-motion:reduce){body.portal-landing .portal-enter::before,.entry #fateBtn::before{animation:none}}
 
 /* v149: never show obsolete entry artwork */
-.entry .entry-bg{background:#080c0d url('./assets/entry-bay.jpg?v=153') center/cover no-repeat!important}
+.entry .entry-bg{background:#080c0d url('./assets/entry-bay.jpg?v=155') center/cover no-repeat!important}
 .entry #fateBtn{font-size:12px!important}

@@ -1436,6 +1436,7 @@
     for (var index = 0; index < nodes.length; index += 1) {
       var node = nodes[index];
       if (!node || node === current || node === next) continue;
+      if (node.id === 'brandVideo') continue;
       if (node.classList && (node.classList.contains('is-current') || node.classList.contains('is-outgoing'))) continue;
       hardKill(node);
       removed += 1;

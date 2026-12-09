@@ -556,6 +556,15 @@ check('app: the exit action is reachable and stays available during the fog',
   /\.stage\.is-story-active \.stage-exit/.test(styleSource));
 check('index: two playback slots and one independent brand video', (indexHtml.match(/<video\b[^>]*class="player-video"/g) || []).length === 2 && (indexHtml.match(/<video\b[^>]*id="brandVideo"/g) || []).length === 1 && (indexHtml.match(/<video\b/g) || []).length === 3);
 check('index: both slots are named', indexHtml.indexOf('id="playerCurrent"') !== -1 && indexHtml.indexOf('id="playerNext"') !== -1);
+const brandVideoTag = (indexHtml.match(/<video\b[^>]*id="brandVideo"[^>]*>/) || [''])[0];
+check('index: the brand video carries autoplay, muted, loop and playsinline',
+  /\bautoplay\b/.test(brandVideoTag) && /\bmuted\b/.test(brandVideoTag) &&
+  /\bloop\b/.test(brandVideoTag) && /\bplaysinline\b/.test(brandVideoTag), brandVideoTag.slice(0, 220));
+check('app: the brand video falls back to the static poster on a media error',
+  /function bindBrandVideoFallback/.test(appSource) && /is-poster/.test(appSource) &&
+  /\.entry-brand-video\.is-poster/.test(styleSource));
+check('player: the surplus-slot reaper preserves the independent brand video',
+  /if \(node\.id === 'brandVideo'\) continue;/.test(playerSource));
 
 const versionHits = new Set();
 [['index.html', indexHtml], ['sw.js', swSource], ['style.css', styleSource], ['app.js', appSource]].forEach(([file, text]) => {
@@ -585,6 +594,8 @@ check('manifest: both ordinary and maskable icons are present and exist',
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json', 'assets/entry-bay.jpg', 'assets/entry-bay-4k.webp'].forEach((file) => {
   check('shell covers ' + file, shellFiles.has(file));
 });
+check('service worker: the remote brand loop is never part of the shell',
+  !/branding-loop|branding\//.test(swSource) && !SHELL.some((entry) => /\.mp4(?:\?|$)/i.test(entry)));
 
 /* local references in html */
 const refs = Array.from(indexHtml.matchAll(/(?:src|href)="([^"]+)"/g), (match) => match[1])
@@ -2507,6 +2518,7 @@ function createAppHarness(options) {
     'toggleMute: toggleMute, nextFrame: nextFrame, previousFrame: previousFrame, ' +
     'captionForClip: captionForClip, updateCaption: updateCaption, ' +
     'enter: enter, startSession: startSession, unlockDoor: unlockDoor, ' +
+    'selectStory: selectStory, closeStoryChoice: closeStoryChoice, ' +
     'applyLanguage: applyLanguage, ' +
     'abortSession: abortSession, retryScene: retryScene, ' +
     'skipScene: skipScene, showSceneError: showSceneError, exitSession: abortSession, ' +
@@ -5232,6 +5244,77 @@ async function auditFinaleChoreography() {
   h.cleanup();
 }
 
+/* ---------------------------------------------- stabilization: swipes/seams */
+
+async function auditStabilization() {
+  const h = createAppHarness({ fullscreen: true });
+  await h.enter();
+  const state = h.state();
+  const clips = state.session.clips;
+  for (let step = 0; step < 20; step += 1) {
+    h.app().nextFrame();
+    const clip = clips[state.index];
+    if (!clip) continue;
+    h.player.onReady(clip);
+    h.player.onStart(clip);
+  }
+  await h.wait(30);
+  check('stabilization: twenty quick swipes reach the last journey frame exactly once',
+    state.index === 19 && state.session.clips.length === 20 && state.finaleOpen === true,
+    String(state.index) + ' / ' + String(state.finaleOpen));
+  check('stabilization: twenty quick swipes keep one audio cue per shown frame',
+    h.audioCalls.length === 20 && h.audioCalls[19] === 20,
+    h.audioCalls.join(','));
+  check('stabilization: a fast journey walk never opens an error or a second session',
+    state.errorOpen === false && h.showCalls.length === 20 && state.finaleOpen === true);
+  h.cleanup();
+
+  const seam = createAppHarness({ fullscreen: true });
+  seam.element('fateBtn').fire('click');
+  await seam.wait(30);
+  const seamState = seam.state();
+  seam.app().showFrame(29);
+  seam.player.onReady(seamState.session.clips[29]);
+  await seam.wait(30);
+  seam.app().nextFrame();
+  await seam.wait(30);
+  check('stabilization: the fate boundary opens the merged story choice',
+    seamState.storyActive === true && seam.element('storyChoice').hidden === false);
+  seam.app().selectStory('journey');
+  const journeyClip = seamState.session.clips[0];
+  seam.player.onReady(journeyClip);
+  seam.player.onStart(journeyClip);
+  await seam.wait(30);
+  check('stabilization: the fate-to-journey seam resets the frame and the audio route',
+    seamState.route === 'journey' && seamState.index === 0 &&
+    seam.routeCalls[seam.routeCalls.length - 1] === 'journey' &&
+    seam.audioCalls[seam.audioCalls.length - 1] === 1 &&
+    seamState.storyActive === false,
+    [seamState.route, seamState.index, seam.routeCalls.slice(-1), seam.audioCalls.slice(-1)].join(' / '));
+  seam.cleanup();
+
+  const starsSeam = createAppHarness({ fullscreen: true });
+  starsSeam.element('fateBtn').fire('click');
+  await starsSeam.wait(30);
+  const starsState = starsSeam.state();
+  starsSeam.app().showFrame(29);
+  starsSeam.player.onReady(starsState.session.clips[29]);
+  await starsSeam.wait(30);
+  starsSeam.app().nextFrame();
+  await starsSeam.wait(30);
+  starsSeam.app().selectStory('stars');
+  const starsClip = starsState.session.clips[0];
+  starsSeam.player.onReady(starsClip);
+  starsSeam.player.onStart(starsClip);
+  await starsSeam.wait(30);
+  check('stabilization: the fate-to-stars seam keeps the stars catalogue and its first cue',
+    starsState.route === 'stars' && starsState.index === 0 &&
+    starsState.session.clips.length === 20 &&
+    starsSeam.routeCalls[starsSeam.routeCalls.length - 1] === 'stars' &&
+    starsSeam.audioCalls[starsSeam.audioCalls.length - 1] === 1);
+  starsSeam.cleanup();
+}
+
 (async () => {
   if (ONLINE) await onlineAudit();
   auditQualitySelection();
@@ -5253,6 +5336,7 @@ async function auditFinaleChoreography() {
   await auditPauseError();
   await auditProductionWalk();
   await auditFateRoute();
+  await auditStabilization();
   await auditStarsRoute();
   await auditFinaleChoreography();
   await auditRouteSegments();

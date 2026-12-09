@@ -2932,7 +2932,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=153', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=155', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -3021,6 +3021,31 @@
     }
   }
 
+  function bindBrandVideoFallback() {
+    var video = byId('brandVideo');
+    if (!video) return;
+    var fallbackTimer = 0;
+    var usePoster = function () {
+      window.clearTimeout(fallbackTimer);
+      fallbackTimer = 0;
+      video.classList.add('is-poster');
+    };
+    on(video, 'error', usePoster);
+    on(video, 'playing', function () {
+      window.clearTimeout(fallbackTimer);
+      fallbackTimer = 0;
+      video.classList.remove('is-poster');
+    });
+    if (video.error || video.networkState === 3) {
+      usePoster();
+    } else if (video.readyState < 2) {
+      fallbackTimer = window.setTimeout(function () {
+        fallbackTimer = 0;
+        if (video.readyState < 2) video.classList.add('is-poster');
+      }, 6000);
+    }
+  }
+
   function boot() {
     cacheElements();
     state.gift = readGift();
@@ -3088,6 +3113,8 @@
       if (el.entryLock) el.entryLock.hidden = true;
       if (el.entryHead) el.entryHead.hidden = false;
     }
+
+    bindBrandVideoFallback();
 
     var splash = byId('bootSplash');
     if (splash) {
