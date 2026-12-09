@@ -1482,6 +1482,7 @@
     if (el.stage) el.stage.classList.remove('is-story-active');
 
     hideCaption();
+    if (el.captionText) el.captionText.textContent = captionForClip(clip, index, state.lang) || '';
     updateStageHud(index, clip);
     updateStageAudio(clip);
 
@@ -2930,7 +2931,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=137', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=138', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
