@@ -603,8 +603,28 @@ const finaleHtml = (indexHtml.match(/<section class="finale"[\s\S]*?<\/section>/
 check('finale: no #finaleTimer in the markup', finaleHtml.indexOf('finaleTimer') === -1);
 check('finale: the removed door block and label are gone',
   finaleHtml.indexOf('finaleDoorBlock') === -1 && finaleHtml.indexOf('finaleDoorLabel') === -1);
-check('finale: return is the only action and the caption is absent',
+check('finale: the quiet screen carries the summary, the route actions and the return',
+  finaleHtml.includes('id="finalePhrase"') && finaleHtml.includes('id="finaleHope"') &&
+  finaleHtml.includes('id="finaleStarsBtn"') && finaleHtml.includes('id="finaleStayBtn"') &&
   finaleHtml.includes('id="restartBtn"') && !/finaleCaption|cardButton|giftBtn|finaleFeedback/.test(finaleHtml));
+check('finale: the closing sequence holds the frame, fades to black and delays the actions',
+  /var FINAL_HOLD_MS = 700;/.test(appSource) &&
+  /var FINAL_CURTAIN_MS = 3500;/.test(appSource) &&
+  /var FINAL_ACTIONS_DELAY_MS = 2400;/.test(appSource) &&
+  /var FINAL_CLOSING_FADE_MS = 4\.2;/.test(appSource) &&
+  /function beginFinaleClosing/.test(appSource) &&
+  /is-closing/.test(appSource) && /is-settled/.test(appSource) && /is-actions/.test(appSource));
+check('finale: the journey closes on the hope line and the stars bridge',
+  /finaleHope: 'Beyond the last dark ridge/.test(appSource) &&
+  /finaleHope: 'За последним тёмным хребтом/.test(appSource) &&
+  /function enterStarsFromFinale/.test(appSource) &&
+  /on\(el\.finaleStarsBtn, 'click', enterStarsFromFinale\);/.test(appSource));
+check('finale: the stars route closes on the stay loop',
+  /finaleStayAction: 'Stay a little longer'/.test(appSource) &&
+  /finaleStayAction: 'Побыть здесь ещё'/.test(appSource) &&
+  /function stayWithStars/.test(appSource) && /function stopStarsStay/.test(appSource) &&
+  /video\.loop = true/.test(appSource) &&
+  /on\(el\.finaleStayBtn, 'click', stayWithStars\);/.test(appSource));
 check('app: no bindings remain for the removed finale timer',
   !/finaleTimer|finaleDoorBlock|finaleDoorLabel|doorLabel/.test(appSource));
 check('door: #entryLockTime stays the closed-door countdown',
@@ -2292,6 +2312,25 @@ function createAppHarness(options) {
     }
   };
 
+  const activeVideo = {
+    readyState: 3,
+    loop: false,
+    currentTime: 0,
+    paused: true,
+    playCalls: 0,
+    pauseCalls: 0,
+    buffered: { length: 0 },
+    play() {
+      this.playCalls += 1;
+      this.paused = false;
+      return Promise.resolve();
+    },
+    pause() {
+      this.pauseCalls += 1;
+      this.paused = true;
+    }
+  };
+
   const player = {
     ready: true,
     onLoop: null,
@@ -2316,7 +2355,7 @@ function createAppHarness(options) {
       return true;
     },
     active() {
-      return { readyState: 3 };
+      return activeVideo;
     },
     duration() {
       return 7;
@@ -2445,6 +2484,7 @@ function createAppHarness(options) {
     document,
     storage,
     player,
+    activeVideo,
     audio,
     mist,
     focused: () => Array.from(elements.values()).filter((item) => item.focused),
@@ -3892,8 +3932,8 @@ async function auditProductionRoute() {
     indexHtml.indexOf('finaleTimer') === -1 && h.element('finale').hidden === false);
   check('production: the finale opens with the video HUD hidden and no Telegram link',
     h.element('stage').classList.contains('is-zero-ui') && !indexHtml.includes('finaleFeedbackLink'));
-  check('production: closing the route fades the episode score for 2.4 seconds',
-    h.stopCalls[h.stopCalls.length - 1] === 2.4, String(h.stopCalls[h.stopCalls.length - 1]));
+  check('production: closing the route fades the episode score for 4.2 seconds',
+    h.stopCalls[h.stopCalls.length - 1] === 4.2, String(h.stopCalls[h.stopCalls.length - 1]));
 
   h.element('restartBtn').fire('click');
   check('production: return closes the finale and opens the entry screen',
@@ -4547,8 +4587,8 @@ async function auditEpisodeRouteAtAppLevel() {
     depth: h.depthCalls.length,
     stop: h.stopCalls.length
   };
-  check('route app: the finale fades the score for 2.4 s',
-    h.stopCalls[h.stopCalls.length - 1] === 2.4,
+  check('route app: the finale fades the score for 4.2 s',
+    h.stopCalls[h.stopCalls.length - 1] === 4.2,
     String(h.stopCalls[h.stopCalls.length - 1]));
   h.player.onStart(clips[19]);
   h.app().resumeRuntime();
@@ -5538,6 +5578,68 @@ async function auditStarsRoute() {
 
 /* ---------------------------------------------------------------------- run */
 
+async function auditFinaleChoreography() {
+  const h = createAppHarness();
+  await h.enter();
+  await h.wait(900);
+  const state = h.state();
+  const clips = state.session.clips;
+
+  h.app().showFrame(19);
+  h.player.onStart(clips[19]);
+  h.app().endSession();
+  await h.wait(30);
+  check('finale flow: the last frame opens the quiet screen with the summary and the bridge',
+    state.finaleOpen === true && h.element('finale').hidden === false &&
+    h.element('finalePhrase').textContent.length > 0 &&
+    h.element('finaleHope').hidden === false && h.element('finaleHope').textContent.length > 0 &&
+    h.element('finaleStarsBtn').hidden === false && h.element('finaleStayBtn').hidden === true);
+  check('finale flow: the copy is withheld until the screen has gone black',
+    h.element('finale').classList.contains('is-closing') &&
+    !h.element('finale').classList.contains('is-settled') &&
+    !h.element('finale').classList.contains('is-actions'));
+  check('finale flow: the music receives the long closing fade',
+    h.stopCalls[h.stopCalls.length - 1] === 4.2, String(h.stopCalls[h.stopCalls.length - 1]));
+
+  await h.wait(4300);
+  check('finale flow: the phrase arrives with the black screen, the actions still wait',
+    h.element('finale').classList.contains('is-settled') &&
+    !h.element('finale').classList.contains('is-actions'));
+  await h.wait(2500);
+  check('finale flow: the actions arrive after the phrase', h.element('finale').classList.contains('is-actions'));
+
+  h.element('finaleStarsBtn').fire('click');
+  await h.wait(950);
+  check('finale flow: To the stars opens the second story',
+    state.route === 'stars' && state.session && state.session.clips.length === 20 &&
+    state.inside === true && state.finaleOpen === false && h.element('finale').hidden === true &&
+    h.element('stage').inert === false &&
+    h.element('stage').classList.contains('is-stars-route'));
+
+  h.app().showFrame(19);
+  h.player.onStart(state.session.clips[19]);
+  h.player.onEnd(state.session.clips[19]);
+  await h.wait(30);
+  check('finale flow: the stars finale offers the stay loop instead of the stars bridge',
+    state.finaleOpen === true && h.element('finalePhrase').textContent.length > 0 &&
+    h.element('finaleStayBtn').hidden === false && h.element('finaleStarsBtn').hidden === true &&
+    h.element('finaleHope').hidden === true);
+
+  h.element('finaleStayBtn').fire('click');
+  await h.wait(20);
+  check('finale flow: staying loops the last frame with its score',
+    state.stars.staying === true && h.element('finale').classList.contains('is-staying') &&
+    h.activeVideo.loop === true && h.activeVideo.playCalls > 0 &&
+    h.audioCalls[h.audioCalls.length - 1] === 20);
+
+  h.element('restartBtn').fire('click');
+  await h.wait(20);
+  check('finale flow: returning releases the loop and the score',
+    state.stars.staying === false && h.activeVideo.loop === false && h.activeVideo.paused === true &&
+    state.finaleOpen === false && h.element('entry').hidden === false);
+  h.cleanup();
+}
+
 (async () => {
   if (ONLINE) await onlineAudit();
   auditQualitySelection();
@@ -5568,6 +5670,7 @@ async function auditStarsRoute() {
   await auditFateMusic();
   await auditFateRoute();
   await auditStarsRoute();
+  await auditFinaleChoreography();
   await auditRouteSegments();
   await auditExitPaths();
   await auditEntranceRetry();

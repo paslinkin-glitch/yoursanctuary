@@ -834,7 +834,7 @@ body.is-finale-open .route-exit {
   inset: 0;
   z-index: 0;
   background-color: var(--void);
-  background-image: url("./assets/entry-bay.jpg?v=126");
+  background-image: url("./assets/entry-bay.jpg?v=127");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -844,12 +844,12 @@ body.is-finale-open .route-exit {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=126") 1x,
-      url("./assets/entry-bay.jpg?v=126") 1x
+      url("./assets/entry-bay-4k.webp?v=127") 1x,
+      url("./assets/entry-bay.jpg?v=127") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=126") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=126") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=127") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=127") type("image/jpeg")
     );
   }
 }
@@ -1314,6 +1314,16 @@ body.is-finale-open .route-exit {
   touch-action: pan-y;
   color: var(--silk);
   background: linear-gradient(to bottom, rgba(14, 16, 15, 0.12), rgba(14, 16, 15, 0.72));
+  transition: opacity 900ms var(--ease);
+}
+
+.finale.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.finale.is-staying {
+  background: transparent;
 }
 
 .finale:not([hidden]) {
@@ -1329,12 +1339,41 @@ body.is-stars-finale .finale {
   to { opacity: 1; }
 }
 
+.finale-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: #070709;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.finale.is-closing .finale-curtain {
+  animation: finaleCurtain 3500ms var(--ease) 700ms forwards;
+}
+
+.finale.is-settled .finale-curtain {
+  opacity: 1;
+}
+
+.finale.is-staying .finale-curtain {
+  opacity: 0;
+  animation: none;
+  transition: opacity 1400ms var(--ease);
+}
+
+@keyframes finaleCurtain {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 .finale-inner {
   position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  gap: 20px;
+  justify-content: center;
+  gap: clamp(18px, 3.6dvh, 30px);
   align-items: center;
   width: min(calc(100vw - (2 * var(--gutter))), 30rem);
   min-height: 100svh;
@@ -1346,6 +1385,112 @@ body.is-stars-finale .finale {
     max(var(--gutter), calc(env(safe-area-inset-bottom, 0px) + var(--gutter)))
     max(0px, env(safe-area-inset-left, 0px));
   text-align: center;
+}
+
+.finale-phrase {
+  max-width: min(24ch, 100%);
+  margin: 0;
+  color: var(--silk);
+  font-family: var(--serif);
+  font-size: clamp(22px, 6vw, 32px);
+  font-style: normal;
+  font-weight: 300;
+  line-height: 1.38;
+  letter-spacing: 0.01em;
+  text-wrap: balance;
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 1400ms var(--ease), transform 1400ms var(--ease);
+}
+
+.finale-hope {
+  max-width: min(26ch, 100%);
+  margin: 0;
+  color: var(--champagne);
+  font-family: var(--serif);
+  font-size: clamp(14px, 3.8vw, 17px);
+  font-style: italic;
+  font-weight: 400;
+  line-height: 1.5;
+  text-wrap: balance;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 1600ms var(--ease) 280ms, transform 1600ms var(--ease) 280ms;
+}
+
+.finale.is-settled .finale-phrase,
+.finale.is-settled .finale-hope {
+  opacity: 1;
+  transform: none;
+}
+
+.finale-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin-top: 2px;
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+  transition: opacity 1000ms var(--ease), transform 1000ms var(--ease);
+}
+
+.finale.is-actions .finale-actions {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+.finale.is-staying .finale-phrase,
+.finale.is-staying .finale-hope,
+.finale.is-staying .finale-route {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 900ms var(--ease);
+}
+
+.finale.is-staying .finale-actions {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+.finale.is-staying .finale-inner {
+  justify-content: flex-end;
+}
+
+.finale.is-staying .finale-restart {
+  opacity: 0.42;
+}
+
+.finale-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap);
+  padding: 0 6px;
+  border-bottom: 1px solid var(--hairline);
+  color: var(--silk);
+  font-family: var(--serif);
+  font-size: clamp(18px, 5vw, 23px);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  line-height: 1.3;
+  text-shadow: 0 1px 20px rgba(7, 7, 9, 0.42);
+  transition: color 240ms ease-out, border-color 240ms ease-out, opacity 240ms ease-out;
+}
+
+.finale-btn:hover,
+.finale-btn:focus-visible {
+  color: var(--champagne);
+  border-bottom-color: var(--control-active-line);
+}
+
+.finale-btn:focus-visible,
+.finale-restart:focus-visible {
+  outline: 1px solid var(--control-active-line);
+  outline-offset: 4px;
 }
 
 .is-finale-open .hud {
@@ -1851,7 +1996,7 @@ body.is-stars-finale .finale {
 .stage-hold-hint.is-paused::before { animation:play-icon-arrive 260ms var(--motion-ease) both; }
 .fate-finale:not([hidden]) .fate-finale-brand,.fate-finale:not([hidden]) .fate-finale-phrase { animation:motion-rise 850ms var(--motion-ease) 160ms both; }
 .fate-finale:not([hidden]) .fate-card-frame { animation:mark-arrive 1000ms var(--motion-ease) 100ms both; }
-.fate-finale:not([hidden]) .fate-finale-actions,.finale:not([hidden]) .finale-restart { animation:motion-rise 900ms var(--motion-ease) 230ms both; }
+.fate-finale:not([hidden]) .fate-finale-actions { animation:motion-rise 900ms var(--motion-ease) 230ms both; }
 @media(hover:hover) and (pointer:fine) {
   .entry-action:hover:not(:disabled) { border-bottom-color:var(--champagne); }
   .entry-action:hover:not(:disabled)::after { transform:translateX(4px) rotate(45deg); opacity:1; }
@@ -1866,8 +2011,8 @@ body.is-stars-finale .finale {
   .stage:not([inert]) .stage-bottom-bar,#caption.is-visible,
   .stage-audio.is-muted::after,.stage-hold-hint.is-paused::before,
   .fate-finale:not([hidden]) .fate-finale-brand,.fate-finale:not([hidden]) .fate-finale-phrase,
-  .fate-finale:not([hidden]) .fate-card-frame,.fate-finale:not([hidden]) .fate-finale-actions,
-  .finale:not([hidden]) .finale-restart { animation:none !important; }
+  .fate-finale:not([hidden]) .fate-card-frame,.fate-finale:not([hidden]) .fate-finale-actions { animation:none !important; }
+  .finale-curtain,.finale-phrase,.finale-hope,.finale-actions { transition:none !important; animation:none !important; }
   .entry-action,.entry-action::after,.stage-audio,.stage-hold-hint,.stage-exit.route-exit,.finale-restart,.fate-finale-btn { transition:none !important; }
 }
 
