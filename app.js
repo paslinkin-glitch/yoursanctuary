@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v160). */
+/* Yoursanctuary — application shell (v161). */
 (function () {
   'use strict';
 
@@ -645,6 +645,48 @@
         ticks[i].classList.toggle('is-active', i === active);
       }
     }
+  }
+
+  function handheldDevice() {
+    try {
+      var ua = navigator.userAgent || '';
+      if (/iphone|ipod|ipad|android|windows phone/i.test(ua)) return true;
+      return navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function networkInfo() {
+    var conn = null;
+    try {
+      conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection || null;
+    } catch (_) {
+      conn = null;
+    }
+    return {
+      saveData: Boolean(conn && conn.saveData === true),
+      type: conn && conn.type ? String(conn.type).toLowerCase() : '',
+      effectiveType: conn && conn.effectiveType ? String(conn.effectiveType).toLowerCase() : '',
+      downlink: conn ? Number(conn.downlink) : NaN
+    };
+  }
+
+  function getBestVideoUrl(clip) {
+    if (!clip) return '';
+    var high = clip.url1080 || clip.url720 || clip.url || '';
+    var low = clip.url720 || high;
+    var info = networkInfo();
+    if (info.saveData) return low;
+    if (info.type === 'cellular') return low;
+    if (info.type === 'wifi' || info.type === 'ethernet') return high;
+    if (/^(slow-2g|2g|3g)$/.test(info.effectiveType)) return low;
+    if (info.effectiveType === '4g' && isFinite(info.downlink) && info.downlink > 5 && !handheldDevice()) return high;
+    /* iOS Safari has no Network Information API and Android Chrome has no
+       connection.type: a handheld without an explicit Wi-Fi signal stays light. */
+    if (handheldDevice()) return low;
+    if (isFinite(info.downlink) && info.downlink < 4) return low;
+    return high;
   }
 
   function currentClip() {
@@ -1464,8 +1506,10 @@
     state.frameReady = false;
     state.pendingFrameError = null;
     var clip = clips[index];
+    var quality = getBestVideoUrl(clip);
     if (el.stage) {
       el.stage.dataset.phase = stagePhase(clip && clip.stage);
+      el.stage.dataset.quality = quality && quality === (clip && clip.url1080) ? '1080' : '720';
       el.stage.classList.toggle('is-deep-shadow', isDeepShadowFrame(clip));
     }
     var following = clips[index + 1] || null;
@@ -1514,7 +1558,7 @@
       scheduleFateWhisper(420);
     }
 
-    track('frame', { index: index + 1, scene: clip.id, stage: clip.stage, route: state.route });
+    track('frame', { index: index + 1, scene: clip.id, stage: clip.stage, route: state.route, quality: el.stage && el.stage.dataset.quality });
   }
 
   function depthFor(index, total) {
@@ -2962,7 +3006,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=160', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=161', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

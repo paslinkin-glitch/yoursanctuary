@@ -110,9 +110,10 @@ function auditCatalogue(name, list, idOrder) {
     check(label + ': order follows the array', order === index + 1, String(clip.order));
     check(label + ': id and order agree', idOrder(clip, order), clip.id + ' / ' + order);
     check(label + ': has all three sources', Boolean(clip.url && clip.url720 && clip.url1080), clip.id);
-    check(label + ': urls carry the id', [clip.url, clip.url720, clip.url1080].every(
-      (url) => typeof url === 'string' && url.indexOf('/digital-sanctuary/') !== -1 && url.endsWith('/' + clip.id + '.mp4')
-    ), clip.id);
+    check(label + ': urls carry the id', typeof clip.url === 'string' &&
+      clip.url.indexOf('/digital-sanctuary/') !== -1 && clip.url.endsWith('/' + clip.id + '.mp4') &&
+      clip.url720 === clip.url.replace(/(\.mp4)$/, '-720$1') &&
+      clip.url1080 === clip.url.replace(/(\.mp4)$/, '-1080$1'), clip.id);
     check(label + ': sizes are real', Number(clip.size) > 0 && Number(clip.size720) > 0, clip.id);
     check(label + ': sound category known', CATEGORIES.indexOf(clip.soundCategory) !== -1, String(clip.soundCategory));
     check(label + ': track id present', !EMPTY(clip.trackId), clip.id);
@@ -125,6 +126,15 @@ auditCatalogue('V1', V1, (clip, order) => Number(/(\d+)$/.exec(clip.id)[1]) === 
 auditCatalogue('PEXELS', PX, (clip, order) => String(clip.id).indexOf('px-' + pad2(order) + '-') === 0);
 check('V1: js and json catalogues are identical', JSON.stringify(V1) === JSON.stringify(V1_JSON));
 check('PEXELS: js and json catalogues are identical', JSON.stringify(PX) === JSON.stringify(PX_JSON));
+check('catalogues: every scene carries a distinct 720p and 1080p URL',
+  [V1, PX, PROD02, STARS, ARCHIVE].every((list) => Array.isArray(list) && list.every((clip) =>
+    typeof clip.url720 === 'string' && typeof clip.url1080 === 'string' &&
+    clip.url720 !== clip.url1080 && /-720\.mp4$/.test(clip.url720) && /-1080\.mp4$/.test(clip.url1080))));
+const ADAPTIVE_SOURCES = JSON.parse(read('scripts/adaptive-sources.json'));
+check('adaptive: the cloud ladder covers 111 unique sources',
+  ADAPTIVE_SOURCES.length === 111 &&
+  new Set(ADAPTIVE_SOURCES.map((item) => item.url)).size === 111 &&
+  ADAPTIVE_SOURCES.every((item) => item.url720.endsWith('-720.mp4') && item.url1080.endsWith('-1080.mp4')));
 
 const v1Numbers = new Set(V1.map((clip) => Number(/(\d+)$/.exec(clip.id)[1])));
 const pxNumbers = new Set(PX.map((clip) => Number(clip.order)));
@@ -167,10 +177,12 @@ check('stars: the approved Pexels order', Boolean(STARS) && STARS.every(
 check('stars: ids are unique and ordered', Boolean(STARS) &&
   new Set(STARS.map((clip) => clip.id)).size === 20 &&
   STARS.every((clip, index) => clip.id === 'stars-' + pad2(index + 1)));
-check('stars: every source is the ordered story-2 720p master',
+check('stars: every source is the ordered story-2 ladder',
   Boolean(STARS) && STARS.every((clip, index) => {
-    const url = 'https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-' + pad2(index + 1) + '.mp4';
-    return clip.url === url && clip.url1080 === url && clip.url720 === url;
+    const base = 'https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-' + pad2(index + 1) + '.mp4';
+    return clip.url === base &&
+      clip.url720 === base.replace(/\.mp4$/, '-720.mp4') &&
+      clip.url1080 === base.replace(/\.mp4$/, '-1080.mp4');
   }));
 check('stars: every scene has real 1080p and 720p sizes',
   Boolean(STARS) && STARS.every((clip) => Number(clip.size) > 0 && Number(clip.size720) > 0));
@@ -969,6 +981,50 @@ function auditQualitySelection() {
   check('quality: Data Saver never reaches the hi-res tier', pick({
     mobile: true, connection: { effectiveType: '4g', downlink: 40, rtt: 30, saveData: true }
   }, HI) === CLIP.url720);
+}
+
+/* -------------------------------------- app quality resolver (runtime) */
+
+function auditAppQualitySelection() {
+  const CLIP = {
+    id: 'app-quality',
+    url: 'https://example.test/url.mp4',
+    url720: 'https://example.test/720.mp4',
+    url1080: 'https://example.test/1080.mp4'
+  };
+  const PHONE = 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36';
+  const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148';
+  const pick = (options, clip) => {
+    const harness = createAppHarness({ manualEntryReady: true, ...options });
+    const url = harness.app().getBestVideoUrl(clip || CLIP);
+    harness.cleanup();
+    return url;
+  };
+  check('app quality: explicit Wi-Fi picks 1080', pick({ connection: { type: 'wifi' } }) === CLIP.url1080);
+  check('app quality: explicit cellular picks 720',
+    pick({ userAgent: PHONE, connection: { type: 'cellular' } }) === CLIP.url720);
+  check('app quality: Data Saver wins over Wi-Fi', pick({
+    connection: { type: 'wifi', saveData: true }
+  }) === CLIP.url720);
+  check('app quality: a fast 4G desktop picks 1080', pick({
+    connection: { effectiveType: '4g', downlink: 10, rtt: 50 }
+  }) === CLIP.url1080);
+  check('app quality: a 4G phone without connection.type stays light', pick({
+    userAgent: PHONE, connection: { effectiveType: '4g', downlink: 10, rtt: 50 }
+  }) === CLIP.url720);
+  check('app quality: iOS Safari without the API stays on 720', pick({
+    userAgent: IPHONE, platform: 'iPhone', maxTouchPoints: 5
+  }) === CLIP.url720);
+  check('app quality: a desktop without the API picks 1080', pick({}) === CLIP.url1080);
+  check('app quality: a slow estimate picks 720', pick({
+    connection: { effectiveType: '3g', downlink: 0.8, rtt: 450 }
+  }) === CLIP.url720);
+  check('app quality: a missing 1080 falls back to 720', pick({ connection: { type: 'wifi' } }, {
+    id: 'app-no-1080', url: CLIP.url, url720: CLIP.url720
+  }) === CLIP.url720);
+  check('app quality: a missing 720 falls back to 1080', pick({
+    connection: { type: 'cellular' }
+  }, { id: 'app-no-720', url: CLIP.url, url1080: CLIP.url1080 }) === CLIP.url1080);
 }
 
 /* -------------------------------------------- hi-res tier (runtime) */
@@ -2383,13 +2439,14 @@ function createAppHarness(options) {
   };
 
   const navigator = {
-    userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120',
-    platform: 'Linux x86_64',
-    maxTouchPoints: 0,
+    userAgent: opts.userAgent || 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120',
+    platform: opts.platform || 'Linux x86_64',
+    maxTouchPoints: opts.maxTouchPoints === undefined ? 0 : Number(opts.maxTouchPoints),
     vibrate() {
       return true;
     }
   };
+  if (opts.connection) navigator.connection = opts.connection;
 
   const location = {
     search: opts.search || '',
@@ -2577,6 +2634,7 @@ function createAppHarness(options) {
     'setPaused: setPaused, resumeRuntime: resumeRuntime, endSession: endSession, ' +
     'toggleMute: toggleMute, nextFrame: nextFrame, previousFrame: previousFrame, ' +
     'captionForClip: captionForClip, updateCaption: updateCaption, ' +
+    'getBestVideoUrl: getBestVideoUrl, ' +
     'enter: enter, startSession: startSession, unlockDoor: unlockDoor, ' +
     'selectStory: selectStory, closeStoryChoice: closeStoryChoice, ' +
     'applyLanguage: applyLanguage, ' +
@@ -5394,6 +5452,7 @@ async function auditStabilization() {
 (async () => {
   if (ONLINE) await onlineAudit();
   auditQualitySelection();
+  auditAppQualitySelection();
   await auditHiResTier();
   auditCanvasAvailability();
   await auditPlaybackResilience();

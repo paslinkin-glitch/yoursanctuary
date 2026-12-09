@@ -2205,7 +2205,7 @@ body.portal-landing .portal-enter::before,.entry #fateBtn::before{animation:port
 /* v149: never show obsolete entry artwork */
 .entry .entry-bg{background:#161715!important}
 
-/* v160 — premium entrance: anthracite first paint, liquid glass CTA,
+/* v161 — premium entrance: anthracite first paint, liquid glass CTA,
    thinner chrome and a PWA-only breathing hint. */
 .entry .entry-bg,
 body.portal-landing .portal-page{background-color:#161715}

@@ -132,12 +132,20 @@ def cap_bytes(spec, source_bytes, duration):
     return int(ladder_kbps(spec, source_bytes, duration) * 125 * duration)
 
 
-def remote_size(url):
-    request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "yoursanctuary-adaptive/161"})
-    with urllib.request.urlopen(request, timeout=60) as response:
-        if response.status != 200:
-            raise RuntimeError("HTTP %s" % response.status)
-        return int(response.headers.get("Content-Length") or 0)
+def remote_size(url, attempts=4):
+    last = None
+    for attempt in range(1, attempts + 1):
+        try:
+            request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "yoursanctuary-adaptive/161"})
+            with urllib.request.urlopen(request, timeout=60) as response:
+                if response.status != 200:
+                    raise RuntimeError("HTTP %s" % response.status)
+                return int(response.headers.get("Content-Length") or 0)
+        except Exception as error:
+            last = error
+            if attempt < attempts:
+                time.sleep(2 * attempt)
+    raise RuntimeError("HEAD failed for %s: %s" % (url, last))
 
 
 def encode(source, target, spec, kbps):
