@@ -25,7 +25,7 @@
   var TOTAL = 20;
   var ACT_SCENES = 20;
   var AUDIO_READY_INDEX = 4;
-  var STARS_TOTAL = 24;
+  var STARS_TOTAL = 20;
   var STARS_JOIN_INDEX = 18;
   var STARS_FADE_MS = 900;
   var FATE_TOTAL = 60;
@@ -2619,7 +2619,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=124', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=125', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

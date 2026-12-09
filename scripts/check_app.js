@@ -143,19 +143,20 @@ const STARS_IDS = [
   19943927, 40732120, 5873894, 37497803, 32924806, 36256933,
   35740664, 7565442, 35570772, 34654492, 26792376, 32256219,
   37543052, 40761944, 36628438, 36129566, 6316945, 32349013,
-  37291881, 27835798, 36100122, 32486499, 35608692, 30635398
+  37291881, 27835798
 ];
-check('stars: exactly twenty-four scenes', Array.isArray(STARS) && STARS.length === 24, String(STARS && STARS.length));
+check('stars: exactly twenty scenes', Array.isArray(STARS) && STARS.length === 20, String(STARS && STARS.length));
 check('stars: the approved Pexels order', Boolean(STARS) && STARS.every(
   (clip, index) => clip.sourceId === 'pexels-' + STARS_IDS[index] && clip.order === index + 1
 ), (STARS || []).map((clip) => clip.sourceId).join(','));
 check('stars: ids are unique and ordered', Boolean(STARS) &&
-  new Set(STARS.map((clip) => clip.id)).size === 24 &&
+  new Set(STARS.map((clip) => clip.id)).size === 20 &&
   STARS.every((clip, index) => clip.id === 'stars-' + pad2(index + 1)));
-check('stars: both 1080p and 720p sources are under releases/ys-stars/video',
-  Boolean(STARS) && STARS.every((clip, index) =>
-    clip.url1080 === 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-stars/video/1080p/' + pad2(index + 1) + '.mp4' &&
-    clip.url720 === 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-stars/video/720p/' + pad2(index + 1) + '.mp4'));
+check('stars: every source is the ordered story-2 720p master',
+  Boolean(STARS) && STARS.every((clip, index) => {
+    const url = 'https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/story%202/2-' + pad2(index + 1) + '.mp4';
+    return clip.url === url && clip.url1080 === url && clip.url720 === url;
+  }));
 check('stars: every scene has real 1080p and 720p sizes',
   Boolean(STARS) && STARS.every((clip) => Number(clip.size) > 0 && Number(clip.size720) > 0));
 check('stars: every scene has bilingual captions and a theme',
@@ -164,15 +165,16 @@ check('stars: scene 20 enters the source at 4.4 seconds',
   Boolean(STARS) && STARS[19].startAt === 4.4 && STARS.filter((clip) => clip.startAt > 0).length === 1);
 check('stars: scene 18 begins with the early stars fragment',
   Boolean(STARS) && STARS[17].earlyStars === true);
-check('stars: scenes 20-24 keep the cold palette',
-  Boolean(STARS) && STARS.slice(19).every((clip) => clip.palette === 'cold'));
+check('stars: the final scene keeps the cold palette',
+  Boolean(STARS) && STARS[19].palette === 'cold' &&
+  STARS.slice(0, 19).every((clip) => clip.palette === 'night'));
 check('stars: the final scene holds its frame and is the finale',
-  Boolean(STARS) && STARS[23].holdEnd === true && STARS[23].is_finale === true && !STARS[23].earlyStars);
+  Boolean(STARS) && STARS[19].holdEnd === true && STARS[19].is_finale === true && !STARS[19].earlyStars);
 const STARS_THEMES = ['shadows-and-dust', 'penumbra', 'ephemera', 'the-climb', 'adrift-among-infinite-stars'];
 const STARS_EPISODES = [
-  [1, 4, 0], [5, 8, 1], [9, 13, 2], [14, 17, 3], [18, 24, 4]
+  [1, 4, 0], [5, 8, 1], [9, 13, 2], [14, 17, 3], [18, 20, 4]
 ];
-check('stars: the five music episodes follow 01-04 / 05-08 / 09-13 / 14-17 / 18-24',
+check('stars: the five music episodes follow 01-04 / 05-08 / 09-13 / 14-17 / 18-20',
   Boolean(STARS) && STARS_EPISODES.every(([from, to, theme]) =>
     STARS.slice(from - 1, to).every((clip) => clip.theme === STARS_THEMES[theme]) &&
     STARS[from - 1].episode === theme + 1 && STARS[to - 1].episode === theme + 1));
@@ -287,7 +289,7 @@ check('stars: the third text action sits under the two existing actions',
 check('stars: the action and the return label are bilingual',
   /starsAction: 'To the stars'/.test(appSource) && /starsAction: 'К звёздам'/.test(appSource) &&
   /el\.starsLabel\.textContent = pack\.starsAction/.test(appSource));
-check('stars: the route is built from the explicit twenty-four scene catalogue',
+check('stars: the route is built from the explicit twenty scene catalogue',
   /function buildSession\(route\)/.test(appSource) && /window\.VIDEOS_STARS/.test(appSource) &&
   /starClips\.length !== STARS_TOTAL/.test(appSource));
 check('stars: the 18 to 19 dissolve is 900 ms',
@@ -5460,11 +5462,11 @@ async function auditStarsRoute() {
   h.element('starsBtn').fire('click');
   state = h.state();
   const clips = state.session ? state.session.clips : [];
-  check('stars: the third action starts exactly twenty-four scenes',
-    state.route === 'stars' && clips.length === 24,
+  check('stars: the third action starts exactly twenty scenes',
+    state.route === 'stars' && clips.length === 20,
     state.route + ' / ' + clips.length);
   check('stars: the ordered catalogue is not shuffled',
-    clips.length === 24 && clips.every((clip, index) => clip.id === 'stars-' + pad2(index + 1)));
+    clips.length === 20 && clips.every((clip, index) => clip.id === 'stars-' + pad2(index + 1)));
   check('stars: the audio engine is switched before the first scene',
     h.routeCalls[h.routeCalls.length - 1] === 'stars',
     h.routeCalls.join(','));
@@ -5478,9 +5480,9 @@ async function auditStarsRoute() {
     h.app().showFrame(index);
     h.player.onStart(clips[index]);
   }
-  check('stars: forward swipes request scenes 01-24 in order',
-    h.audioCalls.slice(-24).join(',') === Array.from({ length: 24 }, (_, i) => i + 1).join(','),
-    h.audioCalls.slice(-24).join(','));
+  check('stars: forward swipes request scenes 01-20 in order',
+    h.audioCalls.slice(-20).join(',') === Array.from({ length: 20 }, (_, i) => i + 1).join(','),
+    h.audioCalls.slice(-20).join(','));
 
   h.app().showFrame(17);
   h.app().nextFrame();
@@ -5505,11 +5507,10 @@ async function auditStarsRoute() {
   h.app().showFrame(19);
   check('stars: scene 20 carries the 4.4 second entry point',
     clips[19].startAt === 4.4 && h.lastShow().clip.startAt === 4.4);
-  h.app().showFrame(23);
-  h.player.onReady(clips[23]);
-  h.player.onEnd(clips[23]);
+  h.player.onReady(clips[19]);
+  h.player.onEnd(clips[19]);
   await h.wait(30);
-  check('stars: the twenty-fourth frame holds and opens the Return screen',
+  check('stars: the twentieth frame holds and opens the Return screen',
     state.finaleOpen === true && state.stars.ended === true &&
     h.element('finale').hidden === false && h.element('entry').hidden === true);
   check('stars: the Return action is visible in the held frame',

@@ -76,7 +76,7 @@ M4A/AAC, prepared by `.github/workflows/build-stars-audio.yml`:
 | 05–08 | [Penumbra](https://www.scottbuckley.com.au/library/penumbra/) |
 | 09–13 | [Ephemera](https://www.scottbuckley.com.au/library/ephemera/) |
 | 14–17 | [The Climb](https://www.scottbuckley.com.au/library/the-climb/) |
-| 18–24 | [Adrift Among Infinite Stars](https://www.scottbuckley.com.au/library/adrift-among-infinite-stars/) |
+| 18–20 | [Adrift Among Infinite Stars](https://www.scottbuckley.com.au/library/adrift-among-infinite-stars/) |
 
 All five compositions are by Scott Buckley, licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Attribution format:
