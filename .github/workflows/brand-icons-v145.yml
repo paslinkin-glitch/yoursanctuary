@@ -1,0 +1,26 @@
+name: Brand icons v145
+on:
+  push:
+    branches: [ys/branding-v145]
+    paths: ['.github/workflows/brand-icons-v145.yml']
+permissions:
+  contents: write
+jobs:
+  icons:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y librsvg2-bin imagemagick
+      - run: |
+          rsvg-convert -w 192 -h 192 assets/brand-icon.svg -o icon-192.png
+          rsvg-convert -w 512 -h 512 assets/brand-icon.svg -o icon-512.png
+          cp icon-512.png icon-512-maskable.png
+          rsvg-convert -w 180 -h 180 assets/brand-icon.svg -o apple-touch-icon.png
+          rsvg-convert -w 48 -h 48 assets/brand-icon.svg -o favicon-48.png
+          convert icon-512.png -define icon:auto-resize=48,32,16 favicon.ico
+          convert -size 1200x630 xc:black icon-512.png -gravity center -composite og-preview.png
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add icon-192.png icon-512.png icon-512-maskable.png apple-touch-icon.png favicon-48.png favicon.ico og-preview.png
+          git commit -m "Render unified black white icons"
+          git push
