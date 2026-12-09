@@ -101,7 +101,7 @@ async function run() {
         const element = document.getElementById(id);
         const rect = element.getBoundingClientRect();
         return { id, width:rect.width, height:rect.height, left:rect.left, right:rect.right,
-          label:element.getAttribute('aria-label') };
+          label:element.getAttribute('aria-label'), inert:element.inert, display:getComputedStyle(element).display };
       });
       const navigation = performance.getEntriesByType('navigation')[0];
       return { width:innerWidth, scrollWidth:document.documentElement.scrollWidth,
@@ -109,8 +109,9 @@ async function run() {
     })()`);
     assert(result.player, 'Player not initialized');
     assert(result.scrollWidth <= width + 1, 'Horizontal overflow: ' + JSON.stringify(result));
-    assert(result.buttons.every(button => button.width > 0 && button.height > 0 &&
-      button.left >= -1 && button.right <= width + 1 && button.label), 'Route control outside viewport');
+    const fate = result.buttons.find(button => button.id === 'fateBtn');
+    assert(fate.width > 0 && fate.height > 0 && fate.left >= -1 && fate.right <= width + 1 && fate.label && !fate.inert, 'Fate control outside viewport');
+    assert(result.buttons.filter(button => button.id !== 'fateBtn').every(button => button.inert && button.display === 'none' && button.width === 0), 'Alternate route exposed');
     console.log('MOBILE_SHELL_PASS', width, height, JSON.stringify(result));
   }
   const lang = await evaluate(`(() => {
