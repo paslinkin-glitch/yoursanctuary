@@ -21,7 +21,6 @@
   var FAST_FRAME_MS = 1800;
   var TRANSITION_MS = 750;
   var DEEP_FADE_MS = 920;
-  var FINAL_FADE_MS = 2.4;
   var FINAL_CLOSING_FADE_MS = 4.2;
   var FINAL_HOLD_MS = 700;
   var FINAL_CURTAIN_MS = 3500;
@@ -1779,7 +1778,7 @@
         return;
       }
       if (state.inside) return;
-      if (dy < ENTRY_SWIPE && Math.abs(dy) > Math.abs(dx) && dt < 900) enter();
+      if (dy < ENTRY_SWIPE && Math.abs(dy) > Math.abs(dx) && dt < 900) enter('fate');
     }, { passive: true });
 
     on(el.entry, 'mousedown', function (event) {
@@ -1794,7 +1793,7 @@
       var dy = event.clientY - state.pointer.y;
       var dt = nowMs() - state.pointer.at;
       state.pointer = null;
-      if (dy < ENTRY_SWIPE && dt < 900) enter();
+      if (dy < ENTRY_SWIPE && dt < 900) enter('fate');
     });
 
     on(el.stage, 'touchstart', function (event) {
@@ -1954,7 +1953,6 @@
     }
 
     on(el.restartBtn, 'click', returnToEntry);
-    on(el.finaleStarsBtn, 'click', enterStarsFromFinale);
     on(el.finaleStayBtn, 'click', stayWithStars);
     on(el.fateReturnBtn, 'click', returnToEntry);
     on(el.fateSaveBtn, 'click', downloadFateCard);
@@ -2052,7 +2050,7 @@
       }
       if (event.key === 'Enter' && !state.inside && el.entry && !el.entry.hidden) {
         var enterTag = event.target && event.target.tagName ? String(event.target.tagName).toUpperCase() : '';
-        if (enterTag !== 'BUTTON') enter('journey');
+        if (enterTag !== 'BUTTON') enter('fate');
       }
       if (event.key === 'ArrowDown' && state.inside && !state.finaleOpen && !state.paused && !state.errorOpen) nextFrame();
       if (event.key === 'ArrowUp' && state.inside && !state.finaleOpen && !state.paused && !state.errorOpen) previousFrame();
@@ -2179,12 +2177,12 @@
     if (el.finalePhrase) el.finalePhrase.textContent = finaleSummary();
     if (el.finaleHope) {
       el.finaleHope.textContent = pack.finaleHope || '';
-      el.finaleHope.hidden = state.route !== 'journey';
+      el.finaleHope.hidden = true;
     }
     if (el.finaleStarsBtn) {
       el.finaleStarsBtn.textContent = pack.starsAction || 'To the stars';
       el.finaleStarsBtn.setAttribute('aria-label', pack.finaleStarsAria || pack.starsAction || 'To the stars');
-      el.finaleStarsBtn.hidden = state.route !== 'journey';
+      el.finaleStarsBtn.hidden = true;
     }
     if (el.finaleStayBtn) {
       el.finaleStayBtn.textContent = pack.finaleStayAction || 'Stay a little longer';
@@ -2199,6 +2197,7 @@
     state.finaleSettleTimer = 0;
     state.finaleActionsTimer = 0;
     if (el.finale) el.finale.classList.remove('is-closing', 'is-settled', 'is-actions', 'is-fading');
+    if (el.fateFinale) el.fateFinale.classList.remove('is-closing', 'is-settled', 'is-actions');
   }
 
   function beginFinaleClosing() {
@@ -2242,8 +2241,7 @@
 
     window.SanctuaryPlayer.pause();
     if (window.SanctuaryAudio) {
-      if (state.route === 'fate') window.SanctuaryAudio.stop(PROD_ROUTE ? FINAL_FADE_MS : 4.5);
-      else window.SanctuaryAudio.stop(FINAL_CLOSING_FADE_MS);
+      window.SanctuaryAudio.stop(FINAL_CLOSING_FADE_MS);
     }
     clearFrameTimers();
     hideSceneError();
@@ -2346,39 +2344,6 @@
     track('stars_stay', { scene: state.index + 1 });
   }
 
-  function enterStarsFromFinale() {
-    if (state.route !== 'journey' || !state.finaleOpen || state.stars.enterTimer) return;
-    clearFinaleSequence();
-    if (el.finale) {
-      el.finale.classList.add('is-settled', 'is-leaving');
-    }
-    state.stars.enterTimer = window.setTimeout(function () {
-      state.stars.enterTimer = 0;
-      if (!state.finaleOpen) return;
-      state.finaleOpen = false;
-      if (el.finale) {
-        el.finale.hidden = true;
-        el.finale.classList.remove('is-leaving', 'is-staying', 'is-settled', 'is-actions');
-      }
-      document.body.classList.remove('is-finale-open', 'is-stars-stay');
-      if (!startSession('stars')) {
-        state.route = 'journey';
-        state.finaleOpen = true;
-        if (el.finale) el.finale.hidden = false;
-        document.body.classList.add('is-finale-open');
-        document.body.classList.remove('is-stars-finale');
-        renderFinaleCopy();
-        beginFinaleClosing();
-        return;
-      }
-      if (el.stage) {
-        el.stage.inert = false;
-        try { el.stage.focus({ preventScroll: true }); } catch (_) {}
-      }
-      track('finale_to_stars', {});
-    }, prefersReducedMotion() ? 0 : FINAL_ROUTE_FADE_MS);
-  }
-
   function fateResponse(kind) {
     var pack = I18N[state.lang] || I18N.en;
     var responses = pack.fateResponses || I18N.en.fateResponses;
@@ -2476,6 +2441,7 @@
       el.finale.classList.remove('is-leaving', 'is-staying');
     }
     el.fateFinale.hidden = false;
+    el.fateFinale.classList.add('is-closing');
     document.body.classList.add('is-finale-open', 'is-fate-finale');
     document.body.classList.remove('is-stars-stay');
     state.finaleOpen = true;
@@ -2491,9 +2457,19 @@
       window.clearInterval(state.lockTimer);
       state.lockTimer = 0;
     }
-    if (el.fateReturnBtn) {
-      try { el.fateReturnBtn.focus({ preventScroll: true }); } catch (_) {}
-    }
+    var reduce = prefersReducedMotion();
+    state.finaleSettleTimer = window.setTimeout(function () {
+      state.finaleSettleTimer = 0;
+      if (!state.finaleOpen || state.route !== 'fate') return;
+      el.fateFinale.classList.remove('is-closing');
+      el.fateFinale.classList.add('is-settled');
+      state.finaleActionsTimer = window.setTimeout(function () {
+        state.finaleActionsTimer = 0;
+        if (!state.finaleOpen || state.route !== 'fate') return;
+        el.fateFinale.classList.add('is-actions');
+        if (el.fateReturnBtn) { try { el.fateReturnBtn.focus({ preventScroll: true }); } catch (_) {} }
+      }, reduce ? 0 : FINAL_ACTIONS_DELAY_MS);
+    }, reduce ? 0 : FINAL_DARK_MS);
   }
 
   function downloadFateCard() {
@@ -2552,9 +2528,7 @@
   }
 
   function focusEntry() {
-    var target = el.entryCompass;
-    if (state.lastAction === 'fate' && el.fateBtn) target = el.fateBtn;
-    if (state.lastAction === 'stars' && el.starsBtn) target = el.starsBtn;
+    var target = el.fateBtn;
     if (!target || typeof target.focus !== 'function' || target.hidden) return;
     try { target.focus({ preventScroll: true }); } catch (_) {}
   }
@@ -2914,7 +2888,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=136', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=137', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
