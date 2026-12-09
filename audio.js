@@ -423,7 +423,9 @@
     if (!ctx || !key || !MUSIC[key]) return false;
     var current = musicVoices[musicKey] || null;
     if (key === musicKey && current && !current.failed) {
-      if (!current.live) startVoice(current, RESUME_FADE);
+      /* A refused or stalled play() is retried by the next frame instead of
+         leaving the layer silent for the rest of the episode. */
+      if (!current.live || current.el.paused) startVoice(current, RESUME_FADE);
       return true;
     }
     var record = voiceFor('music', key);
@@ -440,7 +442,7 @@
     if (!ctx || !key || !AMB[key]) return false;
     var current = ambVoices[ambKey] || null;
     if (key === ambKey && current && !current.failed) {
-      if (!current.live) startVoice(current, RESUME_FADE);
+      if (!current.live || current.el.paused) startVoice(current, RESUME_FADE);
       return true;
     }
     var record = voiceFor('amb', key);

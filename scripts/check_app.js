@@ -370,7 +370,7 @@ check('audio: the ambience changes more slowly than the music',
   /fadeVoice\(previous, AMB_OUT\)/.test(audioSource));
 check('audio: a theme is never restarted while it already sounds',
   /if \(key === musicKey && current && !current\.failed\)/.test(audioSource) &&
-  /if \(!current\.live\) startVoice\(current, RESUME_FADE\)/.test(audioSource));
+  /if \(!current\.live \|\| current\.el\.paused\) startVoice\(current, RESUME_FADE\)/.test(audioSource));
 check('audio: the takes stream through media elements instead of decoded full-length buffers',
   /createMediaElementSource/.test(audioSource) && /el\.loop = true/.test(audioSource) &&
   audioSource.indexOf('decodeAudioData') === -1 && audioSource.indexOf('createBufferSource') === -1);
@@ -3232,6 +3232,12 @@ async function auditAudioEngine() {
   check('audio engine: a swipe inside the episode keeps the same element',
     h.findMusic('journey').length === 1 && h.findMusic('journey')[0] === journey &&
     journey.playCalls === 1);
+  journey.paused = true;
+  h.audio.play(3);
+  await h.wait(5);
+  check('audio engine: a refused or stalled element is retried on the next frame',
+    journey.playCalls === 2 && journey.paused === false,
+    String(journey.playCalls));
   check('audio engine: the ambience changes on the new frame without a second element',
     h.findAmb('wind').length === 1 && h.audio.ambience() === 'wind');
 
