@@ -110,7 +110,7 @@ self.addEventListener('fetch', function (event) {
   if (request.destination === 'video' || request.destination === 'audio') return;
 
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request, {cache:'no-store', signal: AbortSignal.timeout(4200)}).then(function(response) {
+    event.respondWith(fetchNavigation(request).then(function(response) {
       if (!response.ok) throw new Error('navigation');
       return response;
     }).catch(function() {
@@ -131,6 +131,23 @@ self.addEventListener('fetch', function (event) {
 
   event.respondWith(networkFirst(event, request));
 });
+
+function fetchNavigation(request) {
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  return new Promise(function(resolve, reject) {
+    const timer = setTimeout(function() {
+      if (controller) controller.abort();
+      reject(new Error('navigation timeout'));
+    }, NETWORK_TIMEOUT_MS);
+    fetch(request, controller ? {cache:'no-store', signal:controller.signal} : {cache:'no-store'}).then(function(response) {
+      clearTimeout(timer);
+      resolve(response);
+    }, function(error) {
+      clearTimeout(timer);
+      reject(error);
+    });
+  });
+}
 
 function cacheFirst(event, request) {
   return matchInCurrentCache(request, false).then(function (hit) {
