@@ -834,7 +834,7 @@ body.is-finale-open .route-exit {
   inset: 0;
   z-index: 0;
   background-color: var(--void);
-  background-image: url("./assets/entry-bay.jpg?v=142");
+  background-image: url("./assets/entry-bay.jpg?v=143");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -844,12 +844,12 @@ body.is-finale-open .route-exit {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=142") 1x,
-      url("./assets/entry-bay.jpg?v=142") 1x
+      url("./assets/entry-bay-4k.webp?v=143") 1x,
+      url("./assets/entry-bay.jpg?v=143") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=142") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=142") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=143") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=143") type("image/jpeg")
     );
   }
 }
@@ -2189,3 +2189,5 @@ body.is-stars-finale .finale {
 .entry .entry-bg::after{background:linear-gradient(180deg,#080c0d80,transparent 55%)}
 .entry .entry-veil{background:none}
 @media(prefers-reduced-motion:reduce){.portal-enter,.entry #fateBtn{animation:none;transition:none}}
+
+.portal-top img,.entry-brand-mark{width:52px;height:58px;object-fit:contain}.entry-brand-mark{top:calc(12px + env(safe-area-inset-top,0px))}.portal-top{min-height:58px}.entry .entry-foot{top:calc(74px + env(safe-area-inset-top,0px) + clamp(20px,5svh,52px))}.boot-mark{width:112px;height:124px;object-fit:contain}
