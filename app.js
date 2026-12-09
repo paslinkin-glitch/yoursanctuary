@@ -470,6 +470,7 @@
     try {
       if (window.matchMedia('(display-mode: standalone)').matches) return true;
       if (navigator.standalone === true) return true;
+      if (window.matchMedia('(display-mode: fullscreen)').matches && !document.fullscreenElement) return true;
       return new URLSearchParams(window.location.search).has('app');
     } catch (_) {
       return false;
