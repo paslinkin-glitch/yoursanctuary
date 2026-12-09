@@ -142,7 +142,7 @@
   var I18N = {
     en: {
       brand: 'YOURSANCTUARY',
-      subtitle: 'Beyond the familiar',
+      subtitle: 'Change your world with a swipe',
       prompt: 'TOUCH TO ENTER THE SANCTUARY',
       enter: 'ENTER',
       enterLabel: 'Begin the journey',
@@ -227,7 +227,7 @@
     },
     ru: {
       brand: 'YOURSANCTUARY',
-      subtitle: 'За пределами привычного',
+      subtitle: 'Смени мир одним свайпом',
       prompt: 'КОСНИТЕСЬ, ЧТОБЫ ВОЙТИ',
       enter: 'ВОЙТИ',
       enterLabel: 'Отправиться в путешествие',
@@ -2931,7 +2931,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=140', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=141', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
