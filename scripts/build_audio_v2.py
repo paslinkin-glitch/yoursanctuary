@@ -148,11 +148,16 @@ def measure_loudness(path, loudness):
     return json.loads(match.group(0))
 
 
-def norm_chain(loudness, measured):
-    """Second-pass loudnorm with the measured values of the source take."""
+def norm_chain(loudness, measured, linear=True):
+    """Second-pass loudnorm with the measured values of the source take.
+
+    Linear gain is the default: it preserves the dynamics exactly. A source
+    whose crest factor leaves no headroom for the linear gain is re-rendered
+    with dynamic mode, which still lands on the same -16 LUFS target.
+    """
     return (
         "loudnorm=I={loud}:TP={tp}:LRA=11:measured_I={mi}:measured_LRA={mlra}:"
-        "measured_TP={mtp}:measured_thresh={mth}:offset={offset}:linear=true,"
+        "measured_TP={mtp}:measured_thresh={mth}:offset={offset}:linear={linear},"
         "aresample={rate}"
     ).format(
         loud=loudness,
@@ -162,6 +167,7 @@ def norm_chain(loudness, measured):
         mtp=measured.get("input_tp", "-1.0"),
         mth=measured.get("input_thresh", "-40.0"),
         offset=measured.get("target_offset", "0.0"),
+        linear="true" if linear else "false",
         rate=SAMPLE_RATE,
     )
 
@@ -183,7 +189,7 @@ def check_loudness(path, expected, label):
     return {"lufs": round(level, 2), "true_peak": round(peak, 2)}
 
 
-def render(source, target, kind, cross):
+def render(source, target, kind, cross, linear=True):
     """Render one seamless loop and return its measured properties."""
     info = probe(source)
     duration = info["duration"]
@@ -194,27 +200,31 @@ def render(source, target, kind, cross):
     measured = measure_loudness(source, loudness)
 
     seam = min(cross, max(1.0, duration / 6.0))
-    normalise = norm_chain(loudness, measured)
+    normalise = norm_chain(loudness, measured, linear)
     if duration < seam * 4:
         # Too short to fold: keep the whole take and feather both edges so a
         # native loop can never click.
         graph = (
-            "[0:a]afade=t=in:st=0:d=1.2,"
-            "afade=t=out:st={out}:d=1.2,"
-            "{normalise}[out]"
+            "[0:a]{normalise}[norm];"
+            "[norm]afade=t=in:st=0:d=1.2,"
+            "afade=t=out:st={out}:d=1.2[out]"
         ).format(out="%.3f" % max(0.0, duration - 1.2), normalise=normalise)
         expected = duration
     else:
         c = seam
         head_end = c
         body_end = duration - c
+        # The source is normalised before the fold. Both ends of the finished
+        # loop are then the same normalised sample (source time c), so the seam
+        # stays continuous even when loudnorm has to work dynamically.
         graph = (
-            "[0:a]atrim=start=0:end={head_end},asetpts=PTS-STARTPTS[head];"
-            "[0:a]atrim=start={body_end}:end={duration},asetpts=PTS-STARTPTS[tail];"
+            "[0:a]{normalise}[norm];"
+            "[norm]asplit=3[nhead][ntail][nbody];"
+            "[nhead]atrim=start=0:end={head_end},asetpts=PTS-STARTPTS[head];"
+            "[ntail]atrim=start={body_end}:end={duration},asetpts=PTS-STARTPTS[tail];"
+            "[nbody]atrim=start={c}:end={body_end},asetpts=PTS-STARTPTS[body];"
             "[tail][head]acrossfade=d={c}:c1=tri:c2=tri[xf];"
-            "[0:a]atrim=start={c}:end={body_end},asetpts=PTS-STARTPTS[body];"
-            "[body][xf]concat=n=2:v=0:a=1[loop];"
-            "[loop]{normalise}[out]"
+            "[body][xf]concat=n=2:v=0:a=1[out]"
         ).format(
             head_end="%.3f" % head_end,
             body_end="%.3f" % body_end,
@@ -249,11 +259,30 @@ def render(source, target, kind, cross):
         "bit_rate": result["bit_rate"],
         "size": result["size"],
         "loudness": loudness,
+        "mode": "linear" if linear else "dynamic",
         "emitted_lufs": emitted["lufs"],
         "emitted_tp": emitted["true_peak"],
         "seam": round(seam, 3) if duration >= seam * 4 else 0.0,
         "source_duration": round(duration, 3),
     }
+
+
+def render_with_fallback(source, target, kind, cross):
+    """Try transparent linear gain first; fall back to dynamic loudnorm.
+
+    Linear mode cannot reach -16 LUFS when the take's crest factor leaves no
+    headroom, so the two high-crest field recordings would otherwise land a
+    few LU short. Dynamic mode still targets the same -16 LUFS and -2 dBTP.
+    """
+    try:
+        return render(source, target, kind, cross, linear=True)
+    except BuildError as error:
+        message = str(error)
+        if "LUFS" not in message and "dBTP" not in message:
+            raise
+        log("linear normalisation missed %s (%s); retrying dynamically" % (
+            target.name, message))
+        return render(source, target, kind, cross, linear=False)
 
 
 def client():
@@ -488,7 +517,7 @@ def main():
                     rows.append({"name": name, "kind": kind, "key": key, "url": url, "status": "dry"})
                     continue
                 download(s3_client, bucket, source_key, source)
-                stats = render(source, target, kind, cross)
+                stats = render_with_fallback(source, target, kind, cross)
                 upload(s3_client, bucket, key, target)
                 head = public_head(url)
                 if head["status"] != 200:
@@ -511,12 +540,13 @@ def main():
                     "size": stats["size"], "duration": stats["duration"],
                     "bit_rate": stats["bit_rate"], "loudness": stats["loudness"],
                     "emitted_lufs": stats["emitted_lufs"], "emitted_tp": stats["emitted_tp"],
+                    "mode": stats["mode"],
                     "source_duration": stats["source_duration"], "seam": stats["seam"],
                     "status": "ok",
                 })
-                log("%-12s %-5s %7.1f s  %6.0f kbps  %7.1f KB  %s" % (
+                log("%-12s %-5s %7.1f s  %6.0f kbps  %7.1f KB  %-7s %.2f LUFS  %s" % (
                     name, kind, stats["duration"], stats["bit_rate"] / 1000.0,
-                    stats["size"] / 1024.0, url))
+                    stats["size"] / 1024.0, stats["mode"], stats["emitted_lufs"], url))
             except (BuildError, BotoCoreError, ClientError, OSError) as error:
                 failures.append("%s/%s: %s" % (kind, name, error))
                 log("FAILED %s/%s: %s" % (kind, name, error))
@@ -537,17 +567,17 @@ def main():
         "peak <= %.1f dBTP." % (MUSIC_BITRATE, MUSIC_LOUDNESS, AMB_BITRATE,
                                 AMB_LOUDNESS, TARGET_TP_CEILING),
         "",
-        "| Track | Kind | Duration | Bitrate | Size | LUFS | dBTP | URL |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| Track | Kind | Duration | Bitrate | Size | Mode | LUFS | dBTP | URL |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for row in music + amb:
         if row.get("status") != "ok":
-            lines.append("| `%s` | %s | failed | — | — | — | — | %s |" % (
+            lines.append("| `%s` | %s | failed | — | — | — | — | — | %s |" % (
                 row["name"], row["kind"], row.get("error", "")))
             continue
-        lines.append("| `%s` | %s | %.1f s | %.0f kbps | %.1f KB | %.2f | %.2f | %s |" % (
+        lines.append("| `%s` | %s | %.1f s | %.0f kbps | %.1f KB | %s | %.2f | %.2f | %s |" % (
             row["name"], row["kind"], row["duration"], row["bit_rate"] / 1000.0,
-            row["size"] / 1024.0, row["emitted_lufs"], row["emitted_tp"], row["url"]))
+            row["size"] / 1024.0, row["mode"], row["emitted_lufs"], row["emitted_tp"], row["url"]))
     lines += [
         "",
         "Sources were read from `s3://%s/%s` and nothing was deleted." % (bucket, SOURCE_PREFIX),

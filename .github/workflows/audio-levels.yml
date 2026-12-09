@@ -10,8 +10,6 @@ on:
     branches: [main]
     paths:
       - 'audio.js'
-      - 'scripts/build_audio_v2.py'
-      - '.github/workflows/audio-levels.yml'
   workflow_dispatch:
 
 concurrency:
