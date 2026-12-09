@@ -787,7 +787,7 @@ check('entry: the keyboard focus ring is visible on both actions',
   /\.entry-action:focus-visible \{[\s\S]*?outline: 1px solid rgba\(245, 245, 240, 0\.62\);/.test(styleSource));
 check('entry: both actions carry bilingual accessible names',
   /aria-label="Отправиться в путешествие"/.test(compassHtml) &&
-  /aria-label="Довериться судьбе"/.test(indexHtml) &&
+  /aria-label="Войти"/.test(indexHtml) &&
   /setAttribute\('aria-label', pack\.journeyAction \|\| pack\.enterLabel\)/.test(appSource));
 check('entry: the journey action requests fullscreen and then enters',
   /on\(el\.entryCompass, 'click', enterFromCompass\)/.test(appSource) &&
@@ -808,8 +808,8 @@ check('entry: the hidden simulated presence footer is excluded from accessibilit
 check('entry: the bilingual subtitle is wired through I18N',
   /id="entrySubtitle"/.test(indexHtml) && /el\.entrySubtitle = byId\('entrySubtitle'\)/.test(appSource) &&
   /el\.entrySubtitle\.textContent = pack\.subtitle/.test(appSource) &&
-  /subtitle: 'A journey back to yourself'/.test(appSource) &&
-  /subtitle: 'Путешествие к себе'/.test(appSource));
+  /subtitle: 'Beyond the familiar'/.test(appSource) &&
+  /subtitle: 'За пределами привычного'/.test(appSource));
 check('entry: media is loaded through two video slots after route selection',
   !/function previewFirstFrame/.test(appSource) &&
   (indexHtml.match(/<video\b/g) || []).length === 2);
@@ -2852,16 +2852,16 @@ async function auditEntrance() {
   lang.app().applyLanguage('ru', false);
   check('language: Russian entry copy replaces the English pack',
     lang.element('entryTitle').textContent === 'YOURSANCTUARY' &&
-    lang.element('entrySubtitle').textContent === 'Путешествие к себе');
+    lang.element('entrySubtitle').textContent === 'За пределами привычного');
   check('language: the journey aria-label follows the Russian pack',
     lang.element('installBtn').getAttribute('aria-label') === 'Отправиться в путешествие');
   check('language: the fate aria-label follows the Russian pack',
-    lang.element('fateBtn').getAttribute('aria-label') === 'Довериться судьбе');
+    lang.element('fateBtn').getAttribute('aria-label') === 'Войти');
   lang.app().applyLanguage('en', false);
   check('language: English returns for every entry control',
-    lang.element('entrySubtitle').textContent === 'A journey back to yourself' &&
+    lang.element('entrySubtitle').textContent === 'Beyond the familiar' &&
     lang.element('installBtn').getAttribute('aria-label') === 'Begin the journey' &&
-    lang.element('fateBtn').getAttribute('aria-label') === 'Leave it to fate');
+    lang.element('fateBtn').getAttribute('aria-label') === 'Enter');
   lang.cleanup();
 
   const full = createAppHarness({ fullscreen: true });
@@ -4448,20 +4448,16 @@ async function auditFateRoute() {
     !state.storyActive);
   h.app().nextFrame();
   await h.wait(3300);
-  check('fate: clearing the fog opens scene 31 after the calm pause', state.index === 30);
-  check('fate: the first-circle phrase appears exactly once',
-    state.fate.whisperShown === true && h.element('fateWhisper').hidden === false);
-  check('fate: the clear resumes the fate idle timer',
-    state.fate.idlePaused === false && Boolean(state.fate.idleTimer));
-
-  h.app().previousFrame();
-  check('fate: 31 back to 30 does not restart the fog',
-    state.index === 29 && h.mistState.startCalls === 0);
-  const nextThirtyOne = state.session.clips[30];
+  check('fate: scene 31 opens story choice', state.index === 29 && state.storyActive && h.element('storyChoice').hidden === false);
+  check('fate: both story choices are localized', h.element('chooseJourney').textContent === 'Journey' && h.element('chooseStars').textContent === 'To the stars');
+  check('fate: no overlapping whisper', state.fate.whisperShown === false && h.element('fateWhisper').hidden === true);
+  check('fate: idle timer stops during choice', !state.fate.idleTimer);
   h.app().nextFrame();
-  check('fate: the repeated 30 to 31 transition returns the same scene',
-    state.index === 30 && h.lastShow().clip === nextThirtyOne);
-  check('fate: the phrase is never shown twice', state.fate.whisperShown === true);
+  check('fate: swipe cannot bypass choice', state.index === 29 && state.storyActive);
+  // Continue legacy random-feed coverage independently of the new choice gate.
+  state.storyActive = false;
+  h.element('storyChoice').hidden = true;
+  h.app().showFrame(30);
 
   const order = state.session.clips.map((clip) => clip.id);
   h.app().showFrame(40);
