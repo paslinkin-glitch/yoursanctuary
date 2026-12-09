@@ -2218,3 +2218,7 @@ body.portal-landing .portal-enter,.entry #fateBtn{bottom:calc(13dvh + env(safe-a
 body.portal-landing .portal-enter::before,.entry #fateBtn::before{animation:portal-cta-pulse 2.4s ease-in-out infinite}
 @keyframes portal-cta-pulse{0%,100%{border-color:#ffffff80;box-shadow:0 0 0 0 #ffffff00;background:#ffffff05}50%{border-color:#fff;box-shadow:0 0 12px 2px #ffffff65,0 0 0 5px #ffffff15;background:#ffffff20}}
 @media(prefers-reduced-motion:reduce){body.portal-landing .portal-enter::before,.entry #fateBtn::before{animation:none}}
+
+/* v149: never show obsolete entry artwork */
+.entry .entry-bg{background:#080c0d!important}
+.entry #fateBtn{font-size:12px!important}
