@@ -26,10 +26,12 @@ jobs:
               ffmpeg -v error -xerror -i "$track.m4a" -map 0:a:0 -f null - || failed=1
               duration=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$track.m4a")
               awk -v d="$duration" 'BEGIN {exit !(d>=140 && d<=150)}' || { echo "::error::Unexpected duration $duration"; failed=1; }
+              echo "Integrated loudness (target -17 LUFS, -2 dBTP):"
+              ffmpeg -hide_banner -nostats -i "$track.m4a" -af ebur128=peak=true -f null - 2>&1 | tail -n 12
               status=$(curl -sSL --max-time 30 -H 'Range: bytes=0-1023' -H 'Origin: https://yoursanctuary.ru' -D "$track.headers" -o /dev/null -w '%{http_code}' "$url") || failed=1
               cat "$track.headers"
               test "$status" = 206 || failed=1
-              grep -Ei '^access-control-allow-origin: (\*|https://yoursanctuary\.ru)\r?$' "$track.headers" || failed=1
+              tr -d '\r' < "$track.headers" | grep -Eiq '^access-control-allow-origin: (\*|https://yoursanctuary\.ru)$' || failed=1
             else
               failed=1
             fi
