@@ -27,7 +27,7 @@ jobs:
               duration=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$track.m4a")
               awk -v d="$duration" 'BEGIN {exit !(d>=140 && d<=150)}' || { echo "::error::Unexpected duration $duration"; failed=1; }
               echo "Integrated loudness (target -17 LUFS, -2 dBTP):"
-              ffmpeg -hide_banner -nostats -i "$track.m4a" -af ebur128=peak=true -f null - 2>&1 | tail -n 12
+              ffmpeg -hide_banner -nostats -i "$track.m4a" -af ebur128=peak=true -f null - 2>&1 | tail -n 20
               status=$(curl -sSL --max-time 30 -H 'Range: bytes=0-1023' -H 'Origin: https://yoursanctuary.ru' -D "$track.headers" -o /dev/null -w '%{http_code}' "$url") || failed=1
               cat "$track.headers"
               test "$status" = 206 || failed=1
