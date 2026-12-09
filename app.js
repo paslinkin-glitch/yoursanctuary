@@ -1226,6 +1226,7 @@
     stopPresence();
     pushHistory();
 
+    if(window.SanctuaryPortal) window.SanctuaryPortal.release();
     document.body.classList.add('is-inside');
     state.entryPending = Boolean(el.entry && !el.entry.hidden);
     if (el.stage) el.stage.inert = state.entryPending;
@@ -2932,7 +2933,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=150', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=151', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

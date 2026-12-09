@@ -2222,3 +2222,5 @@ body.portal-landing .portal-enter::before,.entry #fateBtn::before{animation:port
 /* v149: never show obsolete entry artwork */
 .entry .entry-bg{background:#080c0d!important}
 .entry #fateBtn{font-size:12px!important}
+
+.entry .entry-brand-video{opacity:1;display:block;z-index:0;background:#080c0d}.entry .entry-bg::after{z-index:1;animation:none}

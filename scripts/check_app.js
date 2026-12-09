@@ -582,7 +582,7 @@ check('manifest: the app opens fullscreen in portrait with a relative start URL'
 check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, ''))));
-['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json', 'assets/entry-bay.jpg', 'assets/entry-bay-4k.webp'].forEach((file) => {
+['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json', 'portal.js', 'landing.html'].forEach((file) => {
   check('shell covers ' + file, shellFiles.has(file));
 });
 
@@ -741,10 +741,7 @@ check('entry: the entrance dissolves over 760 ms', /transition: opacity 760ms/.t
 check('entry: the entrance fills the dynamic viewport and keeps safe areas',
   /height: 100dvh;/.test(entryBlock) && /min-height: 100svh;/.test(entryBlock) &&
   /env\(safe-area-inset-top, 0px\)/.test(entryBlock) && /env\(safe-area-inset-bottom, 0px\)/.test(entryBlock));
-check('entry: the background photograph is static, cover and centred',
-  /background-image: url\("\.\/assets\/entry-bay\.jpg\?v=/.test(bgBlock) &&
-  /background-position: center center;/.test(bgBlock) &&
-  /background-size: cover;/.test(bgBlock) && !/animation:/.test(bgBlock) && !/transform:/.test(bgBlock));
+check('entry: shared portal video is present', indexHtml.includes('id="brandVideo"') && indexHtml.includes('./portal.js?v=' + VERSION));
 check('entry: the foot is centred and respects the safe area',
   /top: var\(--entry-safe-top\);/.test(footBlock) && /bottom: var\(--entry-safe-bottom\);/.test(footBlock) &&
   /text-align: center;/.test(footBlock));
