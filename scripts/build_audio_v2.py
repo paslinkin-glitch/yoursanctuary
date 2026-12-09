@@ -242,13 +242,28 @@ def client():
     if boto3 is None:
         raise BuildError("boto3 is not installed")
     session = boto3.session.Session()
+    options = {
+        "signature_version": "s3v4",
+        "retries": {"max_attempts": 5, "mode": "standard"},
+        # A plain PUT keeps the object free of the `aws-chunked` content
+        # encoding the newest SDK adds to streamed checksum uploads: a browser
+        # must receive an ordinary audio/mp4 body.
+        "request_checksum_calculation": "when_required",
+        "response_checksum_validation": "when_required",
+    }
+    try:
+        config = Config(**options)
+    except TypeError:  # older botocore has no checksum switches
+        options.pop("request_checksum_calculation", None)
+        options.pop("response_checksum_validation", None)
+        config = Config(**options)
     return session.client(
         "s3",
         endpoint_url=endpoint,
         region_name=region,
         aws_access_key_id=access,
         aws_secret_access_key=secret,
-        config=Config(signature_version="s3v4", retries={"max_attempts": 5, "mode": "standard"}),
+        config=config,
     ), bucket
 
 
@@ -260,9 +275,15 @@ def download(s3_client, bucket, key, target):
 
 
 def upload(s3_client, bucket, key, path):
-    s3_client.upload_file(
-        str(path), bucket, key,
-        ExtraArgs={"ContentType": "audio/mp4", "CacheControl": CACHE_CONTROL},
+    """One plain PutObject: no multipart, no aws-chunked, no extra metadata."""
+    body = Path(path).read_bytes()
+    s3_client.put_object(
+        Bucket=bucket,
+        Key=key,
+        Body=body,
+        ContentLength=len(body),
+        ContentType="audio/mp4",
+        CacheControl=CACHE_CONTROL,
     )
 
 
@@ -270,13 +291,17 @@ def public_head(url):
     last = None
     for attempt in range(3):
         try:
-            request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": USER_AGENT})
+            request = urllib.request.Request(url, method="HEAD", headers={
+                "User-Agent": USER_AGENT,
+                "Origin": ORIGIN,
+            })
             with urllib.request.urlopen(request, timeout=20) as response:
                 return {
                     "status": response.status,
                     "length": int(response.headers.get("Content-Length") or 0),
                     "type": response.headers.get("Content-Type") or "",
                     "cors": response.headers.get("Access-Control-Allow-Origin") or "",
+                    "encoding": response.headers.get("Content-Encoding") or "",
                 }
         except urllib.error.HTTPError as error:
             last = error
@@ -344,6 +369,8 @@ def main():
                     raise BuildError("MIME %s for %s" % (head["type"], url))
                 if head["cors"] not in ("*", ORIGIN):
                     raise BuildError("CORS %s for %s" % (head["cors"], url))
+                if head["encoding"]:
+                    raise BuildError("unexpected content encoding %s for %s" % (head["encoding"], url))
                 ranged = public_range(url)
                 if ranged["status"] != 206 or not ranged["range"].startswith("bytes 0-0/"):
                     raise BuildError("Range %s for %s" % (ranged["status"], url))
