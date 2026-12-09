@@ -70,10 +70,10 @@ The legacy music masters live in `audio-v2/music/`, rendered by
 `scripts/build_audio_v2.py` through `.github/workflows/build-audio-v2.yml`
 from the owner's own takes in `source-audio-v2/`. They are normalised to
 `-16 LUFS` at `160 kbps`; ambience is normalised to the same loudness at
-`128 kbps`, held 14 dB lower by the engine (`AMB_OFFSET_DB = 14`), inside the
-12–15 dB window, and handed over in `0.75 s`. The field recordings are dense
-and read louder than the low score on a phone speaker, so the electrical 14 dB
-keeps the designer's 10–12 dB perceived gap.
+`128 kbps`, held 18 dB lower by the engine (`AMB_OFFSET_DB = 18`), above the
+designer's 8–12 dB band, and handed over in `0.75 s`. The field recordings are
+dense and read louder than the low score on a phone speaker, so 18 dB of
+electrical offset is what keeps the music clearly on top there.
 
 ### Frame blocks
 

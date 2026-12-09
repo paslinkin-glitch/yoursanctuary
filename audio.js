@@ -1,4 +1,4 @@
-/* Yoursanctuary — streaming score and scene ambience (v134). */
+/* Yoursanctuary — streaming score and scene ambience (v135). */
 (function () {
   'use strict';
 
@@ -7,15 +7,16 @@
   var FORMAT = 'm4a';
 
   /* The master gain is the whole bed. The music bus sits at unity under it and
-     the ambience bus is held 14 dB lower (attenuation magnitude, so the bus
-     multiplies by 10^(-14/20) ≈ 0.1995): 0.55 × 0.1995 ≈ 0.1097. Both source
+     the ambience bus is held 18 dB lower (attenuation magnitude, so the bus
+     multiplies by 10^(-18/20) ≈ 0.1259): 0.55 × 0.1259 ≈ 0.0692. Both source
      families are normalised to -16 LUFS and the story masters to -17 LUFS, so
-     the field recordings read hotter than the score; 14 dB of electrical
-     offset keeps the designer's 10-12 dB perceived gap on a phone speaker. A
-     block with two beds trims each one by 1/sqrt(count) so the combined bed
-     keeps the same offset. */
+     the field recordings read hotter than the score; 18 dB of electrical
+     offset keeps the weather clearly under the music on a phone speaker, where
+     the dense field recordings otherwise mask the low score (the designer's
+     8-12 dB still sounded too loud there). A block with two beds trims each
+     one by 1/sqrt(count) so the combined bed keeps the same offset. */
   var MUSIC_GAIN = 0.55;
-  var AMB_OFFSET_DB = 14;
+  var AMB_OFFSET_DB = 18;
   var AMB_BUS = Math.pow(10, -AMB_OFFSET_DB / 20);
 
   var HOLD_LEVEL = 0.45;

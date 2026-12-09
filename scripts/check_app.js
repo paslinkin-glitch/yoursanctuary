@@ -366,13 +366,13 @@ check('audio: seven ambience recordings are declared and each names its own file
   AUDIO_AMB.every((key) => new RegExp("\\n\\s+" + key + ": \\{ file: '" + key + "'").test(audioSource)),
   AUDIO_AMB.filter((key) => !new RegExp("\\n\\s+" + key + ": \\{ file: '" + key + "'").test(audioSource)).join(','));
 const ambOffset = Number((audioSource.match(/var AMB_OFFSET_DB = (\d+);/) || [])[1]);
-check('audio: the ambience bus is computed 14 dB under the music',
-  ambOffset === 14 &&
+check('audio: the ambience bus is computed 18 dB under the music',
+  ambOffset === 18 &&
   /var AMB_BUS = Math\.pow\(10, -AMB_OFFSET_DB \/ 20\);/.test(audioSource) &&
   /ambBus\.gain\.value = AMB_BUS;/.test(audioSource),
   String(ambOffset));
-check('audio: the ambience offset clears the music by 12-15 dB on the phone',
-  isFinite(ambOffset) && ambOffset >= 12 && ambOffset <= 15, String(ambOffset));
+check('audio: the ambience offset clears the music by 16-20 dB on the phone',
+  isFinite(ambOffset) && ambOffset >= 16 && ambOffset <= 20, String(ambOffset));
 const musicGain = Number((audioSource.match(/var MUSIC_GAIN = ([\d.]+);/) || [])[1]);
 check('audio: the master runs at the designed 0.55 gain',
   isFinite(musicGain) && Math.abs(musicGain - 0.55) < 1e-9,
@@ -2971,7 +2971,7 @@ async function auditPauseError() {
  * seven field recordings. The fake Web Audio graph, the fake media elements, a
  * fake presented frame and the virtual clock keep the audit offline: no media
  * is fetched, decoded or played. It checks the scene tables of all three
- * routes, the 14 dB ambience offset, the 0.75 s ambience handover, that a
+ * routes, the 18 dB ambience offset, the 0.75 s ambience handover, that a
  * continuous master is never restarted, the hybrid sync (deadband, ±2 % rates,
  * one faded seek after 500 ms), muting, pause, the tab return and the bounded
  * reload. */
@@ -3433,9 +3433,9 @@ async function auditAudioEngine() {
     h.findAmb('wind')[0].loop === true && h.findAmb('wind')[0].paused === false &&
     h.audio.ambience() === 'wind',
     h.findAmb('wind').length ? h.findAmb('wind')[0].src : 'none');
-  check('audio engine: the ambience bus is exactly 14 dB under the music',
-    h.audio.snapshot().offsetDb === 14 &&
-    Math.abs(h.audio.snapshot().ambienceLevel / h.audio.snapshot().level - 0.1995) < 0.002,
+  check('audio engine: the ambience bus is exactly 18 dB under the music',
+    h.audio.snapshot().offsetDb === 18 &&
+    Math.abs(h.audio.snapshot().ambienceLevel / h.audio.snapshot().level - 0.1259) < 0.002,
     String(h.audio.snapshot().ambienceLevel / h.audio.snapshot().level));
 
   const shaper = h.shapers[0];
@@ -3472,7 +3472,7 @@ async function auditAudioEngine() {
   check('audio engine: two layered beds are power-trimmed under the music',
     h.audio.ambience() === 'wind+rain' &&
     h.findAmb('wind').length === 1 && h.findAmb('rain').length === 1 &&
-    Math.abs(h.bus('amb').gain.value - Math.pow(10, -14 / 20) * Math.SQRT1_2) < 0.002,
+    Math.abs(h.bus('amb').gain.value - Math.pow(10, -18 / 20) * Math.SQRT1_2) < 0.002,
     h.audio.ambience() + ' ' + String(h.bus('amb').gain.value));
   check('audio engine: the story master keeps playing across the episode seams',
     h.findMusic('journey_master').length === 1 && journey.paused === false &&
@@ -3816,7 +3816,7 @@ async function onlineAudit() {
   check('online: the audio release exposes fourteen legacy masters',
     AUDIO_V2_MUSIC.length === 7 && AUDIO_V2_AMB.length === 7,
     String(AUDIO_V2_MUSIC.length + AUDIO_V2_AMB.length));
-  check('online: the v134 release adds both continuous story masters',
+  check('online: the v135 release adds both continuous story masters',
     AUDIO_V2_STORY.length === 2 && AUDIO_V2_STORY.join(',') === 'journey_master,stars_master');
   const jobs = [];
   PROD02.forEach((clip) => {
