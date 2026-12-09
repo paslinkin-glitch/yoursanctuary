@@ -153,13 +153,18 @@ def norm_chain(loudness, measured, linear=True):
 
     Linear gain is the default: it preserves the dynamics exactly. A source
     whose crest factor leaves no headroom for the linear gain is re-rendered
-    with dynamic mode, which still lands on the same -16 LUFS target.
+    with dynamic mode, which still lands on the same -16 LUFS target. The
+    `target_offset` belongs to linear mode only: replaying it in dynamic mode
+    would deliberately re-aim below the target.
     """
-    return (
+    chain = (
         "loudnorm=I={loud}:TP={tp}:LRA=11:measured_I={mi}:measured_LRA={mlra}:"
-        "measured_TP={mtp}:measured_thresh={mth}:offset={offset}:linear={linear},"
-        "aresample={rate}"
-    ).format(
+        "measured_TP={mtp}:measured_thresh={mth}"
+    )
+    if linear:
+        chain += ":offset={offset}"
+    chain += ":linear={linear},aresample={rate}"
+    return chain.format(
         loud=loudness,
         tp=TARGET_PEAK,
         mi=measured.get("input_i", loudness),
