@@ -1,7 +1,7 @@
-/* Yoursanctuary — service worker (sanctuary-shell-v145). */
+/* Yoursanctuary — service worker (sanctuary-shell-v146). */
 'use strict';
 
-const VERSION = '145';
+const VERSION = '146';
 const CACHE = 'sanctuary-shell-v' + VERSION;
 const CACHE_PREFIX = 'sanctuary-shell-';
 const NETWORK_TIMEOUT_MS = 4200;
@@ -9,19 +9,19 @@ const NETWORK_TIMEOUT_MS = 4200;
 /* Every shell file carries the same version marker as index.html. The whole
    list is mandatory: a partial shell must not activate. */
 const SHELL = [
-  './index.html?v=145',
-  './style.css?v=145',
-  './app.js?v=145',
-  './diagnostics.js?v=145',
-  './player.js?v=145',
-  './audio.js?v=145',
-  './videos-data.js?v=145',
-  './videos-pexels.js?v=145',
-  './videos-unified.js?v=145',
-  './manifest.json?v=145',
-  './assets/sanctuary-mark.svg?v=145',
-  './assets/entry-bay.jpg?v=145',
-  './assets/entry-bay-4k.webp?v=145',
+  './index.html?v=146',
+  './style.css?v=146',
+  './app.js?v=146',
+  './diagnostics.js?v=146',
+  './player.js?v=146',
+  './audio.js?v=146',
+  './videos-data.js?v=146',
+  './videos-pexels.js?v=146',
+  './videos-unified.js?v=146',
+  './manifest.json?v=146',
+  './assets/sanctuary-mark.svg?v=146',
+  './assets/entry-bay.jpg?v=146',
+  './assets/entry-bay-4k.webp?v=146',
   './fonts/cormorant-garamond-cyrillic.woff2',
   './fonts/cormorant-garamond-latin.woff2',
   './fonts/manrope-cyrillic.woff2',
@@ -30,7 +30,7 @@ const SHELL = [
   './icon-512.png',
   './icon-512-maskable.png',
   './apple-touch-icon.png',
-  './favicon.ico', './assets/brand-icon.svg?v=145', './favicon-48.png?v=145'
+  './favicon.ico', './assets/brand-icon.svg?v=146', './favicon-48.png?v=146'
 ];
 
 function isCacheable(response) {
