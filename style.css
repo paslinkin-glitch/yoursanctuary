@@ -834,7 +834,7 @@ body.is-finale-open .route-exit {
   inset: 0;
   z-index: 0;
   background-color: var(--void);
-  background-image: url("./assets/entry-bay.jpg?v=139");
+  background-image: url("./assets/entry-bay.jpg?v=140");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -844,12 +844,12 @@ body.is-finale-open .route-exit {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=139") 1x,
-      url("./assets/entry-bay.jpg?v=139") 1x
+      url("./assets/entry-bay-4k.webp?v=140") 1x,
+      url("./assets/entry-bay.jpg?v=140") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=139") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=139") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=140") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=140") type("image/jpeg")
     );
   }
 }
@@ -2139,3 +2139,16 @@ body.is-stars-finale .finale {
 .stage #caption { opacity:0; animation:none; transition:opacity 1200ms ease-in-out; }
 .stage #caption.is-visible { opacity:1; animation:none; transition-duration:650ms; }
 @media (prefers-reduced-motion:reduce) { .stage #caption { transition-duration:0ms; } }
+
+/* v140 — cinematic story selection, static poster assets. */
+.story-choice { background:linear-gradient(180deg,rgba(9,15,17,.55),rgba(9,15,17,.84)); padding:clamp(20px,6vw,32px); }
+.choice-cards { gap:12px; width:min(100%,440px); }
+.choice-card { position:relative; isolation:isolate; overflow:hidden; min-height:clamp(130px,29dvh,260px); border:0; border-radius:12px; text-align:left; display:flex; align-items:flex-end; padding:22px; font-size:clamp(24px,6vw,34px); background-size:cover; background-position:center; box-shadow:0 12px 32px rgba(0,0,0,.24); transition:transform 220ms ease,filter 220ms ease; }
+.choice-journey { background-image:linear-gradient(0deg,rgba(7,12,10,.78),transparent 70%),url('./assets/story-journey.webp'); background-color:#414638; }
+.choice-stars { background-image:linear-gradient(0deg,rgba(7,12,20,.8),transparent 70%),url('./assets/story-stars.webp'); background-color:#17263c; }
+.story-choice:not([hidden]) .choice-card { animation:choice-arrive 650ms ease both; }
+.story-choice:not([hidden]) .choice-stars { animation-delay:180ms; }
+@keyframes choice-arrive { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+.choice-card:active { transform:scale(.98); filter:brightness(1.12); }
+.choice-exit { z-index:2; }
+@media(prefers-reduced-motion:reduce) { .story-choice:not([hidden]) .choice-card { animation:none; transition:none; } }
