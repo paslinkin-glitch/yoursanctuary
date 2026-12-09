@@ -44,42 +44,53 @@ check_v15, check_v27 и check_v35 сохранены в истории Git; дл
 
 ## Music
 
-Every production episode runs one continuous Scott Buckley composition. Each
-theme is a shortened and faded excerpt prepared for web playback, encoded as
-WebM/Opus with an M4A/AAC fallback:
+`audio.js` mixes two streaming layers under one master bus: the score and a
+quieter ambience bed. Every layer is fetching a single AAC-LC `.m4a` loop that
+was folded seamless in the cloud, so a theme is never restarted while it sounds
+and two themes always overlap through a 2.2 s / 1.8 s crossfade.
 
-| Scenes | Composition |
+All masters live in `audio-v2/music/` and `audio-v2/amb/` of
+`s3://digital-sanctuary`, rendered by `scripts/build_audio_v2.py` through
+`.github/workflows/build-audio-v2.yml` from the owner's own takes in
+`source-audio-v2/`. Music is normalised to `-16 LUFS` at `160 kbps`; ambience is
+normalised to the same loudness at `128 kbps` and held 10 dB lower by the engine
+(`AMB_OFFSET_DB = 10`), inside the approved 8–12 dB window.
+
+| Scenes | Theme |
 | --- | --- |
-| 01–02 | Aurora |
-| 03–04 | Life in Motion |
-| 05–06 | The Long Dark |
-| 07–09 | A Kind of Hope |
-| 10–13 | I Walk With Ghosts |
-| 14–16 | Undertow |
-| 17–19 | Never Dying |
-| 20 | The Distant Sun |
-
-All eight compositions are by Scott Buckley, licensed under
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The source library is
-[scottbuckley.com.au/library](https://www.scottbuckley.com.au/library/); the
-opening theme is [Aurora](https://www.scottbuckley.com.au/library/aurora/).
+| 01–04 | Wayfarer |
+| 05–09 | Tension |
+| 10–15 | The Abyss |
+| 16–20 | Hope |
 
 ### To the Stars
 
-The five-episode route uses one continuous Scott Buckley theme per episode.
-The excerpts are published under `releases/ys-stars/audio/` as WebM/Opus and
-M4A/AAC, prepared by `.github/workflows/build-stars-audio.yml`:
-
-| Scenes | Composition |
+| Scenes | Theme |
 | --- | --- |
-| 01–04 | [Shadows and Dust](https://www.scottbuckley.com.au/library/shadows-and-dust/) |
-| 05–08 | [Penumbra](https://www.scottbuckley.com.au/library/penumbra/) |
-| 09–13 | [Ephemera](https://www.scottbuckley.com.au/library/ephemera/) |
-| 14–17 | [The Climb](https://www.scottbuckley.com.au/library/the-climb/) |
-| 18–20 | [Adrift Among Infinite Stars](https://www.scottbuckley.com.au/library/adrift-among-infinite-stars/) |
+| 01–06 | Dark Stars |
+| 07–12 | Rising Stars |
+| 13–17 | Starlight |
+| 18–20 | Hope |
 
-All five compositions are by Scott Buckley, licensed under
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Attribution format:
-`'<title>' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au`.
-The Climb excerpt stops before its orchestral chorus; Adrift Among Infinite
-Stars fades out with the final held frame.
+### The Fate circle
+
+The sixty-frame Pexels circle walks the same arc twice: Wayfarer 01–06,
+Tension 07–17, The Abyss 18–30, Hope 31–46, Wayfarer 47–54, Hope 55–60.
+
+### Ambience
+
+The second layer follows the picture and never competes with the score:
+
+| Bed | Scenes |
+| --- | --- |
+| Hearth (`fire`) | the journey cave, frame 01 |
+| Forest wind (`wind`) | trails, clearings, ridges, the climb |
+| Rain (`rain`) | the spruce rain, the Pexels rain frame |
+| River (`river`) | rivers, lakes, waterfalls, inland water |
+| Ocean (`ocean`) | cliffs, storms, waves, Niagara, the coast |
+| Night wood (`night`) | fog, moss and dark forest frames |
+| Space (`space`) | every frame of the stars route |
+
+The complete scene tables are `SCENE_MUSIC` and `SCENE_AMB` in `audio.js`;
+`scripts/check_app.js` walks all three routes against them.
+

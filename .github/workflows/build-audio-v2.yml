@@ -8,10 +8,6 @@ name: Build the v2 music and ambience
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - "scripts/build_audio_v2.py"
-      - ".github/workflows/build-audio-v2.yml"
 
 concurrency:
   group: build-audio-v2

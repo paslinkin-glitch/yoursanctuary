@@ -32,7 +32,6 @@
   var FINAL_TAIL_SCENES = 3;
   var TOTAL = 20;
   var ACT_SCENES = 20;
-  var AUDIO_READY_INDEX = 4;
   var STARS_TOTAL = 20;
   var STARS_JOIN_INDEX = 18;
   var STARS_FADE_MS = 900;
@@ -347,51 +346,26 @@
     { ru: 'Недостижимое здесь обретает плоть.', en: 'The unattainable here turns into deed.', stages: ['path'], sounds: ['road'] }
   ];
 
-  var STAGE_AUDIO_COPY = {
-    shadow: {
-      en: 'AUDIO • FOREST WIND',
-      ru: 'ЗВУК • ЛЕСНОЙ ВЕТЕР'
-    },
-    fog: {
-      en: 'AUDIO • FOREST WIND',
-      ru: 'ЗВУК • ЛЕСНОЙ ВЕТЕР'
-    },
-    rain: {
-      en: 'AUDIO • FOREST WIND',
-      ru: 'ЗВУК • ЛЕСНОЙ ВЕТЕР'
-    },
-    trickster_abyss: {
-      en: 'AUDIO • DEEP WATER',
-      ru: 'ЗВУК • ГЛУБОКАЯ ВОДА'
-    },
-    water: {
-      en: 'AUDIO • DEEP WATER',
-      ru: 'ЗВУК • ГЛУБОКАЯ ВОДА'
-    },
-    calm: {
-      en: 'AUDIO • CALM STREAM',
-      ru: 'ЗВУК • ТИХАЯ ВОДА'
-    },
-    path: {
-      en: 'AUDIO • OPEN SHORE',
-      ru: 'ЗВУК • ОТКРЫТЫЙ БЕРЕГ'
-    },
-    road: {
-      en: 'AUDIO • OPEN SHORE',
-      ru: 'ЗВУК • ОТКРЫТЫЙ БЕРЕГ'
-    },
-    space: {
-      en: 'AUDIO • OPEN SHORE',
-      ru: 'ЗВУК • ОТКРЫТЫЙ БЕРЕГ'
-    }
+  /* The HUD line names the two layers that are actually playing: the music
+     theme and the ambience bed the engine holds 10 dB under it. */
+  var MUSIC_COPY = {
+    journey: { en: 'WAYFARER', ru: 'СТРАННИК' },
+    tension: { en: 'TENSION', ru: 'НАПРЯЖЕНИЕ' },
+    abyss: { en: 'THE ABYSS', ru: 'БЕЗДНА' },
+    hope: { en: 'HOPE', ru: 'НАДЕЖДА' },
+    stars_dark: { en: 'DARK STARS', ru: 'ТЁМНЫЕ ЗВЁЗДЫ' },
+    stars_rise: { en: 'RISING STARS', ru: 'ЗВЁЗДЫ ВВЫСЬ' },
+    stars_light: { en: 'STARLIGHT', ru: 'ЗВЁЗДНЫЙ СВЕТ' }
   };
 
-  var STARS_THEME_COPY = {
-    'shadows-and-dust': { en: 'SHADOWS AND DUST', ru: 'SHADOWS AND DUST' },
-    penumbra: { en: 'PENUMBRA', ru: 'PENUMBRA' },
-    ephemera: { en: 'EPHEMERA', ru: 'EPHEMERA' },
-    'the-climb': { en: 'THE CLIMB', ru: 'THE CLIMB' },
-    'adrift-among-infinite-stars': { en: 'ADRIFT AMONG INFINITE STARS', ru: 'ADRIFT AMONG INFINITE STARS' }
+  var AMB_COPY = {
+    wind: { en: 'FOREST WIND', ru: 'ЛЕСНОЙ ВЕТЕР' },
+    rain: { en: 'RAIN', ru: 'ДОЖДЬ' },
+    river: { en: 'RIVER', ru: 'РЕКА' },
+    ocean: { en: 'OCEAN', ru: 'ОКЕАН' },
+    fire: { en: 'HEARTH', ru: 'ОГОНЬ' },
+    night: { en: 'NIGHT WOOD', ru: 'НОЧНОЙ ЛЕС' },
+    space: { en: 'SPACE', ru: 'КОСМОС' }
   };
 
   var STAGE_PHASE = {
@@ -624,37 +598,24 @@
     return Boolean(clip && DEEP_STAGES[clip.stage]);
   }
 
-  function audioPhase() {
-    var id = '';
-    try {
-      if (window.SanctuaryAudio && typeof window.SanctuaryAudio.current === 'function') {
-        id = String(window.SanctuaryAudio.current() || '');
-      }
-    } catch (_) {}
-    if (id === 'part1') return 'shadow';
-    if (id === 'part2') return 'trickster_abyss';
-    if (id === 'part3') return 'trickster_abyss';
-    if (id === 'part4') return 'calm';
-    if (id === 'part5') return 'path';
-    return '';
-  }
-
   function stageAudioText(clip) {
     var pack = I18N[state.lang] || I18N.en;
     if (state.muted) return pack.stageAudioOff;
-    if (state.route === 'fate') return state.lang === 'ru' ? 'МУЗЫКА' : 'MUSIC';
-    if (state.route === 'stars' && clip) {
-      var theme = STARS_THEME_COPY[clip.theme];
-      if (theme) {
-        return (state.lang === 'ru' ? 'ЗВУК' : 'AUDIO') + ' • ' + theme[state.lang] + ' · SCOTT BUCKLEY';
+    var music = '';
+    var ambience = '';
+    try {
+      if (window.SanctuaryAudio) {
+        if (typeof window.SanctuaryAudio.current === 'function') music = String(window.SanctuaryAudio.current() || '');
+        if (typeof window.SanctuaryAudio.ambience === 'function') ambience = String(window.SanctuaryAudio.ambience() || '');
       }
-    }
-    var category = clip && clip.soundCategory ? String(clip.soundCategory) : '';
-    var stage = clip && clip.stage ? String(clip.stage) : '';
-    var phase = stagePhase(stage) || audioPhase();
-    var copy = STAGE_AUDIO_COPY[phase] || STAGE_AUDIO_COPY[category] || STAGE_AUDIO_COPY[stage];
-    if (copy) return copy[state.lang] || copy.en;
-    return pack.stageAudio;
+    } catch (_) {}
+    var parts = [];
+    var theme = MUSIC_COPY[music];
+    var bed = AMB_COPY[ambience];
+    if (theme) parts.push(theme[state.lang] || theme.en);
+    if (bed) parts.push(bed[state.lang] || bed.en);
+    if (!parts.length) return pack.stageAudio;
+    return (state.lang === 'ru' ? 'ЗВУК' : 'AUDIO') + ' • ' + parts.join(' · ');
   }
 
   function updateStageAudio(clip) {
@@ -1281,7 +1242,7 @@
     if (!state.inside) return;
     state.frameReady = true;
     revealEntryOnFirstFrame();
-    if ((state.route === 'journey' && !PROD_ROUTE) || state.route === 'fate' || (PROD_ROUTE && state.index === AUDIO_READY_INDEX)) startPendingAudio(clip);
+    startPendingAudio(clip);
   }
 
 
@@ -2874,7 +2835,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=128', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=129', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

@@ -303,23 +303,21 @@ check('stars: the final frame holds and opens the Return screen',
   /function handlePlayerEnd/.test(appSource) && /function openStarsFinale/.test(appSource));
 check('stars: scene 20 start offset is applied by the player',
   /startTimeFor/.test(playerSource) && /incoming\.currentTime = startAt/.test(playerSource));
-check('stars: the five themes live in their own audio map',
-  /var STARS_PART = \[/.test(audioSource) &&
-  /shadows-and-dust/.test(audioSource) && /penumbra/.test(audioSource) &&
-  /ephemera/.test(audioSource) && /the-climb/.test(audioSource) &&
-  /adrift-among-infinite-stars/.test(audioSource));
-check('stars: the four episode crossfades are 3.6 / 4.0 / 3.4 / 4.5 seconds',
-  /'14>15': 3\.6/.test(audioSource) && /'15>16': 4\.0/.test(audioSource) &&
-  /'16>17': 3\.4/.test(audioSource) && /'17>18': 4\.5/.test(audioSource));
-check('audio: smoothstep envelopes have sixteen segments', /function easeGain/.test(audioSource) && /i <= 16/.test(audioSource) && /easeGain\(\(now - env.start\) \/ span\)/.test(audioSource));
+check('stars: the route climbs through three star themes and closes on hope',
+  /repeat\('stars_dark', 6\)/.test(audioSource) &&
+  /repeat\('stars_rise', 6\)/.test(audioSource) &&
+  /repeat\('stars_light', 5\)/.test(audioSource) &&
+  /repeat\('hope', 3\)/.test(audioSource));
+check('audio: smoothstep envelopes have sixteen segments',
+  /function easeGain/.test(audioSource) && /i <= 16/.test(audioSource) &&
+  /easeGain\(t\)/.test(audioSource) && /function smoothGain/.test(audioSource));
 check('stars: route switching resets the audio engine before a new session',
   /setRoute: setRoute/.test(audioSource) && /function setRoute\(route, options\)/.test(audioSource) &&
   /hardStop\(\)/.test(audioSource) && /SanctuaryAudio\.setRoute\(name\)/.test(appSource));
-check('stars: The Climb is not looped past its pre-chorus excerpt',
-  /17: \{ file: 'the-climb', level: 0\.95, loop: false \}/.test(audioSource));
-check('stars: the three credits are written in the existing score titling',
-  /SCOTT BUCKLEY/.test(appSource) && /CC BY 4\.0/.test(read('README.md')) &&
-  /Shadows and Dust/.test(read('README.md')) && /Adrift Among Infinite Stars/.test(read('README.md')));
+check('audio: the release plays only the owner masters, with no third-party credit',
+  !/SCOTT BUCKLEY/.test(appSource) && !/SCOTT BUCKLEY/.test(read('README.md')) &&
+  !/shadows-and-dust|penumbra|ephemera|the-climb|adrift-among-infinite-stars/.test(audioSource) &&
+  /audio-v2\/music\//.test(read('README.md')) && /build_audio_v2\.py/.test(read('README.md')));
 
 check('rain: the retired interactive module is gone', !exists('rain.js'));
 check('rain: no active reference survives in the shell',
@@ -338,121 +336,52 @@ check('service worker: removes older shell caches', /CACHE_PREFIX/.test(swSource
 check('service worker: installs a fresh shell', /cache: 'reload'/.test(swSource));
 check('service worker: never caches partial responses', /status === 200/.test(swSource));
 check('app: registers the versioned worker without HTTP cache', appSource.includes("register('./sw.js?v=" + VERSION + "', { updateViaCache: 'none' })"));
-check('audio: the score lives in its own free versioned S3 folder',
-  /SCORE_ROOT = 'https:\/\/s3\.twcstorage\.ru\/digital-sanctuary\/audio-score-v1\/'/.test(audioSource));
-check('audio: five compatible score parts are declared',
-  ['part1-entry', 'part2-descent', 'part3-threshold', 'part4-emergence', 'part5-return']
-    .every((name) => audioSource.indexOf("'" + name + "'") !== -1));
-check('audio: no local audio assets are referenced', audioSource.indexOf('assets/audio') === -1);
-check('audio: the browser format is detected before a part is loaded',
-  /function chooseFormat/.test(audioSource) && /canPlayType\(WEBM_TYPE\)/.test(audioSource));
-check('audio: a WebM load failure switches to M4A',
-  /preferredFormat = 'm4a'/.test(audioSource) && /return loadPart\(part\)/.test(audioSource));
-check('audio: ambience is fetched only for the allowed scenes',
-  /var SCENE_AMBIENCE = \{[\s\S]*?26: 'calm'[\s\S]*?27: 'calm'[\s\S]*?28: 'deep'[\s\S]*?29: 'deep'[\s\S]*?60: 'shore'[\s\S]*?\};/.test(audioSource));
-const ambienceBlock = audioSource.match(/var SCENE_AMBIENCE = \{([\s\S]*?)\};/);
-const ambienceEntries = ambienceBlock
-  ? Array.from(ambienceBlock[1].matchAll(/(\d+):\s*'([^']+)'/g), (match) => match[1] + ':' + match[2])
-  : [];
-check('audio: the only ambience entries are 26-29 and 60',
-  ambienceEntries.join(',') === '26:calm,27:calm,28:deep,29:deep,60:shore',
-  ambienceEntries.join(','));
-check('audio: forest-wind is gone from the new mix', audioSource.indexOf('forest-wind') === -1);
-check('audio: the score uses decoded AudioBuffers',
-  /createBufferSource/.test(audioSource) && /decodeAudioData/.test(audioSource) &&
-  /audio-score-v1/.test(audioSource));
-check('audio: the score is fetched lazily and cached per part',
-  /function loadPart/.test(audioSource) && /if \(buffers\[part\]\) return Promise\.resolve/.test(audioSource));
-check('audio: the threshold part is not looped',
-  /3: \{ file: 'part3-threshold', level: 0\.5, loop: false \}/.test(audioSource));
-
-/* production score: eight continuous episodes in the release prefix */
-check('audio: production score lives under releases/ys-prod-02',
-  /PROD_ROOT = 'https:\/\/s3\.twcstorage\.ru\/digital-sanctuary\/releases\/ys-prod-02\/audio\/'/.test(audioSource));
-check('audio: eight approved themes are declared',
-  ['the-distant-sun', 'undertow', 'aurora', 'the-long-dark', 'i-walk-with-ghosts',
-    'a-kind-of-hope', 'life-in-motion', 'never-dying']
-    .every((name) => audioSource.indexOf("'" + name + "'") !== -1));
-check('audio: the story map covers twenty scenes',
-  /var STORY_PART = \[[\s\S]*?0,[\s\S]*?8, 8,[\s\S]*?12, 12,[\s\S]*?9, 9,[\s\S]*?11, 11, 11,[\s\S]*?10, 10, 10, 10,[\s\S]*?7, 7, 7,[\s\S]*?13, 13, 13,[\s\S]*?6\s*\n\s*\];/.test(audioSource));
-const storyBlock = audioSource.match(/var STORY_PART = \[([\s\S]*?)\];/);
-const STORY_PART = storyBlock
-  ? storyBlock[1].split(',').map((value) => Number(value.trim())).filter((value) => !isNaN(value))
-  : [];
-const STORY_THEMES = {
-  8: 'aurora',
-  12: 'life-in-motion',
-  9: 'the-long-dark',
-  11: 'a-kind-of-hope',
-  10: 'i-walk-with-ghosts',
-  13: 'never-dying',
-  7: 'undertow',
-  6: 'the-distant-sun'
-};
-const STORY_EPISODES = [
-  [1, 2, 8, 'Aurora'],
-  [3, 4, 12, 'Life in Motion'],
-  [5, 6, 9, 'The Long Dark'],
-  [7, 9, 11, 'A Kind of Hope'],
-  [10, 13, 10, 'I Walk With Ghosts'],
-  [14, 16, 7, 'Undertow'],
-  [17, 19, 13, 'Never Dying'],
-  [20, 20, 6, 'The Distant Sun']
-];
-check('audio: STORY_PART has one entry per scene plus the unused zero',
-  STORY_PART.length === 21, String(STORY_PART.length));
-check('audio: STORY_PART starts at zero', STORY_PART[0] === 0);
-STORY_EPISODES.forEach(([from, to, part, label]) => {
-  const expected = Array.from({ length: to - from + 1 }, () => part);
-  const actual = STORY_PART.slice(from, to + 1);
-  check('audio: ' + label + ' covers scenes ' + from + '–' + to,
-    actual.length === expected.length && actual.every((value, index) => value === expected[index]),
-    actual.join(','));
-  check('audio: ' + label + ' maps to the ' + STORY_THEMES[part] + ' master',
-    audioSource.indexOf("'" + STORY_THEMES[part] + "'") !== -1);
-});
-check('audio: the eight production themes are unique',
-  new Set(STORY_EPISODES.map((episode) => episode[2])).size === 8);
-check('audio: the louder episode masters keep their levels',
-  /STORY_LEVEL = \{ 7: 0\.91, 9: 0\.88, 13: 0\.83 \}/.test(audioSource));
-
+check('audio: the music lives in its own audio-v2/music release prefix',
+  /MUSIC_ROOT = 'https:\/\/s3\.twcstorage\.ru\/digital-sanctuary\/audio-v2\/music\/'/.test(audioSource));
+check('audio: the ambience lives in its own audio-v2/amb release prefix',
+  /AMB_ROOT = 'https:\/\/s3\.twcstorage\.ru\/digital-sanctuary\/audio-v2\/amb\/'/.test(audioSource));
+const AUDIO_MUSIC = ['journey', 'tension', 'abyss', 'hope', 'stars_dark', 'stars_rise', 'stars_light'];
+const AUDIO_AMB = ['wind', 'rain', 'river', 'ocean', 'fire', 'night', 'space'];
+check('audio: seven music masters are declared and each names its own file',
+  AUDIO_MUSIC.every((key) => new RegExp("\\n\\s+" + key + ": \\{ file: '" + key + "'").test(audioSource)),
+  AUDIO_MUSIC.filter((key) => !new RegExp("\\n\\s+" + key + ": \\{ file: '" + key + "'").test(audioSource)).join(','));
+check('audio: seven ambience recordings are declared and each names its own file',
+  AUDIO_AMB.every((key) => new RegExp("\\n\\s+" + key + ": \\{ file: '" + key + "'").test(audioSource)),
+  AUDIO_AMB.filter((key) => !new RegExp("\\n\\s+" + key + ": \\{ file: '" + key + "'").test(audioSource)).join(','));
+const ambOffset = Number((audioSource.match(/var AMB_OFFSET_DB = (\d+);/) || [])[1]);
+check('audio: the ambience bus is computed 10 dB under the music',
+  ambOffset === 10 &&
+  /var AMB_BUS = Math\.pow\(10, -AMB_OFFSET_DB \/ 20\);/.test(audioSource) &&
+  /ambBus\.gain\.value = AMB_BUS;/.test(audioSource),
+  String(ambOffset));
+check('audio: the ambience offset stays inside the approved 8-12 dB window',
+  isFinite(ambOffset) && ambOffset >= 8 && ambOffset <= 12, String(ambOffset));
 const musicGain = Number((audioSource.match(/var MUSIC_GAIN = ([\d.]+);/) || [])[1]);
-check('audio: the master keeps three overlapping voices and ambience below full scale',
-  isFinite(musicGain) && musicGain > 0 && musicGain <= 0.34 &&
-  musicGain * 3 + musicGain * 0.15 <= 1,
+check('audio: the master leaves headroom for a two-voice music crossfade',
+  isFinite(musicGain) && musicGain > 0 && musicGain <= 0.30 && musicGain * 2 <= 1,
   String(musicGain));
-check('audio: the louder production masters still sit under the 0.95 ceiling',
-  [1, 0.91, 0.88, 0.83].every((level) => musicGain * level <= 0.95));
-check('audio: the fog and storm have their own longer transitions',
-  audioSource.includes('enteringStorm ? 4.0 : (enteringMist ? 3.5 : (previousPart ? 3.2 : 1.25))') &&
-  audioSource.includes('fadeIn || (PROD_ROUTE ? 0.7 : IN_FADE)'));
-check('audio: the oldest crossfading voice is released over 0.65 s, never cut in 80 ms',
-  audioSource.indexOf('fadeRecord(outgoingProduction, 0.65)') !== -1 &&
-  audioSource.indexOf('outgoingProduction, 0.08') === -1);
-check('audio: the production route loops inside its episode',
-  /source\.loop = activeRoute === 'stars'/.test(audioSource) &&
-  /PROD_ROUTE \|\| Boolean\(PARTS\[part\]\.loop\)/.test(audioSource) &&
-  audioSource.includes('source.loopStart = SCORE_LOOP_START'));
-check('audio: the production route stops when the session closes',
-  /SanctuaryAudio\.stop\(PROD_ROUTE \? FINAL_FADE_MS : 4\.5\)/.test(appSource) &&
-  /SanctuaryAudio\.stop\(1\.2\)/.test(appSource));
-
-const scenePartBlock = audioSource.match(/var SCENE_PART = \[([\s\S]*?)\];/);
-const SCENE_PART = scenePartBlock
-  ? scenePartBlock[1].split(',').map((value) => Number(value.trim())).filter((value) => !isNaN(value))
-  : [];
-function expectedPart(scene) {
-  if (scene <= 17) return 1;
-  if (scene <= 29) return 2;
-  if (scene === 30) return 3;
-  if (scene <= 46) return 4;
-  return 5;
-}
-check('audio: the explicit scene map has 61 entries', SCENE_PART.length === 61, String(SCENE_PART.length));
-for (let scene = 1; scene <= 60; scene += 1) {
-  check('audio: scene ' + scene + ' is bound to part ' + expectedPart(scene),
-    SCENE_PART[scene] === expectedPart(scene), String(SCENE_PART[scene]));
-}
+check('audio: the music crossfades overlap instead of cutting',
+  /var MUSIC_IN = 2\.2;/.test(audioSource) && /var MUSIC_OUT = 1\.8;/.test(audioSource) &&
+  /startVoice\(record, MUSIC_IN\)/.test(audioSource) &&
+  /fadeVoice\(previous, MUSIC_OUT\)/.test(audioSource));
+check('audio: the ambience changes more slowly than the music',
+  /var AMB_IN = 3\.0;/.test(audioSource) && /var AMB_OUT = 2\.4;/.test(audioSource) &&
+  /startVoice\(record, AMB_IN\)/.test(audioSource) &&
+  /fadeVoice\(previous, AMB_OUT\)/.test(audioSource));
+check('audio: a theme is never restarted while it already sounds',
+  /if \(key === musicKey && current && !current\.failed\)/.test(audioSource) &&
+  /if \(!current\.live\) startVoice\(current, RESUME_FADE\)/.test(audioSource));
+check('audio: the takes stream through media elements instead of decoded full-length buffers',
+  /createMediaElementSource/.test(audioSource) && /el\.loop = true/.test(audioSource) &&
+  audioSource.indexOf('decodeAudioData') === -1 && audioSource.indexOf('createBufferSource') === -1);
+check('audio: a single M4A format replaces the old WebM branch',
+  /var FORMAT = 'm4a';/.test(audioSource) && audioSource.indexOf('audio/webm') === -1);
+check('audio: the scene tables address the three routes',
+  /var SCENE_MUSIC = \{/.test(audioSource) && /var SCENE_AMB = \{/.test(audioSource) &&
+  /journey: JOURNEY_MUSIC/.test(audioSource) && /stars: STARS_MUSIC/.test(audioSource) &&
+  /fate: FATE_MUSIC/.test(audioSource) &&
+  /fate: \[0\]\.concat\(FATE_AMB_CYCLE, FATE_AMB_CYCLE\)/.test(audioSource));
+check('audio: no local audio assets are referenced', audioSource.indexOf('assets/audio') === -1);
 check('app: the audio is called with the scene number',
   /SanctuaryAudio\.play\(state\.index \+ 1\)/.test(appSource) &&
   /SanctuaryAudio\.play\(task\.scene\)/.test(appSource) &&
@@ -485,10 +414,9 @@ check('app: route transition timings are shared by every route',
   /var ROUTE_TRANSITIONS = \{/.test(appSource) &&
   /function transitionProfile/.test(appSource) &&
   /defaultMs: TRANSITION_MS/.test(appSource));
-check('audio: a reverse swipe reuses the fading theme',
-  /var REVERSE_FADE = 1\.2;/.test(audioSource) &&
-  /function fadingProduction/.test(audioSource) &&
-  /function reviveRecord/.test(audioSource));
+check('audio: a backward swipe reuses the recording that is still cached',
+  /if \(store\[key\]\) return store\[key\];/.test(audioSource) &&
+  /var record = voiceFor\('music', key\);/.test(audioSource));
 check('player: a failed 1080 load can switch to 720 for that clip',
   /function loadFallback/.test(playerSource) && playerSource.includes("fallbackUrl(currentClip, src)"));
 check('player: start waits for real download progress before a fallback',
@@ -508,13 +436,10 @@ check('player: ordinary scenes repeat and explicit finales hold',
   /addEventListener\('ended'/.test(playerSource) &&
   /video\.duration - 0\.05/.test(playerSource) &&
   /if \(!holdAtEnd\(currentClip\)\)/.test(playerSource));
-check('audio: the production loop boundaries are smoothed before the jump',
-  /SCORE_LOOP_START = 1;/.test(audioSource) &&
-  /SCORE_LOOP_TAIL = 1\.2;/.test(audioSource) &&
-  /SCORE_LOOP_BLEND = 0\.03;/.test(audioSource) &&
-  /smoothScoreLoop\(buffer\)/.test(audioSource) &&
-  /source\.loopStart = SCORE_LOOP_START/.test(audioSource) &&
-  /source\.loopEnd = buffer\.duration - SCORE_LOOP_TAIL/.test(audioSource));
+check('audio: every master loops natively with the seam already folded in the cloud',
+  /el\.loop = true;/.test(audioSource) &&
+  /function scheduleVoicePause/.test(audioSource) &&
+  /crossfade=d=/.test(read('scripts/build_audio_v2.py')));
 check('player: a blocked play() is reported instead of silently freezing',
   /function onPlayBlocked/.test(playerSource) &&
   /NotAllowedError/.test(playerSource));
@@ -643,7 +568,9 @@ check('finale: both the curtain and the screen are promoted to their own layer',
   /\.finale:not\(\[hidden\]\)\s*\{[^}]*will-change:\s*opacity;/s.test(styleSource));
 check('finale: the 4.2 s closing fade is Web Audio automation, not a frame loop',
   /FINAL_CLOSING_FADE_MS = 4\.2/.test(appSource) &&
-  /linearRampToValueAtTime\(value, now \+ Math\.max\(0\.02, seconds\)\)/.test(audioSource) &&
+  /function stop\(seconds\)/.test(audioSource) &&
+  /rampParam\(master\.gain, 0, fade\);/.test(audioSource) &&
+  /smoothGain\(param, current, value, now, span\);/.test(audioSource) &&
   !/requestAnimationFrame/.test(audioSource) && !/requestAnimationFrame/.test(appSource));
 check('app: no bindings remain for the removed finale timer',
   !/finaleTimer|finaleDoorBlock|finaleDoorLabel|doorLabel/.test(appSource));
@@ -2951,14 +2878,14 @@ async function auditPauseError() {
   h.cleanup();
 }
 
-/* ------------------------------------------------- audio score (runtime) */
+/* ------------------------------------------------- audio engine (runtime) */
 
-/* Five scene-bound score parts replace the old stage layers. The fake Web Audio
- * graph and fake fetch/decode keep the audit offline: no media is fetched,
- * decoded or played. It checks the explicit 60-scene map, in-part continuity,
- * part changes, the threshold silence, the return path, the two allowed
- * ambience entries plus the shore accent, mute, pause, tab return, a late load
- * that must never start, and the M4A fallback. */
+/* Two streaming layers: seven music masters and seven field recordings. The
+ * fake Web Audio graph, the fake media elements and the virtual clock keep the
+ * audit offline: no media is fetched, decoded or played. It checks the scene
+ * tables of all three routes, the 10 dB ambience offset, the overlapping
+ * crossfades, that a sounding theme is never restarted, the closing fade, mute,
+ * pause, the tab return, the warm-up and the one-shot load retry. */
 
 function makeAudioHarness(options) {
   const opts = options || {};
@@ -2981,32 +2908,11 @@ function makeAudioHarness(options) {
       this.events.push({ type: 'cancel', at: Number(at) || 0 });
     }
   });
-  const sources = [];
   const gains = [];
   const filters = [];
   const audios = [];
-  const fetchLog = [];
   const listeners = {};
   let context = null;
-
-  const durations = {
-    'part1-entry': 48,
-    'part2-descent': 52,
-    'part3-threshold': 24,
-    'part4-emergence': 48,
-    'part5-return': 52,
-    'aurora': 96,
-    'life-in-motion': 92,
-    'the-long-dark': 88,
-    'a-kind-of-hope': 94,
-    'i-walk-with-ghosts': 90,
-    'never-dying': 90,
-    'undertow': 86,
-    'the-distant-sun': 84,
-    'calm-river': 90,
-    'deep-water': 90,
-    'shore-seagulls': 90
-  };
 
   function createClock() {
     let now = 0;
@@ -3015,11 +2921,7 @@ function makeAudioHarness(options) {
     return {
       setTimeout(fn, ms) {
         sequence += 1;
-        pending.set(sequence, {
-          at: now + Math.max(0, Number(ms) || 0),
-          order: sequence,
-          fn
-        });
+        pending.set(sequence, { at: now + Math.max(0, Number(ms) || 0), order: sequence, fn });
         return sequence;
       },
       clearTimeout(id) {
@@ -3048,13 +2950,9 @@ function makeAudioHarness(options) {
     };
   }
 
-  const clock = opts.virtualClock ? createClock() : null;
-  function scheduleTimer(fn, ms) {
-    return clock ? clock.setTimeout(fn, ms) : setTimeout(fn, ms);
-  }
-  function unscheduleTimer(id) {
-    return clock ? clock.clearTimeout(id) : clearTimeout(id);
-  }
+  const clock = createClock();
+  function scheduleTimer(fn, ms) { return clock.setTimeout(fn, ms); }
+  function unscheduleTimer(id) { return clock.clearTimeout(id); }
   async function settle() {
     for (let tick = 0; tick < 24; tick += 1) await Promise.resolve();
   }
@@ -3070,8 +2968,9 @@ function makeAudioHarness(options) {
     this.srcBeforeCross = 0;
     this.preload = '';
     this.loop = false;
+    this.volume = 1;
     this.currentTime = 0;
-    this.duration = 90;
+    this.duration = 180;
     this.paused = true;
     this.playCalls = 0;
     this.pauseCalls = 0;
@@ -3087,12 +2986,15 @@ function makeAudioHarness(options) {
     get() { return this._src; },
     set(value) {
       if (!this.crossOriginSet) this.srcBeforeCross += 1;
-      this._src = value;
+      this._src = String(value);
     }
   });
   FakeAudio.prototype.addEventListener = function (type, handler) {
     if (!this.handlers[type]) this.handlers[type] = [];
     this.handlers[type].push(handler);
+  };
+  FakeAudio.prototype.fire = function (type) {
+    (this.handlers[type] || []).slice().forEach((handler) => handler({ type }));
   };
   FakeAudio.prototype.play = function () {
     this.paused = false;
@@ -3126,60 +3028,7 @@ function makeAudioHarness(options) {
       filters.push(created);
       return created;
     };
-    this.createBufferSource = () => {
-      const created = Object.assign(node(), {
-        buffer: null,
-        loop: false,
-        name: '',
-        started: 0,
-        offset: 0,
-        stopCalls: 0,
-        playing: false,
-        start(when, offset) {
-          this.started = when === undefined ? context.currentTime : when;
-          this.offset = Number(offset) || 0;
-          this.name = this.buffer && this.buffer.__name
-            ? String(this.buffer.__name).replace(/\.(webm|m4a)$/, '')
-            : '';
-          if (opts.rejectStart && opts.rejectStart(this.name)) throw new Error('start failed');
-          this.playing = true;
-        },
-        stop(when) {
-          this.stopCalls += 1;
-          unscheduleTimer(this.stopTimer);
-          const complete = () => {
-            this.playing = false;
-            if (this.onended) this.onended();
-          };
-          const delay = (Number(when) - context.currentTime) * 1000;
-          if (delay > 0) this.stopTimer = scheduleTimer(complete, delay);
-          else complete();
-        }
-      });
-      sources.push(created);
-      return created;
-    };
     this.createMediaElementSource = () => node();
-    this.decodeAudioData = (data, done, failed) => {
-      const name = data && data.__name ? data.__name : '';
-      const base = String(name).replace(/\.(webm|m4a)$/, '');
-      const wait = Number((opts.decodeDelay || {})[base] || 0);
-      const fail = opts.decodeFail ? opts.decodeFail(base, name) : false;
-      scheduleTimer(() => {
-        if (fail) {
-          if (failed) failed(new Error('decode'));
-          return;
-        }
-        if (done) {
-          done({
-            __name: name,
-            duration: durations[base] || 60,
-            sampleRate: 48000,
-            numberOfChannels: 2
-          });
-        }
-      }, wait);
-    };
     this.resume = () => {
       const self = this;
       return new Promise((resolve) => {
@@ -3197,14 +3046,7 @@ function makeAudioHarness(options) {
 
   const doc = {
     hidden: false,
-    createElement(tag) {
-      return {
-        canPlayType(mime) {
-          if (opts.webm === false) return '';
-          return mime === 'audio/webm; codecs="opus"' ? 'probably' : '';
-        }
-      };
-    },
+    createElement() { return { canPlayType() { return ''; } }; },
     addEventListener(type, handler) {
       if (!listeners[type]) listeners[type] = [];
       listeners[type].push(handler);
@@ -3213,60 +3055,42 @@ function makeAudioHarness(options) {
   };
 
   const sandbox = {
-    console, Promise, Map, Math, Number, String, Boolean, isFinite,
+    console, Promise, Map, Math, Number, String, Boolean, isFinite, JSON, Object, Array,
     document: doc,
-    setTimeout: scheduleTimer, clearTimeout: unscheduleTimer
+    setTimeout: scheduleTimer,
+    clearTimeout: unscheduleTimer
   };
   sandbox.window = sandbox;
-  if (opts.production !== false) sandbox.VIDEOS_PROD_02 = PROD02;
+  sandbox.addEventListener = function (type, handler) {
+    if (!listeners[type]) listeners[type] = [];
+    listeners[type].push(handler);
+  };
+  sandbox.removeEventListener = function () {};
   sandbox.AudioContext = Ctx;
   sandbox.Audio = FakeAudio;
-  sandbox.fetch = function (url) {
-    fetchLog.push(String(url));
-    const name = String(url).split('/').pop();
-    const failWebm = typeof opts.failWebm === 'function' ? opts.failWebm(name) : Boolean(opts.failWebm);
-    if (failWebm && /\.webm$/.test(name)) {
-      return Promise.resolve({ ok: false, status: 404, arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)) });
-    }
-    return Promise.resolve({
-      ok: true,
-      status: 200,
-      arrayBuffer() {
-        const block = new ArrayBuffer(16);
-        block.__name = name;
-        return Promise.resolve(block);
-      }
-    });
-  };
   vm.createContext(sandbox);
   vm.runInContext(read('audio.js'), sandbox, { filename: 'audio.js' });
 
+  const audioOf = (fragment) => audios.filter((item) => item.src.indexOf(fragment) !== -1);
+  const voiceGain = (key, layer) =>
+    gains.filter((item) => item.__voice === key && item.__layer === layer)[0] || null;
+
   return {
     audio: sandbox.window.SanctuaryAudio,
-    sources,
     gains,
     filters,
     audios,
-    fetchLog,
     context: () => context,
-    master: () => gains[0] || null,
-    findPart: (name) => sources.filter((item) => item.name === name),
-    active: () => sources.filter((item) => item.playing),
-    findAmbience: (name) => audios.filter((item) => item.src.indexOf(name) !== -1)[0] || null,
-    gainForPart: (part) => gains.filter((item) => item.__part === part)[0] || null,
-    gainForAmbience: (key) => gains.filter((item) => item.__key === key)[0] || null,
-    eventsForPart: (part) => {
-      const gain = gains.filter((item) => item.__part === part)[0];
+    master: () => gains.filter((item) => item.__master)[0] || null,
+    active: () => audios.filter((item) => !item.paused),
+    findMusic: (key) => audioOf('/music/' + key + '.m4a'),
+    findAmb: (key) => audioOf('/amb/' + key + '.m4a'),
+    gainFor: voiceGain,
+    eventsFor: (key, layer) => {
+      const gain = voiceGain(key, layer);
       return gain ? gain.gain.events : [];
     },
     async wait(ms) {
-      if (!clock) return new Promise((resolve) => setTimeout(resolve, ms));
-      await settle();
-      clock.advance(ms);
-      return settle();
-    },
-    async tick(ms) {
-      if (!clock) return new Promise((resolve) => setTimeout(resolve, ms));
       await settle();
       clock.advance(ms);
       return settle();
@@ -3278,246 +3102,274 @@ function makeAudioHarness(options) {
   };
 }
 
-async function auditAudioScore() {
-  const h = makeAudioHarness({ production: false });
-  h.audio.unlock();
-  h.audio.play(1);
-  await h.wait(40);
-  const first = h.findPart('part1-entry');
-  check('audio score: scene 1 starts part 1', h.audio.current() === 'part1', h.audio.current());
-  check('audio score: the WebM score comes from the new S3 folder',
-    h.fetchLog.some((url) => url.indexOf('audio-score-v1/part1-entry.webm') !== -1), h.fetchLog[0] || 'none');
-  check('audio score: part 1 is one seamless loop',
-    first.length === 1 && first[0].loop === true, String(first.length));
-  check('audio score: opening the session fetches only part 1',
-    h.fetchLog.length === 1 && h.fetchLog[0].indexOf('part2-descent') === -1,
-    h.fetchLog.join(' | '));
-  check('audio score: the master bus is audible', h.gains[0].gain.value > 0.2,
-    String(h.gains[0].gain.value));
+const JOURNEY_AMB_TABLE = [0,
+  'fire', 'wind', 'wind', 'night', 'night', 'wind', 'wind', 'river', 'wind', 'wind',
+  'night', 'night', 'rain', 'river', 'night', 'wind', 'ocean', 'ocean', 'ocean', 'ocean'
+];
+const STARS_AMB_TABLE = [0,
+  'space', 'space', 'space', 'space', 'space', 'space', 'wind', 'wind', 'space', 'space',
+  'space', 'space', 'space', 'wind', 'wind', 'wind', 'wind', 'wind', 'wind', 'wind'
+];
+const FATE_AMB_TABLE = [0].concat(
+  ['night', 'night', 'rain', 'night', 'river', 'ocean', 'night', 'river', 'ocean', 'river',
+    'night', 'night', 'wind', 'river', 'night', 'wind', 'wind', 'river', 'ocean', 'wind',
+    'ocean', 'ocean', 'ocean', 'ocean', 'river', 'ocean', 'ocean', 'wind', 'night', 'ocean'],
+  ['night', 'night', 'rain', 'night', 'river', 'ocean', 'night', 'river', 'ocean', 'river',
+    'night', 'night', 'wind', 'river', 'night', 'wind', 'wind', 'river', 'ocean', 'wind',
+    'ocean', 'ocean', 'ocean', 'ocean', 'river', 'ocean', 'ocean', 'wind', 'night', 'ocean']
+);
 
-  const firstSource = first[0];
-  h.audio.play(2);
-  h.audio.play(3);
-  await h.wait(10);
-  check('audio score: a swipe inside part 1 keeps the sounding phrase',
-    h.findPart('part1-entry').length === 1 && h.findPart('part1-entry')[0] === firstSource);
-  check('audio score: scene 3 is the quieter snow state',
-    h.audio.snapshot().snow === true && h.gainForPart(1).gain.value < 0.8,
-    String(h.gainForPart(1).gain.value));
-  h.audio.play(17);
-  await h.wait(10);
-  check('audio score: leaving scene 3 restores the open tone',
-    h.audio.snapshot().snow === false && h.gainForPart(1).gain.value > 0.8,
-    String(h.gainForPart(1).gain.value));
-
-  h.audio.play(18);
-  await h.wait(30);
-  const descent = h.findPart('part2-descent');
-  check('audio score: scene 18 changes to the low descent part',
-    h.audio.current() === 'part2' && descent.length === 1 && descent[0].loop === true,
-    h.audio.current());
-  check('audio score: the old part fades before the new one enters',
-    h.gainForPart(1).gain.value < 0.001, String(h.gainForPart(1).gain.value));
-
-  h.audio.play(26);
-  await h.wait(30);
-  const calm = h.findAmbience('calm-river');
-  check('audio score: scene 26 adds the quiet stream only',
-    Boolean(calm) && !calm.paused && calm.src.indexOf('audio-session-v2') !== -1, calm ? calm.src : 'none');
-  check('audio score: the stream starts at a low level',
-    h.gainForAmbience('calm').gain.value > 0.01 && h.gainForAmbience('calm').gain.value < 0.2,
-    String(h.gainForAmbience('calm').gain.value));
-  const calmPlays = calm.playCalls;
-  h.audio.play(27);
-  await h.wait(10);
-  check('audio score: scene 27 keeps the same stream without restarting it',
-    calm.playCalls === calmPlays && h.findPart('part2-descent').length === 1);
-  h.audio.play(28);
-  await h.wait(30);
-  const deep = h.findAmbience('deep-water');
-  check('audio score: scene 28 adds the quiet surf', Boolean(deep) && !deep.paused,
-    deep ? deep.src : 'none');
-  check('audio score: the stream fades under the surf',
-    h.gainForAmbience('calm').gain.value < 0.001,
-    String(h.gainForAmbience('calm').gain.value));
-  const deepPlays = deep.playCalls;
-  h.audio.play(29);
-  await h.wait(10);
-  check('audio score: scene 29 keeps the surf without restarting it', deep.playCalls === deepPlays);
-  check('audio score: forest-wind is never requested',
-    h.fetchLog.every((url) => url.indexOf('forest-wind') === -1));
-
-  h.audio.play(30);
-  await h.wait(10);
-  check('audio score: scene 30 waits for the actual fog',
-    h.audio.current() === 'part2' && h.audio.snapshot().threshold === false, h.audio.current());
-  h.audio.threshold();
-  await h.wait(50);
-  const threshold = h.findPart('part3-threshold');
-  check('audio score: the fog fades the descent into the threshold tail',
-    h.audio.current() === 'part3' && threshold.length === 1 && threshold[0].loop === false,
-    h.audio.current());
-  check('audio score: the threshold stops the surf and the stream',
-    h.gainForAmbience('deep').gain.value < 0.001 && h.gainForAmbience('calm').gain.value < 0.001);
-  check('audio score: the threshold part is a short tail, not a new phrase',
-    threshold[0].offset === 0 && threshold[0].buffer.duration === 24);
-
-  h.audio.play(31);
-  await h.wait(40);
-  const emergence = h.findPart('part4-emergence');
-  check('audio score: scene 31 returns with the open emergence part',
-    h.audio.current() === 'part4' && emergence.length === 1 && emergence[0].loop === true,
-    h.audio.current());
-  check('audio score: the emergence entrance starts at the top',
-    emergence[0].offset === 0);
-
-  h.audio.play(30);
-  await h.wait(20);
-  check('audio score: 31 → 30 returns to threshold silence',
-    h.audio.current() === 'part3' && h.audio.snapshot().playing === false,
-    h.audio.current() + ' / ' + String(h.audio.snapshot().playing));
-  h.audio.play(29);
-  await h.wait(40);
-  check('audio score: 30 → 29 restores the descent', h.audio.current() === 'part2',
-    h.audio.current());
-  h.audio.play(30);
-  h.audio.play(31);
-  await h.wait(40);
-  check('audio score: a repeated 30 → 31 entry returns to emergence',
-    h.audio.current() === 'part4' && h.findPart('part4-emergence').length >= 1);
-
-  h.audio.play(46);
-  await h.wait(10);
-  h.audio.play(47);
-  await h.wait(40);
-  check('audio score: 46 → 47 changes to the return part', h.audio.current() === 'part5',
-    h.audio.current());
-  const returns = h.findPart('part5-return');
-  check('audio score: the return part loops seamlessly', returns.length === 1 && returns[0].loop === true);
-  h.audio.play(59);
-  h.audio.play(60);
-  await h.wait(40);
-  check('audio score: 59 → 60 never restarts the return theme',
-    h.findPart('part5-return').length === 1);
-  const shore = h.findAmbience('shore-seagulls');
-  check('audio score: scene 60 adds the one short shore accent',
-    Boolean(shore) && !shore.paused, shore ? shore.src : 'none');
-  h.audio.stop(4.5);
-  await h.wait(20);
-  check('audio score: closing the session stops every part', h.audio.current() === '');
-  check('audio score: the closing fade silences the parts and the accent',
-    h.gains.filter((gain) => gain.__part || gain.__key)
-      .every((gain) => gain.gain.value < 0.001));
-
-  const mute = makeAudioHarness({ production: false });
-  mute.audio.unlock();
-  mute.audio.play(20);
-  await mute.wait(40);
-  mute.audio.setMuted(true);
-  check('audio mute: muting stops the part at once',
-    mute.audio.current() === '' && mute.audio.snapshot().playing === false);
-  const muteFetches = mute.fetchLog.length;
-  check('audio mute: a gesture while muted starts nothing',
-    mute.audio.play(21) === false && mute.fetchLog.length === muteFetches);
-  mute.audio.setMuted(false);
-  check('audio mute: unmuting alone does not start the theme',
-    mute.audio.current() === '');
-  mute.audio.play(21);
-  await mute.wait(30);
-  check('audio mute: the next explicit play returns only after unmute',
-    mute.audio.current() === 'part2');
-
-  const paused = makeAudioHarness({ production: false });
-  paused.audio.unlock();
-  paused.audio.play(4);
-  await paused.wait(40);
-  paused.context().currentTime = 10;
-  paused.audio.setPaused(true);
-  check('audio pause: pausing stops the score', paused.audio.snapshot().playing === false);
-  const pausedSources = paused.sources.length;
-  paused.audio.setPaused(false);
-  await paused.wait(40);
-  const resumed = paused.sources[paused.sources.length - 1];
-  check('audio pause: resuming keeps the same part', paused.audio.current() === 'part1');
-  check('audio pause: resuming continues from the stored position',
-    paused.sources.length > pausedSources && resumed.offset > 1, String(resumed.offset));
-
-  const tab = makeAudioHarness({ production: false });
-  tab.audio.unlock();
-  tab.audio.play(5);
-  await tab.wait(40);
-  tab.setHidden(true);
-  check('audio tab: a hidden tab pauses the score', tab.audio.snapshot().playing === false);
-  tab.setHidden(false);
-  await tab.wait(40);
-  check('audio tab: returning to the tab resumes the score',
-    tab.audio.current() === 'part1' && tab.audio.snapshot().playing === true);
-
-  const late = makeAudioHarness({ production: false, decodeDelay: { 'part1-entry': 60, 'part2-descent': 5 } });
-  late.audio.unlock();
-  late.audio.play(1);
-  await late.wait(5);
-  late.audio.play(18);
-  await late.wait(90);
-  check('audio late start: the superseded part never takes the sound',
-    late.audio.current() === 'part2' && late.findPart('part1-entry').length === 0,
-    late.audio.current() + ' / ' + String(late.findPart('part1-entry').length));
-
-  const fallback = makeAudioHarness({ production: false, failWebm: true });
-  fallback.audio.unlock();
-  fallback.audio.play(1);
-  await fallback.wait(60);
-  const m4a = fallback.findPart('part1-entry');
-  check('audio fallback: a failed WebM switches to M4A',
-    fallback.audio.format() === 'm4a' && m4a.length === 1 &&
-    fallback.fetchLog.some((url) => url.indexOf('part1-entry.m4a') !== -1),
-    fallback.audio.format());
-  check('audio fallback: the M4A part still plays', fallback.audio.current() === 'part1');
-
-  const noWebm = makeAudioHarness({ production: false, webm: false });
-  noWebm.audio.unlock();
-  noWebm.audio.play(1);
-  await noWebm.wait(40);
-  check('audio format: a browser without WebM loads M4A only',
-    noWebm.audio.format() === 'm4a' &&
-    noWebm.fetchLog.every((url) => /\.m4a$/.test(url)));
-
-  [h, mute, paused, tab, late, fallback, noWebm].forEach((item) => {
-    try { item.audio.stop(0.1); } catch (_) {}
-  });
+function repeatKey(key, count) {
+  return Array.from({ length: count }, () => key);
 }
 
-/* --------------------------------------- ambience restart timers (runtime) */
+const JOURNEY_MUSIC_TABLE = [0].concat(
+  repeatKey('journey', 4), repeatKey('tension', 5), repeatKey('abyss', 6), repeatKey('hope', 5));
+const STARS_MUSIC_TABLE = [0].concat(
+  repeatKey('stars_dark', 6), repeatKey('stars_rise', 6), repeatKey('stars_light', 5), repeatKey('hope', 3));
+const FATE_MUSIC_TABLE = [0].concat(
+  repeatKey('journey', 6), repeatKey('tension', 11), repeatKey('abyss', 13),
+  repeatKey('hope', 16), repeatKey('journey', 8), repeatKey('hope', 6));
 
-async function auditAmbienceRestart() {
-  const calmFirst = makeAudioHarness({ virtualClock: true });
-  calmFirst.audio.unlock();
-  for (const scene of [26, 27, 28, 27]) {
-    calmFirst.audio.play(scene);
-    await calmFirst.wait(20);
-  }
-  const calm = calmFirst.findAmbience('calm-river');
-  const deep = calmFirst.findAmbience('deep-water');
-  await calmFirst.tick(1500);
-  check('ambience 27 → 28 → 27: calm-river keeps playing after 1.5 s and deep-water is stopped',
-    Boolean(calm) && Boolean(deep) && calm.paused === false && deep.paused === true,
-    'calm.paused=' + (calm ? calm.paused : 'none') + ' deep.paused=' + (deep ? deep.paused : 'none'));
-  calmFirst.audio.stop(0.1);
+const ROUTE_TABLES = {
+  journey: { music: JOURNEY_MUSIC_TABLE, amb: JOURNEY_AMB_TABLE, frames: 20 },
+  stars: { music: STARS_MUSIC_TABLE, amb: STARS_AMB_TABLE, frames: 20 },
+  fate: { music: FATE_MUSIC_TABLE, amb: FATE_AMB_TABLE, frames: 60 }
+};
 
-  const deepFirst = makeAudioHarness({ virtualClock: true });
-  deepFirst.audio.unlock();
-  for (const scene of [28, 27, 28]) {
-    deepFirst.audio.play(scene);
-    await deepFirst.wait(20);
+async function auditRouteTables() {
+  for (const route of ['journey', 'stars', 'fate']) {
+    const table = ROUTE_TABLES[route];
+    const h = makeAudioHarness();
+    h.audio.unlock();
+    h.audio.setRoute(route);
+    const musicMisses = [];
+    const ambMisses = [];
+    for (let scene = 1; scene <= table.frames; scene += 1) {
+      h.audio.play(scene);
+      await h.wait(1);
+      if (h.audio.current() !== table.music[scene]) {
+        musicMisses.push(scene + ':' + h.audio.current() + '!=' + table.music[scene]);
+      }
+      if (h.audio.ambience() !== table.amb[scene]) {
+        ambMisses.push(scene + ':' + h.audio.ambience() + '!=' + table.amb[scene]);
+      }
+    }
+    const musicThemes = new Set(table.music.slice(1));
+    const ambBeds = new Set(table.amb.slice(1));
+    check('music map: the ' + route + ' route plays the approved theme on every frame',
+      musicMisses.length === 0, musicMisses.slice(0, 6).join(' '));
+    check('ambience map: the ' + route + ' route plays the approved bed on every frame',
+      ambMisses.length === 0, ambMisses.slice(0, 6).join(' '));
+    check('music map: the ' + route + ' route runs on ' + musicThemes.size + ' continuous themes',
+      h.audios.filter((item) => item.src.indexOf('/music/') !== -1).length === musicThemes.size,
+      String(h.audios.filter((item) => item.src.indexOf('/music/') !== -1).length));
+    check('ambience map: the ' + route + ' route runs on ' + ambBeds.size + ' field recordings',
+      h.audios.filter((item) => item.src.indexOf('/amb/') !== -1).length === ambBeds.size,
+      String(h.audios.filter((item) => item.src.indexOf('/amb/') !== -1).length));
+    const episodes = {};
+    let previous = '';
+    table.music.slice(1).forEach((key) => {
+      if (key !== previous) episodes[key] = (episodes[key] || 0) + 1;
+      previous = key;
+    });
+    const musicCalls = {};
+    h.audios.filter((item) => item.src.indexOf('/music/') !== -1).forEach((item) => {
+      const key = item.src.split('/').pop().replace('.m4a', '');
+      musicCalls[key] = item.playCalls;
+    });
+    const bedEpisodes = {};
+    previous = '';
+    table.amb.slice(1).forEach((key) => {
+      if (key !== previous) bedEpisodes[key] = (bedEpisodes[key] || 0) + 1;
+      previous = key;
+    });
+    const ambCalls = {};
+    h.audios.filter((item) => item.src.indexOf('/amb/') !== -1).forEach((item) => {
+      const key = item.src.split('/').pop().replace('.m4a', '');
+      ambCalls[key] = item.playCalls;
+    });
+    check('music map: every ' + route + ' theme starts exactly once per episode',
+      Object.keys(episodes).every((key) => musicCalls[key] === episodes[key]),
+      JSON.stringify(musicCalls) + ' vs ' + JSON.stringify(episodes));
+    check('ambience map: every ' + route + ' bed starts exactly once per episode',
+      Object.keys(bedEpisodes).every((key) => ambCalls[key] === bedEpisodes[key]),
+      JSON.stringify(ambCalls) + ' vs ' + JSON.stringify(bedEpisodes));
+    h.audio.stop(0.1);
   }
-  const calmBack = deepFirst.findAmbience('calm-river');
-  const deepBack = deepFirst.findAmbience('deep-water');
-  await deepFirst.tick(1500);
-  check('ambience 28 → 27 → 28: deep-water keeps playing after 1.5 s and calm-river is stopped',
-    Boolean(calmBack) && Boolean(deepBack) && deepBack.paused === false && calmBack.paused === true,
-    'deep.paused=' + (deepBack ? deepBack.paused : 'none') +
-    ' calm.paused=' + (calmBack ? calmBack.paused : 'none'));
-  deepFirst.audio.stop(0.1);
+}
+
+async function auditAudioEngine() {
+  const h = makeAudioHarness();
+  h.audio.unlock();
+  h.audio.play(1);
+  await h.wait(20);
+  check('audio engine: the first frame opens with the journey theme and the hearth',
+    h.audio.current() === 'journey' && h.audio.ambience() === 'fire',
+    h.audio.current() + ' / ' + h.audio.ambience());
+  check('audio engine: the master is audible under the release ceiling',
+    h.master().gain.value > 0.2 && h.master().gain.value <= 0.30,
+    String(h.master().gain.value));
+  check('audio engine: the journey master is fetched from audio-v2/music',
+    h.findMusic('journey').length === 1 &&
+    h.findMusic('journey')[0].src.indexOf('audio-v2/music/journey.m4a') !== -1,
+    h.findMusic('journey').length ? h.findMusic('journey')[0].src : 'none');
+  check('audio engine: the hearth is fetched from audio-v2/amb',
+    h.findAmb('fire').length === 1 &&
+    h.findAmb('fire')[0].src.indexOf('audio-v2/amb/fire.m4a') !== -1,
+    h.findAmb('fire').length ? h.findAmb('fire')[0].src : 'none');
+  check('audio engine: both layers stream as looped elements',
+    h.findMusic('journey')[0].loop === true && h.findAmb('fire')[0].loop === true &&
+    h.findMusic('journey')[0].paused === false && h.findAmb('fire')[0].paused === false);
+  check('audio engine: the ambience bus is exactly 10 dB under the music',
+    h.audio.snapshot().offsetDb === 10 &&
+    Math.abs(h.audio.snapshot().ambienceLevel / h.audio.snapshot().level - 0.3162) < 0.002,
+    String(h.audio.snapshot().ambienceLevel / h.audio.snapshot().level));
+
+  const journey = h.findMusic('journey')[0];
+  h.audio.play(2);
+  await h.wait(5);
+  check('audio engine: a swipe inside the episode keeps the same element',
+    h.findMusic('journey').length === 1 && h.findMusic('journey')[0] === journey &&
+    journey.playCalls === 1);
+  check('audio engine: the ambience changes on the new frame without a second element',
+    h.findAmb('wind').length === 1 && h.audio.ambience() === 'wind');
+
+  h.audio.play(5);
+  await h.wait(10);
+  const tension = h.findMusic('tension')[0];
+  check('audio engine: the next episode enters while the old one still sounds',
+    Boolean(tension) && tension.paused === false && journey.paused === false,
+    (tension ? '' : 'no tension ') + String(journey.paused));
+  check('audio engine: both music voices carry a ramp during the crossfade',
+    h.eventsFor('journey', 'music').length > 0 && h.eventsFor('tension', 'music').length > 0);
+  await h.wait(1900);
+  check('audio engine: the outgoing theme is released only after its fade',
+    journey.paused === true && tension.paused === false,
+    String(journey.paused) + ' / ' + String(tension.paused));
+
+  const wind = h.findAmb('wind')[0];
+  h.audio.play(4);
+  await h.wait(10);
+  check('audio engine: a bed and the bed it replaces overlap during the change',
+    h.audio.ambience() === 'night' && h.findAmb('night').length === 1 &&
+    h.findAmb('night')[0].paused === false && wind.paused === false);
+  await h.wait(2500);
+  check('audio engine: the replaced bed is paused after its slower fade',
+    wind.paused === true && h.findAmb('night')[0].paused === false,
+    String(wind.paused) + ' / ' + String(h.findAmb('night')[0].paused));
+
+  h.audio.setHold(true);
+  check('audio engine: holding ducks the whole bed to 45%',
+    Math.abs(h.master().gain.value - 0.30 * 0.45) < 0.001, String(h.master().gain.value));
+  h.audio.setHold(false);
+  h.audio.setDepth(0.48);
+  check('audio engine: the closing depth multiplies the bed',
+    Math.abs(h.master().gain.value - 0.30 * 0.48) < 0.001, String(h.master().gain.value));
+  h.audio.setDepth(1);
+
+  const beforeStop = h.audios.filter((item) => !item.paused).length;
+  h.audio.stop(4.2);
+  check('audio engine: the closing fade starts from the sounding bed',
+    beforeStop > 0 && h.audio.snapshot().stopped === true && h.audio.current() === '');
+  await h.wait(1500);
+  check('audio engine: the closing fade keeps the voices alive past one second',
+    h.audios.filter((item) => !item.paused).length >= 1,
+    String(h.audios.filter((item) => !item.paused).length));
+  await h.wait(3000);
+  check('audio engine: every voice is paused once the 4.2 s fade is over',
+    h.audios.filter((item) => !item.paused).length === 0,
+    String(h.audios.filter((item) => !item.paused).length));
+  check('audio engine: the master lands on silence', h.master().gain.value < 0.001,
+    String(h.master().gain.value));
+
+  const mute = makeAudioHarness();
+  mute.audio.unlock();
+  mute.audio.play(10);
+  await mute.wait(20);
+  mute.audio.setMuted(true);
+  check('audio mute: muting silences the theme at once',
+    mute.audio.current() === '' && mute.audio.snapshot().playing === false);
+  check('audio mute: a gesture while muted starts nothing',
+    mute.audio.play(11) === false && mute.audio.current() === '');
+  mute.audio.setMuted(false);
+  check('audio mute: unmuting alone starts nothing', mute.audio.current() === '');
+  mute.audio.play(11);
+  await mute.wait(20);
+  check('audio mute: the next explicit gesture returns after unmute',
+    mute.audio.current() === 'abyss');
+  mute.audio.stop(0.1);
+
+  const paused = makeAudioHarness();
+  paused.audio.unlock();
+  paused.audio.play(10);
+  await paused.wait(20);
+  const abyss = paused.findMusic('abyss')[0];
+  paused.audio.setPaused(true);
+  await paused.wait(400);
+  check('audio pause: pausing silences the bed', abyss.paused === true);
+  paused.audio.setPaused(false);
+  await paused.wait(50);
+  check('audio pause: resuming keeps the same recording and continues it',
+    paused.findMusic('abyss').length === 1 && paused.findMusic('abyss')[0] === abyss &&
+    abyss.paused === false && paused.audio.current() === 'abyss');
+  paused.audio.stop(0.1);
+
+  const tab = makeAudioHarness();
+  tab.audio.unlock();
+  tab.audio.play(14);
+  await tab.wait(20);
+  tab.setHidden(true);
+  await tab.wait(400);
+  check('audio tab: a hidden tab pauses the bed',
+    tab.audios.every((item) => item.paused) && tab.audio.snapshot().playing === false);
+  tab.setHidden(false);
+  await tab.wait(50);
+  check('audio tab: returning to the tab resumes the same theme',
+    tab.audio.current() === 'abyss' && tab.audio.snapshot().playing === true);
+  tab.audio.stop(0.1);
+
+  const warm = makeAudioHarness();
+  warm.audio.unlock();
+  warm.audio.play(1);
+  await warm.wait(20);
+  warm.audio.warm(6);
+  await warm.wait(5);
+  const preloaded = warm.findMusic('tension');
+  check('audio warm: the next episode is prepared without a sound',
+    preloaded.length === 1 && preloaded[0].paused === true && preloaded[0].playCalls === 0);
+  warm.audio.play(6);
+  await warm.wait(5);
+  check('audio warm: the prepared element is the one that starts',
+    warm.findMusic('tension')[0] === preloaded[0] && preloaded[0].playCalls === 1);
+  warm.audio.stop(0.1);
+
+  const route = makeAudioHarness();
+  route.audio.unlock();
+  route.audio.play(1);
+  await route.wait(20);
+  route.audio.setRoute('stars');
+  check('audio route: a new route stops the previous bed and forgets its scene',
+    route.audios.every((item) => item.paused) && route.audio.current() === '' &&
+    route.audio.route() === 'stars');
+  route.audio.play(1);
+  await route.wait(20);
+  check('audio route: the stars route opens on its own dark theme and the space bed',
+    route.audio.current() === 'stars_dark' && route.audio.ambience() === 'space');
+
+  const broken = makeAudioHarness();
+  broken.audio.unlock();
+  broken.audio.play(1);
+  await broken.wait(20);
+  const victim = broken.findMusic('journey')[0];
+  victim.fire('error');
+  check('audio retry: a media error reloads the same master once',
+    victim.loadCalls === 1 && victim.src.indexOf('journey.m4a') !== -1,
+    String(victim.loadCalls));
+  victim.fire('error');
+  check('audio retry: a second error stops the retry loop',
+    victim.loadCalls === 1, String(victim.loadCalls));
+  broken.audio.stop(0.1);
 }
 
 /* -------------------------------------------------------------------- online */
@@ -3564,25 +3416,18 @@ async function rangeOne(url) {
   throw last;
 }
 
-const PROD_AUDIO_BASE = 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-prod-02/audio/';
-const PROD_AUDIO_THEMES = [
-  'aurora',
-  'life-in-motion',
-  'the-long-dark',
-  'a-kind-of-hope',
-  'i-walk-with-ghosts',
-  'never-dying',
-  'undertow',
-  'the-distant-sun'
-];
+const AUDIO_V2_BASE = 'https://s3.twcstorage.ru/digital-sanctuary/audio-v2/';
+const AUDIO_V2_MUSIC = ['journey', 'tension', 'abyss', 'hope', 'stars_dark', 'stars_rise', 'stars_light'];
+const AUDIO_V2_AMB = ['wind', 'rain', 'river', 'ocean', 'fire', 'night', 'space'];
 
 async function onlineAudit() {
   const hiResCount = Boolean(PROD02) ? PROD02.filter((clip) => clip.url2160).length : 0;
   check('online: the production route exposes forty base video URLs',
     Boolean(PROD02) && PROD02.length === 20 && hiResCount <= PROD02.length,
     String(PROD02 && PROD02.length * 2 + hiResCount));
-  check('online: the production score exposes sixteen audio URLs',
-    PROD_AUDIO_THEMES.length === 8, String(PROD_AUDIO_THEMES.length * 2));
+  check('online: the audio release exposes fourteen streaming masters',
+    AUDIO_V2_MUSIC.length === 7 && AUDIO_V2_AMB.length === 7,
+    String(AUDIO_V2_MUSIC.length + AUDIO_V2_AMB.length));
   const jobs = [];
   PROD02.forEach((clip) => {
     jobs.push({ url: clip.url720, size: clip.size720, range: true, label: '720 ' + clip.sourceId });
@@ -3603,29 +3448,16 @@ async function onlineAudit() {
   }
   addVideoCatalogue('stars', STARS);
   addVideoCatalogue('fate', UNIFIED);
-  STARS_THEMES.forEach((name) => {
-    ['webm', 'm4a'].forEach((ext) => jobs.push({
-      url: 'https://s3.twcstorage.ru/digital-sanctuary/releases/ys-stars/audio/' + ext + '/' + name + '.' + ext,
-      min: 40000, range: true, mime: ext === 'webm' ? /^audio\/webm$/ : /^audio\/(?:mp4|m4a|x-m4a)$/,
-      label: 'stars audio ' + name + '.' + ext
-    }));
-  });
-  for (let cue = 1; cue <= 15; cue += 1) {
-    jobs.push({ url: 'https://s3.twcstorage.ru/digital-sanctuary/archive/ys-prod-02/audio-dreampop/dp-' + pad2(cue) + '.m4a',
-      min: 40000, range: true, mime: /^audio\/(?:mp4|m4a|x-m4a)$/, label: 'fate audio ' + cue });
-  }
-  PROD_AUDIO_THEMES.forEach((name) => {
-    ['webm', 'm4a'].forEach((ext) => {
-      jobs.push({
-        url: (name === 'aurora' ? PROD_AUDIO_BASE.replace('ys-prod-02', 'ys-review-v75') : PROD_AUDIO_BASE) + ext + '/' + name + '.' + ext,
-        size: 0,
-        min: 40000,
-        range: true,
-        mime: ext === 'webm' ? /^audio\/webm$/ : /^audio\/(?:mp4|m4a|x-m4a)$/,
-        label: 'production audio ' + name + '.' + ext
-      });
-    });
-  });
+  AUDIO_V2_MUSIC.forEach((name) => jobs.push({
+    url: AUDIO_V2_BASE + 'music/' + name + '.m4a',
+    min: 180000, range: true, mime: /^audio\/mp4$/,
+    label: 'music ' + name
+  }));
+  AUDIO_V2_AMB.forEach((name) => jobs.push({
+    url: AUDIO_V2_BASE + 'amb/' + name + '.m4a',
+    min: 24000, range: true, mime: /^audio\/mp4$/,
+    label: 'ambience ' + name
+  }));
 
   const uniqueJobs = [...new Map(jobs.map(job => [job.url, job])).values()];
   let cursor = 0;
@@ -3764,71 +3596,6 @@ async function auditSceneLifecycle() {
     String(muted.audioCalls[muted.audioCalls.length - 1]));
   muted.cleanup();
   h.cleanup();
-}
-
-/* ---------------------------------------------- production score (runtime) */
-
-async function auditProductionAudio() {
-  const cold = makeAudioHarness({ startRunning: false, resumeDelay: 200, virtualClock: true });
-  cold.audio.unlock();
-  cold.audio.warm(1);
-  await cold.wait(30);
-  check('production audio: the opening theme downloads during context startup',
-    cold.context().state === 'suspended' && cold.fetchLog.some((url) => url.includes('/aurora.')) &&
-    cold.findPart('aurora').length === 0);
-  cold.audio.play(1);
-  await cold.wait(250);
-  check('production audio: the preloaded theme starts once after context startup',
-    cold.findPart('aurora').length === 1 && cold.fetchLog.length === 1);
-  cold.audio.stop(0.1);
-
-  const h = makeAudioHarness();
-  h.audio.unlock();
-  h.audio.play(1);
-  await h.wait(40);
-  check('production audio: scene 1 uses the opening episode',
-    h.audio.current() === 'part8', h.audio.current());
-  const auroraGain = h.gainForPart(8);
-  const auroraAttack = lastLinearTo(auroraGain.gain.events, 1);
-  const auroraSet = auroraGain.gain.events[0];
-  check('production audio: Aurora enters on a short 0.75 s ramp from silence',
-    Boolean(auroraSet) && auroraSet.type === 'set' && auroraSet.value === 0 &&
-    Boolean(auroraAttack) && Math.abs(auroraAttack.at - (auroraSet.at + 0.75)) < 0.06,
-    auroraAttack ? String(auroraAttack.at - auroraSet.at) : 'none');
-  check('production audio: the theme comes from the release prefix',
-    h.fetchLog.some((url) => url.indexOf('releases/ys-review-v75/audio/webm/aurora.webm') !== -1),
-    h.fetchLog[0] || 'none');
-  const opening = h.findPart('aurora');
-  check('production audio: the episode loops inside its boundaries',
-    opening.length === 1 && opening[0].loop === true &&
-    opening[0].loopStart === 1 && opening[0].loopEnd > 1 && opening[0].offset === 2.5,
-    opening.length ? String(opening[0].loopStart) + '/' + String(opening[0].loopEnd) : 'none');
-  const firstSource = opening[0];
-  h.audio.play(2);
-  await h.wait(10);
-  check('production audio: scene 2 keeps the same sounding theme',
-    h.findPart('aurora').length === 1 && h.findPart('aurora')[0] === firstSource);
-
-  const episodes = [
-    [3, 'part12', 'life-in-motion'],
-    [5, 'part9', 'the-long-dark'],
-    [7, 'part11', 'a-kind-of-hope'],
-    [10, 'part10', 'i-walk-with-ghosts'],
-    [14, 'part7', 'undertow'],
-    [17, 'part13', 'never-dying'],
-    [20, 'part6', 'the-distant-sun']
-  ];
-  for (const [scene, part, file] of episodes) {
-    h.audio.play(scene);
-    await h.wait(30);
-    check('production audio: scene ' + scene + ' starts ' + file,
-      h.audio.current() === part && h.findPart(file).length === 1,
-      h.audio.current() + ' / ' + String(h.findPart(file).length));
-  }
-  h.audio.stop(0.7);
-  check('production audio: leaving the route stops the episode',
-    h.audio.snapshot().stopped === true && h.audio.current() === '',
-    JSON.stringify(h.audio.snapshot()));
 }
 
 /* ------------------------------------------------ production route (runtime) */
@@ -3981,567 +3748,6 @@ async function auditProductionRoute() {
     String(reentry.audioCalls[reentry.audioCalls.length - 1]));
   reentry.cleanup();
   h.cleanup();
-}
-
-/* ------------------------------------------- episode continuity (runtime) */
-
-const PROD_STORY_PART = [0, 8, 8, 12, 12, 9, 9, 11, 11, 11, 10, 10, 10, 10, 7, 7, 7, 13, 13, 13, 6];
-const PROD_PART_FILE = {
-  6: 'the-distant-sun',
-  7: 'undertow',
-  8: 'aurora',
-  9: 'the-long-dark',
-  10: 'i-walk-with-ghosts',
-  11: 'a-kind-of-hope',
-  12: 'life-in-motion',
-  13: 'never-dying'
-};
-const PROD_PART_LEVEL = { 6: 1, 7: 0.91, 8: 1, 9: 0.88, 10: 1, 11: 1, 12: 1, 13: 0.83 };
-
-function lastLinearTo(events, value) {
-  for (let index = events.length - 1; index >= 0; index -= 1) {
-    const event = events[index];
-    if (event.type === 'linear' && Math.abs(Number(event.value) - value) < 0.0001) return event;
-  }
-  return null;
-}
-
-function lastLinearAfter(events, from, value) {
-  for (let index = events.length - 1; index >= from; index -= 1) {
-    const event = events[index];
-    if (event.type === 'linear' && Math.abs(Number(event.value) - value) < 0.0001) return event;
-  }
-  return null;
-}
-
-async function auditEpisodeContinuity() {
-  const forward = makeAudioHarness({ virtualClock: true });
-  forward.audio.unlock();
-  let expectedSources = 0;
-  let episodeSource = null;
-  for (let scene = 1; scene <= 20; scene += 1) {
-    const part = PROD_STORY_PART[scene];
-    const theme = PROD_PART_FILE[part];
-    const startsEpisode = scene === 1 || PROD_STORY_PART[scene - 1] !== part;
-    forward.audio.play(scene);
-    await forward.wait(1);
-    const matches = forward.findPart(theme);
-    if (startsEpisode) {
-      expectedSources += 1;
-      episodeSource = matches[0];
-    }
-    check('episode forward: scene ' + scene + ' sounds ' + theme,
-      forward.audio.current() === 'part' + part && matches.length === 1 &&
-      matches[0] === episodeSource && forward.audio.snapshot().playing === true,
-      forward.audio.current() + ' / ' + String(matches.length));
-    check('episode forward: scene ' + scene + ' creates a source only at the episode start',
-      forward.sources.length === expectedSources,
-      String(forward.sources.length) + ' / ' + String(expectedSources));
-  }
-  check('episode forward: twenty scenes run on eight continuous sources',
-    forward.sources.length === 8, String(forward.sources.length));
-  check('episode forward: every theme starts at its configured entry point',
-    Object.values(PROD_PART_FILE).every((theme) => {
-      const source = forward.findPart(theme)[0];
-      return Boolean(source) && source.offset === (theme === 'aurora' ? 2.5 : 0);
-    }));
-
-  const reverse = makeAudioHarness({ virtualClock: true });
-  reverse.audio.unlock();
-  reverse.audio.play(20);
-  await reverse.wait(1);
-  let reverseSource = reverse.findPart('the-distant-sun')[0];
-  for (let scene = 19; scene >= 1; scene -= 1) {
-    const part = PROD_STORY_PART[scene];
-    const nextPart = PROD_STORY_PART[scene + 1];
-    const theme = PROD_PART_FILE[part];
-    reverse.audio.play(scene);
-    await reverse.wait(1);
-    const matches = reverse.findPart(theme);
-    if (part !== nextPart) reverseSource = matches[matches.length - 1];
-    check('episode reverse: scene ' + scene + ' keeps ' + theme,
-      reverse.audio.current() === 'part' + part && matches.length >= 1 &&
-      matches[matches.length - 1] === reverseSource,
-      reverse.audio.current() + ' / ' + String(matches.length));
-  }
-  check('episode reverse: twenty scenes run on eight continuous sources',
-    reverse.sources.length === 8, String(reverse.sources.length));
-
-  const position = makeAudioHarness({ virtualClock: true });
-  position.audio.unlock();
-  position.audio.play(5);
-  await position.wait(1);
-  const longDark = position.findPart('the-long-dark')[0];
-  const startedAt = longDark.started;
-  const darkEvents = position.gainForPart(9).gain.events.length;
-  position.context().currentTime += 4;
-  const before = position.audio.position();
-  position.audio.play(6);
-  await position.wait(1);
-  check('episode 5 → 6: the same source keeps sounding', position.findPart('the-long-dark')[0] === longDark);
-  check('episode 5 → 6: the source is not restarted', longDark.started === startedAt);
-  check('episode 5 → 6: the position keeps moving', position.audio.position() >= before &&
-    position.audio.position() - before < 0.1,
-    String(before) + ' → ' + String(position.audio.position()));
-  check('episode 5 → 6: no fade is scheduled inside the episode',
-    position.gainForPart(9).gain.events.length === darkEvents);
-  position.audio.play(5);
-  await position.wait(1);
-  check('episode 6 → 5: going back inside the episode keeps the same source',
-    position.findPart('the-long-dark')[0] === longDark &&
-    position.gainForPart(9).gain.events.length === darkEvents);
-
-  [forward, reverse, position].forEach((item) => {
-    try { item.audio.stop(0.1); } catch (_) {}
-  });
-}
-
-async function auditEveryEpisodeBoundary() {
-  const boundaries = [
-    [2, 3],
-    [4, 5],
-    [6, 7],
-    [9, 10],
-    [13, 14],
-    [16, 17],
-    [19, 20]
-  ];
-  for (const [low, high] of boundaries) {
-    for (const [fromScene, toScene] of [[low, high], [high, low]]) {
-      const h = makeAudioHarness({ virtualClock: true });
-      h.audio.unlock();
-      const fromPart = PROD_STORY_PART[fromScene];
-      const toPart = PROD_STORY_PART[toScene];
-      const fromTheme = PROD_PART_FILE[fromPart];
-      const toTheme = PROD_PART_FILE[toPart];
-      h.audio.play(fromScene);
-      await h.wait(1);
-      const old = h.findPart(fromTheme)[0];
-      const oldGain = h.gainForPart(fromPart);
-      const oldEvents = oldGain.gain.events.length;
-      const duration = fromScene === 4 && toScene === 5 ? 3.5 : fromScene === 16 && toScene === 17 ? 4 : 3.2;
-      const startedAt = h.context().currentTime;
-      h.audio.play(toScene);
-      await h.wait(1);
-      const next = h.findPart(toTheme)[0];
-      const fade = lastLinearAfter(oldGain.gain.events, oldEvents, 0);
-      const attack = lastLinearTo(h.gainForPart(toPart).gain.events, PROD_PART_LEVEL[toPart]);
-      const label = fromScene + ' → ' + toScene;
-      check('boundary ' + label + ': the episode changes once',
-        h.audio.current() === 'part' + toPart && h.findPart(toTheme).length === 1 &&
-        Boolean(next) && next.offset === (toTheme === 'aurora' ? 2.5 : 0),
-        h.audio.current() + ' / ' + String(h.findPart(toTheme).length));
-      check('boundary ' + label + ': both themes overlap without silence',
-        old.playing && next.playing && h.active().length >= 2,
-        String(h.active().length));
-      check('boundary ' + label + ': the old theme fades over the configured duration',
-        Boolean(fade) && Math.abs((fade.at - startedAt) - duration) < 0.03,
-        fade ? String(fade.at - startedAt) : 'none');
-      check('boundary ' + label + ': the new theme fades in over the configured duration',
-        Boolean(attack) && Math.abs((attack.at - (startedAt + 0.03)) - duration) < 0.03,
-        attack ? String(attack.at - (startedAt + 0.03)) : 'none');
-      check('boundary ' + label + ': the new theme uses its approved level',
-        Math.abs(h.gainForPart(toPart).gain.value - PROD_PART_LEVEL[toPart]) < 0.001);
-      check('boundary ' + label + ': the master gain is untouched',
-        h.master().gain.events.length === 0);
-      try { h.audio.stop(0.1); } catch (_) {}
-    }
-  }
-}
-
-async function auditProductionBoundaries() {
-  const h = makeAudioHarness({ virtualClock: true });
-  h.audio.unlock();
-  h.audio.play(4);
-  await h.wait(1);
-  const life = h.findPart('life-in-motion')[0];
-  const lifeGain = h.gainForPart(12);
-  const masterEvents = h.master().gain.events.length;
-  const t0 = h.context().currentTime;
-  h.audio.play(5);
-  await h.wait(1);
-  const dark = h.findPart('the-long-dark')[0];
-  const darkGain = h.gainForPart(9);
-  const lifeFade = lastLinearTo(lifeGain.gain.events, 0);
-  const darkAttack = lastLinearTo(darkGain.gain.events, PROD_PART_LEVEL[9]);
-  check('boundary 4 → 5: Life in Motion and The Long Dark overlap', life.playing && dark.playing);
-  check('boundary 4 → 5: the old theme fades in 3.5 s',
-    Boolean(lifeFade) && Math.abs((lifeFade.at - t0) - 3.5) < 0.03,
-    lifeFade ? String(lifeFade.at - t0) : 'none');
-  check('boundary 4 → 5: the new theme attacks in 3.5 s',
-    Boolean(darkAttack) && Math.abs((darkAttack.at - (t0 + 0.03)) - 3.5) < 0.03,
-    darkAttack ? String(darkAttack.at - (t0 + 0.03)) : 'none');
-  check('boundary 4 → 5: the master gain is untouched',
-    h.master().gain.events.length === masterEvents);
-  check('boundary 4 → 5: The Long Dark starts at offset zero', dark.offset === 0);
-  check('boundary 4 → 5: The Long Dark uses its approved level',
-    Math.abs(darkGain.gain.value - PROD_PART_LEVEL[9]) < 0.001,
-    String(darkGain.gain.value));
-
-  const darkEvents = darkGain.gain.events.length;
-  h.context().currentTime += 4;
-  const darkBefore = h.audio.position();
-  h.audio.play(6);
-  await h.wait(1);
-  check('boundary 5 → 6: The Long Dark keeps the same source',
-    h.findPart('the-long-dark')[0] === dark && h.findPart('the-long-dark').length === 1);
-  check('boundary 5 → 6: The Long Dark keeps its position',
-    h.audio.position() >= darkBefore && h.audio.position() - darkBefore < 0.1 && dark.started > 0,
-    String(darkBefore) + ' → ' + String(h.audio.position()));
-  check('boundary 5 → 6: no fade or re-attack inside the episode',
-    darkGain.gain.events.length === darkEvents);
-  h.audio.play(5);
-  await h.wait(1);
-  check('boundary 6 → 5: going back keeps the same The Long Dark source',
-    h.findPart('the-long-dark')[0] === dark &&
-    h.gainForPart(9).gain.events.length === darkEvents);
-
-  const t2 = h.context().currentTime;
-  const beforeHope = darkGain.gain.events.length;
-  h.audio.play(7);
-  await h.wait(1);
-  const hope = h.findPart('a-kind-of-hope')[0];
-  const darkFade = lastLinearAfter(darkGain.gain.events, beforeHope, 0);
-  const hopeAttack = lastLinearTo(h.gainForPart(11).gain.events, PROD_PART_LEVEL[11]);
-  check('boundary 6 → 7: The Long Dark and A Kind of Hope overlap', dark.playing && hope.playing);
-  check('boundary 6 → 7: the old theme fades in 3.2 s',
-    Boolean(darkFade) && Math.abs((darkFade.at - t2) - 3.2) < 0.03,
-    darkFade ? String(darkFade.at - t2) : 'none');
-  check('boundary 6 → 7: the new theme attacks in 3.2 s',
-    Boolean(hopeAttack) && Math.abs((hopeAttack.at - (t2 + 0.03)) - 3.2) < 0.03,
-    hopeAttack ? String(hopeAttack.at - (t2 + 0.03)) : 'none');
-  check('boundary 6 → 7: the master gain is untouched',
-    h.master().gain.events.length === masterEvents);
-  check('boundary 6 → 7: A Kind of Hope starts at offset zero', hope.offset === 0);
-
-  /* 16 → 17 with a slow download: the previous episode must keep sounding
-     until the requested theme is decoded, then the crossfade must complete
-     without a silent sample. */
-  const slow = makeAudioHarness({ virtualClock: true, decodeDelay: { 'never-dying': 80 } });
-  slow.audio.unlock();
-  slow.audio.play(16);
-  await slow.wait(1);
-  const ghosts = slow.findPart('undertow')[0];
-  const ghostsGain = slow.gainForPart(7);
-  const ghostsEvents = ghostsGain.gain.events.length;
-  const t3 = slow.context().currentTime;
-  slow.audio.play(17);
-  await slow.wait(40);
-  check('boundary 16 → 17: the old theme keeps playing while Never Dying loads',
-    ghosts.playing && slow.findPart('never-dying').length === 0 &&
-    slow.findPart('undertow')[0] === ghosts);
-  check('boundary 16 → 17: there is no silence during the load',
-    slow.active().length >= 1, String(slow.active().length));
-  await slow.wait(40);
-  const seaTheme = slow.findPart('never-dying')[0];
-  check('boundary 16 → 17: Never Dying starts exactly once after the load',
-    slow.findPart('never-dying').length === 1 && Boolean(seaTheme) &&
-    seaTheme === slow.findPart('never-dying')[0]);
-  check('boundary 16 → 17: the previous theme is still finishing its fade',
-    ghosts.playing && slow.active().length >= 2,
-    String(slow.active().length));
-  const ghostsFade = lastLinearAfter(ghostsGain.gain.events, ghostsEvents, 0);
-  const seaAttack = lastLinearTo(slow.gainForPart(13).gain.events, PROD_PART_LEVEL[13]);
-  check('boundary 16 → 17: the old theme fades in 4 s',
-    Boolean(ghostsFade) && Math.abs((ghostsFade.at - t3) - 4) < 0.03,
-    ghostsFade ? String(ghostsFade.at - t3) : 'none');
-  check('boundary 16 → 17: Never Dying attacks in 4 s',
-    Boolean(seaAttack) && Math.abs((seaAttack.at - (t3 + 0.03)) - 4) < 0.03,
-    seaAttack ? String(seaAttack.at - (t3 + 0.03)) : 'none');
-  check('boundary 16 → 17: Never Dying starts at offset zero', seaTheme.offset === 0);
-  await slow.tick(4100);
-  check('boundary 16 → 17: the old source is released after the crossfade',
-    ghosts.playing === false && seaTheme.playing === true);
-  slow.context().currentTime += 5;
-  slow.audio.play(18);
-  await slow.wait(1);
-  check('boundary 17 → 18: Never Dying keeps the same source and position',
-    slow.findPart('never-dying')[0] === seaTheme &&
-    slow.audio.position() > 4 && slow.audio.current() === 'part13',
-    String(slow.audio.position()));
-
-  /* 19 → 20: the finale theme must not start twice, including a repeated
-     onStart while the file is still loading. */
-  const finale = makeAudioHarness({ virtualClock: true, decodeDelay: { 'the-distant-sun': 80 } });
-  finale.audio.unlock();
-  finale.audio.play(19);
-  await finale.wait(1);
-  const seaSource = finale.findPart('never-dying')[0];
-  finale.audio.play(20);
-  const t20 = finale.context().currentTime;
-  await finale.wait(30);
-  finale.audio.play(20);
-  await finale.wait(30);
-  check('boundary 19 → 20: the sea keeps sounding while the sun loads',
-    seaSource.playing && finale.findPart('the-distant-sun').length === 0 &&
-    finale.active().length >= 1);
-  await finale.wait(30);
-  const sun = finale.findPart('the-distant-sun')[0];
-  const stormFade = lastLinearTo(finale.gainForPart(13).gain.events, 0);
-  const sunAttack = lastLinearTo(finale.gainForPart(6).gain.events, PROD_PART_LEVEL[6]);
-  check('boundary 19 → 20: the storm hands over to the sun in the normal 3.2 s with no master step',
-    Boolean(stormFade) && Boolean(sunAttack) &&
-    Math.abs((stormFade.at - t20) - 3.2) < 0.03 &&
-    Math.abs((sunAttack.at - (t20 + 0.03)) - 3.2) < 0.03 &&
-    Math.abs(finale.gainForPart(13).gain.value) < 0.001,
-    stormFade ? String(stormFade.at - t20) : 'none');
-  check('boundary 19 → 20: The Distant Sun starts exactly once',
-    finale.findPart('the-distant-sun').length === 1 && Boolean(sun) &&
-    sun.offset === 0 && finale.audio.current() === 'part6');
-  check('boundary 19 → 20: the final theme is fetched only once',
-    finale.fetchLog.filter((url) => url.indexOf('the-distant-sun') !== -1).length === 1,
-    String(finale.fetchLog.filter((url) => url.indexOf('the-distant-sun') !== -1).length));
-  finale.audio.play(20);
-  await finale.wait(1);
-  check('boundary 19 → 20: a repeated scene 20 never restarts the final theme',
-    finale.findPart('the-distant-sun').length === 1 &&
-    finale.findPart('the-distant-sun')[0] === sun);
-  check('boundary 19 → 20: the master gain is untouched',
-    finale.master().gain.events.length === 0);
-
-  [h, slow, finale].forEach((item) => {
-    try { item.audio.stop(0.1); } catch (_) {}
-  });
-}
-
-async function auditStaleAudioLoads() {
-  /* A quick way back to the sounding episode cancels the download without
-     fading or restarting the live theme. */
-  const back = makeAudioHarness({ virtualClock: true, decodeDelay: { 'never-dying': 80 } });
-  back.audio.unlock();
-  back.audio.play(16);
-  await back.wait(1);
-  const ghosts = back.findPart('undertow')[0];
-  const ghostsEvents = back.gainForPart(7).gain.events.length;
-  back.context().currentTime += 2;
-  back.audio.play(17);
-  await back.wait(40);
-  back.audio.play(16);
-  await back.wait(100);
-  check('stale load: a quick back-swipe never starts the superseded theme',
-    back.findPart('never-dying').length === 0 &&
-    back.findPart('undertow')[0] === ghosts);
-  check('stale load: a quick back-swipe restores the sounding part',
-    back.audio.current() === 'part7' && back.audio.part() === 7);
-  check('stale load: a quick back-swipe schedules no fade',
-    back.gainForPart(7).gain.events.length === ghostsEvents);
-  check('stale load: a quick back-swipe keeps the position',
-    back.audio.position() > 1.5, String(back.audio.position()));
-
-  const paused = makeAudioHarness({ virtualClock: true, decodeDelay: { 'never-dying': 80 } });
-  paused.audio.unlock();
-  paused.audio.play(16);
-  await paused.wait(1);
-  paused.audio.play(17);
-  await paused.wait(20);
-  paused.audio.setPaused(true);
-  await paused.wait(100);
-  check('stale load: a download finishing during pause stays silent',
-    paused.findPart('never-dying').length === 0 &&
-    paused.audio.snapshot().paused === true &&
-    paused.audio.snapshot().playing === false);
-  paused.audio.setPaused(false);
-  await paused.wait(1);
-  check('stale load: the explicit resume starts the current theme at zero',
-    paused.audio.current() === 'part13' &&
-    paused.audio.snapshot().playing === true &&
-    paused.findPart('never-dying')[0].offset === 0);
-
-  const muted = makeAudioHarness({ virtualClock: true, decodeDelay: { 'never-dying': 80 } });
-  muted.audio.unlock();
-  muted.audio.play(16);
-  await muted.wait(1);
-  muted.audio.play(17);
-  await muted.wait(20);
-  muted.audio.setMuted(true);
-  await muted.wait(100);
-  check('stale load: a download finishing while muted stays silent',
-    muted.findPart('never-dying').length === 0 && muted.audio.current() === '');
-  muted.audio.setMuted(false);
-  await muted.wait(1);
-  check('stale load: unmuting alone starts nothing',
-    muted.findPart('never-dying').length === 0 && muted.audio.current() === '');
-  muted.audio.play(17);
-  await muted.wait(1);
-  check('stale load: the next explicit play after unmute starts Never Dying',
-    muted.findPart('never-dying').length === 1 && muted.audio.current() === 'part13');
-
-  const stopped = makeAudioHarness({ virtualClock: true, decodeDelay: { 'never-dying': 80 } });
-  stopped.audio.unlock();
-  stopped.audio.play(16);
-  await stopped.wait(1);
-  stopped.audio.play(17);
-  await stopped.wait(20);
-  const stopAt = stopped.context().currentTime;
-  stopped.audio.stop(0.7);
-  await stopped.wait(100);
-  const stopFade = lastLinearTo(stopped.gainForPart(7).gain.events, 0);
-  check('stale load: a download finishing after the exit stays silent',
-    stopped.findPart('never-dying').length === 0 &&
-    stopped.audio.snapshot().stopped === true &&
-    stopped.audio.current() === '');
-  check('stale load: the exit fade lasts 0.7 s',
-    Boolean(stopFade) && Math.abs((stopFade.at - stopAt) - 0.7) < 0.03,
-    stopFade ? String(stopFade.at - stopAt) : 'none');
-
-  const hidden = makeAudioHarness({ virtualClock: true, decodeDelay: { 'never-dying': 80 } });
-  hidden.audio.unlock();
-  hidden.audio.play(16);
-  await hidden.wait(1);
-  hidden.audio.play(17);
-  await hidden.wait(20);
-  hidden.setHidden(true);
-  await hidden.wait(100);
-  check('stale load: a download finishing in a hidden tab stays silent',
-    hidden.findPart('never-dying').length === 0 &&
-    hidden.audio.snapshot().playing === false);
-  hidden.setHidden(false);
-  await hidden.wait(1);
-  check('stale load: returning to the tab starts the current theme once',
-    hidden.findPart('never-dying').length === 1 &&
-    hidden.audio.current() === 'part13');
-
-  const fast = makeAudioHarness({
-    virtualClock: true,
-    decodeDelay: { 'undertow': 120, 'never-dying': 120 }
-  });
-  fast.audio.unlock();
-  fast.audio.play(13);
-  await fast.wait(1);
-  fast.audio.play(14);
-  await fast.wait(10);
-  fast.audio.play(15);
-  await fast.wait(10);
-  fast.audio.play(16);
-  await fast.wait(10);
-  const stillOld = fast.active().length;
-  fast.audio.play(17);
-  await fast.wait(200);
-  check('stale load: a fast swipe through 14 → 17 never starts the skipped theme',
-    fast.findPart('undertow').length === 0 &&
-    fast.findPart('never-dying').length === 1 &&
-    fast.audio.current() === 'part13',
-    String(fast.findPart('undertow').length) + ' / ' + String(fast.findPart('never-dying').length));
-  check('stale load: the old sounding theme covers the fast swipe',
-    stillOld >= 1 && fast.active().length >= 1);
-
-  [back, paused, muted, stopped, hidden, fast].forEach((item) => {
-    try { item.audio.stop(0.1); } catch (_) {}
-  });
-}
-
-async function auditReversibleCrossfade() {
-  const h = makeAudioHarness({ virtualClock: true });
-  h.audio.unlock();
-  h.audio.play(16);
-  await h.wait(1);
-  const ghosts = h.findPart('undertow')[0];
-  const ghostsStarted = ghosts.started;
-  h.context().currentTime += 1.5;
-  h.audio.play(17);
-  await h.wait(1);
-  const sea = h.findPart('never-dying')[0];
-  check('audio reverse: the 16 → 17 crossfade has two live sources',
-    Boolean(ghosts) && Boolean(sea) && h.active().length >= 2,
-    String(h.active().length));
-
-  h.context().currentTime += 0.5;
-  h.audio.play(16);
-  await h.wait(1);
-  check('audio reverse: a quick reverse reuses the fading source',
-    h.findPart('undertow').length === 1 && h.findPart('undertow')[0] === ghosts &&
-    ghosts.started === ghostsStarted && h.sources.length === 2,
-    String(h.findPart('undertow').length) + ' / ' + String(h.sources.length));
-  check('audio reverse: the returned theme keeps its continuous position',
-    h.audio.current() === 'part7' && h.audio.part() === 7 && h.audio.position() > 1.5,
-    String(h.audio.position()));
-  check('audio reverse: the returned gain is restored to its approved level',
-    Math.abs(h.gainForPart(7).gain.value - PROD_PART_LEVEL[7]) < 0.001,
-    String(h.gainForPart(7).gain.value));
-  await h.wait(2500);
-  check('audio reverse: the old release never silences the revived theme',
-    ghosts.playing === true && sea.playing === false && h.active().length === 1,
-    String(h.active().length));
-  h.audio.stop(0.1);
-}
-
-async function auditEvictedScoreReplay() {
-  const harness = makeAudioHarness({ virtualClock: true });
-  harness.audio.unlock();
-  for (const scene of [1, 3, 5, 7, 10, 7, 5, 3, 1]) {
-    harness.audio.play(scene);
-    await harness.wait(1);
-    const part = PROD_STORY_PART[scene];
-    const sounding = harness.findPart(PROD_PART_FILE[part]);
-    check('audio cache: reversing to scene ' + scene + ' plays the requested theme',
-      harness.audio.part() === part && sounding.some((source) => source.playing));
-  }
-  check('audio cache: an evicted opening theme is fetched again on return',
-    harness.fetchLog.filter((url) => url.includes('/aurora.')).length === 2);
-  harness.audio.stop(0.1);
-}
-
-async function auditRejectedScoreStart() {
-  const harness = makeAudioHarness({ virtualClock: true, rejectStart: (name) => name === 'life-in-motion' });
-  harness.audio.unlock();
-  harness.audio.play(5);
-  await harness.wait(1);
-  const current = harness.findPart('the-long-dark')[0];
-  harness.audio.play(4);
-  await harness.wait(1);
-  check('audio: a failed backward source start keeps the current theme playing',
-    current && current.playing && harness.audio.current() === 'part9');
-  harness.audio.stop(0.1);
-}
-
-async function auditAudioFallback() {
-  const h = makeAudioHarness({ virtualClock: true, failWebm: true });
-  h.audio.unlock();
-  h.audio.play(16);
-  await h.wait(20);
-  const undertow = h.findPart('undertow');
-  check('audio fallback: a failed production WebM switches to M4A',
-    h.audio.format() === 'm4a' && undertow.length === 1 &&
-    h.fetchLog.some((url) => url.indexOf('releases/ys-prod-02/audio/m4a/undertow.m4a') !== -1),
-    h.audio.format());
-  check('audio fallback: the production M4A still sounds the current scene',
-    h.audio.current() === 'part7' && undertow[0].playing === true);
-  h.audio.play(20);
-  await h.wait(20);
-  check('audio fallback: later episodes stay on M4A',
-    h.findPart('the-distant-sun').length === 1 &&
-    h.fetchLog.some((url) => url.indexOf('releases/ys-prod-02/audio/m4a/the-distant-sun.m4a') !== -1) &&
-    h.fetchLog.every((url) => url.indexOf('the-distant-sun.webm') === -1),
-    h.fetchLog.slice(-2).join(' | '));
-
-  const partial = makeAudioHarness({
-    virtualClock: true,
-    failWebm: (name) => name === 'undertow.webm'
-  });
-  partial.audio.unlock();
-  partial.audio.play(16);
-  await partial.wait(20);
-  partial.audio.play(20);
-  await partial.wait(20);
-  check('audio fallback: one failed theme does not block the next one',
-    partial.findPart('undertow').length === 1 &&
-    partial.findPart('the-distant-sun').length === 1 &&
-    partial.audio.format() === 'm4a',
-    partial.audio.format());
-
-  const safari = makeAudioHarness({ virtualClock: true, webm: false });
-  safari.audio.unlock();
-  safari.audio.play(16);
-  await safari.wait(20);
-  check('audio fallback: a browser without WebM uses production M4A only',
-    safari.audio.format() === 'm4a' &&
-    safari.findPart('undertow').length === 1 &&
-    safari.fetchLog.every((url) => /\.m4a$/.test(url)),
-    safari.fetchLog.join(' | '));
-
-  h.audio.stop(0.1);
-  partial.audio.stop(0.1);
-  safari.audio.stop(0.1);
 }
 
 /* ------------------------------------------ mist and route at app level */
@@ -4803,34 +4009,6 @@ async function auditRouteSegments() {
     lastState.locked === false && lastState.completed === false &&
     !last.storage.has('sanctuary.door.until') && !last.element('entry').hidden);
   last.cleanup();
-}
-
-async function auditFateMusic() {
-  const h = makeAudioHarness({ virtualClock: true });
-  h.audio.setRoute('fate');
-  h.audio.unlock();
-  for (let scene = 1; scene <= 60; scene += 1) {
-    h.audio.play(scene);
-    await h.wait(600);
-  }
-  const cues = h.sources.map(source => source.name);
-  check('fate audio: each of sixty scenes starts the expected music cue',
-    cues.length === 60 && cues.every((name, index) => name === 'dp-' + pad2(index % 15 + 1)));
-  check('fate audio: all fifteen M4A cues are fetched from the S3 archive',
-    new Set(h.fetchLog).size === 15 &&
-    h.fetchLog.every(url => url.includes('/archive/ys-prod-02/audio-dreampop/') && url.endsWith('.m4a')));
-  check('fate audio: forward playback never keeps the previous scene cue',
-    cues.every((name, index) => index === 0 || name !== cues[index - 1]));
-  h.audio.play(59);
-  await h.wait(10);
-  await h.wait(1400);
-  check('fate audio: going back restores the cue for the revisited scene',
-    h.audio.scene() === 59 && h.active().map(source => source.name).join(',') === 'dp-14');
-  h.audio.setRoute('journey');
-  h.audio.play(1);
-  await h.wait(10);
-  check('fate audio: leaving the route restores Journey music', h.audio.current() === 'part8');
-  h.audio.stop(0.1);
 }
 
 async function auditFateRoute() {
@@ -5674,23 +4852,15 @@ async function auditFinaleChoreography() {
   await auditStallRecovery();
   await auditStallPause();
   await auditThresholdFog();
-  await auditProductionAudio();
+  await auditRouteTables();
+  await auditAudioEngine();
   await auditProductionRoute();
-  await auditEpisodeContinuity();
-  await auditEveryEpisodeBoundary();
-  await auditProductionBoundaries();
-  await auditStaleAudioLoads();
-  await auditReversibleCrossfade();
-  await auditEvictedScoreReplay();
-  await auditRejectedScoreStart();
-  await auditAudioFallback();
   await auditMistAudioDecoupling();
   await auditEpisodeRouteAtAppLevel();
   await auditEntrance();
   await auditFirstFrameContinuity();
   await auditPauseError();
   await auditProductionWalk();
-  await auditFateMusic();
   await auditFateRoute();
   await auditStarsRoute();
   await auditFinaleChoreography();
