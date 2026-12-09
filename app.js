@@ -227,7 +227,7 @@
     },
     ru: {
       brand: 'YOURSANCTUARY',
-      subtitle: 'Смени мир одним свайпом',
+      subtitle: 'Смени мир свайпом',
       prompt: 'КОСНИТЕСЬ, ЧТОБЫ ВОЙТИ',
       enter: 'ВОЙТИ',
       enterLabel: 'Отправиться в путешествие',
@@ -514,7 +514,7 @@
       });
     }
     if (el.entryTitle) el.entryTitle.textContent = pack.brand;
-    if (el.entrySubtitle) el.entrySubtitle.textContent = pack.subtitle;
+    if (el.entrySubtitle) { el.entrySubtitle.innerHTML = pack.subtitle === 'Смени мир свайпом' ? 'Смени<br>мир <em>свайпом</em>' : 'Change your<br>world with a <em>swipe</em>'; }
     if (el.entryActions) el.entryActions.setAttribute('aria-label', pack.entryGroup || 'Choose a route');
     if (el.journeyLabel) el.journeyLabel.textContent = pack.journeyAction || pack.enterLabel;
     if (el.fateLabel) el.fateLabel.textContent = pack.fateAction || 'Leave it to fate';
@@ -2931,7 +2931,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=141', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=142', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

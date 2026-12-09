@@ -809,7 +809,7 @@ check('entry: the bilingual subtitle is wired through I18N',
   /id="entrySubtitle"/.test(indexHtml) && /el\.entrySubtitle = byId\('entrySubtitle'\)/.test(appSource) &&
   /el\.entrySubtitle\.textContent = pack\.subtitle/.test(appSource) &&
   /subtitle: 'Change your world with a swipe'/.test(appSource) &&
-  /subtitle: 'Смени мир одним свайпом'/.test(appSource));
+  /subtitle: 'Смени мир свайпом'/.test(appSource));
 check('entry: media is loaded through two video slots after route selection',
   !/function previewFirstFrame/.test(appSource) &&
   (indexHtml.match(/<video\b/g) || []).length === 2);
@@ -2852,7 +2852,7 @@ async function auditEntrance() {
   lang.app().applyLanguage('ru', false);
   check('language: Russian entry copy replaces the English pack',
     lang.element('entryTitle').textContent === 'YOURSANCTUARY' &&
-    lang.element('entrySubtitle').textContent === 'Смени мир одним свайпом');
+    lang.element('entrySubtitle').textContent === 'Смени мир свайпом');
   check('language: the journey aria-label follows the Russian pack',
     lang.element('installBtn').getAttribute('aria-label') === 'Отправиться в путешествие');
   check('language: the fate aria-label follows the Russian pack',
