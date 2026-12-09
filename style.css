@@ -834,7 +834,7 @@ body.is-finale-open .route-exit {
   inset: 0;
   z-index: 0;
   background-color: var(--void);
-  background-image: url("./assets/entry-bay.jpg?v=144");
+  background-image: url("./assets/entry-bay.jpg?v=152");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -844,12 +844,12 @@ body.is-finale-open .route-exit {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=144") 1x,
-      url("./assets/entry-bay.jpg?v=144") 1x
+      url("./assets/entry-bay-4k.webp?v=152") 1x,
+      url("./assets/entry-bay.jpg?v=152") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=144") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=144") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=152") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=152") type("image/jpeg")
     );
   }
 }
@@ -2220,5 +2220,5 @@ body.portal-landing .portal-enter::before,.entry #fateBtn::before{animation:port
 @media(prefers-reduced-motion:reduce){body.portal-landing .portal-enter::before,.entry #fateBtn::before{animation:none}}
 
 /* v149: never show obsolete entry artwork */
-.entry .entry-bg{background:#080c0d url('./assets/entry-bay.jpg?v=151') center/cover no-repeat!important}
+.entry .entry-bg{background:#080c0d url('./assets/entry-bay.jpg?v=152') center/cover no-repeat!important}
 .entry #fateBtn{font-size:12px!important}

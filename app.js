@@ -515,7 +515,7 @@
     }
     if (el.entryTitle) el.entryTitle.textContent = pack.brand;
     if (document.getElementById('portalTagline')) document.getElementById('portalTagline').textContent = pack.subtitle === 'Смени мир свайпом' ? 'За пределами привычного' : 'Beyond the familiar';
-    if (el.entrySubtitle) { el.entrySubtitle.innerHTML = pack.subtitle === 'Смени мир свайпом' ? 'Смени<br>мир <em>свайпом</em>' : 'Change your<br>world with a <em>swipe</em>'; }
+    if (el.entrySubtitle) { el.entrySubtitle.textContent = pack.subtitle; if (typeof el.entrySubtitle.replaceChildren === 'function') { var parts = pack.subtitle === I18N.ru.subtitle ? ['Смени', 'мир ', 'свайпом'] : ['Change your', 'world with a ', 'swipe']; var emphasis = document.createElement('em'); emphasis.textContent = parts[2]; el.entrySubtitle.replaceChildren(parts[0], document.createElement('br'), parts[1], emphasis); } }
     if (el.entryActions) el.entryActions.setAttribute('aria-label', pack.entryGroup || 'Choose a route');
     if (el.journeyLabel) el.journeyLabel.textContent = pack.journeyAction || pack.enterLabel;
     if (el.fateLabel) el.fateLabel.textContent = pack.fateAction || 'Leave it to fate';
@@ -2932,7 +2932,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=151', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=152', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

@@ -554,7 +554,7 @@ check('app: the system Back and Escape leave the session',
 check('app: the exit action is reachable and stays available during the fog',
   /id="exitBtn"/.test(indexHtml) && /abortSession\('exit'\)/.test(appSource) &&
   /\.stage\.is-story-active \.stage-exit/.test(styleSource));
-check('index: exactly two video slots', (indexHtml.match(/<video\b/g) || []).length === 2);
+check('index: two playback slots and one independent brand video', (indexHtml.match(/<video\b[^>]*class="player-video"/g) || []).length === 2 && (indexHtml.match(/<video\b[^>]*id="brandVideo"/g) || []).length === 1 && (indexHtml.match(/<video\b/g) || []).length === 3);
 check('index: both slots are named', indexHtml.indexOf('id="playerCurrent"') !== -1 && indexHtml.indexOf('id="playerNext"') !== -1);
 
 const versionHits = new Set();
@@ -580,8 +580,8 @@ check('manifest: the app opens fullscreen in portrait with a relative start URL'
   manifest.orientation === 'portrait' &&
   manifest.start_url === './?app=1' && manifest.scope === './');
 check('manifest: both ordinary and maskable icons are present and exist',
-  Array.isArray(manifest.icons) && manifest.icons.length >= 3 &&
-  manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, ''))));
+  Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
+  manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json', 'assets/entry-bay.jpg', 'assets/entry-bay-4k.webp'].forEach((file) => {
   check('shell covers ' + file, shellFiles.has(file));
 });
@@ -695,7 +695,7 @@ check('door: the two-hour lock and re-entry logic are preserved',
   /storageRemove\(LOCK_KEY\)/.test(appSource));
 
 /* styles */
-check('motion: original brand mark is included in the offline shell', /boot-mark.*sanctuary-mark\.png/.test(indexHtml) && shellFiles.has('assets/sanctuary-mark.svg') && exists('assets/sanctuary-mark.svg'));
+check('motion: original brand mark is included in the offline shell', /boot-mark.*sanctuary-mark\.svg/.test(indexHtml) && shellFiles.has('assets/sanctuary-mark.svg') && exists('assets/sanctuary-mark.svg'));
 check('motion: caption and route buttons animate while reduced motion is respected', /#caption\.is-visible\s*\{ animation:caption-arrive/.test(styleSource) && /entry-action:active::after/.test(styleSource) && /prefers-reduced-motion:reduce/.test(styleSource) && /animation:none !important/.test(styleSource));
 check('video: one shared static dream tint applies to both playback slots', /\.player-video\s*\{[^{}]*filter:\s*none;/.test(styleSource) && /\.video-slots::after\s*\{[^{}]*background:linear-gradient/.test(styleSource) && !/\.player-video\[data-grade/.test(styleSource));
 check('css: balanced braces', (styleSource.match(/{/g) || []).length === (styleSource.match(/}/g) || []).length);
@@ -810,9 +810,9 @@ check('entry: the bilingual subtitle is wired through I18N',
   /el\.entrySubtitle\.textContent = pack\.subtitle/.test(appSource) &&
   /subtitle: 'Change your world with a swipe'/.test(appSource) &&
   /subtitle: 'Смени мир свайпом'/.test(appSource));
-check('entry: media is loaded through two video slots after route selection',
+check('entry: two scene slots remain separate from the brand video',
   !/function previewFirstFrame/.test(appSource) &&
-  (indexHtml.match(/<video\b/g) || []).length === 2);
+  (indexHtml.match(/<video\b[^>]*class="player-video"/g) || []).length === 2 && (indexHtml.match(/<video\b[^>]*id="brandVideo"/g) || []).length === 1 && (indexHtml.match(/<video\b/g) || []).length === 3);
 
 /* ------------------------------------------------- quality selection (runtime) */
 
