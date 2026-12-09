@@ -30,7 +30,7 @@
       }
       prevVideo = video;
       var sw = navigator.serviceWorker && navigator.serviceWorker.controller;
-      panel.textContent = 'YOURSANCTUARY v125\nSW: ' + (sw ? sw.scriptURL.split('?').pop() : 'none') + '\nUI FPS: ' + fps + '\nVideo FPS: ' + videoFps + '\nDropped: ' + dropped + '\nJS memory: ' + heap + '\nBuffer: ' + ahead.toFixed(1) + ' s\nVideo: ' + (video ? video.videoWidth + 'x' + video.videoHeight + ' | ' + (video.paused ? 'paused' : video.readyState < 3 ? 'buffering' : 'playing') : 'none');
+      panel.textContent = 'YOURSANCTUARY v126\nSW: ' + (sw ? sw.scriptURL.split('?').pop() : 'none') + '\nUI FPS: ' + fps + '\nVideo FPS: ' + videoFps + '\nDropped: ' + dropped + '\nJS memory: ' + heap + '\nBuffer: ' + ahead.toFixed(1) + ' s\nVideo: ' + (video ? video.videoWidth + 'x' + video.videoHeight + ' | ' + (video.paused ? 'paused' : video.readyState < 3 ? 'buffering' : 'playing') : 'none');
       last = now; frames = 0;
     }
     requestAnimationFrame(tick);
