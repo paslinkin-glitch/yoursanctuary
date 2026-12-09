@@ -834,7 +834,7 @@ body.is-finale-open .route-exit {
   inset: 0;
   z-index: 0;
   background-color: var(--void);
-  background-image: url("./assets/entry-bay.jpg?v=136");
+  background-image: url("./assets/entry-bay.jpg?v=137");
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
@@ -844,12 +844,12 @@ body.is-finale-open .route-exit {
 @media (min-width: 768px), (min-resolution: 2dppx) {
   .entry-bg {
     background-image: -webkit-image-set(
-      url("./assets/entry-bay-4k.webp?v=136") 1x,
-      url("./assets/entry-bay.jpg?v=136") 1x
+      url("./assets/entry-bay-4k.webp?v=137") 1x,
+      url("./assets/entry-bay.jpg?v=137") 1x
     );
     background-image: image-set(
-      url("./assets/entry-bay-4k.webp?v=136") type("image/webp"),
-      url("./assets/entry-bay.jpg?v=136") type("image/jpeg")
+      url("./assets/entry-bay-4k.webp?v=137") type("image/webp"),
+      url("./assets/entry-bay.jpg?v=137") type("image/jpeg")
     );
   }
 }
@@ -2089,3 +2089,16 @@ body.is-stars-finale .finale {
 @media(max-width:359px) { .entry .entry-title { font-size:clamp(19px,6.6vw,23px); letter-spacing:.025em; } }
 @media(max-height:600px) { .entry .entry-portal { bottom:calc(52px + env(safe-area-inset-bottom,0px)); } .entry .entry-subtitle { margin-top:8px; } }
 @media(prefers-reduced-motion:no-preference) { .entry:not([hidden]):not(.is-leaving) .entry-actions { animation:none; } .entry:not([hidden]):not(.is-leaving) .entry-action { animation:motion-rise 650ms var(--motion-ease) backwards; } .entry:not([hidden]):not(.is-leaving) .entry-action:nth-child(1) { animation-delay:180ms; } .entry:not([hidden]):not(.is-leaving) .entry-action:nth-child(2) { animation-delay:240ms; } .entry:not([hidden]):not(.is-leaving) .entry-action:nth-child(3) { animation-delay:300ms; } }
+
+/* v137: Fate is the sole visible entrance; story controls remain dormant until the branch UI. */
+#entryActions #installBtn, #entryActions #starsBtn { display: none !important; }
+#entryActions #fateBtn { font-size: clamp(18px, 5.2vw, 24px); color: #F5F5F0; }
+.fate-finale.is-closing { animation: fateClosing 4200ms linear both; }
+@keyframes fateClosing { 0%, 16.6667% { opacity: 0; } 100% { opacity: 1; } }
+.fate-finale.is-closing .fate-finale-inner { visibility: hidden; }
+.fate-finale.is-settled { animation: none; opacity: 1; }
+.fate-finale:not(.is-actions) .fate-card-frame,
+.fate-finale:not(.is-actions) .fate-card-number,
+.fate-finale:not(.is-actions) .fate-finale-actions,
+.fate-finale:not(.is-actions) .fate-finale-lock { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .fate-finale.is-closing { animation: none; } }
