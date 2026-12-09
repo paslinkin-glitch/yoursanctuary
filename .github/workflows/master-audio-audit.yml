@@ -1,0 +1,38 @@
+name: Master audio audit
+on:
+  push:
+    paths:
+      - '.github/workflows/master-audio-audit.yml'
+      - 'audio.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify public S3 masters
+        shell: bash
+        run: |
+          set -uo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y ffmpeg || exit 1
+          failed=0
+          for track in journey_master stars_master; do
+            url="https://s3.twcstorage.ru/digital-sanctuary/audio-v2/music/$track.m4a"
+            echo "::group::$track"
+            if curl --fail --location --retry 2 --max-time 120 -o "$track.m4a" "$url"; then
+              wc -c "$track.m4a"
+              ffprobe -v error -show_entries format=duration,size:stream=codec_name,codec_type -of json "$track.m4a" || failed=1
+              ffmpeg -v error -xerror -i "$track.m4a" -map 0:a:0 -f null - || failed=1
+              duration=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$track.m4a")
+              awk -v d="$duration" 'BEGIN {exit !(d>=140 && d<=150)}' || { echo "::error::Unexpected duration $duration"; failed=1; }
+              status=$(curl -sSL --max-time 30 -H 'Range: bytes=0-1023' -H 'Origin: https://yoursanctuary.ru' -D "$track.headers" -o /dev/null -w '%{http_code}' "$url") || failed=1
+              cat "$track.headers"
+              test "$status" = 206 || failed=1
+              grep -Ei '^access-control-allow-origin: (\*|https://yoursanctuary\.ru)\r?$' "$track.headers" || failed=1
+            else
+              failed=1
+            fi
+            echo "::endgroup::"
+          done
+          exit "$failed"
