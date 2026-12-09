@@ -98,13 +98,13 @@ The second layer follows the picture and never competes with the score:
 
 | Bed | Scenes |
 | --- | --- |
-| Hearth (`fire`) | the journey cave, frame 01 |
-| Forest wind (`wind`) | trails, clearings, ridges, the climb |
+| Hearth (`fire`) | the Fate hearth frames and Stars 06–08 |
+| Forest wind (`wind`) | trails, clearings, ridges, the climb; Journey 01–05, Stars 15–17 |
 | Rain (`rain`) | the spruce rain, the Pexels rain frame |
 | River (`river`) | rivers, lakes, waterfalls, inland water |
 | Ocean (`ocean`) | cliffs, storms, waves, Niagara, the coast; Journey 18–20 |
 | Night wood (`night`) | fog, moss and dark forest frames |
-| Space (`space`) | every frame of the stars route |
+| Space (`space`) | the stars route, never its luminous day frames 15–17 |
 
 The complete scene tables are `SCENE_MUSIC` and `SCENE_AMB` in `audio.js`;
 `scripts/check_app.js` walks all three routes against them.

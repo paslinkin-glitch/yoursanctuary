@@ -1,4 +1,4 @@
-/* Yoursanctuary — streaming score and scene ambience (v133). */
+/* Yoursanctuary — streaming score and scene ambience (v134). */
 (function () {
   'use strict';
 
@@ -8,13 +8,13 @@
 
   /* The master gain is the whole bed. The music bus sits at unity under it and
      the ambience bus is held 14 dB lower (attenuation magnitude, so the bus
-     multiplies by 10^(-14/20) ≈ 0.1995): 0.30 × 0.1995 ≈ 0.0598. Both source
+     multiplies by 10^(-14/20) ≈ 0.1995): 0.55 × 0.1995 ≈ 0.1097. Both source
      families are normalised to -16 LUFS and the story masters to -17 LUFS, so
      the field recordings read hotter than the score; 14 dB of electrical
      offset keeps the designer's 10-12 dB perceived gap on a phone speaker. A
      block with two beds trims each one by 1/sqrt(count) so the combined bed
      keeps the same offset. */
-  var MUSIC_GAIN = 0.30;
+  var MUSIC_GAIN = 0.55;
   var AMB_OFFSET_DB = 14;
   var AMB_BUS = Math.pow(10, -AMB_OFFSET_DB / 20);
 
@@ -160,8 +160,8 @@
 
   /* A bare key is one bed; "a+b" layers the two beds the block asks for. */
   var JOURNEY_AMB = [0,
-    /* 1-2   entrance      */ 'fire', 'wind',
-    /* 3-5   the path      */ 'wind', 'wind', 'wind',
+    /* 1-2   entrance      */ 'wind', 'wind',
+    /* 3-5   the path      */ 'wind', 'wind', 'wind+river',
     /* 6-8   the obstacle  */ 'wind+rain', 'wind+rain', 'wind+rain',
     /* 9-11  the meeting   */ 'river', 'river', 'river',
     /* 12-14 the loss      */ 'night+rain', 'night+rain', 'night+rain',
@@ -170,12 +170,12 @@
   ];
 
   var STARS_AMB = [0,
-    /* 1-2   awakening     */ 'night+space', 'night+space',
+    /* 1-2   awakening     */ 'night', 'night',
     /* 3-5   the descent   */ 'river', 'river', 'river',
     /* 6-8   the abyss     */ 'fire+wind', 'fire+wind', 'fire+wind',
     /* 9-11  purification  */ 'river', 'river', 'river',
     /* 12-14 the ascent    */ 'wind+space', 'wind+space', 'wind+space',
-    /* 15-17 the light     */ 'space', 'space', 'space',
+    /* 15-17 the light     */ 'wind', 'wind', 'ocean+wind',
     /* 18-20 rebirth       */ 'space+wind', 'space+wind', 'space+wind'
   ];
 

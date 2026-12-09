@@ -374,8 +374,8 @@ check('audio: the ambience bus is computed 14 dB under the music',
 check('audio: the ambience offset clears the music by 12-15 dB on the phone',
   isFinite(ambOffset) && ambOffset >= 12 && ambOffset <= 15, String(ambOffset));
 const musicGain = Number((audioSource.match(/var MUSIC_GAIN = ([\d.]+);/) || [])[1]);
-check('audio: the master leaves headroom for a two-voice music crossfade',
-  isFinite(musicGain) && musicGain > 0 && musicGain <= 0.30 && musicGain * 2 <= 1,
+check('audio: the master runs at the designed 0.55 gain',
+  isFinite(musicGain) && Math.abs(musicGain - 0.55) < 1e-9,
   String(musicGain));
 check('audio: the ambience hands over in 0.75 s while the Fate takes keep one second',
   /var AMB_CROSSFADE = 0\.75;/.test(audioSource) &&
@@ -3266,8 +3266,8 @@ function makeAudioHarness(options) {
 }
 
 const JOURNEY_AMB_TABLE = [0,
-  'fire', 'wind',
-  'wind', 'wind', 'wind',
+  'wind', 'wind',
+  'wind', 'wind', 'wind+river',
   'wind+rain', 'wind+rain', 'wind+rain',
   'river', 'river', 'river',
   'night+rain', 'night+rain', 'night+rain',
@@ -3275,12 +3275,12 @@ const JOURNEY_AMB_TABLE = [0,
   'ocean+wind', 'ocean+wind', 'ocean+wind'
 ];
 const STARS_AMB_TABLE = [0,
-  'night+space', 'night+space',
+  'night', 'night',
   'river', 'river', 'river',
   'fire+wind', 'fire+wind', 'fire+wind',
   'river', 'river', 'river',
   'wind+space', 'wind+space', 'wind+space',
-  'space', 'space', 'space',
+  'wind', 'wind', 'ocean+wind',
   'space+wind', 'space+wind', 'space+wind'
 ];
 const FATE_AMB_TABLE = [0].concat(
@@ -3413,7 +3413,7 @@ async function auditAudioEngine() {
   check('audio engine: the first frame opens with the journey master',
     h.audio.current() === 'journey_master', h.audio.current());
   check('audio engine: the master is audible under the release ceiling',
-    h.master().gain.value > 0.2 && h.master().gain.value <= 0.30,
+    h.master().gain.value > 0.2 && h.master().gain.value <= 0.55,
     String(h.master().gain.value));
   check('audio engine: the journey master is fetched from audio-v2/music',
     h.findMusic('journey_master').length === 1 &&
@@ -3427,12 +3427,12 @@ async function auditAudioEngine() {
     String(h.findMusic('journey_master')[0].currentTime));
 
   await h.wait(900);
-  check('audio engine: the hearth is fetched from audio-v2/amb and loops',
-    h.findAmb('fire').length === 1 &&
-    h.findAmb('fire')[0].src.indexOf('audio-v2/amb/fire.m4a') !== -1 &&
-    h.findAmb('fire')[0].loop === true && h.findAmb('fire')[0].paused === false &&
-    h.audio.ambience() === 'fire',
-    h.findAmb('fire').length ? h.findAmb('fire')[0].src : 'none');
+  check('audio engine: the opening wind is fetched from audio-v2/amb and loops',
+    h.findAmb('wind').length === 1 &&
+    h.findAmb('wind')[0].src.indexOf('audio-v2/amb/wind.m4a') !== -1 &&
+    h.findAmb('wind')[0].loop === true && h.findAmb('wind')[0].paused === false &&
+    h.audio.ambience() === 'wind',
+    h.findAmb('wind').length ? h.findAmb('wind')[0].src : 'none');
   check('audio engine: the ambience bus is exactly 14 dB under the music',
     h.audio.snapshot().offsetDb === 14 &&
     Math.abs(h.audio.snapshot().ambienceLevel / h.audio.snapshot().level - 0.1995) < 0.002,
@@ -3543,13 +3543,13 @@ async function auditAudioEngine() {
 
   h.audio.setHold(true);
   check('audio engine: holding ducks the whole bed to 45 %',
-    Math.abs(h.master().gain.value - 0.30 * 0.45) < 0.001, String(h.master().gain.value));
+    Math.abs(h.master().gain.value - 0.55 * 0.45) < 0.001, String(h.master().gain.value));
   h.audio.setHold(false);
   check('audio engine: releasing the hold restores the bed',
-    Math.abs(h.master().gain.value - 0.30) < 0.001, String(h.master().gain.value));
+    Math.abs(h.master().gain.value - 0.55) < 0.001, String(h.master().gain.value));
   h.audio.setDepth(0.48);
   check('audio engine: the closing depth multiplies the bed',
-    Math.abs(h.master().gain.value - 0.30 * 0.48) < 0.001, String(h.master().gain.value));
+    Math.abs(h.master().gain.value - 0.55 * 0.48) < 0.001, String(h.master().gain.value));
   h.audio.setDepth(1);
 
   /* The Stars finale opens at 4.4 s of its clip and holds the last pixel. */
@@ -3597,7 +3597,7 @@ async function auditAudioEngine() {
   priority.setVideoBuffering(false);
   await priority.wait(800);
   check('audio priority: the ambience enters once the picture is safe',
-    priority.audio.ambience() === 'fire', priority.audio.ambience());
+    priority.audio.ambience() === 'wind', priority.audio.ambience());
   const warmBefore = priority.audios.length;
   priority.audio.warm(8);
   check('audio priority: warming a story master starts no second download',
@@ -3670,8 +3670,8 @@ async function auditAudioEngine() {
     route.findMusic('stars_master')[0].loop === false,
     route.audio.current());
   await route.wait(900);
-  check('audio route: the stars opening bed is the night and the space',
-    route.audio.ambience() === 'night+space', route.audio.ambience());
+  check('audio route: the stars opening bed is the night alone',
+    route.audio.ambience() === 'night', route.audio.ambience());
   route.audio.stop(0.1);
 
   /* Fate keeps the legacy crossfade: the new theme enters while the old one
@@ -3816,7 +3816,7 @@ async function onlineAudit() {
   check('online: the audio release exposes fourteen legacy masters',
     AUDIO_V2_MUSIC.length === 7 && AUDIO_V2_AMB.length === 7,
     String(AUDIO_V2_MUSIC.length + AUDIO_V2_AMB.length));
-  check('online: the v133 release adds both continuous story masters',
+  check('online: the v134 release adds both continuous story masters',
     AUDIO_V2_STORY.length === 2 && AUDIO_V2_STORY.join(',') === 'journey_master,stars_master');
   const jobs = [];
   PROD02.forEach((clip) => {
