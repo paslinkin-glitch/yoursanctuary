@@ -573,10 +573,20 @@ check('player: the ordinary handoff starts at 450 ms',
 check('player: a handoff waits for seek settle and a presented frame',
   /function whenFramePresented/.test(playerSource) &&
   /video\.seeking/.test(playerSource) &&
-  /requestVideoFrameCallback/.test(playerSource));
+  /requestVideoFrameCallback/.test(playerSource) &&
+  /waitPaint/.test(playerSource));
+check('player: the outgoing frame stays on screen under the incoming ramp',
+  /outgoing\.classList\.add\('is-outgoing'\)/.test(playerSource) &&
+  /outgoingUntil = duration > 0 \? Date\.now\(\) \+ duration : 0;/.test(playerSource) &&
+  /\.player-video\.is-outgoing\s*\{[^}]*opacity:\s*1/.test(styleSource) &&
+  /transition:\s*opacity var\(--fade-ms,\s*320ms\) linear/.test(styleSource));
+check('player: reusing a slot inside the ramp seals the visible frame first',
+  /function sealCurrent/.test(playerSource) &&
+  /incoming !== current && incoming\.classList\.contains\('is-outgoing'\)/.test(playerSource) &&
+  /\.player-video\.is-sealed\s*\{[^}]*opacity:\s*1[^}]*transition:\s*none/s.test(styleSource));
 check('player: reduced motion cuts directly to the ready frame',
   /function reducedMotion/.test(playerSource) &&
-  /if \(reducedMotion\(\)\) duration = 0;/.test(playerSource));
+  /var duration = reducedMotion\(\) \? 0 :/.test(playerSource));
 check('app: route transition timings are shared by every route',
   /var ROUTE_TRANSITIONS = \{/.test(appSource) &&
   /function transitionProfile/.test(appSource) &&
@@ -1214,6 +1224,9 @@ class PlaybackVideo {
     }
   }
   load() {
+    if (this.classList.contains('is-current') || this.classList.contains('is-outgoing')) {
+      this.visibleLoads = (this.visibleLoads || 0) + 1;
+    }
     this.loads += 1;
     this.cancelLoad();
     const src = this._src;
@@ -1703,8 +1716,45 @@ async function auditPlaybackResilience() {
   check('player frame gate: the handoff happens only after the frame is presented',
     gate.current() === gateIncoming &&
     gateIncoming.getAttribute('src') === second.url1080 &&
-    gateIncoming.style.values['--fade-ms'] === '0ms');
+    gateIncoming.style.values['--fade-ms'] === '450ms');
+  check('player crossfade: the outgoing frame is still visible under the incoming ramp',
+    gatePrevious.classList.contains('is-outgoing') && !gatePrevious.paused);
+  await gate.wait(520);
+  check('player crossfade: the outgoing slot is released after the ramp',
+    !gatePrevious.classList.contains('is-outgoing') && gatePrevious.paused);
   gate.cleanup();
+
+  /* 2b3. A swipe inside the ramp may not take the slot that is still part of
+   * the crossfade: it waits for the ramp and then loads into a slot that is
+   * no longer on screen. */
+  const ramp = createPlaybackHarness();
+  const rampFirst = sceneClip('ramp-01');
+  const rampSecond = sceneClip('ramp-02');
+  const rampThird = sceneClip('ramp-03');
+  ramp.ok(rampFirst.url1080, 8);
+  ramp.ok(rampSecond.url1080, 8);
+  ramp.ok(rampThird.url1080, 8);
+  ramp.player.show(rampFirst);
+  await ramp.wait(40);
+  ramp.player.show(rampSecond);
+  await ramp.wait(40);
+  const rampOutgoing = ramp.inactive();
+  check('player ramp: the second scene takes the screen with a crossfade',
+    Boolean(ramp.current()) && ramp.current().getAttribute('src') === rampSecond.url1080 &&
+    rampOutgoing.classList.contains('is-outgoing'));
+  const rampLoads = rampOutgoing.loads;
+  ramp.player.show(rampThird);
+  check('player ramp: a swipe inside the ramp seals the visible frame first',
+    Boolean(ramp.current()) && ramp.current().classList.contains('is-sealed') &&
+    !rampOutgoing.classList.contains('is-outgoing') && rampOutgoing.loads === rampLoads + 1,
+    JSON.stringify({ sealed: Boolean(ramp.current()) && ramp.current().classList.contains('is-sealed'),
+      loads: rampOutgoing.loads - rampLoads }));
+  await ramp.wait(760);
+  check('player ramp: the scene after the seal lands normally',
+    Boolean(ramp.current()) && ramp.current().getAttribute('src') === rampThird.url1080 &&
+    !ramp.current().classList.contains('is-sealed'),
+    ramp.current() ? String(ramp.current().getAttribute('src')) : 'none');
+  ramp.cleanup();
 
   const leaving = createPlaybackHarness();
   leaving.ok(first.url1080, 40);
@@ -1743,7 +1793,7 @@ async function auditPlaybackResilience() {
   swipe.ok(second.url1080, 250);
   swipe.ok(third.url1080, 300);
   swipe.player.show(first);
-  await swipe.wait(30);
+  await swipe.wait(60);
   swipe.player.show(second, third);
   await swipe.wait(10);
   swipe.player.show(first);
@@ -1904,6 +1954,10 @@ async function auditSwipeStorm() {
   check('swap storm: exactly two slots survive the burst',
     h.player.enforceSlots() === 0 &&
     h.player.snapshot().current !== null && h.player.snapshot().next !== null);
+  const visibleReloadsDuringBurst = Object.values(h.videos)
+    .reduce((total, video) => total + (video.visibleLoads || 0), 0);
+  check('swap storm: no slot that is still on screen is reloaded during the burst',
+    visibleReloadsDuringBurst === 0, String(visibleReloadsDuringBurst));
   h.cleanup();
 
   /* The 320 ms warm is untouched for an ordinary cut. The quiet gate is
@@ -2212,7 +2266,7 @@ async function auditStallRecovery() {
   stalled.ok(first.url1080, 8);
   stalled.ok(first.url720, 30);
   stalled.player.show(first);
-  await stalled.wait(40);
+  await stalled.wait(100);
   const frozen = stalled.current();
   check('player stall: the 1080p frame is playing',
     Boolean(frozen) && frozen.getAttribute('src') === first.url1080 &&
@@ -2261,7 +2315,7 @@ async function auditStallRecovery() {
   const halted = createPlaybackHarness();
   halted.ok(first.url1080, 8);
   halted.player.show(first);
-  await halted.wait(40);
+  await halted.wait(100);
   halted.current().fire('waiting');
   halted.player.pause();
   await halted.wait(2300);
@@ -2276,7 +2330,7 @@ async function auditStallRecovery() {
   guard.ok(first.url720, 300);
   guard.ok(second.url1080, 10);
   guard.player.show(first);
-  await guard.wait(40);
+  await guard.wait(100);
   guard.current().fire('waiting');
   await guard.wait(5000);
   const swipeTarget = guard.player.pickUrl(second);
@@ -2303,7 +2357,7 @@ async function auditStallPause() {
   h.ok(first.url1080, 8);
   h.ok(first.url720, 300);
   h.player.show(first);
-  await h.wait(40);
+  await h.wait(100);
   const playing = h.current();
   playing.currentTime = 3.2;
   playing.fire('waiting');
@@ -2338,7 +2392,7 @@ async function auditStallPause() {
   const second = sceneClip('pause-02');
   swipe.ok(second.url1080, 10);
   swipe.player.show(first);
-  await swipe.wait(40);
+  await swipe.wait(100);
   swipe.current().fire('waiting');
   await swipe.wait(5000);
   const target = swipe.player.pickUrl(second);
@@ -4990,7 +5044,7 @@ async function auditNetworkResilience() {
   reuse.player.show(a);
   await reuse.wait(40);
   reuse.player.show(b);
-  await reuse.wait(30);
+  await reuse.wait(60);
   reuse.player.show(c);
   await reuse.wait(450);
   const spare = reuse.player.active() === reuse.videos.playerCurrent

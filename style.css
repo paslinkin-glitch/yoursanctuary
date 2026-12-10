@@ -163,6 +163,14 @@ button {
   z-index: 2;
 }
 
+/* v167 — a swipe inside the ramp seals the visible frame to full opacity
+   before the other slot is reused, so the blend never falls through to the
+   stage plate between two scenes. */
+.player-video.is-sealed {
+  opacity: 1;
+  transition: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .player-video.player-video {
     transition-duration: 0ms !important;

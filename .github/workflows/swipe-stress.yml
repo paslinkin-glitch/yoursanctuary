@@ -35,17 +35,19 @@ jobs:
                 await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:30,downloadThroughput:2500000,uploadThroughput:625000,connectionType:'wifi'});
                 await cdp.send('Emulation.setCPUThrottlingRate',{rate:cpu});
                 await page.addInitScript(()=>{
-                  window.metrics={events:[],longTasks:[],errors:[],frames:[]};
+                  window.metrics={events:[],longTasks:[],errors:[],frames:[],noFrame:0,samples:0,visibleReloads:0};
                   new PerformanceObserver(l=>{for(const e of l.getEntries())metrics.longTasks.push(e.duration)}).observe({entryTypes:['longtask']});
-                  for(const type of ['waiting','stalled','playing','error','loadstart','abort','emptied'])document.addEventListener(type,e=>{if(e.target.tagName==='VIDEO')metrics.events.push({type,t:performance.now(),src:e.target.currentSrc,current:e.target.classList.contains('is-current')})},true);
+                  for(const type of ['waiting','stalled','playing','error','loadstart','abort','emptied'])document.addEventListener(type,e=>{if(e.target.tagName!=='VIDEO')return;const current=e.target.classList.contains('is-current');metrics.events.push({type,t:performance.now(),src:e.target.currentSrc,current});if(current&&document.body.classList.contains('is-inside')&&(type==='loadstart'||type==='abort'||type==='emptied'))metrics.visibleReloads+=1;},true);
                   window.addEventListener('error',e=>metrics.errors.push(e.message));
                   window.addEventListener('unhandledrejection',e=>metrics.errors.push(String(e.reason)));
+                  const slotSample=()=>{try{if(document.body&&document.body.classList.contains('is-inside')){metrics.samples+=1;const slots=document.querySelectorAll('.video-slots .player-video');let shown=false;for(const v of slots){const o=parseFloat(getComputedStyle(v).opacity)||0;if(o>0.02&&v.readyState>=2){shown=true;break;}}if(!shown)metrics.noFrame+=1;}}catch(_){}requestAnimationFrame(slotSample);};requestAnimationFrame(slotSample);
                 });
                 const row={cpu,interval};
                 try{
                   await page.goto('http://127.0.0.1:8765/index.html',{waitUntil:'domcontentloaded'});
                   await page.locator('#fateBtn').click();
                   await page.waitForFunction(()=>{const v=document.querySelector('video.is-current');return v&&!v.paused&&v.currentTime>0.1},null,{timeout:45000});
+                  await page.evaluate(()=>{metrics.noFrame=0;metrics.samples=0;metrics.visibleReloads=0;});
                   const swipe=async()=>{
                     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:180,y:650}]});
                     for(let j=1;j<=5;j++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:180,y:650-j*80}]});
@@ -60,10 +62,11 @@ jobs:
                   await page.waitForTimeout(2000);
                 }catch(e){row.error=String(e);}
                 row.metrics=await page.evaluate(()=>({...window.metrics,quality:[...document.querySelectorAll('video')].map(v=>({src:v.currentSrc,paused:v.paused,...{total:v.getVideoPlaybackQuality().totalVideoFrames,dropped:v.getVideoPlaybackQuality().droppedVideoFrames}}))})).catch(()=>null);
+                row.gray=await page.evaluate(()=>({noFrame:metrics.noFrame,samples:metrics.samples,visibleReloads:metrics.visibleReloads})).catch(()=>null);
                 results.push(row);await context.close();
               }
             }finally{await browser.close();require('fs').writeFileSync('swipe-stress.json',JSON.stringify(results,null,2));console.log(JSON.stringify(results));}
-            if(results.some(r=>r.error||!r.presented))process.exitCode=1;
+            if(results.some(r=>r.error||!r.presented||(r.gray&&(r.gray.noFrame>0||r.gray.visibleReloads>0))))process.exitCode=1;
           })().catch(e=>{console.error(e);process.exitCode=1});
           EOF
           node stress.cjs

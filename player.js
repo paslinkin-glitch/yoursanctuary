@@ -8,7 +8,6 @@
   var FADE_MS = 450;
   var FRAME_SETTLE_MS = 900;
   var FRAME_POLL_MS = 40;
-  var FRAME_CALLBACK_MS = 220;
   var READY_TIMEOUT_MS = 550;
   var START_WAIT_MS = 1400;
   var HD_START_WAIT_MS = 3500;
@@ -102,6 +101,7 @@
   var cuts = 0;
   var lastStartAt = 0;
   var lastTransitionMs = 0;
+  var outgoingUntil = 0;
   var deferTimer = 0;
   var deferredShow = null;
   var stormActive = false;
@@ -745,7 +745,7 @@
     return new Promise(function (resolve) {
       var settled = false;
       var hardTimer = 0;
-      var frameTimer = 0;
+      var paintTimer = 0;
       var pollTimer = 0;
       var frameRequest = 0;
       var hasFrameCallback = typeof video.requestVideoFrameCallback === 'function';
@@ -767,7 +767,7 @@
         settled = true;
         if (cancelPresentation === cancel) cancelPresentation = null;
         window.clearTimeout(hardTimer);
-        window.clearTimeout(frameTimer);
+        window.clearTimeout(paintTimer);
         window.clearTimeout(pollTimer);
         cancelFrame();
         video.removeEventListener('seeked', check);
@@ -781,47 +781,60 @@
         finish(false);
       }
 
-      function present() {
-        frameTimer = 0;
-        if (settled) return;
-        if (!current()) {
-          finish(false);
-          return;
+      /* A ready decoder is not yet a painted frame. Wait for the compositor
+         before the slots trade places, so the outgoing picture is never
+         replaced by the bare stage. */
+      function waitPaint(callback, paints) {
+        var left = Math.max(1, Number(paints) || 1);
+        function next() {
+          if (settled) return;
+          if (typeof window.requestAnimationFrame === 'function') {
+            window.requestAnimationFrame(function () {
+              if (settled) return;
+              left -= 1;
+              if (left <= 0) callback(); else next();
+            });
+            return;
+          }
+          paintTimer = window.setTimeout(function () {
+            paintTimer = 0;
+            if (settled) return;
+            left -= 1;
+            if (left <= 0) callback(); else next();
+          }, SETTLE_FRAME_MS);
         }
-        if (!atFrame(video, targetTime)) {
-          pollTimer = window.setTimeout(check, FRAME_POLL_MS);
-          return;
-        }
+        next();
+      }
+
+      function presented() {
+        frameRequest = 0;
+        if (!current()) { finish(false); return; }
         finish(true);
       }
 
-      function callbackFrame() {
-        frameRequest = 0;
-        present();
+      function requestFrame() {
+        if (frameRequest) return;
+        try {
+          frameRequest = video.requestVideoFrameCallback(presented);
+        } catch (_) {
+          frameRequest = 0;
+          waitPaint(function () { finish(true); }, 2);
+        }
       }
 
       function check() {
         pollTimer = 0;
         if (settled) return;
-        if (!current()) {
-          finish(false);
-          return;
-        }
+        if (!current()) { finish(false); return; }
         if (!atFrame(video, targetTime)) {
           pollTimer = window.setTimeout(check, FRAME_POLL_MS);
           return;
         }
-        if (frameRequest) return;
         if (!hasFrameCallback) {
-          finish(true);
+          waitPaint(function () { finish(true); });
           return;
         }
-        try {
-          frameRequest = video.requestVideoFrameCallback(callbackFrame);
-          frameTimer = window.setTimeout(present, FRAME_CALLBACK_MS);
-        } catch (_) {
-          finish(true);
-        }
+        requestFrame();
       }
 
       video.addEventListener('seeked', check);
@@ -829,8 +842,11 @@
       video.addEventListener('canplay', check);
       video.addEventListener('error', onError);
       hardTimer = window.setTimeout(function () {
-        finish(current() && atFrame(video, targetTime));
-      }, Number(targetTime) > 0 ? FRAME_SETTLE_MS * 2 : FRAME_SETTLE_MS);
+        /* Last resort: the playhead really reached the frame but the callback
+           never came. Give the compositor two paints before the handoff. */
+        if (!current() || !atFrame(video, targetTime)) { finish(false); return; }
+        waitPaint(function () { finish(true); }, 2);
+      }, Number(targetTime) > 0 ? FRAME_SETTLE_MS * 3 : FRAME_SETTLE_MS * 2);
       check();
     });
   }
@@ -852,29 +868,42 @@
     return 'neutral';
   }
 
+  /* One frame replaces another, but never before the new one is on the
+     compositor: the outgoing slot stays visible under the incoming one for
+     the whole ramp. A slow decode therefore shows the old picture, not the
+     stage plate, and a burst seals the visible frame before it reuses the
+     slot behind it. */
   function handOver(target, outgoing, fade) {
     if (!target) return;
     clearLoopSeam(true);
     target.dataset.grade = sceneGrade(currentClip);
     target.loop = false;
-    /* The cut is honest: one frame replaces another, never a fade that catches
-       the decoder mid-seek. */
-    var duration = 0;
-    if (reducedMotion()) duration = 0;
+    var duration = reducedMotion() ? 0 : Math.max(0, Number(fade) || 0);
     activeFade = duration;
     cuts += 1;
     lastTransitionMs = lastStartAt ? Math.max(0, Date.now() - lastStartAt) : 0;
     if (target.style) target.style.setProperty('--fade-ms', duration + 'ms');
-    if (outgoing && outgoing !== target && outgoing.style) {
-      outgoing.style.setProperty('--fade-ms', duration + 'ms');
-    }
     if (outgoing && outgoing !== target) {
+      outgoingUntil = duration > 0 ? Date.now() + duration : 0;
+      if (outgoing.style) outgoing.style.setProperty('--fade-ms', duration + 'ms');
       outgoing.classList.remove('is-current');
-      outgoing.classList.remove('is-outgoing');
-      try { outgoing.pause(); } catch (_) {}
+      outgoing.classList.add('is-outgoing');
+      schedulePause(outgoing, duration > 0 ? duration + 20 : 0);
+    } else {
+      outgoingUntil = 0;
     }
     target.classList.remove('is-outgoing');
+    target.classList.remove('is-sealed');
     target.classList.add('is-current');
+  }
+
+  /* A swipe inside the ramp is allowed to reuse the outgoing slot, but only
+     after the visible frame is sealed to full opacity: the blend is replaced
+     by the new frame, never by the bare stage behind it. */
+  function sealCurrent() {
+    if (!current) return;
+    current.classList.add('is-sealed');
+    outgoingUntil = 0;
   }
 
   function schedulePause(video, delay) {
@@ -882,13 +911,20 @@
     var timer = window.setTimeout(function () {
       var index = handedOff.indexOf(timer);
       if (index !== -1) handedOff.splice(index, 1);
-      if (video.classList.contains('is-current')) return;
-      if (pending === video) return;
-      if (next === video && nextSrc && video.getAttribute('src') === nextSrc) return;
-      video.classList.remove('is-outgoing');
-      try { video.pause(); } catch (_) {}
+      releaseOutgoing(video);
     }, Math.max(0, delay));
     handedOff.push(timer);
+  }
+
+  function releaseOutgoing(video) {
+    if (!video) return;
+    if (video.classList.contains('is-current')) return;
+    if (video === pending) return;
+    if (video.style) video.style.setProperty('--fade-ms', '0ms');
+    video.classList.remove('is-outgoing');
+    video.classList.remove('is-sealed');
+    if (video === next && nextSrc && video.getAttribute('src') === nextSrc) return;
+    try { video.pause(); } catch (_) {}
   }
 
   function clearPauseTimers() {
@@ -1160,6 +1196,9 @@
 
   function canPrewarm() {
     if (!current || !next || next === current || pending) return false;
+    /* The spare is still part of the picture during a ramp: it cannot take a
+       new download until its edge has left the screen. */
+    if (next.classList.contains('is-outgoing') || next.classList.contains('is-current')) return false;
     if (loopInFlight || stallTimer || stallRescue || stallPending || hiResPending || hiResSwap) return false;
     if (current.readyState < 3) return false;
     if (constrainedLink() && current.readyState < 4 && bufferedAhead(current) < PREWARM_AHEAD_S) return false;
@@ -1662,6 +1701,10 @@
     stallPending = null;
     loopInFlight = false;
     promotingSeq = 0;
+    if (outgoingUntil && Date.now() < outgoingUntil) return;
+    outgoingUntil = 0;
+    if (next && next.classList.contains('is-outgoing')) releaseOutgoing(next);
+    else if (current && current.classList.contains('is-outgoing')) releaseOutgoing(current);
   }
 
   /* Admission gate. A frame that is already on screen never waits; a first
@@ -1712,6 +1755,9 @@
       /* Same frame requested again: no pipeline work at all. */
       showSeq += 1;
       resetTransition();
+      if (next && next.classList.contains('is-outgoing') && outgoingUntil > Date.now()) {
+        schedulePause(next, outgoingUntil - Date.now());
+      }
       currentClip = clip;
       if (opts && opts.previous && opts.previous.id !== clip.id) previousClip = opts.previous;
       nextClip = following && following !== clip ? following : null;
@@ -1720,7 +1766,8 @@
       intentClip = null;
       displayedClip = clip;
       lastShowAt = Date.now();
-      if (next && next !== current && next.getAttribute('src') && next.getAttribute('src') !== src) {
+      if (next && next !== current && Date.now() >= outgoingUntil &&
+        next.getAttribute('src') && next.getAttribute('src') !== src) {
         releaseSlot(next);
         nextSrc = '';
       }
@@ -1750,11 +1797,12 @@
 
     if (opts && opts.retry) {
       var retrySlot = next && next !== current ? next : current;
+      if (retrySlot !== current && retrySlot.classList.contains('is-outgoing')) sealCurrent();
       pending = retrySlot;
       pendingSrc = src;
       pendingAt = Date.now();
       nextSrc = src;
-      retrySlot.classList.remove('is-current', 'is-outgoing');
+      retrySlot.classList.remove('is-current', 'is-outgoing', 'is-sealed');
       loadSource(retrySlot, src, true);
       if (!constrainedLink()) play(retrySlot);
       attemptLoad(retrySlot, seq, src, fade, 'primary', 0);
@@ -1770,11 +1818,12 @@
     }
 
     var incoming = next === current ? current : next;
+    if (incoming !== current && incoming.classList.contains('is-outgoing')) sealCurrent();
     pending = incoming;
     pendingSrc = src;
     pendingAt = Date.now();
     nextSrc = src;
-    incoming.classList.remove('is-current', 'is-outgoing');
+    incoming.classList.remove('is-current', 'is-outgoing', 'is-sealed');
     prepare(incoming);
     loadSource(incoming, src);
     if (!constrainedLink()) play(incoming);
@@ -1816,6 +1865,7 @@
     pendingSrc = '';
     pendingAt = 0;
     lastStartAt = 0;
+    outgoingUntil = 0;
     warmClip = null;
     intentClip = null;
     travel = 'forward';
@@ -1838,6 +1888,7 @@
     pending = null;
     pendingSrc = '';
     pendingAt = 0;
+    outgoingUntil = 0;
     frozen = true;
     if (!current) return false;
     if (next && next !== current && current.readyState < 2 && next.readyState >= 2) {
