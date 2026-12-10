@@ -379,16 +379,23 @@ check('loop seam: the repeat is a CSS veil over the video, never a second pipeli
   /\.video-loop-veil\.is-loop-hold\s*\{/.test(styleSource) &&
   /getElementById\('videoLoopVeil'\)/.test(playerSource) &&
   !/filter|backdrop-filter|mix-blend-mode/.test((styleSource.match(/\.video-loop-veil[\s\S]*?@media/) || [''])[0]));
+check('loop seam: the veil never reads as a switched-off screen',
+  /background:var\(--void\);/.test(styleSource) &&
+  /\.video-loop-veil\.is-loop-dim\s*\{\s*opacity:\.85;/.test(styleSource) &&
+  /\.video-loop-veil\.is-loop-hold\s*\{\s*opacity:\.85;/.test(styleSource) &&
+  /transition:opacity var\(--loop-light-ms,300ms\) ease-in-out;/.test(styleSource));
 check('loop seam: the fade covers the time that is actually left before the end',
-  /var LOOP_DIM_S = 0\.6;/.test(playerSource) &&
-  /var LOOP_SEAM_HOLD_MS = 800;/.test(playerSource) &&
+  /var LOOP_DIM_S = 0\.45;/.test(playerSource) &&
+  /var LOOP_LIGHT_MS = 300;/.test(playerSource) &&
+  /var LOOP_SEAM_HOLD_MS = 450;/.test(playerSource) &&
   /function dimLoopSeam\(video\)/.test(playerSource) &&
   /Math\.max\(LOOP_DIM_MIN_MS, Math\.round\(left \* 1000\)\)/.test(playerSource) &&
   /dimLoopSeam\(video\);/.test(playerSource));
-check('loop seam: the veil lifts on the first frame of the repeat, not on the seek alone',
+check('loop seam: the veil lifts the moment the repeat reports playing',
   /function watchLoopSeam\(video\)/.test(playerSource) &&
-  /addEventListener\('seeked', onSeeked\)/.test(playerSource) &&
-  /requestVideoFrameCallback/.test(playerSource) &&
+  /addEventListener\('playing', onLit\)/.test(playerSource) &&
+  /addEventListener\('seeked', onLit\)/.test(playerSource) &&
+  /function onLit\(\)/.test(playerSource) &&
   /liftLoopSeam\(\)/.test(playerSource));
 check('loop seam: any scene handover or pause clears the veil',
   /function clearLoopSeam\(quick\)/.test(playerSource) &&
@@ -1573,19 +1580,18 @@ async function auditPlaybackResilience() {
   const seamVideo = seam.current();
   check('loop seam: a running clip is not dimmed before its last moment',
     Boolean(seamVideo) && !seam.veil.classList.contains('is-loop-dim'));
-  seamVideo.currentTime = seamVideo.duration - 0.5;
+  seamVideo.currentTime = seamVideo.duration - 0.4;
   seamVideo.fire('timeupdate');
-  check('loop seam: the last half second fades the frame towards black',
+  check('loop seam: the last moments fade the frame towards the stage tone',
     seam.veil.classList.contains('is-loop-dim') &&
-    seam.veil.style.values['--loop-dim-ms'] === '500ms',
+    seam.veil.style.values['--loop-dim-ms'] === '400ms',
     JSON.stringify(seam.veil.style.values));
   seamVideo.currentTime = seamVideo.duration - 0.01;
   seamVideo.fire('timeupdate');
   check('loop seam: the repeat starts under the veil, not after it',
     seam.veil.classList.contains('is-loop-hold') && !seamVideo.paused && seamVideo.currentTime < 0.5);
-  seamVideo.fire('seeked');
-  await seam.wait(90);
-  check('loop seam: the first frame of the repeat lifts the veil again',
+  seamVideo.fire('playing');
+  check('loop seam: the veil lifts immediately when playback resumes',
     !seam.veil.classList.contains('is-loop-hold') && !seam.veil.classList.contains('is-loop-dim'));
   seam.cleanup();
 

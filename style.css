@@ -2380,22 +2380,23 @@ body.is-pwa.is-hint-gone .entry-swipe-hint{display:none!important}
 .stage.is-fate-route .stage-caption-row,
 .stage.is-fate-route .fate-whisper{display:none!important}
 
-/* v164 — a clip repeating into itself dips through anthracite over the time
-   that is actually left, holds black across the decoder jump and lifts only
-   after the first frame of the repeat is presented. Scene handovers never use
-   it: they clear the veil before the new frame takes the screen. */
+/* v165 — the repeat fades through the stage's own anthracite, never to black:
+   the veil stops at 85% so 15% of the picture survives, the tint is --void
+   (#161715) and both directions ease in and out. Scene handovers never use it:
+   they clear the veil before the new frame takes the screen. */
 .video-loop-veil {
   position:absolute; inset:0; z-index:4; pointer-events:none;
-  background:#070709;
+  background:var(--void);
   opacity:0;
-  transition:opacity var(--loop-light-ms,460ms) linear;
+  transition:opacity var(--loop-light-ms,300ms) ease-in-out;
   will-change:opacity;
 }
 .video-loop-veil.is-loop-dim {
-  opacity:1;
-  transition-duration:var(--loop-dim-ms,460ms);
+  opacity:.85;
+  transition-duration:var(--loop-dim-ms,300ms);
+  transition-timing-function:ease-in-out;
 }
-.video-loop-veil.is-loop-hold { opacity:1; transition:none; }
+.video-loop-veil.is-loop-hold { opacity:.85; transition:none; }
 @media(prefers-reduced-motion:reduce) {
   .video-loop-veil,.video-loop-veil.is-loop-dim { transition:none; }
 }

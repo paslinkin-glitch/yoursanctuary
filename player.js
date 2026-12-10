@@ -32,11 +32,10 @@
   var LOOP_START = 0.04;
   var LOOP_RESTART_AT = 0.02;
   var LOOP_FADE_MS = 550;
-  var LOOP_DIM_S = 0.6;
-  var LOOP_DIM_MIN_MS = 180;
-  var LOOP_LIGHT_MS = 460;
-  var LOOP_SEAM_HOLD_MS = 800;
-  var LOOP_SEAM_FRAME_MS = 56;
+  var LOOP_DIM_S = 0.45;
+  var LOOP_DIM_MIN_MS = 160;
+  var LOOP_LIGHT_MS = 300;
+  var LOOP_SEAM_HOLD_MS = 450;
   var RETRY_MS = 120;
   var WIFI_HD_STALL_MS = 4500;
   var STALL_MS = 2000;
@@ -946,9 +945,10 @@
   }
 
   /* The one cut a second slot cannot hide: a clip repeating into itself. The
-     veil darkens the frame over the time that is really left, holds black
-     across the decoder jump and lifts on the first frame of the repeat. Every
-     scene handover clears it, so it never touches a two-slot transition. */
+     veil sinks the frame into the stage anthracite over the time that is
+     really left, holds through the decoder jump and lifts as soon as the
+     repeat reports playing. Every scene handover clears it, so it never
+     touches a two-slot transition. */
   function loopSeamVeil() {
     if (!loopVeilRead) {
       loopVeilRead = true;
@@ -995,14 +995,9 @@
     stopLoopSeamWatch();
     var token = loopSeamToken;
     var settled = false;
-    var frame = 0;
 
     function detach() {
       if (loopSeamOff) { loopSeamOff(); loopSeamOff = null; }
-      if (frame && typeof video.cancelVideoFrameCallback === 'function') {
-        try { video.cancelVideoFrameCallback(frame); } catch (_) {}
-      }
-      frame = 0;
     }
 
     function finish() {
@@ -1014,29 +1009,18 @@
       liftLoopSeam();
     }
 
-    function schedule(ms) {
-      window.clearTimeout(loopSeamTimer);
-      loopSeamTimer = window.setTimeout(finish, ms);
-    }
-
-    function onSeeked() {
+    function onLit() {
       if (settled || token !== loopSeamToken) return;
-      if (typeof video.requestVideoFrameCallback === 'function') {
-        schedule(LOOP_SEAM_HOLD_MS);
-        frame = video.requestVideoFrameCallback(function () {
-          frame = 0;
-          finish();
-        });
-        return;
-      }
-      schedule(LOOP_SEAM_FRAME_MS);
+      finish();
     }
 
-    video.addEventListener('seeked', onSeeked);
+    video.addEventListener('playing', onLit);
+    video.addEventListener('seeked', onLit);
     loopSeamOff = function () {
-      video.removeEventListener('seeked', onSeeked);
+      video.removeEventListener('playing', onLit);
+      video.removeEventListener('seeked', onLit);
     };
-    schedule(LOOP_SEAM_HOLD_MS);
+    loopSeamTimer = window.setTimeout(finish, LOOP_SEAM_HOLD_MS);
   }
 
   function stopLoopSeamWatch() {
