@@ -32,6 +32,11 @@
   var LOOP_START = 0.04;
   var LOOP_RESTART_AT = 0.02;
   var LOOP_FADE_MS = 550;
+  var LOOP_DIM_S = 0.6;
+  var LOOP_DIM_MIN_MS = 180;
+  var LOOP_LIGHT_MS = 460;
+  var LOOP_SEAM_HOLD_MS = 800;
+  var LOOP_SEAM_FRAME_MS = 56;
   var RETRY_MS = 120;
   var WIFI_HD_STALL_MS = 4500;
   var STALL_MS = 2000;
@@ -72,6 +77,12 @@
   var warmTimer = 0;
   var handedOff = [];
   var loopInFlight = false;
+  var loopVeil = null;
+  var loopVeilRead = false;
+  var loopDimArmed = false;
+  var loopSeamToken = 0;
+  var loopSeamTimer = 0;
+  var loopSeamOff = null;
   var frozen = false;
   var manualPaused = false;
   var stallTimer = 0;
@@ -116,6 +127,7 @@
 
   function pauseVideos() {
     clearStallWatch();
+    clearLoopSeam(false);
     if (current) { try { current.pause(); } catch (_) {} }
     if (next) { try { next.pause(); } catch (_) {} }
   }
@@ -369,6 +381,7 @@
     var grace = preferHDStartup() && currentClip && currentClip.url1080 === src ? WIFI_HD_STALL_MS : STALL_MS;
     stallTimer = window.setTimeout(function () {
       stallTimer = 0;
+      clearLoopSeam(false);
       rescueStalled(video, seq, src, at);
     }, grace);
   }
@@ -842,6 +855,7 @@
 
   function handOver(target, outgoing, fade) {
     if (!target) return;
+    clearLoopSeam(true);
     target.dataset.grade = sceneGrade(currentClip);
     target.loop = false;
     /* The cut is honest: one frame replaces another, never a fade that catches
@@ -931,9 +945,135 @@
     return Boolean(clip && clip.holdEnd);
   }
 
+  /* The one cut a second slot cannot hide: a clip repeating into itself. The
+     veil darkens the frame over the time that is really left, holds black
+     across the decoder jump and lifts on the first frame of the repeat. Every
+     scene handover clears it, so it never touches a two-slot transition. */
+  function loopSeamVeil() {
+    if (!loopVeilRead) {
+      loopVeilRead = true;
+      loopVeil = document.getElementById('videoLoopVeil');
+    }
+    return loopVeil;
+  }
+
+  function loopSeamAllowed(video) {
+    if (!video || video !== current || pending) return false;
+    if (frozen || manualPaused || isSuspended() || document.hidden) return false;
+    if (!currentClip || holdAtEnd(currentClip)) return false;
+    if (reducedMotion()) return false;
+    return Boolean(loopSeamVeil());
+  }
+
+  function dimLoopSeam(video) {
+    if (loopDimArmed || !loopSeamAllowed(video)) return false;
+    var total = Number(video.duration);
+    if (!isFinite(total) || total <= 0) return false;
+    var left = total - (Number(video.currentTime) || 0);
+    if (left <= 0.02 || left > LOOP_DIM_S) return false;
+    var veil = loopSeamVeil();
+    loopDimArmed = true;
+    if (veil.style) {
+      veil.style.setProperty('--loop-dim-ms', Math.max(LOOP_DIM_MIN_MS, Math.round(left * 1000)) + 'ms');
+      veil.style.setProperty('--loop-light-ms', LOOP_LIGHT_MS + 'ms');
+    }
+    veil.classList.add('is-loop-dim');
+    return true;
+  }
+
+  function holdLoopSeam(video) {
+    var veil = loopSeamVeil();
+    if (!veil || reducedMotion()) return;
+    loopDimArmed = false;
+    if (veil.style) veil.style.setProperty('--loop-light-ms', LOOP_LIGHT_MS + 'ms');
+    veil.classList.remove('is-loop-dim');
+    veil.classList.add('is-loop-hold');
+    watchLoopSeam(video);
+  }
+
+  function watchLoopSeam(video) {
+    stopLoopSeamWatch();
+    var token = loopSeamToken;
+    var settled = false;
+    var frame = 0;
+
+    function detach() {
+      if (loopSeamOff) { loopSeamOff(); loopSeamOff = null; }
+      if (frame && typeof video.cancelVideoFrameCallback === 'function') {
+        try { video.cancelVideoFrameCallback(frame); } catch (_) {}
+      }
+      frame = 0;
+    }
+
+    function finish() {
+      if (settled || token !== loopSeamToken) return;
+      settled = true;
+      window.clearTimeout(loopSeamTimer);
+      loopSeamTimer = 0;
+      detach();
+      liftLoopSeam();
+    }
+
+    function schedule(ms) {
+      window.clearTimeout(loopSeamTimer);
+      loopSeamTimer = window.setTimeout(finish, ms);
+    }
+
+    function onSeeked() {
+      if (settled || token !== loopSeamToken) return;
+      if (typeof video.requestVideoFrameCallback === 'function') {
+        schedule(LOOP_SEAM_HOLD_MS);
+        frame = video.requestVideoFrameCallback(function () {
+          frame = 0;
+          finish();
+        });
+        return;
+      }
+      schedule(LOOP_SEAM_FRAME_MS);
+    }
+
+    video.addEventListener('seeked', onSeeked);
+    loopSeamOff = function () {
+      video.removeEventListener('seeked', onSeeked);
+    };
+    schedule(LOOP_SEAM_HOLD_MS);
+  }
+
+  function stopLoopSeamWatch() {
+    window.clearTimeout(loopSeamTimer);
+    loopSeamTimer = 0;
+    loopSeamToken += 1;
+    if (loopSeamOff) { loopSeamOff(); loopSeamOff = null; }
+  }
+
+  function liftLoopSeam() {
+    var veil = loopSeamVeil();
+    if (!veil) return;
+    veil.classList.remove('is-loop-hold');
+    veil.classList.remove('is-loop-dim');
+  }
+
+  function clearLoopSeam(quick) {
+    stopLoopSeamWatch();
+    loopDimArmed = false;
+    var veil = loopSeamVeil();
+    if (!veil) return;
+    var lit = veil.classList.contains('is-loop-hold') || veil.classList.contains('is-loop-dim');
+    if (quick && lit && veil.style) veil.style.setProperty('--loop-light-ms', '180ms');
+    veil.classList.remove('is-loop-dim');
+    veil.classList.remove('is-loop-hold');
+  }
+
   function restartSameSlot(video) {
     if (!video) return;
     var startAt = startTimeFor(currentClip);
+    if (!video.ended && (Number(video.currentTime) || 0) > 0 && (Number(video.currentTime) || 0) < 1) {
+      /* The repeat is already on screen: a second end report is the same
+         seam, not a new one. */
+      play(video);
+      return;
+    }
+    holdLoopSeam(video);
     try { video.currentTime = startAt || LOOP_START; } catch (_) {}
     play(video);
     notifyLoop();
@@ -1236,6 +1376,7 @@
   function onMediaPause(event) {
     var video = event && event.target ? event.target : this;
     if (video === current) clearStallWatch();
+    if (video === current && !atEnd(video)) clearLoopSeam(false);
   }
 
   function onMediaError(event) {
@@ -1290,6 +1431,9 @@
     }
     if (video !== current || !currentClip || pending || frozen) return;
     var total = video.duration;
+    if (isFinite(total) && total > 0 && (Number(video.currentTime) || 0) >= total - LOOP_DIM_S) {
+      dimLoopSeam(video);
+    }
     if (isFinite(total) && total > 0 && video.currentTime >= total - 0.05) finishClip(video);
   }
 
@@ -1543,6 +1687,7 @@
     if (!clip) return false;
     init();
     if (!current || !next) return false;
+    clearLoopSeam(true);
     var src = sourceFor(clip);
     if (!src) return false;
     var fade = opts && Number(opts.fadeMs);
@@ -1571,6 +1716,7 @@
   function applyShow(clip, following, opts) {
     var src = sourceFor(clip);
     if (!src) return false;
+    clearLoopSeam(true);
     var fade = opts && Number(opts.fadeMs);
     if (!isFinite(fade) || fade < 0) fade = FADE_MS;
     lastStartAt = Date.now();
@@ -1671,6 +1817,7 @@
 
   function reset() {
     ++showSeq;
+    clearLoopSeam(false);
     resetTransition();
     discardDeferred();
     clearStorm();
@@ -1700,6 +1847,7 @@
 
   function freezeForFinale() {
     manualPaused = true;
+    clearLoopSeam(false);
     discardDeferred();
     clearStorm();
     resetTransition();

@@ -372,6 +372,29 @@ check('stars: the final frame holds and opens the Return screen',
   /function handlePlayerEnd/.test(appSource) && /function openStarsFinale/.test(appSource));
 check('stars: scene 20 start offset is applied by the player',
   /startTimeFor/.test(playerSource) && /incoming\.currentTime = startAt/.test(playerSource));
+check('loop seam: the repeat is a CSS veil over the video, never a second pipeline',
+  /id="videoLoopVeil"/.test(indexHtml) &&
+  /\.video-loop-veil\s*\{/.test(styleSource) &&
+  /\.video-loop-veil\.is-loop-dim\s*\{/.test(styleSource) &&
+  /\.video-loop-veil\.is-loop-hold\s*\{/.test(styleSource) &&
+  /getElementById\('videoLoopVeil'\)/.test(playerSource) &&
+  !/filter|backdrop-filter|mix-blend-mode/.test((styleSource.match(/\.video-loop-veil[\s\S]*?@media/) || [''])[0]));
+check('loop seam: the fade covers the time that is actually left before the end',
+  /var LOOP_DIM_S = 0\.6;/.test(playerSource) &&
+  /var LOOP_SEAM_HOLD_MS = 800;/.test(playerSource) &&
+  /function dimLoopSeam\(video\)/.test(playerSource) &&
+  /Math\.max\(LOOP_DIM_MIN_MS, Math\.round\(left \* 1000\)\)/.test(playerSource) &&
+  /dimLoopSeam\(video\);/.test(playerSource));
+check('loop seam: the veil lifts on the first frame of the repeat, not on the seek alone',
+  /function watchLoopSeam\(video\)/.test(playerSource) &&
+  /addEventListener\('seeked', onSeeked\)/.test(playerSource) &&
+  /requestVideoFrameCallback/.test(playerSource) &&
+  /liftLoopSeam\(\)/.test(playerSource));
+check('loop seam: any scene handover or pause clears the veil',
+  /function clearLoopSeam\(quick\)/.test(playerSource) &&
+  /clearLoopSeam\(true\);/.test(playerSource) &&
+  /clearLoopSeam\(false\);/.test(playerSource) &&
+  /if \(video === current && !atEnd\(video\)\) clearLoopSeam\(false\);/.test(playerSource));
 check('stars: the route climbs through dark, abyss, rise, light and hope',
   /repeat\('stars_dark', 2\)/.test(audioSource) &&
   /repeat\('stars_dark', 3\)/.test(audioSource) &&
@@ -1286,6 +1309,15 @@ function createPlaybackHarness(options) {
     playerCurrent: new PlaybackVideo('playerCurrent', harness),
     playerNext: new PlaybackVideo('playerNext', harness)
   };
+  const veil = {
+    id: 'videoLoopVeil',
+    classList: new FakeClassList(),
+    style: {
+      values: {},
+      setProperty(name, value) { this.values[name] = String(value); },
+      removeProperty(name) { delete this.values[name]; }
+    }
+  };
 
   const document = {
     readyState: 'complete',
@@ -1295,6 +1327,7 @@ function createPlaybackHarness(options) {
     },
     removeEventListener() {},
     getElementById(id) {
+      if (opts.veil && id === 'videoLoopVeil') return veil;
       return videos[id] || null;
     },
     querySelectorAll(selector) {
@@ -1331,6 +1364,7 @@ function createPlaybackHarness(options) {
   return Object.assign(harness, {
     player: sandbox.SanctuaryPlayer,
     videos,
+    veil,
     current() {
       return Object.keys(videos).map((id) => videos[id])
         .filter((video) => video.classList.contains('is-current'))[0] || null;
@@ -1530,6 +1564,66 @@ async function auditPlaybackResilience() {
   playing.fire('ended');
   check('player: ended event repeats the current clip again', playing.currentTime < 0.5 && !playing.paused && loops.length === 2);
   loop.cleanup();
+
+  /* 2a. A clip repeating into itself dips through the veil instead of cutting. */
+  const seam = createPlaybackHarness({ veil: true });
+  seam.ok(first.url1080, 8);
+  seam.player.show(first);
+  await seam.wait(60);
+  const seamVideo = seam.current();
+  check('loop seam: a running clip is not dimmed before its last moment',
+    Boolean(seamVideo) && !seam.veil.classList.contains('is-loop-dim'));
+  seamVideo.currentTime = seamVideo.duration - 0.5;
+  seamVideo.fire('timeupdate');
+  check('loop seam: the last half second fades the frame towards black',
+    seam.veil.classList.contains('is-loop-dim') &&
+    seam.veil.style.values['--loop-dim-ms'] === '500ms',
+    JSON.stringify(seam.veil.style.values));
+  seamVideo.currentTime = seamVideo.duration - 0.01;
+  seamVideo.fire('timeupdate');
+  check('loop seam: the repeat starts under the veil, not after it',
+    seam.veil.classList.contains('is-loop-hold') && !seamVideo.paused && seamVideo.currentTime < 0.5);
+  seamVideo.fire('seeked');
+  await seam.wait(90);
+  check('loop seam: the first frame of the repeat lifts the veil again',
+    !seam.veil.classList.contains('is-loop-hold') && !seam.veil.classList.contains('is-loop-dim'));
+  seam.cleanup();
+
+  const seamCut = createPlaybackHarness({ veil: true });
+  seamCut.ok(first.url1080, 8);
+  seamCut.ok(second.url1080, 8);
+  seamCut.player.show(first, second);
+  await seamCut.wait(60);
+  const seamCutVideo = seamCut.current();
+  seamCutVideo.currentTime = seamCutVideo.duration - 0.4;
+  seamCutVideo.fire('timeupdate');
+  const seamArmed = seamCut.veil.classList.contains('is-loop-dim');
+  seamCut.player.show(second);
+  check('loop seam: a scene handover clears the veil before the cut',
+    seamArmed && !seamCut.veil.classList.contains('is-loop-dim') &&
+    !seamCut.veil.classList.contains('is-loop-hold'));
+  seamCut.cleanup();
+
+  const seamHold = createPlaybackHarness({ veil: true });
+  seamHold.ok(first.url1080, 8);
+  seamHold.player.show({ ...first, holdEnd: true });
+  await seamHold.wait(60);
+  const seamHoldVideo = seamHold.current();
+  seamHoldVideo.currentTime = seamHoldVideo.duration - 0.4;
+  seamHoldVideo.fire('timeupdate');
+  check('loop seam: the closing frame is held, never dimmed',
+    !seamHold.veil.classList.contains('is-loop-dim'));
+  seamHold.cleanup();
+
+  const seamStill = createPlaybackHarness({ veil: true, reducedMotion: true });
+  seamStill.ok(first.url1080, 8);
+  seamStill.player.show(first);
+  await seamStill.wait(60);
+  const seamStillVideo = seamStill.current();
+  seamStillVideo.currentTime = seamStillVideo.duration - 0.4;
+  seamStillVideo.fire('timeupdate');
+  check('loop seam: reduced motion keeps the plain cut', !seamStill.veil.classList.contains('is-loop-dim'));
+  seamStill.cleanup();
 
   const opening = createPlaybackHarness();
   const productionFirst = { ...first, id: 'p02-01' };
