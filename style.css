@@ -2317,7 +2317,7 @@ body.portal-landing .portal-enter::before,.entry #fateBtn::before{animation:port
 @media(prefers-reduced-motion:reduce){body.portal-landing .portal-enter::before,.entry #fateBtn::before{animation:none}}
 
 /* v149: never show obsolete entry artwork */
-.entry .entry-bg{background:#161715!important}
+.entry .entry-bg{background-color:#161715!important}
 
 /* v161 — premium entrance: anthracite first paint, liquid glass CTA,
    thinner chrome and a PWA-only breathing hint. */
@@ -2399,5 +2399,19 @@ body.is-pwa.is-hint-gone .entry-swipe-hint{display:none!important}
 .video-loop-veil.is-loop-hold { opacity:.85; transition:none; }
 @media(prefers-reduced-motion:reduce) {
   .video-loop-veil,.video-loop-veil.is-loop-dim { transition:none; }
+}
+
+/* v166 — the entrance opens on a still from its own loop instead of a grey
+   plate. The <video> carries the same file as its poster, so the first paint
+   and the media-error fallback are one and the same frame; on a landscape
+   screen the still is contained exactly like the video it stands in for. */
+.entry .entry-bg {
+  background-image:url('https://s3.twcstorage.ru/digital-sanctuary/branding/branding-loop-poster.webp')!important;
+  background-position:center 45%;
+  background-size:cover;
+  background-repeat:no-repeat;
+}
+@media(min-aspect-ratio:1/1) {
+  .entry .entry-bg { background-size:contain; }
 }
 

@@ -912,8 +912,14 @@ check('entry: two scene slots remain separate from the brand video',
 check('landing: the obsolete cover is gone and the page opens on #161715',
   !/portal-world/.test(read('landing.html')) && !/entry-bay/.test(read('landing.html')) &&
   /background:#161715/.test(read('landing.html')));
-check('video: the brand loop has no static poster that can flash before its first frame',
-  !/\bposter=/.test(brandVideoTag) && /\.entry-brand-video\.is-poster/.test(styleSource));
+check('video: the brand loop opens on its own still frame, never on a grey plate',
+  /\bposter="https:\/\/s3\.twcstorage\.ru\/digital-sanctuary\/branding\/branding-loop-poster\.webp"/.test(brandVideoTag) &&
+  /\.entry \.entry-bg\s*\{[\s\S]*?branding-loop-poster\.webp/.test(styleSource) &&
+  /@media\(min-aspect-ratio:1\/1\) \{\s*\.entry \.entry-bg \{ background-size:contain; \}/.test(styleSource) &&
+  /\.entry-brand-video\.is-poster/.test(styleSource));
+check('landing: the portal background carries the same still frame',
+  /\bposter="https:\/\/s3\.twcstorage\.ru\/digital-sanctuary\/branding\/branding-loop-poster\.webp"/.test(read('landing.html')) &&
+  /\.portal-page\{background-image:url\('https:\/\/s3\.twcstorage\.ru\/digital-sanctuary\/branding\/branding-loop-poster\.webp'\)/.test(read('landing.html')));
 check('cta: the entrance button is liquid glass with a 12 px blur and a compressed press',
   /\.entry #fateBtn\{[\s\S]*?backdrop-filter:blur\(12px\)/.test(styleSource) &&
   /background:rgba\(255,255,255,\.10\)!important/.test(styleSource) &&
