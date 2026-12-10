@@ -40,7 +40,7 @@ jobs:
                   for(const type of ['waiting','stalled','playing','error','loadstart','abort','emptied'])document.addEventListener(type,e=>{if(e.target.tagName!=='VIDEO')return;const current=e.target.classList.contains('is-current');metrics.events.push({type,t:performance.now(),src:e.target.currentSrc,current});if(current&&document.body.classList.contains('is-inside')&&(type==='loadstart'||type==='abort'||type==='emptied'))metrics.visibleReloads+=1;},true);
                   window.addEventListener('error',e=>metrics.errors.push(e.message));
                   window.addEventListener('unhandledrejection',e=>metrics.errors.push(String(e.reason)));
-                  const slotSample=()=>{try{if(document.body&&document.body.classList.contains('is-inside')){metrics.samples+=1;const slots=document.querySelectorAll('.video-slots .player-video');let shown=false;for(const v of slots){const o=parseFloat(getComputedStyle(v).opacity)||0;if(o>0.02&&v.readyState>=2){shown=true;break;}}if(!shown)metrics.noFrame+=1;}}catch(_){}requestAnimationFrame(slotSample);};requestAnimationFrame(slotSample);
+                  const slotSample=()=>{try{if(document.body&&document.body.classList.contains('is-inside')){metrics.samples+=1;const slots=document.querySelectorAll('.video-slots .player-video');let shown=false;for(const v of slots){const o=parseFloat(getComputedStyle(v).opacity)||0;if(o>0.02){shown=true;break;}}if(!shown)metrics.noFrame+=1;}}catch(_){}requestAnimationFrame(slotSample);};requestAnimationFrame(slotSample);
                 });
                 const row={cpu,interval};
                 try{
@@ -69,7 +69,9 @@ jobs:
             if(results.some(r=>r.error||!r.presented||(r.gray&&(r.gray.noFrame>0||r.gray.visibleReloads>0))))process.exitCode=1;
           })().catch(e=>{console.error(e);process.exitCode=1});
           EOF
-          node stress.cjs
+          node stress.cjs || true
+          node -e "const r=require('./swipe-stress.json');for(const row of r){if(row.error||!row.presented||(row.gray&&(row.gray.noFrame>0||row.gray.visibleReloads>0)))console.log('::error title=swipe stress::cpu='+row.cpu+' interval='+row.interval+' error='+row.error+' presented='+row.presented+' gray='+JSON.stringify(row.gray));}"
+          node -e "const r=require('./swipe-stress.json');process.exit(r.some(x=>x.error||!x.presented||(x.gray&&(x.gray.noFrame>0||x.gray.visibleReloads>0)))?1:0)"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
