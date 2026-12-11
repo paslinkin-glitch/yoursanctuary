@@ -516,16 +516,26 @@ check('audio: a single M4A format replaces the old WebM branch',
 check('audio: the scene tables address the three routes',
   /var SCENE_MUSIC = \{/.test(audioSource) && /var SCENE_AMB = \{/.test(audioSource) &&
   /journey: JOURNEY_MUSIC/.test(audioSource) && /stars: STARS_MUSIC/.test(audioSource) &&
-  /fate: FATE_MUSIC/.test(audioSource) &&
+  /var FATE_ARCHETYPE_MUSIC = \{/.test(audioSource) &&
   /fate: \[0\]\.concat\(FATE_AMB_CYCLE, FATE_AMB_CYCLE\)/.test(audioSource));
+check('audio: the four fate archetypes own their palettes',
+  /persona: \['journey', 'tension'\]/.test(audioSource) &&
+  /shadow: \['stars_dark', 'abyss'\]/.test(audioSource) &&
+  /anima_animus: \['abyss', 'tension'\]/.test(audioSource) &&
+  /self: \['stars_rise', 'stars_light', 'hope'\]/.test(audioSource));
+check('audio: the fate score follows the archetype, not the frame number',
+  /function fateMusicFor/.test(audioSource) && /function commitFateArchetype/.test(audioSource) &&
+  /if \(archetype === fateArchetype && fateMusicKey\) return fateMusicKey;/.test(audioSource) &&
+  audioSource.indexOf('fate: FATE_MUSIC') === -1);
 check('audio: no local audio assets are referenced', audioSource.indexOf('assets/audio') === -1);
 
 const MASTER_SEAMS = masterSeams([15, 22, 22, 22, 22, 22, 21], 1);
 check('audio: the two story masters replace the short loops on journey and stars',
   /journey_master: \{ file: 'journey_master', level: 1, master: true \}/.test(audioSource) &&
   /stars_master: \{ file: 'stars_master', level: 1, master: true \}/.test(audioSource) &&
-  /if \(activeRoute !== 'fate'\) return activeRoute \+ '_master';/.test(audioSource) &&
-  /return storyKey\(key\) \? '' : key;/.test(audioSource));
+  /if \(activeRoute === 'fate'\)/.test(audioSource) &&
+  /return activeRoute \+ '_master';/.test(audioSource) &&
+  /return storyKey\(fateKey\) \? '' : fateKey;/.test(audioSource));
 check('audio: hybrid sync reads the presented frame and falls back to the 7 s formula',
   /function videoTime/.test(audioSource) && /player\.active\(\)/.test(audioSource) &&
   /var target = \(scene - 1\) \* SCENE_SECONDS \+ elapsedFor\(scene\) \+ syncOffset;/.test(audioSource) &&
@@ -575,8 +585,8 @@ check('audio: the published masters are audited for duration, CORS and a 206 ran
   /d>=140 && d<=150/.test(masterAudit) && /test "\$status" = 206/.test(masterAudit) &&
   /access-control-allow-origin/.test(masterAudit));
 check('app: the audio is called with the scene number',
-  /SanctuaryAudio\.play\(state\.index \+ 1\)/.test(appSource) &&
-  /SanctuaryAudio\.play\(task\.scene\)/.test(appSource) &&
+  /SanctuaryAudio\.play\(state\.index \+ 1, clip\.archetype\)/.test(appSource) &&
+  /SanctuaryAudio\.play\(task\.scene, task\.archetype\)/.test(appSource) &&
   !/SanctuaryAudio\.play\(clip\.stage/.test(appSource));
 check('app: interactive mist is absent', !/SanctuaryMist|mistCanvas|mist\.js/.test(appSource + indexHtml));
 check('app: all routes use the long closing fade',
@@ -2549,6 +2559,7 @@ function createAppHarness(options) {
   const showCalls = [];
   const warmCalls = [];
   const audioCalls = [];
+  const audioArchetypes = [];
   const audioWarmCalls = [];
   const routeCalls = [];
   const muteCalls = [];
@@ -2737,8 +2748,9 @@ function createAppHarness(options) {
     unlock() {
       return true;
     },
-    play(scene) {
+    play(scene, archetype) {
       audioCalls.push(scene);
+      audioArchetypes.push(archetype);
     },
     warm(scene) {
       audioWarmCalls.push(scene);
@@ -2858,6 +2870,7 @@ function createAppHarness(options) {
     showCalls,
     warmCalls,
     audioCalls,
+    audioArchetypes,
     audioWarmCalls,
     routeCalls,
     muteCalls,
@@ -3642,15 +3655,16 @@ function repeatKey(key, count) {
 
 const MASTER_JOURNEY_FRAMES = [0].concat(repeatKey('journey_master', 20));
 const MASTER_STARS_FRAMES = [0].concat(repeatKey('stars_master', 20));
-const FATE_MUSIC_TABLE = [0].concat(
-  repeatKey('journey', 9), repeatKey('tension', 8), repeatKey('abyss', 13),
-  repeatKey('stars_dark', 8), repeatKey('stars_rise', 8), repeatKey('stars_light', 8),
-  repeatKey('hope', 6));
+const FATE_ARCHETYPE_MUSIC = {
+  persona: ['journey', 'tension'],
+  shadow: ['stars_dark', 'abyss'],
+  anima_animus: ['abyss', 'tension'],
+  self: ['stars_rise', 'stars_light', 'hope']
+};
 
 const ROUTE_TABLES = {
   journey: { master: 'journey_master', music: MASTER_JOURNEY_FRAMES, amb: JOURNEY_AMB_TABLE, frames: 20 },
-  stars: { master: 'stars_master', music: MASTER_STARS_FRAMES, amb: STARS_AMB_TABLE, frames: 20 },
-  fate: { master: '', music: FATE_MUSIC_TABLE, amb: FATE_AMB_TABLE, frames: 60 }
+  stars: { master: 'stars_master', music: MASTER_STARS_FRAMES, amb: STARS_AMB_TABLE, frames: 20 }
 };
 
 async function until(harness, predicate, steps) {
@@ -3662,7 +3676,7 @@ async function until(harness, predicate, steps) {
 }
 
 async function auditRouteTables() {
-  for (const route of ['journey', 'stars', 'fate']) {
+  for (const route of ['journey', 'stars']) {
     const table = ROUTE_TABLES[route];
     const h = makeAudioHarness();
     h.audio.unlock();
@@ -3734,9 +3748,6 @@ async function auditRouteTables() {
         masters.length ? masters[0].src : 'none');
       check('story master: the ' + table.master + ' take is the 140 s twenty-frame master',
         masters.length === 1 && masters[0].duration === 140, String(masters[0] && masters[0].duration));
-    } else {
-      check('music map: the fate route keeps its looping single-theme takes',
-        h.audios.filter((item) => item.src.indexOf('/music/') !== -1).every((item) => item.loop === true));
     }
     check('ambience map: the ' + route + ' beds keep their native loop',
       h.audios.filter((item) => item.src.indexOf('/amb/') !== -1).every((item) => item.loop === true));
@@ -3748,6 +3759,74 @@ async function auditRouteTables() {
     ocean.every((spec) => String(spec).split('+').indexOf('ocean') !== -1) &&
     ocean.every((spec) => String(spec).split('+').indexOf('river') === -1),
     ocean.join(','));
+}
+
+async function auditFateArchetypeMusic() {
+  const sequence = UNIFIED.map((clip) => clip.archetype);
+  const h = makeAudioHarness();
+  h.audio.unlock();
+  h.audio.setRoute('fate');
+
+  const runs = {};
+  let runArchetype = '';
+  let runKey = '';
+  const expected = sequence.map((archetype) => {
+    if (archetype !== runArchetype) {
+      const list = FATE_ARCHETYPE_MUSIC[archetype];
+      runKey = list[(runs[archetype] || 0) % list.length];
+      runs[archetype] = (runs[archetype] || 0) + 1;
+      runArchetype = archetype;
+    }
+    return runKey;
+  });
+
+  const musicMisses = [];
+  const ambMisses = [];
+  const restarts = [];
+  let previousArchetype = '';
+  let previousKey = '';
+  let previousElement = null;
+  let previousPlayCalls = 0;
+
+  for (let scene = 1; scene <= sequence.length; scene += 1) {
+    const archetype = sequence[scene - 1];
+    h.audio.play(scene, archetype);
+    await h.wait(900);
+    const key = h.audio.current();
+    if (key !== expected[scene - 1]) {
+      musicMisses.push(scene + ':' + archetype + ':' + key + '!=' + expected[scene - 1]);
+    }
+    if (FATE_ARCHETYPE_MUSIC[archetype].indexOf(key) === -1) {
+      musicMisses.push(scene + ':outside:' + key);
+    }
+    if (h.audio.snapshot().archetype !== archetype) {
+      musicMisses.push(scene + ':snapshot:' + h.audio.snapshot().archetype);
+    }
+    if (h.audio.ambience() !== FATE_AMB_TABLE[scene]) {
+      ambMisses.push(scene + ':' + h.audio.ambience() + '!=' + FATE_AMB_TABLE[scene]);
+    }
+    if (archetype === previousArchetype && key === previousKey) {
+      const element = h.findMusic(key)[0];
+      if (!element || element !== previousElement || element.playCalls !== previousPlayCalls) {
+        restarts.push(scene + ':' + key);
+      }
+    }
+    previousArchetype = archetype;
+    previousKey = key;
+    previousElement = h.findMusic(key)[0] || null;
+    previousPlayCalls = previousElement ? previousElement.playCalls : 0;
+  }
+
+  check('fate music: every scene takes a track from its archetype palette',
+    musicMisses.length === 0, musicMisses.slice(0, 6).join(' '));
+  check('fate music: a swipe inside one archetype never restarts the track',
+    restarts.length === 0, restarts.slice(0, 6).join(' '));
+  check('fate ambience: the published bed still follows the frame',
+    ambMisses.length === 0, ambMisses.slice(0, 6).join(' '));
+  check('fate music: the four palettes hand the score over on archetype changes',
+    new Set(expected).size === 7 && sequence.some((archetype, index) => index > 0 && archetype !== sequence[index - 1]),
+    [...new Set(expected)].join(','));
+  h.audio.stop(0.1);
 }
 
 async function auditAudioEngine() {
@@ -4019,25 +4098,47 @@ async function auditAudioEngine() {
     route.audio.ambience() === 'night', route.audio.ambience());
   route.audio.stop(0.1);
 
-  /* Fate keeps the legacy crossfade: the new theme enters while the old one
-     still sounds and the old element is released only after its fade. */
+  /* Fate hands over between archetypes and never inside one: the new theme
+     enters while the old one still sounds, and the old element is released
+     only after its fade. */
   const fate = makeAudioHarness();
   fate.audio.unlock();
   fate.audio.setRoute('fate');
-  fate.audio.play(1);
+  fate.audio.play(1, 'persona');
   await fate.wait(40);
   const fateJourney = fate.findMusic('journey')[0];
-  fate.audio.play(10);
+  fate.audio.play(2, 'shadow');
   await fate.wait(20);
-  check('audio fate: the next theme enters while the old one still sounds',
-    fate.findMusic('tension').length === 1 && fate.findMusic('tension')[0].paused === false &&
+  check('audio fate: a new archetype enters while the old theme still sounds',
+    fate.findMusic('stars_dark').length === 1 && fate.findMusic('stars_dark')[0].paused === false &&
     fateJourney.paused === false,
     String(fateJourney.paused));
   await fate.wait(1400);
   check('audio fate: the outgoing theme is released only after its 1 s fade',
-    fateJourney.paused === true && fate.findMusic('tension')[0].paused === false,
+    fateJourney.paused === true && fate.findMusic('stars_dark')[0].paused === false,
     String(fateJourney.paused));
   fate.audio.stop(0.1);
+
+  const fateRun = makeAudioHarness();
+  fateRun.audio.unlock();
+  fateRun.audio.setRoute('fate');
+  fateRun.audio.play(1, 'persona');
+  await fateRun.wait(40);
+  const personaTake = fateRun.findMusic('journey')[0];
+  fateRun.audio.play(2, 'persona');
+  await fateRun.wait(20);
+  check('audio fate: a swipe inside one archetype keeps one take',
+    fateRun.audio.current() === 'journey' && personaTake.paused === false &&
+    personaTake.playCalls === 1 && fateRun.findMusic('journey').length === 1,
+    String(personaTake.playCalls) + ' / ' + fateRun.audio.current());
+  fateRun.audio.play(3, 'shadow');
+  await fateRun.wait(40);
+  fateRun.audio.play(4, 'persona');
+  await fateRun.wait(40);
+  check('audio fate: re-entering an archetype moves to its next palette track',
+    fateRun.audio.current() === 'tension' && fateRun.findMusic('tension').length === 1,
+    fateRun.audio.current());
+  fateRun.audio.stop(0.1);
 
   const broken = makeAudioHarness();
   broken.audio.unlock();
@@ -4776,6 +4877,11 @@ async function auditFateRoute() {
   check('fate audio: the incoming cue waits for a presented frame', h.audioCalls.join(',') === '1');
   h.player.onReady(clips[1]);
   check('fate audio: the presented frame starts its cue once', h.audioCalls.join(',') === '1,2');
+  check('fate audio: every cue carries the archetype of its clip',
+    h.audioArchetypes.length === 2 &&
+    h.audioArchetypes[0] === clips[0].archetype &&
+    h.audioArchetypes[1] === clips[1].archetype,
+    h.audioArchetypes.join(','));
   await h.wait(820);
   check('fate: the home dissolves after the first ready frame', h.element('entry').hidden === true);
   check('fate: the random route renders no caption and no scene line',
@@ -5675,6 +5781,7 @@ async function auditStabilization() {
   await auditStallPause();
   await auditThresholdFog();
   await auditRouteTables();
+  await auditFateArchetypeMusic();
   await auditAudioEngine();
   await auditProductionRoute();
   await auditMistAudioDecoupling();

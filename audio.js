@@ -148,18 +148,15 @@
     repeat('hope', 3)         /* 18-20 rebirth */
   );
 
-  /* Fate, 60 frames. The two circles now draw on both story palettes without
-     borrowing either story master: the first circle walks the Journey takes,
-     the second opens the star takes, and every take plays exactly once. */
-  var FATE_MUSIC = [0].concat(
-    repeat('journey', 9),     /* 1-9   the way */
-    repeat('tension', 8),     /* 10-17 the obstacle */
-    repeat('abyss', 13),      /* 18-30 the descent to the threshold */
-    repeat('stars_dark', 8),  /* 31-38 the second circle */
-    repeat('stars_rise', 8),  /* 39-46 the climb */
-    repeat('stars_light', 8), /* 47-54 the light */
-    repeat('hope', 6)         /* 55-60 the return */
-  );
+  /* Fate, 60 frames. The score follows the archetype, not the frame number:
+     every run of one archetype keeps one take, so swipes inside it never
+     restart the music, and a new archetype enters from its own palette. */
+  var FATE_ARCHETYPE_MUSIC = {
+    persona: ['journey', 'tension'],
+    shadow: ['stars_dark', 'abyss'],
+    anima_animus: ['abyss', 'tension'],
+    self: ['stars_rise', 'stars_light', 'hope']
+  };
 
   /* A bare key is one bed; "a+b" layers the two beds the block asks for. */
   var JOURNEY_AMB = [0,
@@ -193,8 +190,7 @@
 
   var SCENE_MUSIC = {
     journey: JOURNEY_MUSIC,
-    stars: STARS_MUSIC,
-    fate: FATE_MUSIC
+    stars: STARS_MUSIC
   };
 
   var SCENE_AMB = {
@@ -225,6 +221,14 @@
   var musicRequest = 0;
   var ambienceTimer = 0;
   var lastMusicScene = 0;
+
+  /* The Fate score is a property of the archetype run, never of the frame
+     number: the active run keeps one take until the archetype really changes. */
+  var activeArchetype = '';
+  var pendingArchetype = '';
+  var fateArchetype = '';
+  var fateMusicKey = '';
+  var fateArchetypeRuns = { persona: 0, shadow: 0, anima_animus: 0, self: 0 };
 
   /* Raw test mode (v182): the Fate route keeps its score but loses the field
      recordings, so the ambience bus is held at silence on that route only. */
@@ -296,13 +300,38 @@
     return ctx ? Number(ctx.currentTime) || 0 : 0;
   }
 
-  function musicFor(scene) {
-    var table = SCENE_MUSIC[activeRoute] || JOURNEY_MUSIC;
+  function fateArchetypeKey(value) {
+    var key = String(value || '').toLowerCase();
+    return has(FATE_ARCHETYPE_MUSIC, key) ? key : '';
+  }
+
+  function fateMusicFor(archetype) {
+    var list = FATE_ARCHETYPE_MUSIC[archetype];
+    if (!list) return '';
+    if (archetype === fateArchetype && fateMusicKey) return fateMusicKey;
+    return list[(fateArchetypeRuns[archetype] || 0) % list.length];
+  }
+
+  function commitFateArchetype(archetype) {
+    if (!archetype || archetype === fateArchetype) return;
+    var list = FATE_ARCHETYPE_MUSIC[archetype];
+    if (!list) return;
+    fateArchetype = archetype;
+    fateMusicKey = list[(fateArchetypeRuns[archetype] || 0) % list.length];
+    fateArchetypeRuns[archetype] = (fateArchetypeRuns[archetype] || 0) + 1;
+  }
+
+  function musicFor(scene, archetype) {
     var number = Math.round(Number(scene) || 0);
-    if (number < 1 || number >= table.length) return '';
-    if (activeRoute !== 'fate') return activeRoute + '_master';
-    var key = table[number] || '';
-    return storyKey(key) ? '' : key;
+    if (number < 1) return '';
+    if (activeRoute === 'fate') {
+      var next = fateArchetypeKey(archetype) || activeArchetype || fateArchetype;
+      var fateKey = fateMusicFor(next);
+      return storyKey(fateKey) ? '' : fateKey;
+    }
+    var table = SCENE_MUSIC[activeRoute] || JOURNEY_MUSIC;
+    if (number >= table.length) return '';
+    return activeRoute + '_master';
   }
 
   function ambFor(scene) {
@@ -1209,6 +1238,8 @@
     stopped = true;
     pendingScene = 0;
     activeScene = 0;
+    activeArchetype = '';
+    pendingArchetype = '';
     musicKey = '';
     ambKeys = [];
     syncOffset = 0;
@@ -1241,13 +1272,17 @@
     });
   }
 
-  function play(scene) {
+  function play(scene, archetype) {
     var number = Math.round(Number(scene) || 0);
     if (number < 1) return false;
-    var key = musicFor(number);
+    var nextArchetype = activeRoute === 'fate'
+      ? (fateArchetypeKey(archetype) || pendingArchetype || activeArchetype || fateArchetype)
+      : '';
+    var key = musicFor(number, nextArchetype);
     if (!key) return false;
     if (muted) {
       pendingScene = number;
+      pendingArchetype = nextArchetype;
       return false;
     }
     if (!ensureContext()) return false;
@@ -1269,15 +1304,20 @@
     }
     if (uiPaused || hidden()) {
       pendingScene = number;
+      pendingArchetype = nextArchetype;
       return true;
     }
     if (ctx.state !== 'running') {
       pendingScene = number;
+      pendingArchetype = nextArchetype;
       resumeContext();
       return true;
     }
     pendingScene = 0;
+    pendingArchetype = '';
     activeScene = number;
+    activeArchetype = nextArchetype;
+    if (activeRoute === 'fate') commitFateArchetype(nextArchetype);
     rampMaster(MASTER_RAMP);
     setMusic(key);
     startSync();
@@ -1286,11 +1326,14 @@
     return true;
   }
 
-  function warm(scene) {
+  function warm(scene, archetype) {
     if (muted || !unlocked || !ctx) return false;
     if (uiPaused || hidden() || stopped) return false;
     var number = Math.round(Number(scene) || 0);
-    var key = musicFor(number);
+    var nextArchetype = activeRoute === 'fate'
+      ? (fateArchetypeKey(archetype) || activeArchetype || fateArchetype)
+      : '';
+    var key = musicFor(number, nextArchetype);
     if (!key) return false;
     /* The story master is already streaming; warming it would only compete with
        the video. Fate's short takes are still warmed, metadata only. */
@@ -1314,7 +1357,10 @@
     uiPaused = true;
     cancelSeek();
     stopSync();
-    if (activeScene && !stopped) pendingScene = activeScene;
+    if (activeScene && !stopped) {
+      pendingScene = activeScene;
+      pendingArchetype = activeArchetype;
+    }
     rampParam(master && master.gain, 0, PAUSE_FADE);
     pauseLiveVoices(PAUSE_FADE);
   }
@@ -1343,6 +1389,7 @@
       return;
     }
     pendingScene = 0;
+    pendingArchetype = '';
     rampMaster(RESUME_FADE);
     resumeLiveVoices();
     startSync();
@@ -1406,6 +1453,8 @@
     lastMusicScene = 0;
     pendingScene = 0;
     activeScene = 0;
+    activeArchetype = '';
+    pendingArchetype = '';
     syncOffset = 0;
     depth = 1;
     videoRef.scene = 0;
@@ -1461,6 +1510,13 @@
     activeRoute = next;
     pendingScene = 0;
     activeScene = 0;
+    activeArchetype = '';
+    pendingArchetype = '';
+    if (next === 'fate') {
+      fateArchetype = '';
+      fateMusicKey = '';
+      fateArchetypeRuns = { persona: 0, shadow: 0, anima_animus: 0, self: 0 };
+    }
     if (rawFateSilence()) muteRawAmbience();
     else if (wasRawSilent) restoreAmbienceBus();
     fireChange();
@@ -1545,6 +1601,7 @@
     return {
       route: activeRoute,
       scene: activeScene,
+      archetype: activeArchetype,
       pending: pendingScene,
       music: musicKey,
       ambience: ambKeys.join('+'),

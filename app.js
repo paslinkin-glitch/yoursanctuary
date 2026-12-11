@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v183). */
+/* Yoursanctuary — application shell (v184). */
 (function () {
   'use strict';
 
@@ -835,7 +835,7 @@
           } else {
             var clip = currentClip();
             if (clip && !window.SanctuaryAudio.current()) {
-              window.SanctuaryAudio.play(state.index + 1);
+              window.SanctuaryAudio.play(state.index + 1, clip.archetype);
             }
           }
         }
@@ -871,11 +871,12 @@
       (state.route !== 'fate' || state.frameReady)) {
       if (window.SanctuaryAudio) {
         window.SanctuaryAudio.unlock();
-        window.SanctuaryAudio.play(state.index + 1);
+        window.SanctuaryAudio.play(state.index + 1, clip.archetype);
       }
     } else if (!state.muted && clip && state.inside) {
       state.audioPending = {
-        scene: state.index + 1
+        scene: state.index + 1,
+        archetype: clip.archetype
       };
     }
     pulse(5);
@@ -1064,7 +1065,7 @@
       } else {
         var clip = currentClip();
         if (clip && window.SanctuaryAudio && !window.SanctuaryAudio.current()) {
-          window.SanctuaryAudio.play(state.index + 1);
+          window.SanctuaryAudio.play(state.index + 1, clip.archetype);
         }
       }
     }
@@ -1380,7 +1381,7 @@
     if (state.entryPending || (state.route === 'fate' && !state.frameReady)) return;
     state.audioPending = null;
     if (state.muted) return;
-    if (window.SanctuaryAudio) window.SanctuaryAudio.play(task.scene);
+    if (window.SanctuaryAudio) window.SanctuaryAudio.play(task.scene, task.archetype);
   }
 
   function warmFollowingFrame() {
@@ -1401,7 +1402,7 @@
       if (!safe && active.readyState < 4) return;
     } catch (_) { return; }
     if (window.SanctuaryAudio && typeof window.SanctuaryAudio.warm === 'function') {
-      window.SanctuaryAudio.warm(state.index + 2);
+      window.SanctuaryAudio.warm(state.index + 2, following.archetype);
     }
   }
 
@@ -1578,7 +1579,8 @@
     state.prickTimer = 0;
     state.prickClassTimer = 0;
     state.audioPending = state.muted ? null : {
-      scene: index + 1
+      scene: index + 1,
+      archetype: clip && clip.archetype
     };
     hideCaption();
     if (el.captionText) el.captionText.textContent = captionForClip(clip, index, state.lang) || '';
@@ -3081,7 +3083,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=183', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=184', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
