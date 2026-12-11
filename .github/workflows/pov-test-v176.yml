@@ -39,6 +39,8 @@ jobs:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           POV_LIMIT: "12"
+          POV_MAX_DOWNLOADS: "24"
+          POV_MIN_MOTION: "0.030"
         run: python scripts/pov_probe.py 2>&1 | tee pov-probe.log
 
       - name: Summary
@@ -54,6 +56,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: pov-test-v176
-          path: pov-test/
+          path: |
+            pov-test/*.mp4
+            pov-test/*.gif
+            pov-test/*.jpg
+            pov-test/report.*
           if-no-files-found: ignore
           retention-days: 7
