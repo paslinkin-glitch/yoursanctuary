@@ -253,21 +253,21 @@ check('unified: scenes 3 and 6 keep distinct media', UNIFIED[2].url720 !== UNIFI
 check('unified: first six scenes are the entry', UNIFIED.slice(0, 6).every((clip) => clip.stage === 'entry'));
 check('unified: last six scenes are the horizon', UNIFIED.slice(54).every((clip) => clip.stage === 'horizon'));
 
-const V1_REPLACED = new Set([3, 6, 16, 22]);
-const PX_REPLACED = new Set([1, 2, 4, 5, 14, 15, 21]);
-check('unified: the 26 surviving V1 scenes are used once',
-  usedBySource.v1.size === 26 && [...v1Numbers].every((n) => usedBySource.v1.has(n) === !V1_REPLACED.has(n)),
+const V1_REPLACED = new Set([3, 6, 12, 16, 22]);
+const PX_REPLACED = new Set([1, 2, 4, 5, 14, 15, 20, 21, 30]);
+check('unified: the 25 surviving V1 scenes are used once',
+  usedBySource.v1.size === 25 && [...v1Numbers].every((n) => usedBySource.v1.has(n) === !V1_REPLACED.has(n)),
   String(usedBySource.v1.size));
-check('unified: the 23 surviving PEXELS scenes are used once',
-  usedBySource.pexels.size === 23 && [...pxNumbers].every((n) => usedBySource.pexels.has(n) === !PX_REPLACED.has(n)),
+check('unified: the 21 surviving PEXELS scenes are used once',
+  usedBySource.pexels.size === 21 && [...pxNumbers].every((n) => usedBySource.pexels.has(n) === !PX_REPLACED.has(n)),
   String(usedBySource.pexels.size));
-check('unified: the 11 archive scenes fill the story-free slots',
-  Boolean(ARCHIVE) && ARCHIVE.length === 11 && usedBySource.archive.size === 11 &&
+check('unified: the 14 archive scenes fill the story-free slots',
+  Boolean(ARCHIVE) && ARCHIVE.length === 14 && usedBySource.archive.size === 14 &&
   ARCHIVE.every((clip) => usedBySource.archive.has(Number(clip.order))), String(usedBySource.archive.size));
-check('archive: eleven distinct vertical seven-second clips',
+check('archive: fourteen distinct vertical seven-second clips',
   Boolean(ARCHIVE) && ARCHIVE.every((clip) => clip.url720 && Number(clip.size) > 0 &&
     clip.width === 1080 && clip.height === 1920 && Number(clip.duration) === 7) &&
-  new Set(ARCHIVE.map((clip) => clip.url720)).size === 11);
+  new Set(ARCHIVE.map((clip) => clip.url720)).size === 14);
 check('archive: media never lives in a story folder',
   Boolean(ARCHIVE) && ARCHIVE.every((clip) => clip.url720.indexOf('/new_relise_v2/random/') !== -1));
 
@@ -287,16 +287,16 @@ const REFERENCE_ORDER = [
   ['archive', 2], ['v1', 2], ['v1', 7], ['archive', 3], ['pexels', 16], ['archive', 4],
   ['archive', 5], ['v1', 8], ['archive', 6], ['v1', 18], ['pexels', 19],
   ['pexels', 6], ['pexels', 18], ['pexels', 8], ['v1', 14], ['archive', 7],
-  ['v1', 12], ['pexels', 9], ['v1', 28], ['v1', 15], ['v1', 17],
+  ['archive', 12], ['pexels', 9], ['v1', 28], ['v1', 15], ['v1', 17],
   ['pexels', 22], ['pexels', 24],
   ['archive', 8],
   ['v1', 21], ['pexels', 10], ['v1', 24], ['v1', 20],
   ['pexels', 11], ['v1', 19], ['pexels', 25], ['archive', 9],
   ['archive', 10], ['pexels', 7], ['pexels', 12], ['v1', 4],
   ['v1', 13], ['pexels', 26], ['v1', 23], ['pexels', 27],
-  ['v1', 25], ['pexels', 20], ['pexels', 13], ['v1', 26],
+  ['v1', 25], ['archive', 13], ['pexels', 13], ['v1', 26],
   ['pexels', 29], ['v1', 29], ['v1', 27], ['pexels', 28],
-  ['v1', 30], ['v1', 1], ['archive', 11], ['v1', 11], ['pexels', 23], ['pexels', 30]
+  ['v1', 30], ['v1', 1], ['archive', 11], ['v1', 11], ['pexels', 23], ['archive', 14]
 ];
 const catalogueOf = (clip) => (/^ar-/.test(String(clip.sourceId)) ? 'archive' : (/^px-/.test(String(clip.sourceId)) ? 'pexels' : 'v1'));
 const actualPairs = UNIFIED.map((clip) => catalogueOf(clip) + ':' + Number(clip.sourceNumber));

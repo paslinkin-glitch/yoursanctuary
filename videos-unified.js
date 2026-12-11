@@ -13,7 +13,7 @@
 
     // 18–29. Спуск
     ['pexels', 6], ['pexels', 18], ['pexels', 8], ['v1', 14], ['archive', 7],
-    ['v1', 12], ['pexels', 9], ['v1', 28], ['v1', 15], ['v1', 17],
+    ['archive', 12], ['pexels', 9], ['v1', 28], ['v1', 15], ['v1', 17],
     ['pexels', 22], ['pexels', 24],
 
     // 30. Порог
@@ -28,11 +28,11 @@
     ['v1', 13], ['pexels', 26], ['v1', 23], ['pexels', 27],
 
     // 47–54. Свой путь
-    ['v1', 25], ['pexels', 20], ['pexels', 13], ['v1', 26],
+    ['v1', 25], ['archive', 13], ['pexels', 13], ['v1', 26],
     ['pexels', 29], ['v1', 29], ['v1', 27], ['pexels', 28],
 
     // 55–60. Свобода
-    ['v1', 30], ['v1', 1], ['archive', 11], ['v1', 11], ['pexels', 23], ['pexels', 30]
+    ['v1', 30], ['v1', 1], ['archive', 11], ['v1', 11], ['pexels', 23], ['archive', 14]
   ];
 
   var STAGES = {
@@ -180,6 +180,24 @@
       sourcePage: 'https://pixabay.com/videos/id-388567/', source: 'pixabay', credit: 'Pixabay', license: 'Pixabay Content License',
       size: 6204640, soundCategory: 'space', trackId: 'space-02',
       caption_en: 'the ridge disappears into the sky', caption_ru: 'хребет уходит в небо'
+    },
+    {
+      id: 'ar-12', order: 12, title: 'Smoke Above the Ridge',
+      sourcePage: 'https://pixabay.com/videos/id-152174/', source: 'pixabay', credit: 'Pixabay', license: 'Pixabay Content License',
+      size: 6217801, soundCategory: 'water', trackId: 'water-02',
+      caption_en: 'smoke rises where the earth breathes', caption_ru: 'дым поднимается там, где дышит земля'
+    },
+    {
+      id: 'ar-13', order: 13, title: 'A Dark Stillness',
+      sourcePage: 'https://pixabay.com/videos/id-382582/', source: 'pixabay', credit: 'Pixabay', license: 'Pixabay Content License',
+      size: 6114443, soundCategory: 'road', trackId: 'road-02',
+      caption_en: 'the dark is not empty', caption_ru: 'тьма не пуста'
+    },
+    {
+      id: 'ar-14', order: 14, title: 'The Sun Goes Down',
+      sourcePage: 'https://pixabay.com/videos/id-307864/', source: 'pixabay', credit: 'Pixabay', license: 'Pixabay Content License',
+      size: 5170249, soundCategory: 'water', trackId: 'water-03',
+      caption_en: 'the light goes down without a sound', caption_ru: 'свет уходит беззвучно'
     }
   ];
   var ARCHIVE_SIZES_720 = {
@@ -193,7 +211,10 @@
     'ar-08': 2318273,
     'ar-09': 2148700,
     'ar-10': 2282657,
-    'ar-11': 2271877
+    'ar-11': 2271877,
+    'ar-12': 2297510,
+    'ar-13': 2271113,
+    'ar-14': 1067665
   };
   for (var a = 0; a < ARCHIVE.length; a += 1) {
     var archiveUrl = ARCHIVE_ROOT + ARCHIVE[a].id + '.mp4';
