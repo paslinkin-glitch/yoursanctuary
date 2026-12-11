@@ -1,7 +1,7 @@
-/* Yoursanctuary — service worker (sanctuary-shell-v173). */
+/* Yoursanctuary — service worker (sanctuary-shell-v174). */
 'use strict';
 
-const VERSION = '173';
+const VERSION = '174';
 const CACHE = 'sanctuary-shell-v' + VERSION;
 const CACHE_PREFIX = 'sanctuary-shell-';
 const NETWORK_TIMEOUT_MS = 4200;
@@ -9,29 +9,29 @@ const NETWORK_TIMEOUT_MS = 4200;
 /* Every shell file carries the same version marker as index.html. The whole
    list is mandatory: a partial shell must not activate. */
 const SHELL = [
-  './index.html?v=173',
-  './landing.html?v=173',
-  './style.css?v=173',
-  './app.js?v=173',
-  './diagnostics.js?v=173',
-  './brand-video.js?v=173',
-  './player.js?v=173',
-  './buffer.js?v=173',
-  './audio.js?v=173',
-  './videos-data.js?v=173',
-  './videos-pexels.js?v=173',
-  './videos-unified.js?v=173',
-  './manifest.json?v=173',
-  './assets/sanctuary-mark.svg?v=173',
+  './index.html?v=174',
+  './landing.html?v=174',
+  './style.css?v=174',
+  './app.js?v=174',
+  './diagnostics.js?v=174',
+  './brand-video.js?v=174',
+  './player.js?v=174',
+  './buffer.js?v=174',
+  './audio.js?v=174',
+  './videos-data.js?v=174',
+  './videos-pexels.js?v=174',
+  './videos-unified.js?v=174',
+  './manifest.json?v=174',
+  './assets/sanctuary-mark.svg?v=174',
   './fonts/cormorant-garamond-cyrillic.woff2',
   './fonts/cormorant-garamond-latin.woff2',
   './fonts/manrope-cyrillic.woff2',
   './fonts/manrope-latin.woff2',
-  './icon-192.png?v=173',
-  './icon-512.png?v=173',
-  './icon-512-maskable.png?v=173',
+  './icon-192.png?v=174',
+  './icon-512.png?v=174',
+  './icon-512-maskable.png?v=174',
   './apple-touch-icon.png',
-  './favicon.ico', './assets/brand-icon.svg?v=173', './favicon-48.png?v=173'
+  './favicon.ico', './assets/brand-icon.svg?v=174', './favicon-48.png?v=174'
 ];
 
 function isCacheable(response) {
@@ -120,7 +120,7 @@ self.addEventListener('fetch', function (event) {
       return response;
     }).catch(function() {
       const isApp = url.searchParams.has('app') || url.pathname.endsWith('/index.html');
-      return matchInCurrentCache(isApp ? './index.html?v=173' : './landing.html?v=173', false).then(function(hit) {
+      return matchInCurrentCache(isApp ? './index.html?v=174' : './landing.html?v=174', false).then(function(hit) {
         return hit || offlineFallback();
       });
     }));
@@ -178,7 +178,7 @@ function cachedFallback(request) {
   return matchInCurrentCache(request, false).then(function (hit) {
     if (hit) return hit;
     if (request.mode !== 'navigate') return Response.error();
-    return matchInCurrentCache('./index.html?v=173', false).then(function (shell) {
+    return matchInCurrentCache('./index.html?v=174', false).then(function (shell) {
       return shell || offlineFallback();
     });
   });

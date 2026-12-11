@@ -114,6 +114,7 @@
   });
 
   var ARCHIVE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/';
+  var ARCHIVE_NEW_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/archive/';
   var ARCHIVE = [
     {
       id: 'ar-01', order: 1, title: 'A Foggy Morning in the Forest',
@@ -182,19 +183,19 @@
       caption_en: 'the ridge disappears into the sky', caption_ru: 'хребет уходит в небо'
     },
     {
-      id: 'ar-12', order: 12, title: 'Smoke Above the Ridge',
+      id: 'ar-12', order: 12, title: 'Smoke Above the Ridge', root: ARCHIVE_NEW_ROOT,
       sourcePage: 'https://pixabay.com/videos/id-152174/', source: 'pixabay', credit: 'Pixabay', license: 'Pixabay Content License',
       size: 6217801, soundCategory: 'water', trackId: 'water-02',
       caption_en: 'smoke rises where the earth breathes', caption_ru: 'дым поднимается там, где дышит земля'
     },
     {
-      id: 'ar-13', order: 13, title: 'A Dark Stillness',
+      id: 'ar-13', order: 13, title: 'A Dark Stillness', root: ARCHIVE_NEW_ROOT,
       sourcePage: 'https://pixabay.com/videos/id-382582/', source: 'pixabay', credit: 'Pixabay', license: 'Pixabay Content License',
       size: 6114443, soundCategory: 'road', trackId: 'road-02',
       caption_en: 'the dark is not empty', caption_ru: 'тьма не пуста'
     },
     {
-      id: 'ar-14', order: 14, title: 'The Sun Goes Down',
+      id: 'ar-14', order: 14, title: 'The Sun Goes Down', root: ARCHIVE_NEW_ROOT,
       sourcePage: 'https://pixabay.com/videos/id-307864/', source: 'pixabay', credit: 'Pixabay', license: 'Pixabay Content License',
       size: 5170249, soundCategory: 'water', trackId: 'water-03',
       caption_en: 'the light goes down without a sound', caption_ru: 'свет уходит беззвучно'
@@ -217,9 +218,10 @@
     'ar-14': 1067665
   };
   for (var a = 0; a < ARCHIVE.length; a += 1) {
-    var archiveUrl = ARCHIVE_ROOT + ARCHIVE[a].id + '.mp4';
-    var archiveUrl720 = ARCHIVE_ROOT + ARCHIVE[a].id + '-720.mp4';
-    var archiveUrl1080 = ARCHIVE_ROOT + ARCHIVE[a].id + '-1080.mp4';
+    var archiveRoot = ARCHIVE[a].root || ARCHIVE_ROOT;
+    var archiveUrl = archiveRoot + ARCHIVE[a].id + '.mp4';
+    var archiveUrl720 = archiveRoot + ARCHIVE[a].id + '-720.mp4';
+    var archiveUrl1080 = archiveRoot + ARCHIVE[a].id + '-1080.mp4';
     ARCHIVE[a].url = archiveUrl;
     ARCHIVE[a].url720 = archiveUrl720;
     ARCHIVE[a].url1080 = archiveUrl1080;

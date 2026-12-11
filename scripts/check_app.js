@@ -269,7 +269,14 @@ check('archive: fourteen distinct vertical seven-second clips',
     clip.width === 1080 && clip.height === 1920 && Number(clip.duration) === 7) &&
   new Set(ARCHIVE.map((clip) => clip.url720)).size === 14);
 check('archive: media never lives in a story folder',
-  Boolean(ARCHIVE) && ARCHIVE.every((clip) => clip.url720.indexOf('/new_relise_v2/random/') !== -1));
+  Boolean(ARCHIVE) && ARCHIVE.every((clip) => /\/new_relise_v2\/(?:random|archive)\//.test(clip.url720)));
+check('archive: the three new scenes live in the archive prefix',
+  ['ar-12', 'ar-13', 'ar-14'].every((id) => {
+    const clip = (ARCHIVE || []).find((item) => item.id === id);
+    return Boolean(clip) &&
+      clip.url720.indexOf('/new_relise_v2/archive/') !== -1 &&
+      clip.url1080.indexOf('/new_relise_v2/archive/') !== -1;
+  }));
 
 const storySources = new Set([...(PROD02 || []), ...(STARS || [])].map(sourceKey));
 check('unified: no scene reuses a Journey or Stars source',
