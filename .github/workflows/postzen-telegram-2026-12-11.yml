@@ -1,0 +1,48 @@
+name: PostZen approved Telegram post
+on:
+  push:
+    paths:
+      - '.github/workflows/postzen-telegram-2026-12-11.yml'
+permissions:
+  contents: read
+concurrency:
+  group: postzen-telegram-2026-12-11
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish to Telegram
+        env:
+          POSTZEN_API_KEY: ${{ secrets.POSTZEN_API_KEY }}
+          CAPTION: |
+            Город всё ещё спешит.
+            А тебе уже никуда не нужно.
+
+            Оставь привычный мир за экраном.
+
+            Смени мир свайпом.
+
+            yoursanctuary.ru
+
+            #YOURSANCTUARY #Отдых #Перезагрузка #Пятница #СмениМирСвайпом
+        run: |
+          set -euo pipefail
+          api=https://api.postzen.dev/v1
+          accounts=$(curl -fsS --max-time 30 -H "Authorization: Bearer $POSTZEN_API_KEY" "$api/accounts")
+          targets=$(jq -ce '[.accounts[] | select(.platform == "telegram" and .status == "connected") | {platform,accountId:._id}] | if length == 1 then . else error("Expected exactly one connected Telegram account") end' <<< "$accounts")
+          payload=$(jq -n --arg content "$CAPTION" --argjson platforms "$targets" --arg url 'https://images.unsplash.com/photo-1768389778890-b1a44df216df?auto=format&fit=crop&fm=jpg&ixid=NHwxMjA3fDA%3D&ixlib=rb-4.1.0&q=60&w=3000' '{content:$content,platforms:$platforms,publishNow:true,mediaItems:[{url:$url}]}')
+          response=$(curl -fsS --max-time 120 -X POST "$api/posts" -H "Authorization: Bearer $POSTZEN_API_KEY" -H 'Content-Type: application/json' -H 'x-request-id: yoursanctuary-telegram-2026-12-11-approved-v1' --data "$payload")
+          id=$(jq -er '(.post // .existingPost)._id' <<< "$response")
+          for i in $(seq 1 24); do
+            result=$(curl -fsS --max-time 30 -H "Authorization: Bearer $POSTZEN_API_KEY" "$api/posts/$id")
+            status=$(jq -er '(.post // .).status' <<< "$result")
+            echo "Post status: $status"
+            if [ "$status" = published ]; then
+              jq -c '(.post // .).platforms | map({platform,status,platformPostUrl})' <<< "$result"
+              exit 0
+            fi
+            case "$status" in failed|canceled|partially_published) exit 1;; esac
+            sleep 10
+          done
+          exit 1
