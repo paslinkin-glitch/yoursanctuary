@@ -1,4 +1,9 @@
 /* Yoursanctuary — video player module. */
+/* v182 raw test mode: the Fate route is checked without the loop seam and
+   without scene crossfades. The flag is global so audio.js and app.js read
+   the same switch. */
+const RAW_TEST_MODE = true;
+window.RAW_TEST_MODE = RAW_TEST_MODE;
 (function () {
   'use strict';
 
@@ -66,6 +71,7 @@
   var cancelPresentation = null;
   var readyWaiters = [];
   var activeFade = FADE_MS;
+  var rawFate = false;
   var showSeq = 0;
   var startedSeq = 0;
   var readySeq = 0;
@@ -889,6 +895,7 @@
     target.dataset.grade = sceneGrade(currentClip);
     target.loop = false;
     var duration = reducedMotion() ? 0 : Math.max(0, Number(fade) || 0);
+    if (rawFate) duration = 0;
     activeFade = duration;
     cuts += 1;
     lastTransitionMs = lastStartAt ? Math.max(0, Date.now() - lastStartAt) : 0;
@@ -1019,6 +1026,7 @@
   }
 
   function dimLoopSeam(video) {
+    if (rawFate) return false;
     if (loopDimArmed || !loopSeamAllowed(video)) return false;
     var total = Number(video.duration);
     if (!isFinite(total) || total <= 0) return false;
@@ -1103,6 +1111,13 @@
 
   function restartSameSlot(video) {
     if (!video) return;
+    if (rawFate) {
+      /* Raw test mode: the Fate frame plays once and holds its last picture.
+         There is no self-loop, so there is no seam to hide either. */
+      try { video.pause(); } catch (_) {}
+      notifyEnd();
+      return;
+    }
     var startAt = startTimeFor(currentClip);
     if (!video.ended && (Number(video.currentTime) || 0) > 0 && (Number(video.currentTime) || 0) < 1) {
       /* The repeat is already on screen: a second end report is the same
@@ -1746,6 +1761,7 @@
     var request = {
       fadeMs: fade,
       retry: Boolean(opts && opts.retry),
+      raw: Boolean(opts && opts.raw),
       backward: Boolean(opts && opts.backward),
       previous: opts && opts.previous ? opts.previous : null
     };
@@ -1767,6 +1783,7 @@
   function applyShow(clip, following, opts) {
     var src = sourceFor(clip);
     if (!src) return false;
+    rawFate = Boolean(opts && opts.raw);
     clearLoopSeam(true);
     var fade = opts && Number(opts.fadeMs);
     if (!isFinite(fade) || fade < 0) fade = FADE_MS;

@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v175). */
+/* Yoursanctuary — application shell (v182). */
 (function () {
   'use strict';
 
@@ -1482,6 +1482,12 @@
     return ROUTE_TRANSITIONS[route] || ROUTE_TRANSITIONS.journey;
   }
 
+  /* Raw test mode (v182): the Fate route cuts from frame to frame with no
+     dissolve, so the scene engine itself is what the check sees. */
+  function rawFateMode() {
+    return window.RAW_TEST_MODE === true && state.route === 'fate';
+  }
+
 
   function forwardFadeMs(index, total, clip) {
     var profile = transitionProfile(state.route);
@@ -1527,6 +1533,7 @@
        on a clip the session will never show. */
     if (quietTail) following = null;
     var fadeMs = opts.fadeMs || forwardFadeMs(index, clips.length, clip);
+    if (rawFateMode()) fadeMs = 0;
     setControls(false);
 
     window.clearTimeout(state.audioTimer);
@@ -1545,6 +1552,7 @@
     window.SanctuaryPlayer.show(clip, following, {
       fadeMs: fadeMs,
       retry: Boolean(opts.retry),
+      raw: rawFateMode(),
       backward: index < fromIndex,
       previous: quietTail ? null : (clips[index - 1] || null)
     });
@@ -3039,7 +3047,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=175', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=182', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

@@ -226,6 +226,16 @@
   var ambienceTimer = 0;
   var lastMusicScene = 0;
 
+  /* Raw test mode (v182): the Fate route keeps its score but loses the field
+     recordings, so the ambience bus is held at silence on that route only. */
+  function rawFateSilence() {
+    return typeof window !== 'undefined' && window.RAW_TEST_MODE === true && activeRoute === 'fate';
+  }
+
+  function ambBusLevel() {
+    return rawFateSilence() ? 0 : AMB_BUS;
+  }
+
   /* Hybrid sync state. The scene clock is the fallback mapped through the clip
      duration; the video position is the truth whenever the picture runs. */
   var sceneStartedAt = 0;
@@ -260,7 +270,7 @@
     position: position,
     sync: syncState,
     gain: function () { return MUSIC_GAIN; },
-    ambienceGain: function () { return MUSIC_GAIN * AMB_BUS; },
+    ambienceGain: function () { return rawFateSilence() ? 0 : MUSIC_GAIN * AMB_BUS; },
     limiter: function () { return CEILING_DB; },
     gainOffset: function () { return AMB_OFFSET_DB; },
     snapshot: snapshot,
@@ -1077,6 +1087,7 @@
 
   function setAmbience(spec) {
     if (!ctx) return false;
+    if (rawFateSilence()) return false;
     var next = ambList(spec);
     if (!next.length) return false;
     if (sameAmb(next)) {
@@ -1107,6 +1118,7 @@
   /* The ambience waits for the frame: 800 ms after the music starts, and again
      while the video is still buffering, because the picture owns the bandwidth. */
   function scheduleAmbience(scene, delay, attempts) {
+    if (rawFateSilence()) return;
     window.clearTimeout(ambienceTimer);
     ambienceTimer = window.setTimeout(function () {
       ambienceTimer = 0;
@@ -1134,7 +1146,26 @@
       if (record) fadeVoice(record, fade);
     }
     ambKeys = [];
-    if (ambBus && ctx) rampParam(ambBus.gain, AMB_BUS, fade);
+    if (ambBus && ctx) rampParam(ambBus.gain, ambBusLevel(), fade);
+  }
+
+  /* Raw test mode closes the ambience bus for Fate outright: no bed is started
+     and any bed still leaving a previous route is faded into silence. */
+  function muteRawAmbience() {
+    window.clearTimeout(ambienceTimer);
+    var changed = ambKeys.length > 0;
+    for (var i = 0; i < ambKeys.length; i += 1) {
+      var record = ambVoices[ambKeys[i]];
+      if (record) fadeVoice(record, AMB_OUT);
+    }
+    ambKeys = [];
+    if (ambBus && ctx) rampParam(ambBus.gain, 0, AMB_OUT);
+    if (changed) fireChange();
+  }
+
+  function restoreAmbienceBus() {
+    if (!ambBus || !ctx) return;
+    rampParam(ambBus.gain, AMB_BUS, AMB_IN);
   }
 
   function eachVoice(fn) {
@@ -1250,7 +1281,8 @@
     rampMaster(MASTER_RAMP);
     setMusic(key);
     startSync();
-    scheduleAmbience(number, AMB_DELAY_MS, 0);
+    if (rawFateSilence()) muteRawAmbience();
+    else scheduleAmbience(number, AMB_DELAY_MS, 0);
     return true;
   }
 
@@ -1416,6 +1448,7 @@
   function setRoute(route, options) {
     var next = route === 'stars' || route === 'fate' ? route : 'journey';
     var keepFade = Boolean(options && options.keepFade);
+    var wasRawSilent = rawFateSilence();
     if (next !== activeRoute) {
       musicRequest += 1;
       swipeSeq += 1;
@@ -1428,6 +1461,8 @@
     activeRoute = next;
     pendingScene = 0;
     activeScene = 0;
+    if (rawFateSilence()) muteRawAmbience();
+    else if (wasRawSilent) restoreAmbienceBus();
     fireChange();
     return true;
   }
@@ -1517,7 +1552,7 @@
       offset: Math.round(position() * 1000) / 1000,
       format: FORMAT,
       level: Math.round(MUSIC_GAIN * 1000) / 1000,
-      ambienceLevel: (Math.round(MUSIC_GAIN * AMB_BUS * 10000) / 10000),
+      ambienceLevel: rawFateSilence() ? 0 : (Math.round(MUSIC_GAIN * AMB_BUS * 10000) / 10000),
       offsetDb: AMB_OFFSET_DB,
       ceilingDb: CEILING_DB,
       depth: depth,
