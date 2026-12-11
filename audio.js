@@ -25,10 +25,12 @@
   var PAUSE_FADE = 0.3;
   var RESUME_FADE = 0.9;
   /* One second is the designed scene-block handover for the legacy Fate loops:
-     a new theme enters while the old one leaves. The story masters never hand
-     over inside a route, so their own 2.5 s entrance and 5 s tail stay the
-     artistic envelope and the engine only adds a click-free edge. */
+     a new theme enters while the old one leaves. A real archetype change gets a
+     longer 3.5 s dissolve so one psychological state flows into the next. The
+     story masters never hand over inside a route, so their own 2.5 s entrance
+     and 5 s tail stay the artistic envelope. */
   var CROSSFADE = 1.0;
+  var ARCHETYPE_CROSSFADE = 3.5;
   var MUSIC_IN = CROSSFADE;
   var MUSIC_OUT = CROSSFADE;
   var AMB_CROSSFADE = 0.75;
@@ -1024,7 +1026,8 @@
     onReady();
   }
 
-  function startTheme(record, previous, token) {
+  function startTheme(record, previous, token, fade) {
+    var crossfade = Math.max(0, Number(fade) || 0) || MUSIC_IN;
     window.clearTimeout(record.timer);
     record.timer = 0;
     record.el.preload = 'auto';
@@ -1068,8 +1071,8 @@
         }
         record.live = true;
         musicKey = record.key;
-        rampParam(record.gain.gain, voiceTarget(record), MUSIC_IN);
-        if (previous && previous !== record) fadeVoice(previous, MUSIC_OUT);
+        rampParam(record.gain.gain, voiceTarget(record), crossfade);
+        if (previous && previous !== record) fadeVoice(previous, crossfade);
         markHealthy(record);
         fireChange();
       }, function (error) {
@@ -1086,7 +1089,7 @@
     onReady();
   }
 
-  function setMusic(key) {
+  function setMusic(key, fade) {
     if (!ctx || !MUSIC[key]) return false;
     var record = voiceFor('music', key);
     if (!record || record.failed) return false;
@@ -1110,7 +1113,7 @@
     record.starting = true;
     record.pendingScene = scene;
     if (record.master) startStory(record, token);
-    else startTheme(record, previous, token);
+    else startTheme(record, previous, token, fade);
     return true;
   }
 
@@ -1317,9 +1320,10 @@
     pendingArchetype = '';
     activeScene = number;
     activeArchetype = nextArchetype;
+    var crossing = activeRoute === 'fate' && Boolean(fateArchetype) && nextArchetype !== fateArchetype;
     if (activeRoute === 'fate') commitFateArchetype(nextArchetype);
     rampMaster(MASTER_RAMP);
-    setMusic(key);
+    setMusic(key, crossing ? ARCHETYPE_CROSSFADE : MUSIC_IN);
     startSync();
     if (rawFateSilence()) muteRawAmbience();
     else scheduleAmbience(number, AMB_DELAY_MS, 0);

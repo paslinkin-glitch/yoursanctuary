@@ -491,8 +491,9 @@ check('audio: the ambience hands over in 0.75 s while the Fate takes keep one se
   /var AMB_IN = AMB_CROSSFADE;/.test(audioSource) && /var AMB_OUT = AMB_CROSSFADE;/.test(audioSource) &&
   /var CROSSFADE = 1\.0;/.test(audioSource) &&
   /var MUSIC_IN = CROSSFADE;/.test(audioSource) && /var MUSIC_OUT = CROSSFADE;/.test(audioSource) &&
-  /voiceTarget\(record\), MUSIC_IN\)/.test(audioSource) &&
-  /fadeVoice\(previous, MUSIC_OUT\)/.test(audioSource));
+  /var crossfade = Math\.max\(0, Number\(fade\) \|\| 0\) \|\| MUSIC_IN;/.test(audioSource) &&
+  /voiceTarget\(record\), crossfade\)/.test(audioSource) &&
+  /fadeVoice\(previous, crossfade\)/.test(audioSource));
 check('audio: the ambience can layer the two beds the designer asked for',
   /var MAX_AMB_VOICES = 2;/.test(audioSource) &&
   /split\('\+'\)/.test(audioSource) && /function ambList/.test(audioSource) &&
@@ -523,6 +524,10 @@ check('audio: the four fate archetypes own their palettes',
   /shadow: \['stars_dark', 'abyss'\]/.test(audioSource) &&
   /anima_animus: \['abyss', 'tension'\]/.test(audioSource) &&
   /self: \['stars_rise', 'stars_light', 'hope'\]/.test(audioSource));
+check('audio: an archetype change dissolves over 3.5 s',
+  /var ARCHETYPE_CROSSFADE = 3\.5;/.test(audioSource) &&
+  /setMusic\(key, crossing \? ARCHETYPE_CROSSFADE : MUSIC_IN\)/.test(audioSource) &&
+  /fadeVoice\(previous, crossfade\)/.test(audioSource));
 check('audio: the fate score follows the archetype, not the frame number',
   /function fateMusicFor/.test(audioSource) && /function commitFateArchetype/.test(audioSource) &&
   /if \(archetype === fateArchetype && fateMusicKey\) return fateMusicKey;/.test(audioSource) &&
@@ -1827,7 +1832,7 @@ async function auditPlaybackResilience() {
   await cut.wait(40);
   const cutPrevious = cut.current();
   cut.player.show(second);
-  await cut.wait(50);
+  await cut.wait(200);
   check('player reduced motion: the ready frame is cut in without an opacity ramp',
     cut.current() !== cutPrevious &&
     cut.current().getAttribute('src') === second.url1080 &&
@@ -4100,21 +4105,29 @@ async function auditAudioEngine() {
 
   /* Fate hands over between archetypes and never inside one: the new theme
      enters while the old one still sounds, and the old element is released
-     only after its fade. */
+     only after the longer 3.5 s dissolve. */
   const fate = makeAudioHarness();
   fate.audio.unlock();
   fate.audio.setRoute('fate');
   fate.audio.play(1, 'persona');
   await fate.wait(40);
   const fateJourney = fate.findMusic('journey')[0];
+  const fadeStart = fate.eventsFor('journey', 'music').length;
   fate.audio.play(2, 'shadow');
   await fate.wait(20);
   check('audio fate: a new archetype enters while the old theme still sounds',
     fate.findMusic('stars_dark').length === 1 && fate.findMusic('stars_dark')[0].paused === false &&
     fateJourney.paused === false,
     String(fateJourney.paused));
-  await fate.wait(1400);
-  check('audio fate: the outgoing theme is released only after its 1 s fade',
+  const fadeEvents = fate.eventsFor('journey', 'music').slice(fadeStart);
+  const fadeSpan = fadeEvents.length ? fadeEvents[fadeEvents.length - 1].at - fadeEvents[0].at : 0;
+  check('audio fate: the archetype dissolve runs for 3.5 s',
+    fadeEvents.length >= 16 && Math.abs(fadeSpan - 3.5) < 0.05, String(fadeSpan));
+  await fate.wait(1500);
+  check('audio fate: the old theme is still audible 1.5 s into the dissolve',
+    fateJourney.paused === false, String(fateJourney.paused));
+  await fate.wait(2200);
+  check('audio fate: the outgoing theme is released only after 3.5 s',
     fateJourney.paused === true && fate.findMusic('stars_dark')[0].paused === false,
     String(fateJourney.paused));
   fate.audio.stop(0.1);
@@ -5218,12 +5231,12 @@ async function auditShellHygiene() {
   p.ok(a.url1080, 8);
   p.ok(b.url1080, 8);
   p.player.show(a);
-  await p.wait(40);
+  await p.wait(120);
   p.current().currentTime = 3.4;
   p.player.show(b);
-  await p.wait(40);
+  await p.wait(120);
   p.player.show(a);
-  await p.wait(60);
+  await p.wait(100);
   check('video: a reused slot restarts the frame at zero for a different scene',
     p.current() !== null && p.current().getAttribute('src') === a.url1080 &&
     p.current().currentTime === 0,

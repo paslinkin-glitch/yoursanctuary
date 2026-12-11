@@ -210,7 +210,7 @@ if (ONLINE) {
 }
 
 const report = {
-  version: 184,
+  version: 185,
   scenes: UNIFIED.length,
   archetypes: counts,
   urls: 180,
@@ -218,9 +218,9 @@ const report = {
   online: onlineReport
 };
 fs.mkdirSync(path.join(ROOT, 'reports'), { recursive: true });
-fs.writeFileSync(path.join(ROOT, 'reports', 'fate-archetypes-v184.json'), JSON.stringify(report, null, 2));
+fs.writeFileSync(path.join(ROOT, 'reports', 'fate-archetypes-v185.json'), JSON.stringify(report, null, 2));
 
-console.log('FATE ARCHETYPES v184');
+console.log('FATE ARCHETYPES v185');
 console.log('scenes: ' + UNIFIED.length + '  archetypes: ' + JSON.stringify(counts));
 console.log('urls: ' + (onlineReport ? onlineReport.ok + '/' + onlineReport.requested + ' HEAD 200' : '180 defined, online check skipped'));
 if (fs.existsSync(VIDEO_DIR)) {
