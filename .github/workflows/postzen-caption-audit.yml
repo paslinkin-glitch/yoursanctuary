@@ -1,0 +1,20 @@
+name: Instagram caption audit
+on:
+  push:
+    paths:
+      - '.github/workflows/postzen-caption-audit.yml'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read existing published posts
+        env:
+          POSTZEN_API_KEY: ${{ secrets.POSTZEN_API_KEY }}
+        run: |
+          set -euo pipefail
+          api=https://api.postzen.dev/v1
+          accounts=$(curl -fsS -H "Authorization: Bearer $POSTZEN_API_KEY" "$api/accounts")
+          id=$(jq -er '[.accounts[] | select(.platform=="instagram" and .status=="connected")] | if length==1 then .[0]._id else error("Expected one account") end' <<< "$accounts")
+          curl -fsS -G -H "Authorization: Bearer $POSTZEN_API_KEY" --data-urlencode "accountId=$id" --data-urlencode "limit=100" "$api/analytics" | jq -c '{pagination:(.pagination // .meta // null),posts:[.posts[] | {id:._id,caption,content,mediaType,platformPostUrl,publishedAt,metrics,analytics}]}'
