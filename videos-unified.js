@@ -57,6 +57,16 @@
     return 'horizon';
   }
 
+  /* Fate archetypes: four fifteen-frame cycles, repeating
+     shadow 5 / trickster_abyss 4 / calm 3 / path 3. */
+  function fateArchetype(order) {
+    var frame = ((Math.max(1, Number(order) || 1) - 1) % 15) + 1;
+    if (frame <= 5) return 'shadow';
+    if (frame <= 9) return 'trickster_abyss';
+    if (frame <= 12) return 'calm';
+    return 'path';
+  }
+
   function pad2(value) {
     var number = Math.max(0, Number(value) || 0);
     return (number < 10 ? '0' : '') + number;
@@ -261,7 +271,7 @@
     clip.sourceNumber = source === 'v1' ? numberFromId(base.id) : Number(base.order);
     clip.sourceOrder = Number(base.order) || null;
     clip.stage = stage;
-    clip.archetype = STAGES[stage].en;
+    clip.archetype = fateArchetype(order);
     clip.stageLabel = { en: STAGES[stage].en, ru: STAGES[stage].ru };
     unified.push(clip);
     return true;

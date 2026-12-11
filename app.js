@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v182). */
+/* Yoursanctuary — application shell (v183). */
 (function () {
   'use strict';
 
@@ -655,6 +655,28 @@
         ticks[i].classList.toggle('is-active', i === active);
       }
     }
+  }
+
+  function testHudFile(clip) {
+    var url = String((clip && (clip.url || clip.url720 || clip.url1080)) || '');
+    if (!url) return '—';
+    var clean = url.split('?')[0].split('#')[0];
+    var name = clean.slice(clean.lastIndexOf('/') + 1);
+    return name.replace(/-(?:720|1080)\.mp4$/i, '.mp4') || '—';
+  }
+
+  function updateTestHud(index, clip) {
+    if (!el.testHud) return;
+    var visible = rawFateMode() && state.inside && !state.finaleOpen;
+    el.testHud.classList.toggle('is-visible', visible);
+    if (!visible) {
+      el.testHud.textContent = '';
+      return;
+    }
+    var scene = clamp((Number(index) || 0) + 1, 1, FATE_TOTAL);
+    var archetype = String((clip && clip.archetype) || '').replace(/_/g, ' ').toUpperCase();
+    el.testHud.textContent = 'SCENE ' + scene + '/' + FATE_TOTAL + ' | ' + archetype
+      + '\nFILE: ' + testHudFile(clip);
   }
 
   function handheldDevice() {
@@ -1567,6 +1589,7 @@
     if (el.stage) el.stage.classList.remove('is-story-active');
 
     updateStageHud(index, clip);
+    updateTestHud(index, clip);
     updateStageAudio(clip);
 
     if (state.route === 'fate' && index === FATE_SECOND && state.fate.whisperPending && !state.fate.whisperShown) {
@@ -3047,7 +3070,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=182', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=183', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -3104,6 +3127,7 @@
     el.stageArchetype = byId('stageArchetype');
     el.stageSceneMeta = byId('stageSceneMeta');
     el.stageProgress = byId('stageProgress');
+    el.testHud = byId('testHud');
     el.stageAudioBtn = byId('stageAudioBtn');
     el.stageAudioLabel = byId('stageAudioLabel');
     el.stageHoldHint = byId('stageHoldHint');
