@@ -1,0 +1,21 @@
+name: PostZen Instagram check
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/postzen-check.yml'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify Instagram account
+        env:
+          POSTZEN_API_KEY: ${{ secrets.POSTZEN_API_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$POSTZEN_API_KEY" || { echo "Missing POSTZEN_API_KEY"; exit 1; }
+          curl --fail --silent --show-error --max-time 30 -H "Authorization: Bearer $POSTZEN_API_KEY" https://api.postzen.dev/v1/accounts -o "$RUNNER_TEMP/postzen.json"
+          jq -e '[.accounts[] | select(.platform == "instagram")] | length > 0' "$RUNNER_TEMP/postzen.json" >/dev/null || { echo "No Instagram account connected"; exit 1; }
+          echo "Instagram account found; authentication successful."
