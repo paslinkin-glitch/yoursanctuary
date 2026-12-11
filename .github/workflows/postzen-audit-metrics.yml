@@ -1,0 +1,24 @@
+name: PostZen Instagram metrics audit
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/postzen-audit-metrics.yml'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Aggregate metrics
+        env:
+          POSTZEN_API_KEY: ${{ secrets.POSTZEN_API_KEY }}
+        run: |
+          set -euo pipefail
+          api=https://api.postzen.dev/v1
+          get() { curl -fsS --max-time 30 -H "Authorization: Bearer $POSTZEN_API_KEY" "$@"; }
+          id=$(get "$api/accounts" | jq -er '[.accounts[] | select(.platform=="instagram" and .status=="connected")] | if length==1 then .[0]._id else error("Expected one account") end')
+          for endpoint in analytics analytics/daily-metrics analytics/best-time accounts/follower-stats; do
+            echo "Metrics: $endpoint"
+            get --get "$api/$endpoint" --data-urlencode "accountId=$id" | jq -c '[paths(numbers) as $p | select(($p[-1]|tostring|test("reach|impressions|views|likes|comments|shares|saves|engagement|followers|count|total|growth|hour|day";"i")) and ($p[-1]|tostring|test("id|timestamp";"i")|not)) | {path:($p|map(tostring)|join(".")),value:getpath($p)}]'
+          done
