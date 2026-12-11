@@ -987,6 +987,15 @@ function auditQualitySelection() {
   const desktop = { connection: { effectiveType: '4g', downlink: 10, rtt: 50 } };
 
   check('quality: a modern 4G phone gets 720', pick(phone) === CLIP.url720, pick(phone));
+  check('quality: a phone on a lying 50 Mbit/s 4G still gets 720', pick({
+    mobile: true, connection: { effectiveType: '4g', downlink: 50, rtt: 20 }
+  }) === CLIP.url720);
+  check('quality: an explicit cellular radio is pinned to 720 at any downlink', pick({
+    mobile: true, connection: { type: 'cellular', effectiveType: '4g', downlink: 100, rtt: 10 }
+  }) === CLIP.url720);
+  check('quality: a cellular desktop is pinned to 720 as well', pick({
+    connection: { type: 'cellular', effectiveType: '4g', downlink: 100, rtt: 10 }
+  }) === CLIP.url720);
   check('quality: a modern Wi-Fi phone gets 1080', pick({ mobile: true, connection: { type: 'wifi' } }) === CLIP.url1080);
   check('quality: a tablet with unknown network gets 720', pick({
     userAgent: 'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'
@@ -1057,6 +1066,12 @@ function auditAppQualitySelection() {
   }) === CLIP.url1080);
   check('app quality: a 4G phone without connection.type stays light', pick({
     userAgent: PHONE, connection: { effectiveType: '4g', downlink: 10, rtt: 50 }
+  }) === CLIP.url720);
+  check('app quality: a lying 50 Mbit/s phone radio cannot promote the frame', pick({
+    userAgent: PHONE, connection: { effectiveType: '4g', downlink: 50, rtt: 15 }
+  }) === CLIP.url720);
+  check('app quality: a cellular desktop is pinned to 720 at any downlink', pick({
+    connection: { type: 'cellular', effectiveType: '4g', downlink: 100, rtt: 10 }
   }) === CLIP.url720);
   check('app quality: iOS Safari without the API stays on 720', pick({
     userAgent: IPHONE, platform: 'iPhone', maxTouchPoints: 5

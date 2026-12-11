@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * Yoursanctuary — buffering veil audit (v172).
+ * Yoursanctuary — buffering veil audit (v173).
  * node scripts/check_buffer.js
  *
  * Static: the overlay contract in index.html/style.css/sw.js and the debug
@@ -46,7 +46,7 @@ check('markup: the module loads after the player and before the app shell',
   html.indexOf('./buffer.js') > html.indexOf('./player.js') &&
   html.indexOf('./buffer.js') < html.indexOf('./app.js'));
 check('shell: buffer.js is part of the versioned shell',
-  swSource.indexOf("'./buffer.js?v=172'") !== -1 && /const VERSION = '172';/.test(swSource));
+  swSource.indexOf("'./buffer.js?v=173'") !== -1 && /const VERSION = '173';/.test(swSource));
 
 check('css: the veil is --void at fifteen percent, easing over one second',
   /\.video-buffer-veil\s*\{[^}]*background:var\(--void\)[^}]*opacity:0[^}]*transition:opacity 1000ms var\(--ease\)/.test(css) &&
@@ -82,7 +82,7 @@ check('diagnostics: quality on the wire and the radio state stay visible',
   /function qualityOf\(url\)/.test(diagnosticsSource) &&
   /'NET: ' \+ networkLine\(\)/.test(diagnosticsSource) &&
   /'SRC: ' \+ sourceLine\(video, spare\)/.test(diagnosticsSource) &&
-  /PANEL_VERSION = '172'/.test(diagnosticsSource));
+  /PANEL_VERSION = '173'/.test(diagnosticsSource));
 check('diagnostics: the veil state is reported while it is up',
   /window\.SanctuaryBuffer/.test(diagnosticsSource) && /buffer\.active/.test(diagnosticsSource));
 

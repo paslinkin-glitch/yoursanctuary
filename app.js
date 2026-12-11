@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v172). */
+/* Yoursanctuary — application shell (v173). */
 (function () {
   'use strict';
 
@@ -677,8 +677,7 @@
     return {
       saveData: Boolean(conn && conn.saveData === true),
       type: conn && conn.type ? String(conn.type).toLowerCase() : '',
-      effectiveType: conn && conn.effectiveType ? String(conn.effectiveType).toLowerCase() : '',
-      downlink: conn ? Number(conn.downlink) : NaN
+      effectiveType: conn && conn.effectiveType ? String(conn.effectiveType).toLowerCase() : ''
     };
   }
 
@@ -690,12 +689,11 @@
     if (info.saveData) return low;
     if (info.type === 'cellular') return low;
     if (info.type === 'wifi' || info.type === 'ethernet') return high;
-    if (/^(slow-2g|2g|3g)$/.test(info.effectiveType)) return low;
-    if (info.effectiveType === '4g' && isFinite(info.downlink) && info.downlink > 5 && !handheldDevice()) return high;
-    /* iOS Safari has no Network Information API and Android Chrome has no
-       connection.type: a handheld without an explicit Wi-Fi signal stays light. */
+    /* The radio speed a phone reports is not evidence: iOS has no API and
+       Android overstates 4G. Anything short of an explicit Wi-Fi signal is
+       the light tier, and no downlink figure can promote it. */
     if (handheldDevice()) return low;
-    if (isFinite(info.downlink) && info.downlink < 4) return low;
+    if (/^(slow-2g|2g|3g)$/.test(info.effectiveType)) return low;
     return high;
   }
 
@@ -3033,7 +3031,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=172', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=173', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

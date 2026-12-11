@@ -207,10 +207,20 @@
 
   function constrainedLink() {
     var info = connectionInfo();
-    if (info.saveData || /^(slow-2g|2g|3g)$/.test(info.effectiveType)) return true;
+    if (info.saveData) return true;
     if (info.type === 'cellular') return true;
     if (info.type === 'wifi' || info.type === 'ethernet') return false;
-    return isMobileDevice() || (isFinite(info.downlink) && info.downlink < 4);
+    /* A phone cannot describe its radio: iOS hides the API and Android only
+       reports a nominal class. The reported downlink is never trusted, so a
+       handheld without a positive Wi-Fi signal stays on the light tier. */
+    if (isMobileDevice()) return true;
+    return /^(slow-2g|2g|3g)$/.test(info.effectiveType);
+  }
+
+  /* Background work is a Wi-Fi luxury. On a phone radio every byte taken by a
+     spare slot is a byte missing from the frame on screen. */
+  function backgroundLoadAllowed() {
+    return !constrainedLink();
   }
 
   function preferHDStartup() {
@@ -923,6 +933,13 @@
     if (video.style) video.style.setProperty('--fade-ms', '0ms');
     video.classList.remove('is-outgoing');
     video.classList.remove('is-sealed');
+    if (!backgroundLoadAllowed()) {
+      /* pause() keeps a preload='auto' element pulling the rest of the file.
+         A phone radio gets that bandwidth back the moment the cut is over. */
+      if (video === next) nextSrc = '';
+      releaseSlot(video);
+      return;
+    }
     if (video === next && nextSrc && video.getAttribute('src') === nextSrc) return;
     try { video.pause(); } catch (_) {}
   }
@@ -1160,6 +1177,11 @@
       warmWanted = false;
       return;
     }
+    if (!backgroundLoadAllowed()) {
+      /* The next frame is fetched by show(), in the swipe, and nowhere else. */
+      warmWanted = false;
+      return;
+    }
     if (stormActive) {
       /* One warm after the burst, not five warms inside it. */
       warmWanted = true;
@@ -1195,13 +1217,14 @@
   }
 
   function canPrewarm() {
+    if (!backgroundLoadAllowed()) return false;
     if (!current || !next || next === current || pending) return false;
     /* The spare is still part of the picture during a ramp: it cannot take a
        new download until its edge has left the screen. */
     if (next.classList.contains('is-outgoing') || next.classList.contains('is-current')) return false;
     if (loopInFlight || stallTimer || stallRescue || stallPending || hiResPending || hiResSwap) return false;
     if (current.readyState < 3) return false;
-    if (constrainedLink() && current.readyState < 4 && bufferedAhead(current) < PREWARM_AHEAD_S) return false;
+    if (current.readyState < 4 && bufferedAhead(current) < PREWARM_AHEAD_S) return false;
     return true;
   }
 
@@ -1225,6 +1248,7 @@
      hint. Without it the first step back can only start after the swipe. */
   function intend(clip) {
     if (!clip || !initiated || !current || !next) return false;
+    if (!backgroundLoadAllowed()) return false;
     if (document.hidden || manualPaused || frozen || isSuspended()) return false;
     if (stormActive || deferredShow || pending) return false;
     if (!canPrewarm()) return false;
