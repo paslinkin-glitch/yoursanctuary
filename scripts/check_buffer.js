@@ -34,6 +34,7 @@ const css = read('style.css');
 const bufferSource = read('buffer.js');
 const diagnosticsSource = read('diagnostics.js');
 const swSource = read('sw.js');
+const VERSION = (swSource.match(/const VERSION = '(\d+)'/) || [])[1] || '0';
 
 /* ---------------------------------------------------------- static contract */
 
@@ -46,7 +47,8 @@ check('markup: the module loads after the player and before the app shell',
   html.indexOf('./buffer.js') > html.indexOf('./player.js') &&
   html.indexOf('./buffer.js') < html.indexOf('./app.js'));
 check('shell: buffer.js is part of the versioned shell',
-  swSource.indexOf("'./buffer.js?v=173'") !== -1 && /const VERSION = '173';/.test(swSource));
+  swSource.indexOf("'./buffer.js?v=" + VERSION + "'") !== -1 &&
+  new RegExp("const VERSION = '" + VERSION + "';").test(swSource));
 
 check('css: the veil is --void at fifteen percent, easing over one second',
   /\.video-buffer-veil\s*\{[^}]*background:var\(--void\)[^}]*opacity:0[^}]*transition:opacity 1000ms var\(--ease\)/.test(css) &&
@@ -82,7 +84,7 @@ check('diagnostics: quality on the wire and the radio state stay visible',
   /function qualityOf\(url\)/.test(diagnosticsSource) &&
   /'NET: ' \+ networkLine\(\)/.test(diagnosticsSource) &&
   /'SRC: ' \+ sourceLine\(video, spare\)/.test(diagnosticsSource) &&
-  /PANEL_VERSION = '173'/.test(diagnosticsSource));
+  new RegExp("PANEL_VERSION = '" + VERSION + "'").test(diagnosticsSource));
 check('diagnostics: the veil state is reported while it is up',
   /window\.SanctuaryBuffer/.test(diagnosticsSource) && /buffer\.active/.test(diagnosticsSource));
 

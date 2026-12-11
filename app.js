@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v174). */
+/* Yoursanctuary — application shell (v175). */
 (function () {
   'use strict';
 
@@ -161,7 +161,7 @@
       fateTitle: 'THE FATE IS COMPLETE',
       fateSave: 'Save the card',
       fateLockKicker: 'The space is resting',
-      fateLockHint: 'It will open by itself. Or swipe right to open now.',
+      fateLockHint: 'The door will open by itself. Or swipe right to step in sooner.',
       fateResponses: {
         held: '“You slowed down long enough for the deep to answer.”',
         quick: '“You moved like wind over water, and the dream still found you.”',
@@ -219,9 +219,9 @@
       openNow: 'The door is open.',
       entryLoading: 'Opening the first scene…',
       entryError: 'The first scene did not load. Choose a route to try again.',
-      sceneError: 'This scene did not load. Try again or skip it.',
-      retry: 'Try again',
-      skip: 'Skip scene',
+      sceneError: 'The connection to this world has broken…',
+      retry: 'Return',
+      skip: 'Go on',
       exit: 'Exit',
       exitAria: 'Exit the session',
       cardOpen: 'Open the session card',
@@ -252,7 +252,7 @@
       fateTitle: 'СУДЬБА ЗАВЕРШЕНА',
       fateSave: 'Сохранить карточку',
       fateLockKicker: 'Пространство отдыхает',
-      fateLockHint: 'Оно откроется само. Или свайпните вправо, чтобы открыть сейчас.',
+      fateLockHint: 'Дверь откроется сама. Или свайпните вправо, если захочется войти раньше.',
       fateResponses: {
         held: '«Ты замедлился настолько, что глубина ответила.»',
         quick: '«Ты шёл как ветер над водой, и сон всё равно нашёл тебя.»',
@@ -310,9 +310,9 @@
       openNow: 'Дверь открыта.',
       entryLoading: 'Открываем первую сцену…',
       entryError: 'Первая сцена не загрузилась. Выберите маршрут, чтобы попробовать снова.',
-      sceneError: 'Сцена не загрузилась. Повторите или пропустите её.',
-      retry: 'Повторить',
-      skip: 'Пропустить',
+      sceneError: 'Связь с этим миром прервалась…',
+      retry: 'Вернуться',
+      skip: 'Идти дальше',
       exit: 'Выход',
       exitAria: 'Выйти из сессии',
       cardOpen: 'Открыть карточку сессии',
@@ -2527,6 +2527,14 @@
     ctx.clearRect(0, 0, width, height);
     ctx.fillStyle = '#F5F5F0';
     ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = 'rgba(230, 219, 197, 0.16)';
+    ctx.fillRect(0, 0, width, height);
+    var paper = ctx.createLinearGradient(0, 0, width, height);
+    paper.addColorStop(0, 'rgba(255, 252, 243, 0.6)');
+    paper.addColorStop(0.52, 'rgba(255, 252, 243, 0.1)');
+    paper.addColorStop(1, 'rgba(214, 199, 178, 0.14)');
+    ctx.fillStyle = paper;
+    ctx.fillRect(0, 0, width, height);
     ctx.fillStyle = 'rgba(214,199,178,0.42)';
     ctx.fillRect(64, 64, width - 128, 1);
     ctx.fillStyle = '#2A2C28';
@@ -3031,7 +3039,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=174', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=175', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
