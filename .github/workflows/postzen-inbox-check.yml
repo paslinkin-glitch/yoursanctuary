@@ -1,0 +1,33 @@
+name: PostZen inbox and analytics check
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/postzen-inbox-check.yml'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read-only API checks
+        env:
+          POSTZEN_API_KEY: ${{ secrets.POSTZEN_API_KEY }}
+        run: |
+          set -euo pipefail
+          api=https://api.postzen.dev/v1
+          test -n "$POSTZEN_API_KEY"
+          accounts=$(curl -fsS --max-time 30 -H "Authorization: Bearer $POSTZEN_API_KEY" "$api/accounts")
+          id=$(jq -er '[.accounts[] | select(.platform == "instagram" and .status == "connected")][0]._id' <<< "$accounts")
+          failed=0
+          for endpoint in inbox/comments inbox/conversations analytics accounts/follower-stats comment-automations; do
+            code=$(curl -sS --max-time 30 -o "$RUNNER_TEMP/postzen-check.json" -w '%{http_code}' -G -H "Authorization: Bearer $POSTZEN_API_KEY" --data-urlencode "accountId=$id" "$api/$endpoint") || code=000
+            echo "$endpoint HTTP $code"
+            if [[ "$code" == 2* ]]; then
+              jq -c 'if type == "object" then to_entries | map(select(.value|type=="array") | {key, count:(.value|length)}) else {type:type} end' "$RUNNER_TEMP/postzen-check.json"
+            else
+              failed=1
+            fi
+            rm -f "$RUNNER_TEMP/postzen-check.json"
+          done
+          exit "$failed"
