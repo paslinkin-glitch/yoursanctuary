@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://yoursanctuary.ru/sitemap.xml
