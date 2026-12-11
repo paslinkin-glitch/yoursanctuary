@@ -1,0 +1,59 @@
+name: pov test v176
+
+on:
+  push:
+    branches: [ys/pov-test-v176]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pov-test-v176
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    name: POV search and previews
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          ffmpeg -version | head -n 1
+
+      - name: Install Pillow
+        run: python -m pip install --upgrade pip -q && python -m pip install pillow -q
+
+      - name: Probe POV stock
+        env:
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          POV_LIMIT: "12"
+        run: python scripts/pov_probe.py 2>&1 | tee pov-probe.log
+
+      - name: Summary
+        if: always()
+        run: |
+          echo "--- log tail ---"
+          tail -n 60 pov-probe.log || true
+          echo "--- files ---"
+          find pov-test -maxdepth 2 -type f -printf '%p %k KB\n' 2>/dev/null | sort | head -n 80 || true
+
+      - name: Upload previews
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pov-test-v176
+          path: pov-test/
+          if-no-files-found: ignore
+          retention-days: 7
