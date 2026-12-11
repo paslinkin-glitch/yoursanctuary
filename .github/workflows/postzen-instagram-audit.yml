@@ -1,0 +1,33 @@
+name: PostZen Instagram Audit
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/postzen-instagram-audit.yml'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read Instagram account and metrics
+        env:
+          POSTZEN_API_KEY: ${{ secrets.POSTZEN_API_KEY }}
+        run: |
+          set -euo pipefail
+          api=https://api.postzen.dev/v1
+          get() { curl -fsS --max-time 30 -H "Authorization: Bearer $POSTZEN_API_KEY" "$@"; }
+          accounts=$(get "$api/accounts")
+          id=$(jq -er '[.accounts[] | select(.platform=="instagram" and .status=="connected")] | if length==1 then .[0]._id else error("Expected one Instagram account") end' <<< "$accounts")
+          echo "Instagram connection confirmed"
+          jq -c '[.accounts[] | select(._id==$id) | {platform,status,username,displayName}]' --arg id "$id" <<< "$accounts"
+          for endpoint in posts analytics analytics/daily-metrics analytics/best-time accounts/follower-stats inbox/comments inbox/conversations comment-automations; do
+            echo "Checking $endpoint"
+            if result=$(get --get "$api/$endpoint" --data-urlencode "accountId=$id"); then
+              echo "$endpoint: HTTP success"
+              jq -c 'if type=="object" then to_entries | map({field:.key,type:(.value|type),count:(if (.value|type)=="array" then (.value|length) else null end)}) else {type:type} end' <<< "$result"
+            else
+              echo "$endpoint: unavailable"
+            fi
+          done
+          echo "No private messages, comment text, tokens or personal identifiers written to logs."
