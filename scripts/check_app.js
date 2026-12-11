@@ -235,7 +235,12 @@ UNIFIED.forEach((clip, index) => {
   check(label + ': source scene exists', Boolean(sourceClip), String(clip.sourceId));
   if (sourceClip) {
     check(label + ': source order is preserved', Number(clip.sourceOrder) === Number(sourceClip.order), clip.sourceOrder + ' / ' + sourceClip.order);
-    check(label + ': source urls are preserved', clip.url720 === sourceClip.url720 && clip.url1080 === sourceClip.url1080, clip.id);
+    const expectedRoot = 'https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/' + clip.archetype + '/' + clip.sourceId;
+    check(label + ': media follows the archetype folder',
+      ['persona', 'shadow', 'anima_animus', 'self'].indexOf(clip.archetype) !== -1 &&
+      clip.url === expectedRoot + '.mp4' &&
+      clip.url720 === expectedRoot + '-720.mp4' &&
+      clip.url1080 === expectedRoot + '-1080.mp4', clip.id);
     if (isArchive) usedBySource.archive.add(Number(clip.sourceOrder));
     else if (isPexels) usedBySource.pexels.add(Number(clip.sourceOrder));
     else usedBySource.v1.add(Number(clip.sourceOrder));
@@ -285,6 +290,19 @@ check('unified: no scene reuses a Journey or Stars source',
 check('unified: all 60 source identities are distinct',
   new Set(UNIFIED.map(sourceKey)).size === 60, String(new Set(UNIFIED.map(sourceKey)).size));
 
+const archetypeCounts = UNIFIED.reduce((counts, clip) => {
+  counts[clip.archetype] = (counts[clip.archetype] || 0) + 1;
+  return counts;
+}, {});
+check('unified: every scene carries a fate archetype',
+  UNIFIED.every((clip) => ['persona', 'shadow', 'anima_animus', 'self'].indexOf(clip.archetype) !== -1),
+  UNIFIED.filter((clip) => ['persona', 'shadow', 'anima_animus', 'self'].indexOf(clip.archetype) === -1)
+    .map((clip) => clip.sourceId + ':' + clip.archetype).join(','));
+check('unified: 9 persona, 17 shadow, 21 anima_animus, 13 self',
+  archetypeCounts.persona === 9 && archetypeCounts.shadow === 17 &&
+  archetypeCounts.anima_animus === 21 && archetypeCounts.self === 13,
+  JSON.stringify(archetypeCounts));
+
 /* YS-002: the whole published order against an independent reference. The
  * catalogue comes from the sourceId prefix, never from clip.id, which is only
  * a position in the feed, and sourceNumber is the number inside its own
@@ -323,10 +341,10 @@ check('unified order: every scene resolves inside its own catalogue', UNIFIED.ev
   const number = catalogue === 'v1' ? Number(/(\d+)$/.exec(source.id)[1]) : Number(source.order);
   return Number(clip.sourceNumber) === number && Number(clip.sourceOrder) === Number(source.order);
 }));
-check('unified order: both urls trace back to the source clip', UNIFIED.every((clip) => {
-  const source = sourceList(catalogueOf(clip)).find((scene) => scene.id === clip.sourceId);
-  return Boolean(source) && clip.url720 === source.url720 && clip.url1080 === source.url1080 &&
-    clip.url === source.url;
+check('unified order: both urls follow the archetype folder', UNIFIED.every((clip) => {
+  const root = 'https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/' + clip.archetype + '/' + clip.sourceId;
+  return ['persona', 'shadow', 'anima_animus', 'self'].indexOf(clip.archetype) !== -1 &&
+    clip.url === root + '.mp4' && clip.url720 === root + '-720.mp4' && clip.url1080 === root + '-1080.mp4';
 }));
 
 /* --------------------------------------------------------------------- files */

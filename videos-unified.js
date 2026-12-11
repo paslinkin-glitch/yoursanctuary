@@ -57,14 +57,40 @@
     return 'horizon';
   }
 
-  /* Fate archetypes: four fifteen-frame cycles, repeating
-     shadow 5 / trickster_abyss 4 / calm 3 / path 3. */
-  function fateArchetype(order) {
-    var frame = ((Math.max(1, Number(order) || 1) - 1) % 15) + 1;
-    if (frame <= 5) return 'shadow';
-    if (frame <= 9) return 'trickster_abyss';
-    if (frame <= 12) return 'calm';
-    return 'path';
+  /* The four Fate archetypes, one per published scene. */
+  var FATE_ARCHETYPES = {
+    persona: [
+      'px-16-32039323', 'px-19-16193169', 'ar-10', 'sc-25', 'px-13-31862745',
+      'sc-26', 'px-28-26974682', 'ar-11', 'ar-14'
+    ],
+    shadow: [
+      'ar-01', 'sc-10', 'sc-09', 'ar-02', 'sc-07', 'ar-03', 'ar-04', 'ar-05',
+      'ar-06', 'ar-07', 'ar-12', 'px-09-28992162', 'sc-28', 'px-07-36805605',
+      'px-26-40346192', 'px-29-27977624', 'sc-29'
+    ],
+    anima_animus: [
+      'sc-05', 'px-03-30682768', 'sc-08', 'sc-18', 'px-06-27692774',
+      'px-18-16546157', 'px-08-8859850', 'sc-14', 'sc-15', 'sc-17',
+      'px-22-40384693', 'px-24-32282066', 'sc-20', 'px-11-40323728', 'sc-13',
+      'px-25-32043628', 'ar-09', 'sc-04', 'ar-13', 'sc-30', 'sc-27'
+    ],
+    self: [
+      'px-17-35319003', 'sc-02', 'ar-08', 'sc-21', 'px-10-38952301', 'sc-24',
+      'sc-19', 'px-12-28903256', 'sc-23', 'px-27-30830800', 'sc-01', 'sc-11',
+      'px-23-32995163'
+    ]
+  };
+  var FATE_ARCHETYPE_OF = {};
+  for (var fateName in FATE_ARCHETYPES) {
+    if (!Object.prototype.hasOwnProperty.call(FATE_ARCHETYPES, fateName)) continue;
+    for (var fateIndex = 0; fateIndex < FATE_ARCHETYPES[fateName].length; fateIndex += 1) {
+      FATE_ARCHETYPE_OF[FATE_ARCHETYPES[fateName][fateIndex]] = fateName;
+    }
+  }
+  var FATE_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/';
+
+  function fateArchetype(id) {
+    return FATE_ARCHETYPE_OF[String(id || '')] || '';
   }
 
   function pad2(value) {
@@ -264,6 +290,8 @@
     usedUrls[urlKey] = true;
 
     var stage = stageForOrder(order);
+    var sourceKey = String(base.id || '');
+    var archetype = fateArchetype(sourceKey);
     var clip = copyClip(base);
     clip.id = 'u-' + pad2(order);
     clip.order = order;
@@ -271,7 +299,12 @@
     clip.sourceNumber = source === 'v1' ? numberFromId(base.id) : Number(base.order);
     clip.sourceOrder = Number(base.order) || null;
     clip.stage = stage;
-    clip.archetype = fateArchetype(order);
+    clip.archetype = archetype;
+    if (archetype) {
+      clip.url = FATE_ROOT + archetype + '/' + sourceKey + '.mp4';
+      clip.url720 = FATE_ROOT + archetype + '/' + sourceKey + '-720.mp4';
+      clip.url1080 = FATE_ROOT + archetype + '/' + sourceKey + '-1080.mp4';
+    }
     clip.stageLabel = { en: STAGES[stage].en, ru: STAGES[stage].ru };
     unified.push(clip);
     return true;

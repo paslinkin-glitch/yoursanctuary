@@ -665,6 +665,18 @@
     return name.replace(/-(?:720|1080)\.mp4$/i, '.mp4') || '—';
   }
 
+  var TEST_HUD_ARCHETYPES = {
+    persona: 'PERSONA',
+    shadow: 'SHADOW',
+    anima_animus: 'ANIMA/ANIMUS',
+    self: 'SELF'
+  };
+
+  function testHudArchetype(clip) {
+    var key = String((clip && clip.archetype) || '');
+    return TEST_HUD_ARCHETYPES[key] || key.replace(/_/g, ' ').toUpperCase();
+  }
+
   function updateTestHud(index, clip) {
     if (!el.testHud) return;
     var visible = rawFateMode() && state.inside && !state.finaleOpen;
@@ -674,8 +686,7 @@
       return;
     }
     var scene = clamp((Number(index) || 0) + 1, 1, FATE_TOTAL);
-    var archetype = String((clip && clip.archetype) || '').replace(/_/g, ' ').toUpperCase();
-    el.testHud.textContent = 'SCENE ' + scene + '/' + FATE_TOTAL + ' | ' + archetype
+    el.testHud.textContent = 'SCENE ' + scene + '/' + FATE_TOTAL + ' | ' + testHudArchetype(clip)
       + '\nFILE: ' + testHudFile(clip);
   }
 
