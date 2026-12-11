@@ -2409,6 +2409,43 @@ body.is-pwa.is-hint-gone .entry-swipe-hint{display:none!important}
   .video-loop-veil,.video-loop-veil.is-loop-dim { transition:none; }
 }
 
+/* v172 — a 4G stall is a held breath, never a spinner. The visible frame sinks
+   fifteen percent into the stage anthracite over one second and comes back on
+   the same curve; after two seconds one small silk line appears beneath it.
+   The veil lives inside .video-slots, above the picture and below the HUD; the
+   line sits above the vignette and below .hud, so no control is ever dimmed. */
+.video-buffer-veil {
+  position:absolute; inset:0; z-index:4; pointer-events:none;
+  background:var(--void);
+  opacity:0;
+  transition:opacity 1000ms var(--ease);
+  will-change:opacity;
+}
+.video-buffer-veil.is-buffering { opacity:.15; }
+
+.video-buffer-note {
+  position:absolute; left:50%; z-index:4;
+  bottom:calc(env(safe-area-inset-bottom,0px) + clamp(170px,26dvh,220px));
+  transform:translateX(-50%);
+  margin:0; max-width:calc(100% - 48px);
+  color:var(--silk);
+  opacity:0;
+  font:300 clamp(10px,2.8vw,12px)/1.6 var(--sans);
+  letter-spacing:.14em;
+  text-align:center;
+  white-space:nowrap;
+  text-shadow:0 1px 10px rgba(0,0,0,.55);
+  pointer-events:none;
+  transition:opacity 300ms ease-out;
+}
+.video-buffer-note.is-visible {
+  opacity:.6;
+  transition:opacity 900ms var(--ease);
+}
+@media(prefers-reduced-motion:reduce) {
+  .video-buffer-veil,.video-buffer-note { transition:none; }
+}
+
 /* v166 — the entrance opens on a still from its own loop instead of a grey
    plate. The <video> carries the same file as its poster, so the first paint
    and the media-error fallback are one and the same frame; on a landscape
