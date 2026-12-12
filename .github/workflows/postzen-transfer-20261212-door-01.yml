@@ -1,0 +1,170 @@
+name: PostZen scoped card publication 2026-12-12
+on:
+  push:
+    branches: [postzen-transfer-20261212-door-01]
+    paths: ['.github/workflows/postzen-transfer-20261212-door-01.yml']
+permissions:
+  contents: read
+concurrency:
+  group: postzen-card-door-20261212
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - name: Verify exact accounts and recent platform history
+        id: preflight
+        env:
+          POSTZEN_API_KEY: ${{ secrets.POSTZEN_API_KEY }}
+        run: |
+          node <<'NODE'
+          const fs=require('fs'), crypto=require('crypto');
+          const api='https://api.postzen.dev/v1', t=process.env.RUNNER_TEMP, key=process.env.POSTZEN_API_KEY;
+          const since=Date.parse('2026-12-12T03:12:59Z');
+          const hash='b31f3c1ecebf238733ff0625519d4b97a8b070e64b9d3935231ac811286040fa';
+          const H=s=>crypto.createHash('sha256').update(String(s||'').replace(/\s+/g,' ').trim()).digest('hex');
+          const get=async(path,params={})=>{let u=new URL(api+path);for(let [k,v]of Object.entries(params))u.searchParams.set(k,v);let r=await fetch(u,{headers:{Authorization:'Bearer '+key},signal:AbortSignal.timeout(30000)});if(!r.ok)throw Error('HTTP '+r.status+' '+path);return r.json()};
+          const safe=s=>String(s||'').replace(/[^a-zA-Z0-9_:@.\/-]/g,'').slice(0,300);
+          (async()=>{
+           if(!key)throw Error('PostZen credential unavailable');
+           const a=await get('/accounts'), targets=[];
+           for(const [platform,username]of [['instagram','p.a.slinkin'],['telegram','yoursanctuary_ru']]){
+            try{
+             const match=(a.accounts||[]).filter(x=>x.platform===platform&&[x.username,x.displayName].some(y=>String(y||'').replace(/^@/,'').toLowerCase()===username));
+             if(match.length!==1||match[0].status!=='connected'||!match[0]._id)throw Error('account_unconfirmed');
+             const id=match[0]._id;let n=0, recent=0, hit=0, ambiguous=0;
+             for(let page=1;page<=10;page++){
+              const z=await get('/posts',{accountId:id,page,limit:100});
+              if(!Array.isArray(z.posts))throw Error('post_history_schema');
+              for(const p of z.posts){
+               n++;if(H(p.content||p.caption)===hash)hit++;
+               let date=Date.parse(p.createdAt||p.publishedAt||p.scheduledFor||'');
+               if(Number.isFinite(date)&&date>=since)recent++;
+               if(!Number.isFinite(date))ambiguous++;
+              }
+              if(z.posts.length<100)break;
+              if(page===10)throw Error('history_limit');
+             }
+             console.log('HISTORY '+platform+' checked='+n+' recent='+recent+' caption_matches='+hit+' unknown_dates='+ambiguous);
+             if(hit)throw Error('possible_duplicate_caption');
+             if(recent)throw Error('recent_history_requires_visual_check');
+             if(ambiguous&&n)console.log('History dates incomplete; checking platform feed');
+             if(platform==='instagram'){
+              let z=await get('/inbox/comments',{view:'summary',accountId:id,platform,limit:100,sortBy:'date',sortOrder:'desc'});
+              if(z.meta?.failedAccounts?.length||z.meta?.accountsSkipped?.length)throw Error('instagram_feed_refresh_failed');
+              let rows=z.posts||z.data?.posts||z.data;
+              if(!Array.isArray(rows)||!rows.length)throw Error('instagram_feed_unverified');
+              let newest=-Infinity, recentN=0, matches=0;
+              for(const p of rows){let date=Date.parse(p.createdTime||p.createdAt||p.timestamp||'');if(!Number.isFinite(date))throw Error('instagram_feed_missing_date');newest=Math.max(newest,date);if(date>=since)recentN++;if(H(p.caption||p.content)===hash)matches++;}
+              console.log('PLATFORM instagram entries='+rows.length+' recent='+recentN+' caption_matches='+matches);
+              if(recentN||matches||!Number.isFinite(newest))throw Error('instagram_feed_possible_duplicate');
+             }else{
+              const r=await fetch('https://t.me/s/yoursanctuary_ru',{signal:AbortSignal.timeout(30000),headers:{'User-Agent':'YOURSANCTUARY publication verification'}});
+              if(!r.ok)throw Error('telegram_public_feed_http_'+r.status);
+              const page=await r.text();let ids=[...page.matchAll(/data-post=["']yoursanctuary_ru\/(\d+)["']/gi)].map(m=>Number(m[1]));
+              if(!ids.length)throw Error('telegram_public_feed_unverified');
+              let max=Math.max(...ids);console.log('PLATFORM telegram newest_message='+max+' observed='+ids.length);
+              if(max>38)throw Error('telegram_newer_posts_require_visual_check');
+             }
+             console.log('PREFLIGHT '+platform+' READY @'+username);
+             targets.push({platform,accountId:id,username});
+            }catch(e){console.log('PREFLIGHT '+platform+' BLOCKED '+safe(e.message));}
+           }
+           fs.writeFileSync(t+'/ys-targets.json',JSON.stringify(targets),{mode:0o600});
+           if(!targets.length){fs.appendFileSync(process.env.GITHUB_OUTPUT,'ready=false\n');return;}
+           const pair=crypto.generateKeyPairSync('x25519');
+           fs.writeFileSync(t+'/ys-transfer-private.pem',pair.privateKey.export({type:'pkcs8',format:'pem'}),{mode:0o600});
+           const pk=pair.publicKey.export({format:'jwk'}).x;
+           fs.writeFileSync(t+'/ys-transfer-public.txt',pk+'\n');
+           fs.appendFileSync(process.env.GITHUB_OUTPUT,'ready=true\npubkey='+pk+'\n');
+          })().catch(e=>{console.log('Preflight failed: '+safe(e.message));process.exitCode=1;});
+          NODE
+      - name: Advertise temporary public encryption key
+        if: steps.preflight.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ys-postzen-key-${{ steps.preflight.outputs.pubkey }}
+          path: ${{ runner.temp }}/ys-transfer-public.txt
+          retention-days: 1
+          if-no-files-found: error
+      - name: Receive authenticated encrypted original and publish through PostZen
+        if: steps.preflight.outputs.ready == 'true'
+        env:
+          POSTZEN_API_KEY: ${{ secrets.POSTZEN_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node <<'NODE'
+          const fs=require('fs'),crypto=require('crypto');
+          const t=process.env.RUNNER_TEMP,job='ys-20261212-card-door-01',hash='358e90e6e47be1832701739969ac1cd93118d94768df238b7528634457a3c97d',capHash='864a9754fd20cc13cfaa7b85c5a1f5a46229e5cdfae895323ad7f09264ab4093',normHash='b31f3c1ecebf238733ff0625519d4b97a8b070e64b9d3935231ac811286040fa';
+          const saf=s=>String(s||'').replace(/[^a-zA-Z0-9_:@.\/-]/g,'').slice(0,300);
+          const h=b=>crypto.createHash('sha256').update(b).digest('hex');
+          const H=s=>h(String(s||'').replace(/\s+/g,' ').trim());
+          const delay=ms=>new Promise(r=>setTimeout(r,ms));
+          const git='https://api.github.com/repos/'+process.env.GITHUB_REPOSITORY;
+          async function gh(path){return fetch(git+path,{headers:{Authorization:'Bearer '+process.env.GITHUB_TOKEN,Accept:'application/vnd.github+json'},signal:AbortSignal.timeout(20000)});}
+          async function postzen(path,{method='GET',params={},body,requestId}={}){
+           const u=new URL('https://api.postzen.dev/v1'+path);for(const[k,v]of Object.entries(params))u.searchParams.set(k,v);
+           const r=await fetch(u,{method,headers:{Authorization:'Bearer '+process.env.POSTZEN_API_KEY,...(body?{'Content-Type':'application/json'}:{}),...(requestId?{'x-request-id':requestId}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(45000)});
+           if(!r.ok)throw Error('PostZen HTTP '+r.status+' '+path);return r.json();
+          }
+          async function awaitPayload(){
+           const path='/contents/.postzen/transfer-20261212-door-01.json?ref='+encodeURIComponent(process.env.GITHUB_REF_NAME);
+           for(let i=0;i<90;i++){
+            let r=await gh(path);
+            if(r.ok){let j=await r.json();if(j.encoding!=='base64')throw Error('manifest encoding invalid');return JSON.parse(Buffer.from(j.content,'base64').toString('utf8'))}
+            if(r.status!==404)throw Error('manifest HTTP '+r.status);
+            await delay(5000);
+           }
+           throw Error('encrypted transfer timed out');
+          }
+          async function recentCheck(target){
+           const a=await postzen('/accounts');let m=(a.accounts||[]).filter(x=>x.platform===target.platform&&x._id===target.accountId&&x.status==='connected'&&[x.username,x.displayName].some(y=>String(y||'').replace(/^@/,'').toLowerCase()===target.username));
+           if(m.length!==1)throw Error('account not connected');
+           for(let i=1;i<=10;i++){
+            const z=await postzen('/posts',{params:{accountId:target.accountId,page:i,limit:100}});
+            if(!Array.isArray(z.posts))throw Error('invalid history');if(z.posts.some(p=>H(p.content||p.caption)===normHash))throw Error('duplicate candidate');if(z.posts.length<100)return;
+           }throw Error('history limit');
+          }
+          (async()=>{
+           let targets=JSON.parse(fs.readFileSync(t+'/ys-targets.json','utf8'));if(!targets.length)return;
+           let man=await awaitPayload();if(!Array.isArray(man.blobs)||man.blobs.length<1||man.blobs.length>40||!/^[A-Za-z0-9_-]{43}$/.test(man.senderX))throw Error('manifest invalid');
+           let chunks=[];for(const sha of man.blobs){if(!/^[0-9a-f]{40}$/.test(sha))throw Error('invalid blob hash');let r=await gh('/git/blobs/'+sha);if(!r.ok)throw Error('encrypted blob HTTP '+r.status);let j=await r.json();if(j.encoding!=='base64')throw Error('cipher encoding invalid');chunks.push(Buffer.from(j.content,'base64'));}
+           const enc=Buffer.concat(chunks);if(enc.length>1200000||h(enc)!==man.cipherHash)throw Error('cipher hash mismatch');
+           const key=crypto.createPrivateKey(fs.readFileSync(t+'/ys-transfer-private.pem'));
+           const remote=crypto.createPublicKey({key:{kty:'OKP',crv:'X25519',x:man.senderX},format:'jwk'});
+           const shared=crypto.diffieHellman({privateKey:key,publicKey:remote});
+           const secret=Buffer.from(crypto.hkdfSync('sha256',shared,Buffer.from(job),Buffer.from('YS-PostZen-v1'),32));
+           const d=crypto.createDecipheriv('aes-256-gcm',secret,Buffer.from(man.nonce,'base64url'));d.setAAD(Buffer.from(job));d.setAuthTag(Buffer.from(man.tag,'base64url'));
+           const plain=Buffer.concat([d.update(enc),d.final()]); const n=plain.readUInt32BE(0);if(n>4096)throw Error('bad caption length');const caption=plain.subarray(4,4+n).toString('utf8'),image=plain.subarray(4+n);
+           if(h(caption)!==capHash||h(image)!==hash||image.length!==1126328)throw Error('original mismatch');
+           if(image.subarray(0,8).toString('hex')!=='89504e470d0a1a0a')throw Error('not PNG');
+           console.log('ORIGINAL verified exact SHA-256 and caption');
+           let ready=[];for(const target of targets){try{await recentCheck(target);ready.push(target);}catch(e){console.log('RESULT '+target.platform+' blocked '+saf(e.message));}}
+           if(!ready.length)return;
+           const presign=await postzen('/media/presign',{method:'POST',body:{filename:'YOURSANCTUARY_instagram.png',contentType:'image/png',size:image.length}});
+           if(!presign.uploadUrl||!presign.publicUrl||new URL(presign.uploadUrl).protocol!=='https:'||new URL(presign.publicUrl).protocol!=='https:'||!/(^|\.)postzen\.dev$/.test(new URL(presign.publicUrl).hostname))throw Error('unexpected authorized upload URL');
+           const upload=await fetch(presign.uploadUrl,{method:'PUT',headers:{'Content-Type':'image/png'},body:image,signal:AbortSignal.timeout(60000)});
+           if(!upload.ok)throw Error('media upload HTTP '+upload.status);
+           console.log('MEDIA original uploaded to PostZen');
+           for(const target of ready){
+            const p=target.platform, req=job+'-'+p+'-v1';
+            try{
+             await recentCheck(target);
+             const body={content:caption,publishNow:true,mediaItems:[{url:presign.publicUrl}],platforms:[{platform:p,accountId:target.accountId,...(p==='instagram'?{settings:{postType:'feed',isAiGenerated:true}}:{})}]};
+             const res=await postzen('/posts',{method:'POST',body,requestId:req});
+             const post=res.post||res.existingPost;if(!post?._id)throw Error('post response identity missing');
+             console.log('REQUEST '+p+' '+saf(post._id));
+             let outcome='unknown',link='';
+             for(let i=0;i<30;i++){
+              const z=await postzen('/posts/'+encodeURIComponent(post._id));const pp=z.post||z, plat=(pp.platforms||[]).find(x=>x.platform===p&&(!x.accountId||x.accountId===target.accountId));
+              outcome=plat?.status||pp.status||'unknown';link=plat?.platformPostUrl||'';
+              if(outcome==='published'&&/^https:\/\//.test(link)){console.log('RESULT '+p+' published '+saf(link)+' '+saf(post._id));break;}
+              if(['failed','canceled','cancelled','rejected','partially_published'].includes(outcome)){console.log('RESULT '+p+' '+saf(outcome)+' '+saf(post._id));break;}
+              if(i===29)console.log('RESULT '+p+' '+saf(outcome)+' '+saf(post._id));
+              await delay(4000);
+             }
+            }catch(e){console.log('RESULT '+p+' unverified '+saf(e.message));}
+           }
+          })().catch(e=>{console.log('TRANSFER BLOCKED '+saf(e.message));process.exitCode=1;}).finally(()=>{try{fs.unlinkSync(t+'/ys-transfer-private.pem')}catch{};});
+          NODE
