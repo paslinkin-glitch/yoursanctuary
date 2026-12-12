@@ -97,6 +97,23 @@ body.is-pwa #entry .landing-signature{display:none;}
 #storyChoice .choice-exit{right:max(12px,env(safe-area-inset-right,0px));}
 @media(max-height:600px){#storyChoice .choice-title{font-size:24px;margin-bottom:12px;}#storyChoice .choice-card{min-height:clamp(96px,22dvh,150px);padding:12px;}#storyChoice .choice-continue{margin-top:4px;}}
 @media(prefers-reduced-motion:no-preference){#storyChoice:not([hidden]) .choice-title{animation:ysChoiceReveal 450ms ease both;}#storyChoice:not([hidden]) .choice-card{animation:ysChoiceReveal 550ms 100ms ease backwards;}#storyChoice:not([hidden]) .choice-stars{animation-delay:220ms;}#storyChoice:not([hidden]) .choice-continue{animation:ysChoiceReveal 450ms 350ms ease backwards;}@keyframes ysChoiceReveal{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}}
+
+/* Portals: two equal vertical worlds */
+#storyChoice .choice-panel{width:min(100%,520px);}
+#storyChoice .choice-title{margin-bottom:24px;}
+#storyChoice .choice-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+#storyChoice .choice-card{min-height:clamp(240px,49dvh,460px);padding:14px 12px 20px;border-radius:4px;font-size:clamp(17px,4.7vw,25px);}
+#storyChoice .choice-card::after{background:linear-gradient(0deg,rgba(4,7,8,.95),rgba(4,7,8,.65) 23%,transparent 65%);}
+#storyChoice .choice-card-body{padding-right:0;gap:8px;}
+#storyChoice .choice-card-body::after{position:static;align-self:flex-start;margin:5px 0 0 2px;width:8px;height:8px;}
+#storyChoice .choice-card-meta{align-items:flex-start;font-size:11px;line-height:1.5;margin:0;}
+#storyChoice .choice-card-meta-icon{margin-top:2px;}
+#storyChoice .choice-continue{margin-top:20px;}
+#storyChoice .choice-journey::before{background-position:48% center;}
+#storyChoice .choice-stars::before{background-position:60% center;}
+body:has(#storyChoice:not([hidden])) #testHud{visibility:hidden;}
+@media(max-height:600px){#storyChoice .choice-card{min-height:clamp(160px,48dvh,280px);padding:10px;}#storyChoice .choice-title{margin-bottom:12px;}#storyChoice .choice-continue{margin-top:8px;}}
+@media(max-width:340px){#storyChoice{padding-inline:16px;}#storyChoice .choice-card{padding-inline:9px;}#storyChoice .choice-card-title{font-size:16px;}}
 </style>
 </head>
 <body>
