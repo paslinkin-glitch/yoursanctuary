@@ -2532,7 +2532,7 @@ body.is-pwa.is-hint-gone .entry-swipe-hint{display:none!important}
 }
 
 
-/* ------------------------------------------------------------------ prologue UX experiment v3: cinematic title sequence */
+/* ------------------------------------------------------------------ prologue UX experiment v4: responsive light and grounding */
 .ys-prologue {
   position:fixed; inset:0; z-index:35; isolation:isolate; overflow:hidden;
   color:#f5f2eb; background:#141c20; touch-action:none;
@@ -2542,8 +2542,23 @@ body.is-pwa.is-hint-gone .entry-swipe-hint{display:none!important}
 .ys-prologue-image,.ys-prologue-tone,.ys-prologue-shade { position:absolute; inset:0; z-index:-1; pointer-events:none; }
 .ys-prologue-image {
   background:#263b42 url('./assets/entry-bay-poster.webp') center 46% / cover no-repeat;
-  transform:scale(1.035);
+  transform:translate(var(--pan-x,0px),var(--pan-y,0px)) scale(1.08);
 }
+.ys-prologue-light,.ys-prologue-ripple { position:absolute; pointer-events:none; z-index:-1; }
+.ys-prologue-light {
+  width: min(105vw,610px); aspect-ratio:1; left:var(--touch-x,52%); top:var(--touch-y,38%);
+  transform:translate(-50%,-50%); border-radius:50%;
+  background:radial-gradient(circle,rgba(239,221,167,.23),rgba(176,207,204,.12) 36%,transparent 71%);
+  mix-blend-mode:screen; opacity:.72; transition:opacity .8s ease;
+}
+.ys-prologue-ripple {
+  width:112px; height:112px; left:var(--touch-x,52%); top:var(--touch-y,38%);
+  border:1px solid rgba(226,237,222,.42); border-radius:50%; opacity:0;
+  transform:translate(-50%,-50%) scale(.3);
+}
+.ys-prologue.is-touching .ys-prologue-light {opacity:1;}
+.ys-prologue.is-touching .ys-prologue-ripple {animation:ysPrologueRipple 2.8s ease-out infinite;}
+@keyframes ysPrologueRipple {0%{opacity:.5;transform:translate(-50%,-50%) scale(.3)}100%{opacity:0;transform:translate(-50%,-50%) scale(3.2)}}
 .ys-prologue-tone { background:#050c0f; opacity:.47; }
 .ys-prologue-shade {
   background:linear-gradient(180deg,rgba(0,0,0,.08),transparent 45%,rgba(5,10,13,.88) 100%);
@@ -2580,13 +2595,14 @@ body.is-pwa.is-hint-gone .entry-swipe-hint{display:none!important}
 @media(max-height:530px) { .ys-prologue-titles { top:67%; } .ys-prologue-next {bottom:calc(8px + env(safe-area-inset-bottom,0px));} }
 @media(prefers-reduced-motion:no-preference) {
   .ys-prologue:not([hidden]) .ys-prologue-image { animation:ysPrologueDrift 18s ease-in-out infinite alternate; }
-  .ys-prologue:not([hidden]) .ys-prologue-tone { animation:ysPrologueIlluminate 5.8s ease-in-out both; }
-  .ys-prologue:not([hidden]) #prologueBeatOne { animation:ysPrologueCaption 2.8s both; }
-  .ys-prologue:not([hidden]) #prologueBeatTwo { animation:ysPrologueCaption 3s 2.8s both; }
-  .ys-prologue:not([hidden]) #prologueBeatThree { animation:ysPrologueLast 750ms 5.8s both; }
-  .ys-prologue:not([hidden]):not(.is-loading) .ys-prologue-chevron { animation:ysPrologueInvite 2.8s 5.8s ease-in-out infinite; }
+  .ys-prologue:not([hidden]) .ys-prologue-tone { animation:ysPrologueIlluminate 10.9s ease-in-out both; }
+  .ys-prologue:not([hidden]) #prologueBeatOne { animation:ysPrologueCaption 3.2s both; }
+  .ys-prologue:not([hidden]) #prologueBeatTwo { animation:ysPrologueCaption 3.6s 3.2s both; }
+  .ys-prologue:not([hidden]) #prologueBeatGround { animation:ysPrologueCaption 4.1s 6.8s both; }
+  .ys-prologue:not([hidden]) #prologueBeatThree { animation:ysPrologueLast 750ms 10.9s both; }
+  .ys-prologue:not([hidden]):not(.is-loading) .ys-prologue-chevron { animation:ysPrologueInvite 2.8s 10.9s ease-in-out infinite; }
 }
-@keyframes ysPrologueDrift { from { transform:scale(1.035) translateY(0); } to { transform:scale(1.11) translateY(-1.5%); } }
+@keyframes ysPrologueDrift { from { transform:translate(var(--pan-x,0px),var(--pan-y,0px)) scale(1.08); } to { transform:translate(var(--pan-x,0px),calc(var(--pan-y,0px) - 1.2%)) scale(1.15); } }
 @keyframes ysPrologueIlluminate { 0% { opacity:.47; } 48% { opacity:.31; } 100% { opacity:.21; } }
 @keyframes ysPrologueCaption { 0% {opacity:0;transform:translateY(5px)} 16%,82% {opacity:1;transform:translateY(0)} 100% {opacity:0;transform:translateY(-3px)} }
 @keyframes ysPrologueLast { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:none; } }
@@ -2594,8 +2610,9 @@ body.is-pwa.is-hint-gone .entry-swipe-hint{display:none!important}
 @media(prefers-reduced-motion:reduce) {
   .ys-prologue { transition:none; }
   .ys-prologue-image { transform:none; }
+  .ys-prologue-light,.ys-prologue-ripple { display:none; }
   .ys-prologue-tone { opacity:.34; }
-  .ys-prologue-titles { top:60%; display:flex; flex-direction:column; gap:18px; }
+  .ys-prologue-titles { top:57%; display:flex; flex-direction:column; gap:14px; }
   .ys-prologue-beat { opacity:1; font-size:clamp(16px,4.5vw,20px); }
   @media(max-height:530px){.ys-prologue-titles{top:48%;gap:8px}.ys-prologue-beat{font-size:15px;line-height:1.35}}
 }

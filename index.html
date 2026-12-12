@@ -36,7 +36,7 @@
   
   
   <style>.boot-splash{position:fixed;inset:0;z-index:10000;display:grid;place-content:center;justify-items:center;background:#161715;color:#f1ede3}.boot-splash.is-ready{opacity:0;visibility:hidden;pointer-events:none}</style>
-  <link rel="stylesheet" href="./style.css?v=186-prologue-v3">
+  <link rel="stylesheet" href="./style.css?v=186-prologue-v4">
 <link rel="icon" type="image/svg+xml" href="./assets/brand-icon.svg?v=186"><link rel="icon" type="image/png" sizes="48x48" href="./favicon-48.png?v=186"><style id="landing-v2">
 #entry .entry-brand-mark{left:max(24px,env(safe-area-inset-left,0px));}
 #entry .landing-wordmark{position:absolute;z-index:5;left:calc(max(24px,env(safe-area-inset-left,0px)) + 34px);top:calc(24px + env(safe-area-inset-top,0px));height:25px;display:flex;align-items:center;font:300 11px/1 "Helvetica Neue",Arial,sans-serif;letter-spacing:.14em;color:#f5f2eb;text-shadow:0 1px 5px #0008;pointer-events:none;}
@@ -300,14 +300,17 @@ new MutationObserver(format).observe(el,{childList:true,characterData:true,subtr
   </section>
 
   <!-- Experimental cinematic prologue: only shown before the first session. -->
-  <section id="prologue" class="ys-prologue" hidden role="dialog" aria-modal="true" aria-label="Пролог" aria-describedby="prologueBeatOne prologueBeatTwo prologueBeatThree" tabindex="-1">
+  <section id="prologue" class="ys-prologue" hidden role="dialog" aria-modal="true" aria-label="Пролог" aria-describedby="prologueBeatOne prologueBeatTwo prologueBeatGround prologueBeatThree" tabindex="-1">
     <div class="ys-prologue-image" aria-hidden="true"></div>
     <div class="ys-prologue-tone" aria-hidden="true"></div>
+    <div class="ys-prologue-light" aria-hidden="true"></div>
+    <div class="ys-prologue-ripple" aria-hidden="true"></div>
     <div class="ys-prologue-shade" aria-hidden="true"></div>
     <button id="prologueBack" class="ys-prologue-back" type="button" aria-label="Назад"></button>
     <div class="ys-prologue-titles">
       <p class="ys-prologue-beat" id="prologueBeatOne">Привычный день остаётся<br>за кадром</p>
-      <p class="ys-prologue-beat" id="prologueBeatTwo">Кино и музыка ведут тебя<br>через разные миры</p>
+      <p class="ys-prologue-beat" id="prologueBeatTwo">Кино и музыка помогают<br>вернуться к себе</p>
+      <p class="ys-prologue-beat" id="prologueBeatGround">Замедлиться. Заземлиться.<br>Вернуться к осознанности.</p>
       <p class="ys-prologue-beat" id="prologueBeatThree">Каждый свайп — новая сцена.<br>Иногда путь выбираешь ты</p>
     </div>
     <button id="prologueNext" class="ys-prologue-next" type="button" aria-label="Войти в пространство"><span class="ys-prologue-chevron" aria-hidden="true"></span></button>
@@ -354,7 +357,7 @@ new MutationObserver(format).observe(el,{childList:true,characterData:true,subtr
   <script src="./player.js?v=186" defer></script>
   <script src="./buffer.js?v=186" defer></script>
   <script src="./audio.js?v=186" defer></script>
-  <script src="./app.js?v=186-prologue-v3" defer></script>
+  <script src="./app.js?v=186-prologue-v4" defer></script>
   <script src="./diagnostics.js?v=186" defer></script>
   <script src="./brand-video.js?v=186" defer></script></body>
 </html>

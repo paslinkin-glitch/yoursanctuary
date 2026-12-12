@@ -5789,6 +5789,11 @@ async function auditPrologue() {
   h.element('fateBtn').fire('click');
   check('prologue: first entrance pauses before the first scene', !h.element('prologue').hidden && h.element('entry').inert && !h.state().inside && !h.showCalls.length);
   check('prologue: Russian title is localized', h.element('prologueBeatThree').textContent.includes('Иногда путь выбираешь ты'));
+  check('prologue: grounding and awareness localized', h.element('prologueBeatGround').textContent.includes('Заземлиться') && h.element('prologueBeatGround').textContent.includes('осознанности'));
+  h.element('prologue').fire('pointerdown', { isPrimary: true, pointerId: 7, clientX: 120, clientY: 400 });
+  check('prologue: pressing the scene activates responsive light', h.element('prologue').classList.contains('is-touching'));
+  h.element('prologue').fire('pointerup', { pointerId: 7, clientX: 122, clientY: 400 });
+  check('prologue: a tap releases the light without starting a session', !h.element('prologue').classList.contains('is-touching') && !h.state().inside);
   h.element('prologueBack').fire('click');
   check('prologue: back returns to entrance without marking seen', h.element('prologue').hidden && !h.element('entry').inert && !h.storage.has('sanctuary.prologue.v1'));
   h.element('fateBtn').fire('click');

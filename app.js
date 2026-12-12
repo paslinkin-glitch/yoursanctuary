@@ -3009,13 +3009,15 @@
     var ru = state.lang === 'ru';
     panel.setAttribute('aria-label', ru ? 'Пролог' : 'Prologue');
     byId('prologueBeatOne').textContent = ru ? 'Привычный день остаётся\nза кадром' : 'The everyday fades\nout of frame';
-    byId('prologueBeatTwo').textContent = ru ? 'Кино и музыка ведут тебя\nчерез разные миры' : 'Film and music guide you\nthrough different worlds';
+    byId('prologueBeatTwo').textContent = ru ? 'Кино и музыка помогают\nвернуться к себе' : 'Film and music help you\nreconnect with yourself';
+    byId('prologueBeatGround').textContent = ru ? 'Замедлиться. Заземлиться.\nВернуться к осознанности.' : 'Slow down. Ground yourself.\nReturn to the present.';
     byId('prologueBeatThree').textContent = ru ? 'Каждый свайп — новая сцена.\nИногда путь выбираешь ты' : 'Each swipe reveals a new scene.\nSometimes you choose the path';
     byId('prologueBack').setAttribute('aria-label', ru ? 'Назад' : 'Back');
     byId('prologueNext').setAttribute('aria-label', ru ? 'Войти в пространство' : 'Enter the space');
     byId('prologueNext').disabled = false;
     byId('prologueStatus').textContent = '';
-    panel.classList.remove('is-loading', 'is-dissolving');
+    panel.classList.remove('is-loading', 'is-dissolving', 'is-touching');
+    resetPrologueLight(panel);
     panel.inert = false;
     panel.hidden = false;
     el.entry.inert = true;
@@ -3031,7 +3033,8 @@
     window.clearTimeout(prologueFadeTimer);
     prologueRoute = null;
     prologueLoading = false;
-    panel.classList.remove('is-loading');
+    panel.classList.remove('is-loading', 'is-touching');
+    resetPrologueLight(panel);
     if (animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       panel.classList.add('is-dissolving');
       panel.inert = true;
@@ -3080,6 +3083,20 @@
     }
   }
 
+  function resetPrologueLight(panel) {
+    ['--touch-x','--touch-y','--pan-x','--pan-y'].forEach(function (name) { panel.style.removeProperty(name); });
+  }
+
+  function movePrologueLight(panel, event) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var x = Math.max(0, Math.min(1, event.clientX / (window.innerWidth || 390)));
+    var y = Math.max(0, Math.min(1, event.clientY / (window.innerHeight || 844)));
+    panel.style.setProperty('--touch-x', (x * 100).toFixed(2) + '%');
+    panel.style.setProperty('--touch-y', (y * 100).toFixed(2) + '%');
+    panel.style.setProperty('--pan-x', ((x - .5) * -19).toFixed(2) + 'px');
+    panel.style.setProperty('--pan-y', ((y - .5) * -19).toFixed(2) + 'px');
+  }
+
   function bindPrologue() {
     var panel = byId('prologue');
     if (!panel) return;
@@ -3089,16 +3106,25 @@
     on(panel, 'pointerdown', function (event) {
       if (!event.isPrimary || event.target.closest('button')) return;
       start = {id:event.pointerId, x:event.clientX, y:event.clientY};
+      movePrologueLight(panel, event);
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) panel.classList.add('is-touching');
       if (panel.setPointerCapture) panel.setPointerCapture(event.pointerId);
     });
+    on(panel, 'pointermove', function (event) {
+      if (!event.isPrimary || (event.pointerType !== 'mouse' && (!start || start.id !== event.pointerId))) return;
+      movePrologueLight(panel, event);
+    });
+    on(panel, 'pointerleave', function () { if (!start) resetPrologueLight(panel); });
     on(panel, 'pointerup', function (event) {
       if (!start || start.id !== event.pointerId) return;
       var dx = event.clientX - start.x, dy = event.clientY - start.y;
       start = null;
+      panel.classList.remove('is-touching');
+      resetPrologueLight(panel);
       if (Math.abs(dy) > Math.abs(dx) && dy < -45) continuePrologue();
       else if (Math.abs(dy) > Math.abs(dx) && dy > 65) cancelPrologue();
     });
-    on(panel, 'pointercancel', function () { start = null; });
+    on(panel, 'pointercancel', function () { start = null; panel.classList.remove('is-touching'); resetPrologueLight(panel); });
     on(panel, 'wheel', function (event) {
       if (Math.abs(event.deltaY) > 20 && event.deltaY > 0) continuePrologue();
     }, {passive:true});
