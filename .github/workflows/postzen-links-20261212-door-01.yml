@@ -1,0 +1,36 @@
+name: Verify published links for approved card
+on:
+  push:
+    branches: [postzen-transfer-20261212-door-01]
+    paths: ['.github/workflows/postzen-links-20261212-door-01.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Read exact posts and platform feed
+        env:
+          POSTZEN_API_KEY: ${{ secrets.POSTZEN_API_KEY }}
+        run: |
+          node <<'NODE'
+          const c=require('crypto'), api='https://api.postzen.dev/v1', hash='b31f3c1ecebf238733ff0625519d4b97a8b070e64b9d3935231ac811286040fa',H=s=>c.createHash('sha256').update(String(s||'').replace(/\s+/g,' ').trim()).digest('hex');
+          const get=async(p,q={})=>{let u=new URL(api+p);for(const[k,v]of Object.entries(q))u.searchParams.set(k,v);let r=await fetch(u,{headers:{Authorization:'Bearer '+process.env.POSTZEN_API_KEY},signal:AbortSignal.timeout(30000)});if(!r.ok)throw Error('HTTP '+r.status);return r.json()};
+          const pub=(v,p)=>typeof v==='string'&&(p==='instagram'?/^https:\/\/(?:www\.)?instagram\.com\/(p|reel)\/[A-Za-z0-9_-]+\/?(?:\?.*)?$/.test(v):/^https:\/\/t\.me\/yoursanctuary_ru\/\d+\/?(?:\?.*)?$/.test(v));
+          const scan=(obj,p,found=new Set())=>{if(!obj||typeof obj!=='object')return found;for(const v of Object.values(obj)){if(pub(v,p))found.add(v.split('?')[0]);else if(v&&typeof v==='object')scan(v,p,found)}return found};
+          (async()=>{let a=await get('/accounts');for(const [platform,username,pid]of [['instagram','p.a.slinkin','m17236crqtgzsg4y8e15apkavx8kyhk5'],['telegram','yoursanctuary_ru','m173k1wq468mqdytd2hesw6wbn8kz0qs']]){
+           try{
+           const q=await get('/posts/'+pid), post=q.post||q;if(H(post.content||post.caption)!==hash)throw Error('caption mismatch');
+           const m=a.accounts.filter(x=>x.platform===platform&&x.status==='connected'&&[x.username,x.displayName].some(y=>String(y||'').replace(/^@/,'').toLowerCase()===username));if(m.length!==1)throw Error('account mismatch');
+           let urls=scan(post,platform);console.log('DETAIL '+platform+' '+JSON.stringify({id:pid,status:post.status,urls:[...urls]}));
+           if(platform==='instagram'){
+           let z=await get('/inbox/comments',{view:'summary',accountId:m[0]._id,platform,limit:100,sortBy:'date',sortOrder:'desc'});
+           let rows=z.posts||z.data?.posts||z.data;if(Array.isArray(rows))for(const item of rows)if(H(item.caption||item.content)===hash){let u=scan(item,platform);console.log('LIVE '+platform+' '+JSON.stringify({urls:[...u],createdTime:item.createdTime||null}));}
+           }else{
+           let r=await fetch('https://t.me/s/yoursanctuary_ru',{signal:AbortSignal.timeout(30000)});if(!r.ok)throw Error('telegram feed HTTP '+r.status);let page=await r.text();
+           let entries=[...page.matchAll(/data-post=["']yoursanctuary_ru\/(\d+)["']/gi)];for(let i=0;i<entries.length;i++){let block=page.slice(entries[i].index,i+1<entries.length?entries[i+1].index:page.length);let clean=block.replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/\s+/g,' ');if(clean.includes('За пределами привычного.')&&clean.includes('Смени мир свайпом.')&&clean.includes('#кинематографичность'))console.log('LIVE telegram '+JSON.stringify({url:'https://t.me/yoursanctuary_ru/'+entries[i][1]}));}
+           }
+           }catch(e){console.log('CHECK '+platform+' '+String(e.message).slice(0,100))}
+          }})().catch(e=>{console.log('CHECK_ERROR '+String(e.message).slice(0,70));process.exitCode=1});
+          NODE
