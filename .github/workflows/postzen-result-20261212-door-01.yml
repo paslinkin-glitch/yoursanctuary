@@ -1,0 +1,22 @@
+name: PostZen read-only exact card result
+on:
+  push:
+    branches: [postzen-transfer-20261212-door-01]
+    paths: ['.github/workflows/postzen-result-20261212-door-01.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Read exact caption post status (no new posts)
+        env:
+          POSTZEN_API_KEY: ${{ secrets.POSTZEN_API_KEY }}
+        run: |
+          node <<'NODE'
+          const crypto=require('crypto'), api='https://api.postzen.dev/v1', hash='b31f3c1ecebf238733ff0625519d4b97a8b070e64b9d3935231ac811286040fa';
+          const get=async(p,q={})=>{let u=new URL(api+p);for(const[k,v]of Object.entries(q))u.searchParams.set(k,v);let r=await fetch(u,{headers:{Authorization:'Bearer '+process.env.POSTZEN_API_KEY},signal:AbortSignal.timeout(30000)});if(!r.ok)throw Error('HTTP '+r.status);return r.json()};
+          const H=s=>crypto.createHash('sha256').update(String(s||'').replace(/\s+/g,' ').trim()).digest('hex');
+          (async()=>{let a=await get('/accounts');for(const [platform,username]of [['instagram','p.a.slinkin'],['telegram','yoursanctuary_ru']]){try{let m=a.accounts.filter(x=>x.status==='connected'&&x.platform===platform&&[x.username,x.displayName].some(y=>String(y||'').replace(/^@/,'').toLowerCase()===username));if(m.length!==1)throw Error('account unconfirmed');let id=m[0]._id, matches=0,n=0;for(let i=1;i<=10;i++){let z=await get('/posts',{accountId:id,page:i,limit:100});if(!Array.isArray(z.posts))throw Error('invalid history');n+=z.posts.length;for(let p of z.posts){if(H(p.content||p.caption)!==hash)continue;matches++;let q=await get('/posts/'+encodeURIComponent(p._id));let post=q.post||q, t=(post.platforms||[]).find(x=>x.platform===platform&&(!x.accountId||x.accountId===id));console.log('STATUS '+JSON.stringify({platform,postId:post._id,status:t?.status||post.status,url:t?.platformPostUrl||null,mediaCount:post.mediaItems?.length||0}));}if(z.posts.length<100)break;}console.log('MATCHES '+platform+' '+matches+' history '+n)}catch(e){console.log('CHECK '+platform+' ERROR '+String(e.message).slice(0,70))}}})().catch(e=>{console.log('CHECK_ERROR '+String(e.message).slice(0,70));process.exitCode=1});
+          NODE
