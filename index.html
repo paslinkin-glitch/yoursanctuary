@@ -49,10 +49,10 @@ body.is-pwa #entry .landing-wordmark{display:none;}
 #entry .entry-subtitle em{font-style:normal;font-weight:400;}
 #entry .portal-tagline{font:400 15px/1.45 "Helvetica Neue",Arial,sans-serif;max-width:290px;color:#f5f2eb;text-align:left;}
 #entry .entry-bg::after{background:linear-gradient(180deg,rgba(8,10,10,.65),rgba(8,10,10,.32) 35%,transparent 60%,rgba(8,10,10,.48) 100%);}
-#entry #fateBtn{left:max(24px,env(safe-area-inset-left,0px));bottom:calc(10dvh + env(safe-area-inset-bottom,0px));height:52px;min-height:52px;padding:0 22px;gap:22px;border:0!important;border-radius:999px!important;background:#f5f2eb!important;color:#161715!important;font:500 14px/1 "Helvetica Neue",Arial,sans-serif;letter-spacing:0;text-shadow:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;}
+#entry #fateBtn{left:max(24px,env(safe-area-inset-left,0px));bottom:calc(10dvh + env(safe-area-inset-bottom,0px));height:52px;min-height:52px;padding:0 22px;gap:22px;border:0!important;border-radius:999px!important;background:rgba(245,242,235,.88)!important;color:#161715!important;font:500 14px/1 "Helvetica Neue",Arial,sans-serif;letter-spacing:0;text-shadow:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;}
 #entry #fateBtn .entry-action-text{color:inherit;font:inherit;letter-spacing:inherit;text-shadow:none;}
 #entry #fateBtn::after{display:block;content:"";width:9px;height:9px;flex:0 0 9px;border-top:1.5px solid currentColor;border-right:1.5px solid currentColor;transform:rotate(45deg);opacity:1;}
-#entry #fateBtn:active,#entry #fateBtn:hover{background:#e5e2db!important;}
+#entry #fateBtn:active,#entry #fateBtn:hover{background:rgba(245,242,235,.97)!important;}
 #entry .entry-menu summary span{width:18px;height:1px;}
 #entry .landing-signature{position:fixed;left:max(24px,env(safe-area-inset-left,0px));bottom:calc(10dvh + 66px + env(safe-area-inset-bottom,0px));font:400 11px/1.3 Arial,sans-serif;letter-spacing:.08em;color:#f5f2eb;text-shadow:0 1px 5px #000;pointer-events:none;}
 body.is-pwa #entry .landing-signature{display:none;}
@@ -63,17 +63,17 @@ body.is-pwa #entry .landing-signature{display:none;}
 
 /* V2.1: lighter editorial entrance */
 #entry .entry-subtitle{font-weight:400;text-shadow:0 1px 5px #0006!important;margin-bottom:22px;}
-#entry .entry-subtitle em{font-weight:300;}
+#entry .entry-subtitle em{font-weight:300;font-style:italic;}
 #entry .portal-tagline{font-size:13px;line-height:1.5;}
 #entry #fateBtn{height:46px;min-height:46px;padding:0 19px;gap:18px;font-size:13px;}
 #entry .landing-signature{font-size:10px;color:rgba(245,242,235,.78);bottom:calc(10dvh + 60px + env(safe-area-inset-bottom,0px));}
 @media(prefers-reduced-motion:no-preference){
 #entry:not([hidden]):not(.is-leaving) .entry-head{animation:none;}
-#entry:not([hidden]):not(.is-leaving) .entry-brand-mark,#entry:not([hidden]):not(.is-leaving) .landing-wordmark{animation:ysLandingRise 600ms ease backwards;}
-#entry:not([hidden]):not(.is-leaving) .entry-subtitle{animation:ysLandingRise 800ms 200ms ease backwards;}
-#entry:not([hidden]):not(.is-leaving) .portal-tagline{animation:ysLandingRise 700ms 450ms ease backwards;}
+#entry:not([hidden]):not(.is-leaving) .entry-brand-mark,#entry:not([hidden]):not(.is-leaving) .landing-wordmark{animation:ysLandingRise 450ms ease backwards;}
+#entry:not([hidden]):not(.is-leaving) .entry-subtitle{animation:ysLandingRise 650ms 120ms ease backwards;}
+#entry:not([hidden]):not(.is-leaving) .portal-tagline{animation:ysLandingRise 550ms 280ms ease backwards;}
 #entry:not([hidden]):not(.is-leaving) .landing-signature{animation:ysLandingRise 600ms 650ms ease backwards;}
-#entry:not([hidden]):not(.is-leaving) #fateBtn{animation:ysLandingRise 700ms 800ms ease backwards;}
+#entry:not([hidden]):not(.is-leaving) #fateBtn{animation:ysLandingRise 550ms 450ms ease backwards;}
 }
 </style></head>
 <body>
@@ -187,7 +187,7 @@ body.is-pwa #entry .landing-signature{display:none;}
         <span class="entry-hairline" id="entryHairline" aria-hidden="true"></span>
         <p class="entry-subtitle" id="entrySubtitle">У каждого<br>может быть <em>другой мир</em></p><p class="portal-tagline" id="portalTagline">Две минуты за пределами повседневности</p>
       </div>
-      <span class="landing-signature" aria-hidden="true">Смени мир свайпом</span>
+      
       <div class="entry-portal">
         <div class="entry-actions" id="entryActions" role="group" aria-label="Выберите маршрут">
           <button class="entry-compass entry-action entry-action-primary" id="installBtn" inert tabindex="-1" type="button" aria-label="Отправиться в путешествие">
