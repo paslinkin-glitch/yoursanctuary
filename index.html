@@ -60,6 +60,21 @@ body.is-pwa #entry .landing-signature{display:none;}
 @media(max-height:600px){#entry .entry-foot{top:calc(65px + env(safe-area-inset-top,0px));}#entry .entry-subtitle{font-size:clamp(28px,7vw,38px);}#entry .landing-signature{bottom:calc(10dvh + 58px + env(safe-area-inset-bottom,0px));}}
 @media(min-width:700px){#entry .entry-foot{left:clamp(24px,7vw,100px);}#entry #fateBtn,#entry .landing-signature{left:clamp(24px,7vw,100px);}}
 @media(prefers-reduced-motion:no-preference){#entry:not([hidden]):not(.is-leaving) .entry-head{animation:ysLandingRise 750ms ease both;}#entry:not([hidden]):not(.is-leaving) #fateBtn{animation:ysLandingRise 750ms 150ms ease backwards;}@keyframes ysLandingRise{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}}
+
+/* V2.1: lighter editorial entrance */
+#entry .entry-subtitle{font-weight:400;text-shadow:0 1px 5px #0006!important;margin-bottom:22px;}
+#entry .entry-subtitle em{font-weight:300;}
+#entry .portal-tagline{font-size:13px;line-height:1.5;}
+#entry #fateBtn{height:46px;min-height:46px;padding:0 19px;gap:18px;font-size:13px;}
+#entry .landing-signature{font-size:10px;color:rgba(245,242,235,.78);bottom:calc(10dvh + 60px + env(safe-area-inset-bottom,0px));}
+@media(prefers-reduced-motion:no-preference){
+#entry:not([hidden]):not(.is-leaving) .entry-head{animation:none;}
+#entry:not([hidden]):not(.is-leaving) .entry-brand-mark,#entry:not([hidden]):not(.is-leaving) .landing-wordmark{animation:ysLandingRise 600ms ease backwards;}
+#entry:not([hidden]):not(.is-leaving) .entry-subtitle{animation:ysLandingRise 800ms 200ms ease backwards;}
+#entry:not([hidden]):not(.is-leaving) .portal-tagline{animation:ysLandingRise 700ms 450ms ease backwards;}
+#entry:not([hidden]):not(.is-leaving) .landing-signature{animation:ysLandingRise 600ms 650ms ease backwards;}
+#entry:not([hidden]):not(.is-leaving) #fateBtn{animation:ysLandingRise 700ms 800ms ease backwards;}
+}
 </style></head>
 <body>
   <div id="bootSplash" class="boot-splash" role="status" aria-label="YOURSANCTUARY"><img class="boot-mark" src="./assets/sanctuary-mark.svg?v=186" alt="" width="88" height="88" fetchpriority="high"><span class="boot-wordmark">YOURSANCTUARY</span><span class="boot-line" aria-hidden="true"></span></div>
