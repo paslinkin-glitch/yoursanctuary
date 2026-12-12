@@ -1,0 +1,73 @@
+name: PostZen card preflight 2026-12-12
+on:
+  push:
+    branches: [postzen-transfer-20261212-door-01]
+    paths: ['.github/workflows/postzen-preflight-20261212-door-01.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Check exact accounts and recent history without writing to PostZen
+        env:
+          POSTZEN_API_KEY: ${{ secrets.POSTZEN_API_KEY }}
+        run: |
+          node <<'NODE'
+          const fs=require('fs'), crypto=require('crypto');
+          const api='https://api.postzen.dev/v1', t=process.env.RUNNER_TEMP, key=process.env.POSTZEN_API_KEY;
+          const since=Date.parse('2026-12-12T03:12:59Z');
+          const hash='b31f3c1ecebf238733ff0625519d4b97a8b070e64b9d3935231ac811286040fa';
+          const H=s=>crypto.createHash('sha256').update(String(s||'').replace(/\s+/g,' ').trim()).digest('hex');
+          const get=async(path,params={})=>{let u=new URL(api+path);for(let [k,v]of Object.entries(params))u.searchParams.set(k,v);let r=await fetch(u,{headers:{Authorization:'Bearer '+key},signal:AbortSignal.timeout(30000)});if(!r.ok)throw Error('HTTP '+r.status+' '+path);return r.json()};
+          const safe=s=>String(s||'').replace(/[^a-zA-Z0-9_:@.\/-]/g,'').slice(0,300);
+          (async()=>{
+           if(!key)throw Error('PostZen credential unavailable');
+           const a=await get('/accounts'), targets=[];
+           for(const [platform,username]of [['instagram','p.a.slinkin'],['telegram','yoursanctuary_ru']]){
+            try{
+             const match=(a.accounts||[]).filter(x=>x.platform===platform&&[x.username,x.displayName].some(y=>String(y||'').replace(/^@/,'').toLowerCase()===username));
+             if(match.length!==1||match[0].status!=='connected'||!match[0]._id)throw Error('account_unconfirmed');
+             const id=match[0]._id;let n=0, recent=0, hit=0, ambiguous=0;
+             for(let page=1;page<=10;page++){
+              const z=await get('/posts',{accountId:id,page,limit:100});
+              if(!Array.isArray(z.posts))throw Error('post_history_schema');
+              for(const p of z.posts){
+               n++;if(H(p.content||p.caption)===hash)hit++;
+               let date=Date.parse(p.createdAt||p.publishedAt||p.scheduledFor||'');
+               if(Number.isFinite(date)&&date>=since)recent++;
+               if(!Number.isFinite(date))ambiguous++;
+              }
+              if(z.posts.length<100)break;
+              if(page===10)throw Error('history_limit');
+             }
+             console.log('HISTORY '+platform+' checked='+n+' recent='+recent+' caption_matches='+hit+' unknown_dates='+ambiguous);
+             if(hit)throw Error('possible_duplicate_caption');
+             if(recent)throw Error('recent_history_requires_visual_check');
+             if(ambiguous&&n)console.log('History dates incomplete; checking platform feed');
+             if(platform==='instagram'){
+              let z=await get('/inbox/comments',{view:'summary',accountId:id,platform,limit:100,sortBy:'date',sortOrder:'desc'});
+              if(z.meta?.failedAccounts?.length||z.meta?.accountsSkipped?.length)throw Error('instagram_feed_refresh_failed');
+              let rows=z.posts||z.data?.posts||z.data;
+              if(!Array.isArray(rows)||!rows.length)throw Error('instagram_feed_unverified');
+              let newest=-Infinity, recentN=0, matches=0;
+              for(const p of rows){let date=Date.parse(p.createdTime||p.createdAt||p.timestamp||'');if(!Number.isFinite(date))throw Error('instagram_feed_missing_date');newest=Math.max(newest,date);if(date>=since)recentN++;if(H(p.caption||p.content)===hash)matches++;}
+              console.log('PLATFORM instagram entries='+rows.length+' recent='+recentN+' caption_matches='+matches);
+              if(recentN||matches||!Number.isFinite(newest))throw Error('instagram_feed_possible_duplicate');
+             }else{
+              const r=await fetch('https://t.me/s/yoursanctuary_ru',{signal:AbortSignal.timeout(30000),headers:{'User-Agent':'YOURSANCTUARY publication verification'}});
+              if(!r.ok)throw Error('telegram_public_feed_http_'+r.status);
+              const page=await r.text();let ids=[...page.matchAll(/data-post=["']yoursanctuary_ru\/(\d+)["']/gi)].map(m=>Number(m[1]));
+              if(!ids.length)throw Error('telegram_public_feed_unverified');
+              let max=Math.max(...ids);console.log('PLATFORM telegram newest_message='+max+' observed='+ids.length);
+              if(max>38)throw Error('telegram_newer_posts_require_visual_check');
+             }
+             console.log('PREFLIGHT '+platform+' READY @'+username);
+             targets.push({platform,accountId:id,username});
+            }catch(e){console.log('PREFLIGHT '+platform+' BLOCKED '+safe(e.message));}
+           }
+          
+           console.log('READY_COUNT '+targets.length);
+          })().catch(e=>{console.log('Preflight failed: '+safe(e.message));process.exitCode=1;});
+          NODE
