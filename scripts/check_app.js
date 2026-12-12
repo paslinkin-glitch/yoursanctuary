@@ -235,7 +235,7 @@ UNIFIED.forEach((clip, index) => {
   check(label + ': source scene exists', Boolean(sourceClip), String(clip.sourceId));
   if (sourceClip) {
     check(label + ': source order is preserved', Number(clip.sourceOrder) === Number(sourceClip.order), clip.sourceOrder + ' / ' + sourceClip.order);
-    const expectedRoot = 'https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/' + clip.archetype + '/' + clip.sourceId;
+    const expectedRoot = 'https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/' + clip.archetype + '/' + (clip.file || clip.sourceId);
     check(label + ': media follows the archetype folder',
       ['persona', 'shadow', 'anima_animus', 'self'].indexOf(clip.archetype) !== -1 &&
       clip.url === expectedRoot + '.mp4' &&
@@ -342,10 +342,12 @@ check('unified order: every scene resolves inside its own catalogue', UNIFIED.ev
   return Number(clip.sourceNumber) === number && Number(clip.sourceOrder) === Number(source.order);
 }));
 check('unified order: both urls follow the archetype folder', UNIFIED.every((clip) => {
-  const root = 'https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/' + clip.archetype + '/' + clip.sourceId;
+  const root = 'https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/' + clip.archetype + '/' + (clip.file || clip.sourceId);
   return ['persona', 'shadow', 'anima_animus', 'self'].indexOf(clip.archetype) !== -1 &&
     clip.url === root + '.mp4' && clip.url720 === root + '-720.mp4' && clip.url1080 === root + '-1080.mp4';
 }));
+check('unified: every scene names its media file', UNIFIED.every((clip) =>
+  typeof clip.file === 'string' && clip.file.length > 0));
 
 /* --------------------------------------------------------------------- files */
 

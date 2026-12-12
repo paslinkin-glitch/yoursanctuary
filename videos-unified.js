@@ -93,6 +93,37 @@
     return FATE_ARCHETYPE_OF[String(id || '')] || '';
   }
 
+  var FATE_FILES = {
+    'sc-21': 'new-01',
+    'px-19-16193169': 'new-03',
+    'sc-26': 'new-04',
+    'sc-13': 'new-05',
+    'px-09-28992162': 'new-06',
+    'px-08-8859850': 'new-07',
+    'sc-05': 'new-08',
+    'px-13-31862745': 'new-10',
+    'px-28-26974682': 'new-11',
+    'sc-25': 'new-12'
+  };
+
+  var FATE_MEDIA = {
+    'sc-21': { size: 24820758, size720: 7965039, duration: 19.58 },
+    'px-19-16193169': { size: 25782283, size720: 7629037, duration: 29.68 },
+    'sc-26': { size: 15485490, size720: 4511616, duration: 14.06 },
+    'sc-13': { size: 9279225, size720: 2711933, duration: 10.84 },
+    'px-09-28992162': { size: 12467549, size720: 3583505, duration: 14.35 },
+    'px-08-8859850': { size: 9909869, size720: 2757432, duration: 12.96 },
+    'sc-05': { size: 16197727, size720: 4351829, duration: 12.95 },
+    'px-13-31862745': { size: 10726533, size720: 1557949, duration: 12.79 },
+    'px-28-26974682': { size: 14729719, size720: 2895024, duration: 14.96 },
+    'sc-25': { size: 20112921, size720: 5582273, duration: 22.0 }
+  };
+
+  function fateFile(id) {
+    var key = String(id || '');
+    return Object.prototype.hasOwnProperty.call(FATE_FILES, key) ? FATE_FILES[key] : key;
+  }
+
   function pad2(value) {
     var number = Math.max(0, Number(value) || 0);
     return (number < 10 ? '0' : '') + number;
@@ -274,6 +305,7 @@
     return Number(clip.order);
   });
   window.VIDEOS_FATE_ARCHIVE = ARCHIVE;
+  window.VIDEOS_FATE_FILES = FATE_FILES;
 
   var usedIds = {};
   var usedUrls = {};
@@ -292,7 +324,14 @@
     var stage = stageForOrder(order);
     var sourceKey = String(base.id || '');
     var archetype = fateArchetype(sourceKey);
+    var fileKey = fateFile(sourceKey);
     var clip = copyClip(base);
+    var media = FATE_MEDIA[sourceKey];
+    if (media) {
+      clip.size = media.size;
+      clip.size720 = media.size720;
+      clip.duration = media.duration;
+    }
     clip.id = 'u-' + pad2(order);
     clip.order = order;
     clip.sourceId = base.id;
@@ -300,10 +339,11 @@
     clip.sourceOrder = Number(base.order) || null;
     clip.stage = stage;
     clip.archetype = archetype;
+    clip.file = fileKey;
     if (archetype) {
-      clip.url = FATE_ROOT + archetype + '/' + sourceKey + '.mp4';
-      clip.url720 = FATE_ROOT + archetype + '/' + sourceKey + '-720.mp4';
-      clip.url1080 = FATE_ROOT + archetype + '/' + sourceKey + '-1080.mp4';
+      clip.url = FATE_ROOT + archetype + '/' + fileKey + '.mp4';
+      clip.url720 = FATE_ROOT + archetype + '/' + fileKey + '-720.mp4';
+      clip.url1080 = FATE_ROOT + archetype + '/' + fileKey + '-1080.mp4';
     }
     clip.stageLabel = { en: STAGES[stage].en, ru: STAGES[stage].ru };
     unified.push(clip);

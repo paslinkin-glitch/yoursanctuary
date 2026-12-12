@@ -43,6 +43,21 @@ const EXPECTED = {
   ]
 };
 
+/* v186: the ten slots whose master was replaced, and the file that now serves
+   the same archetype folder. The scene identity and the archetype never move. */
+const REPLACEMENTS = {
+  'sc-21': 'new-01',
+  'px-19-16193169': 'new-03',
+  'sc-26': 'new-04',
+  'sc-13': 'new-05',
+  'px-09-28992162': 'new-06',
+  'px-08-8859850': 'new-07',
+  'sc-05': 'new-08',
+  'px-13-31862745': 'new-10',
+  'px-28-26974682': 'new-11',
+  'sc-25': 'new-12'
+};
+
 let passed = 0;
 const failures = [];
 
@@ -75,6 +90,10 @@ vm.createContext(sandbox);
 });
 const W = sandbox.window;
 const UNIFIED = W.VIDEOS_UNIFIED;
+const EXPORTED_FILES = W.VIDEOS_FATE_FILES || {};
+
+check('v186: replacement map is exported', JSON.stringify(EXPORTED_FILES) === JSON.stringify(REPLACEMENTS),
+  JSON.stringify(EXPORTED_FILES));
 
 check('registry holds all 60 scenes', Array.isArray(UNIFIED) && UNIFIED.length === 60,
   String(UNIFIED && UNIFIED.length));
@@ -85,6 +104,7 @@ const urlChecks = [];
 for (const clip of Array.isArray(UNIFIED) ? UNIFIED : []) {
   const stem = String(clip.sourceId || '');
   const archetype = String(clip.archetype || '');
+  const file = REPLACEMENTS[stem] || stem;
   const label = 'scene ' + clip.order + ' (' + stem + ')';
   if (seen[stem]) failures.push('duplicate scene ' + stem);
   seen[stem] = true;
@@ -94,13 +114,18 @@ for (const clip of Array.isArray(UNIFIED) ? UNIFIED : []) {
     archetype + ' / expected ' + expectedOf[stem]);
   if (counts[archetype] !== undefined) counts[archetype] += 1;
 
-  const expectedRoot = S3_ROOT + archetype + '/' + stem;
+  const expectedRoot = S3_ROOT + archetype + '/' + file;
   check(label + ': base url', clip.url === expectedRoot + '.mp4', clip.url);
   check(label + ': 720 url', clip.url720 === expectedRoot + '-720.mp4', clip.url720);
   check(label + ': 1080 url', clip.url1080 === expectedRoot + '-1080.mp4', clip.url1080);
+  check(label + ': file name', clip.file === file, clip.file + ' / expected ' + file);
   check(label + ': no legacy random folder', String(clip.url720 || '').indexOf('/random/') === -1, clip.url720);
   urlChecks.push(clip.url, clip.url720, clip.url1080);
 }
+
+check('v186: all ten replaced slots are present', Object.keys(REPLACEMENTS).length === 10 &&
+  Object.keys(REPLACEMENTS).every((stem) => Boolean(seen[stem])),
+  Object.keys(REPLACEMENTS).filter((stem) => !seen[stem]).join(','));
 
 check('folder counts 9 / 17 / 21 / 13',
   counts.persona === 9 && counts.shadow === 17 && counts.anima_animus === 21 && counts.self === 13,
@@ -210,17 +235,18 @@ if (ONLINE) {
 }
 
 const report = {
-  version: 185,
+  version: 186,
   scenes: UNIFIED.length,
   archetypes: counts,
+  replacements: Object.keys(REPLACEMENTS).length,
   urls: 180,
   local: localReport,
   online: onlineReport
 };
 fs.mkdirSync(path.join(ROOT, 'reports'), { recursive: true });
-fs.writeFileSync(path.join(ROOT, 'reports', 'fate-archetypes-v185.json'), JSON.stringify(report, null, 2));
+fs.writeFileSync(path.join(ROOT, 'reports', 'fate-archetypes-v186.json'), JSON.stringify(report, null, 2));
 
-console.log('FATE ARCHETYPES v185');
+console.log('FATE ARCHETYPES v186');
 console.log('scenes: ' + UNIFIED.length + '  archetypes: ' + JSON.stringify(counts));
 console.log('urls: ' + (onlineReport ? onlineReport.ok + '/' + onlineReport.requested + ' HEAD 200' : '180 defined, online check skipped'));
 if (fs.existsSync(VIDEO_DIR)) {

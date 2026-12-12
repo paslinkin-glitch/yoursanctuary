@@ -2,7 +2,7 @@
   'use strict';
   var enabled = new URLSearchParams(location.search).get('debug') === '1';
   if (!enabled) return;
-  var PANEL_VERSION = '185';
+  var PANEL_VERSION = '186';
   var panel = document.createElement('pre');
   panel.style.cssText = 'position:fixed;top:calc(env(safe-area-inset-top, 0px) + 8px);right:8px;z-index:2147483647;background:rgba(0,0,0,.78);color:#fff;font:11px/1.45 monospace;padding:8px;margin:0;border-radius:6px;pointer-events:none;white-space:pre';
   document.body.appendChild(panel);
