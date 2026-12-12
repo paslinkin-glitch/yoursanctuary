@@ -2531,3 +2531,75 @@ body.is-pwa.is-hint-gone .entry-swipe-hint{display:none!important}
   .entry .entry-bg { background-size:contain; }
 }
 
+
+/* ------------------------------------------------------------------ prologue UX experiment */
+.ys-prologue {
+  position:fixed; inset:0; z-index:35; isolation:isolate; overflow:hidden;
+  color:#f5f2eb; background:#141c20; touch-action:none;
+  font-family:var(--sans); text-align:left; opacity:1;
+  transition:opacity 650ms var(--ease);
+}
+.ys-prologue-image,.ys-prologue-shade { position:absolute; inset:0; z-index:-1; pointer-events:none; }
+.ys-prologue-image {
+  background:#263b42 url('./assets/entry-bay-poster.webp') center 46% / cover no-repeat;
+  transform:scale(1.035);
+}
+.ys-prologue-shade {
+  background:linear-gradient(180deg,#0b131961 0%,transparent 23%,#09121640 40%,#091216d9 72%,#080e12fa 100%);
+}
+.ys-prologue-chapter {
+  position:absolute; top:calc(30px + env(safe-area-inset-top,0px)); left:50%; transform:translateX(-50%);
+  color:#f5f2eb; font-size:10px; font-weight:500; letter-spacing:.24em; white-space:nowrap; line-height:1.6;
+}
+.ys-prologue-back {
+  position:absolute; top:calc(14px + env(safe-area-inset-top,0px)); left:max(12px,env(safe-area-inset-left,0px));
+  width:48px; height:48px; display:grid; place-items:center;
+}
+.ys-prologue-back::before,.ys-prologue-next span::before {
+  content:""; display:block; width:12px; height:12px; border-left:1.5px solid currentColor; border-top:1.5px solid currentColor;
+  transform:rotate(-45deg);
+}
+.ys-prologue-copy {
+  position:absolute; left:max(26px,env(safe-area-inset-left,0px)); right:max(26px,env(safe-area-inset-right,0px));
+  bottom:calc(122px + env(safe-area-inset-bottom,0px)); max-width:540px;
+}
+.ys-prologue-kicker { font:400 15px/1.5 var(--sans); margin:0 0 7px; color:#e4e6df; letter-spacing:.01em; }
+#prologueTitle { font:400 clamp(44px,11vw,76px)/.95 var(--serif); letter-spacing:-.043em; margin:0; text-wrap:balance; }
+.ys-prologue-rule { display:block; width:28px; height:1px; background:#d2c9b8; margin:24px 0 18px; transform-origin:left; }
+.ys-prologue-body { font:400 clamp(14px,3.8vw,16px)/1.65 var(--sans); color:#e1e2db; max-width:28ch; margin:0; }
+.ys-prologue-next {
+  position:absolute; left:50%; bottom:calc(22px + env(safe-area-inset-bottom,0px)); transform:translateX(-50%);
+  display:grid; place-items:center; width:64px; height:64px; border:1px solid #e8e4d54d; border-radius:50%;
+  color:#f5f2eb; background:#0c141526;
+}
+.ys-prologue-next span::before { transform:translateY(3px) rotate(45deg); }
+.ys-prologue button:focus-visible { outline:2px solid #f5f2eb; outline-offset:3px; }
+.ys-prologue-status { position:absolute; bottom:calc(8px + env(safe-area-inset-bottom,0px)); left:0; width:100%; margin:0; text-align:center; font:400 10px/1.2 var(--sans); color:#d5d9d4; }
+.ys-prologue.is-loading .ys-prologue-next { border-color:#e8e4d580; }
+.ys-prologue.is-loading .ys-prologue-next span { opacity:.4; }
+.ys-prologue.is-dissolving { opacity:0; pointer-events:none; }
+@media(min-width:700px) {
+  .ys-prologue-copy { left:clamp(48px,12vw,180px); bottom:clamp(135px,20vh,220px); }
+  .ys-prologue-image { background-image:url('./assets/entry-bay-4k.webp'); background-position:center 55%; }
+}
+@media(max-height:530px) {
+  .ys-prologue-copy { bottom:calc(78px + env(safe-area-inset-bottom,0px)); }
+  #prologueTitle { font-size:clamp(31px,7vw,50px); }
+  .ys-prologue-kicker { font-size:13px; }
+  .ys-prologue-rule { margin:12px 0 10px; }
+  .ys-prologue-body { font-size:13px; line-height:1.45; }
+  .ys-prologue-next { width:48px; height:48px; bottom:calc(12px + env(safe-area-inset-bottom,0px)); }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .ys-prologue:not([hidden]) .ys-prologue-image { animation:ysPrologueDrift 18s ease-in-out infinite alternate; }
+  .ys-prologue:not([hidden]) .ys-prologue-kicker { animation:ysPrologueRise 850ms 100ms both; }
+  .ys-prologue:not([hidden]) #prologueTitle { animation:ysPrologueRise 1100ms 300ms both; }
+  .ys-prologue:not([hidden]) .ys-prologue-rule { animation:ysPrologueLine 900ms 600ms both; }
+  .ys-prologue:not([hidden]) .ys-prologue-body { animation:ysPrologueRise 850ms 760ms both; }
+  .ys-prologue:not([hidden]) .ys-prologue-next span { animation:ysPrologueInvite 2.8s 1s ease-in-out infinite; }
+}
+@keyframes ysPrologueDrift { from { transform:scale(1.035) translateY(0); } to { transform:scale(1.11) translateY(-1.5%); } }
+@keyframes ysPrologueRise { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+@keyframes ysPrologueLine { from { opacity:0; transform:scaleX(0); } to { opacity:1; transform:scaleX(1); } }
+@keyframes ysPrologueInvite { 0%,100% { transform:translateY(3px); opacity:.67; } 50% { transform:translateY(-3px); opacity:1; } }
+@media(prefers-reduced-motion:reduce) { .ys-prologue { transition:none; } .ys-prologue-image { transform:none; } }

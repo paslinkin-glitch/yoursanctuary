@@ -7,6 +7,9 @@
   var LEGACY_LOCK_KEY = 'sanctuary.door.until';
   var LANG_KEY = 'sanctuary.lang';
   var MUTE_KEY = 'sanctuary.muted';
+  var PROLOGUE_KEY = 'sanctuary.prologue.v1';
+  var prologueRoute = null, prologueLoading = false, prologueSeen = false;
+  var prologueFadeTimer = 0;
   var HOLD_DELAY_MS = 250;
   var SWIPE_MIN = 42;
   var SWIPE_INTENT_MIN = 22;
@@ -1076,7 +1079,7 @@
 
   function maybeReloadForUpdate() {
     if (!state.swUpdatePending || state.swReloading) return;
-    if (state.inside || state.finaleOpen || document.hidden) return;
+    if (state.inside || state.finaleOpen || prologueVisible() || document.hidden) return;
     state.swUpdatePending = false;
     state.swReloading = true;
     window.location.reload();
@@ -1355,6 +1358,7 @@
   function revealEntryOnFirstFrame() {
     if (!state.entryPending || !state.frameReady || !state.inside || document.hidden) return;
     state.entryPending = false;
+    hidePrologue(true);
     renderEntryNote();
     el.entry.inert = true;
     if (el.stage) {
@@ -1432,6 +1436,7 @@
     if (state.entryPending) {
       state.entryPending = false;
       state.inside = false;
+      hidePrologue(false);
       state.entryError = true;
       state.frameReady = false;
       document.body.classList.remove('is-inside');
@@ -2248,6 +2253,7 @@
         return;
       }
       state.historyPushed = false;
+      if (prologueVisible() && !state.inside) { hidePrologue(false); focusEntry(); return; }
       if (state.finaleOpen) {
         returnToEntry();
         return;
@@ -2739,6 +2745,7 @@
   }
 
   function abortSession(reason) {
+    hidePrologue(false);
     closeStoryChoice();
     if (!state.inside && !state.finaleOpen) return;
     endHold(false);
@@ -2988,6 +2995,125 @@
     on(document, 'webkitfullscreenchange', handleFullscreenChange);
   }
 
+  function prologueVisible() {
+    var panel = byId('prologue');
+    return Boolean(panel && !panel.hidden);
+  }
+
+  function showPrologue(route) {
+    var panel = byId('prologue');
+    if (!panel) return false;
+    window.clearTimeout(prologueFadeTimer);
+    prologueRoute = route;
+    prologueLoading = false;
+    var ru = state.lang === 'ru';
+    byId('prologueChapter').textContent = ru ? 'ПРОЛОГ' : 'PROLOGUE';
+    byId('prologueKicker').textContent = ru ? 'Иногда хочется' : 'Sometimes you want';
+    byId('prologueTitleFirst').textContent = ru ? 'оказаться' : 'to find yourself';
+    byId('prologueTitleSecond').textContent = ru ? 'в другом мире' : 'in another world';
+    byId('prologueBody').textContent = ru ? 'Здесь каждый свайп открывает новое пространство. В нём можно просто побыть.' : 'Each swipe opens a new world. A place to simply be.';
+    byId('prologueBack').setAttribute('aria-label', ru ? 'Назад' : 'Back');
+    byId('prologueNext').setAttribute('aria-label', ru ? 'Войти в другой мир' : 'Enter another world');
+    byId('prologueNext').disabled = false;
+    byId('prologueStatus').textContent = '';
+    panel.classList.remove('is-loading', 'is-dissolving');
+    panel.inert = false;
+    panel.hidden = false;
+    el.entry.inert = true;
+    pushHistory();
+    byId('prologueNext').focus({preventScroll:true});
+    track('prologue_view', {route:route});
+    return true;
+  }
+
+  function hidePrologue(animate) {
+    var panel = byId('prologue');
+    if (!panel || panel.hidden) return;
+    window.clearTimeout(prologueFadeTimer);
+    prologueRoute = null;
+    prologueLoading = false;
+    panel.classList.remove('is-loading');
+    if (animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      panel.classList.add('is-dissolving');
+      panel.inert = true;
+      prologueFadeTimer = window.setTimeout(function () {
+        panel.hidden = true;
+        panel.inert = false;
+        panel.classList.remove('is-dissolving');
+      }, 675);
+    } else {
+      panel.hidden = true;
+      panel.inert = false;
+      panel.classList.remove('is-dissolving');
+    }
+    if (!state.inside) el.entry.inert = false;
+  }
+
+  function cancelPrologue() {
+    if (!prologueVisible()) return;
+    if (prologueLoading && state.inside) {
+      hidePrologue(false);
+      abortSession('prologue_back');
+      return;
+    }
+    hidePrologue(false);
+    dropHistory();
+    focusEntry();
+  }
+
+  function continuePrologue() {
+    if (!prologueRoute || prologueLoading) return;
+    var route = prologueRoute;
+    prologueSeen = true;
+    storageSet(PROLOGUE_KEY, '1');
+    prologueLoading = true;
+    byId('prologue').classList.add('is-loading');
+    byId('prologueNext').disabled = true;
+    byId('prologueBack').focus({preventScroll:true});
+    byId('prologueStatus').textContent = state.lang === 'ru' ? 'Открываем пространство…' : 'Opening the space…';
+    window.SanctuaryAudio.unlock();
+    track('prologue_continue', {route:route});
+    enter(route);
+    if (!state.inside) {
+      hidePrologue(false);
+      dropHistory();
+      focusEntry();
+    }
+  }
+
+  function bindPrologue() {
+    var panel = byId('prologue');
+    if (!panel) return;
+    var start = null;
+    on(byId('prologueNext'), 'click', continuePrologue);
+    on(byId('prologueBack'), 'click', cancelPrologue);
+    on(panel, 'pointerdown', function (event) {
+      if (!event.isPrimary || event.target.closest('button')) return;
+      start = {id:event.pointerId, x:event.clientX, y:event.clientY};
+      if (panel.setPointerCapture) panel.setPointerCapture(event.pointerId);
+    });
+    on(panel, 'pointerup', function (event) {
+      if (!start || start.id !== event.pointerId) return;
+      var dx = event.clientX - start.x, dy = event.clientY - start.y;
+      start = null;
+      if (Math.abs(dy) > Math.abs(dx) && dy < -45) continuePrologue();
+      else if (Math.abs(dy) > Math.abs(dx) && dy > 65) cancelPrologue();
+    });
+    on(panel, 'pointercancel', function () { start = null; });
+    on(panel, 'wheel', function (event) {
+      if (Math.abs(event.deltaY) > 20 && event.deltaY > 0) continuePrologue();
+    }, {passive:true});
+    on(panel, 'keydown', function (event) {
+      if (event.key === 'Tab') {
+        event.preventDefault();
+        var next = byId('prologueNext'), back = byId('prologueBack');
+        (next.disabled || document.activeElement === next ? back : next).focus();
+      } else if (event.key === 'Escape') { event.preventDefault(); cancelPrologue(); }
+      else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') { event.preventDefault(); continuePrologue(); }
+      event.stopPropagation();
+    });
+  }
+
   function enter(route) {
     var name = routeName(route);
     if (state.inside) return;
@@ -2995,6 +3121,8 @@
       renderFateLock();
       return;
     }
+    if (prologueRoute && !prologueLoading) return;
+    if (!prologueLoading && !prologueSeen && (storageGet(PROLOGUE_KEY) !== '1' || new URLSearchParams(location.search).get('prologue') === '1') && showPrologue(name)) return;
     state.lastAction = name;
     window.SanctuaryAudio.unlock();
     if (el.iosSheet) el.iosSheet.hidden = true;
@@ -3209,6 +3337,7 @@
       };
     }
     bindEntry();
+    bindPrologue();
     bindGestures();
     bindCompass();
     attachAnalytics();

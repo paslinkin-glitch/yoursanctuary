@@ -935,7 +935,7 @@ check('entry: the keyboard focus ring is visible on both actions',
   /\.entry-action:focus-visible \{[\s\S]*?outline: 1px solid rgba\(245, 245, 240, 0\.62\);/.test(styleSource));
 check('entry: both actions carry bilingual accessible names',
   /aria-label="Отправиться в путешествие"/.test(compassHtml) &&
-  /aria-label="Войти"/.test(indexHtml) &&
+  /id="fateBtn"[^>]*aria-label="Открыть пространство"/.test(indexHtml) &&
   /setAttribute\('aria-label', pack\.journeyAction \|\| pack\.enterLabel\)/.test(appSource));
 check('entry: the journey action requests fullscreen and then enters',
   /on\(el\.entryCompass, 'click', enterFromCompass\)/.test(appSource) &&
@@ -2649,7 +2649,8 @@ function createAppHarness(options) {
     };
   }
 
-  const storage = new Map(Object.entries(opts.storage || {}));
+  const storage = new Map(Object.entries(Object.assign(opts.firstVisit ? {} : { 'sanctuary.prologue.v1': '1' }, opts.storage || {})));
+  element('prologue').hidden = true;
   const localStorage = {
     getItem: (key) => (storage.has(key) ? storage.get(key) : null),
     setItem: (key, value) => storage.set(key, String(value)),
@@ -5783,7 +5784,50 @@ async function auditStabilization() {
   starsSeam.cleanup();
 }
 
+async function auditPrologue() {
+  const h = createAppHarness({ firstVisit: true, storage: { 'sanctuary.lang': 'ru' } });
+  h.element('fateBtn').fire('click');
+  check('prologue: first entrance pauses before the first scene', !h.element('prologue').hidden && h.element('entry').inert && !h.state().inside && !h.showCalls.length);
+  check('prologue: Russian title is localized', h.element('prologueTitleSecond').textContent === 'в другом мире');
+  h.element('prologueBack').fire('click');
+  check('prologue: back returns to entrance without marking seen', h.element('prologue').hidden && !h.element('entry').inert && !h.storage.has('sanctuary.prologue.v1'));
+  h.element('fateBtn').fire('click');
+  h.back();
+  check('prologue: browser back closes the overlay', h.element('prologue').hidden && !h.element('entry').inert);
+  h.element('fateBtn').fire('click');
+  h.element('prologue').fire('pointerdown', { isPrimary: true, pointerId: 1, clientX: 120, clientY: 400 });
+  h.element('prologue').fire('pointerup', { pointerId: 1, clientX: 120, clientY: 280 });
+  check('prologue: one upward gesture starts exactly one existing session', h.state().inside && h.showCalls.length === 1 && h.storage.get('sanctuary.prologue.v1') === '1');
+  h.element('prologueNext').fire('click');
+  check('prologue: repeated activation cannot start a second session', h.showCalls.length === 1);
+  h.player.onReady(h.state().session.clips[0]);
+  await h.wait(710);
+  check('prologue: first ready frame dismisses overlay and releases stage', h.element('prologue').hidden && !h.element('stage').inert);
+  h.app().abortSession('test');
+  h.element('fateBtn').fire('click');
+  check('prologue: returning visitors enter directly', h.element('prologue').hidden && h.state().inside);
+  h.cleanup();
+
+  const failed = createAppHarness({ firstVisit: true });
+  failed.element('fateBtn').fire('click');
+  failed.element('prologueNext').fire('click');
+  failed.player.onError(failed.state().session.clips[0]);
+  check('prologue: media failure restores a usable entrance', failed.element('prologue').hidden && !failed.element('entry').inert && !failed.state().inside);
+  failed.cleanup();
+
+  const locked = createAppHarness({ firstVisit: true, storage: { 'sanctuary.fate.door.until': String(Date.now() + 600000) } });
+  locked.element('fateBtn').fire('click');
+  check('prologue: respects the closed door', locked.element('prologue').hidden && !locked.state().inside);
+  locked.cleanup();
+}
+
 (async () => {
+  await auditPrologue();
+  if (process.argv.includes('--prologue-only')) {
+    if (failures.length) { failures.forEach(f => console.error(f)); process.exitCode = 1; }
+    else console.log('OK ' + passed + ' static and prologue checks');
+    return;
+  }
   if (ONLINE) await onlineAudit();
   auditQualitySelection();
   auditAppQualitySelection();
