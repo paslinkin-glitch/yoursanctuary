@@ -935,7 +935,7 @@ check('entry: the keyboard focus ring is visible on both actions',
   /\.entry-action:focus-visible \{[\s\S]*?outline: 1px solid rgba\(245, 245, 240, 0\.62\);/.test(styleSource));
 check('entry: both actions carry bilingual accessible names',
   /aria-label="Отправиться в путешествие"/.test(compassHtml) &&
-  /aria-label="Войти"/.test(indexHtml) &&
+  /id="fateBtn"[^>]*aria-label="Открыть пространство"/.test(indexHtml) &&
   /setAttribute\('aria-label', pack\.journeyAction \|\| pack\.enterLabel\)/.test(appSource));
 check('entry: the journey action requests fullscreen and then enters',
   /on\(el\.entryCompass, 'click', enterFromCompass\)/.test(appSource) &&
@@ -3086,8 +3086,8 @@ async function auditEntrance() {
     state.inside === true && state.index === 0 && state.session.clips.length === 20);
   check('entrance: the photo stays visible while scene 1 buffers',
     state.entryPending && !h.element('entry').hidden && !h.element('entry').classList.contains('is-leaving'));
-  check('entrance: a pending route announces loading',
-    /Открываем первую сцену/.test(h.element('entryNote').textContent));
+  check('entrance: the status line stays empty during the first frame transition',
+    state.entryPending && h.element('entryNote').textContent === '');
   h.player.onStart(state.session.clips[0]);
   check('entrance: a start signal alone does not uncover the player or start music',
     state.entryPending && h.audioCalls.length === 0);
@@ -3210,12 +3210,14 @@ async function auditEntrance() {
   check('language: the journey aria-label follows the Russian pack',
     lang.element('installBtn').getAttribute('aria-label') === 'Отправиться в путешествие');
   check('language: the fate aria-label follows the Russian pack',
-    lang.element('fateBtn').getAttribute('aria-label') === 'Войти');
+    lang.element('fateBtn').getAttribute('aria-label') === 'Открыть пространство' &&
+    lang.element('fateLabel').textContent === 'Открыть пространство');
   lang.app().applyLanguage('en', false);
   check('language: English returns for every entry control',
     lang.element('entrySubtitle').textContent === 'Change your world with a swipe' &&
     lang.element('installBtn').getAttribute('aria-label') === 'Begin the journey' &&
-    lang.element('fateBtn').getAttribute('aria-label') === 'Enter');
+    lang.element('fateBtn').getAttribute('aria-label') === 'Open your sanctuary' &&
+    lang.element('fateLabel').textContent === 'Open your sanctuary');
   lang.cleanup();
 
   const full = createAppHarness({ fullscreen: true });
