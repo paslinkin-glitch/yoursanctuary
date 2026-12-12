@@ -76,14 +76,11 @@ body.is-pwa #entry .landing-signature{display:none;}
 #entry:not([hidden]):not(.is-leaving) #fateBtn{animation:ysLandingRise 550ms 450ms ease backwards;}
 }
 
-/* V2.3 */
-#entry .entry-subtitle{font-size:clamp(28px,9.6vw,44px);text-shadow:none!important;font-weight:400;margin-bottom:18px;}
-#entry .entry-subtitle em{font-style:normal;font-weight:300;}
-#entry .portal-tagline{max-width:250px;text-shadow:0 1px 3px #0005;}
-#entry #fateBtn{background:rgba(255,255,255,.13)!important;color:#fff!important;border:1px solid rgba(255,255,255,.45)!important;border-radius:16px!important;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:0 24px;font-weight:400;min-width:100px;justify-content:center;}
-#entry #fateBtn::after{display:none;}
-#entry #fateBtn:hover,#entry #fateBtn:active{background:rgba(255,255,255,.25)!important;}
-@media(max-height:600px){#entry .entry-subtitle{font-size:clamp(25px,6vw,33px);}}
+/* V2.2 refinement: preserve editorial hierarchy */
+#entry .entry-subtitle{text-shadow:0 1px 3px rgba(0,0,0,.24)!important;margin-bottom:18px;}
+#entry .portal-tagline{max-width:290px;line-height:1.45;text-shadow:0 1px 3px rgba(0,0,0,.35);}
+#entry #fateBtn{padding:0 17px;gap:14px;}
+#entry #fateBtn:focus-visible{outline:2px solid #fff;outline-offset:4px;}
 </style></head>
 <body>
   <div id="bootSplash" class="boot-splash" role="status" aria-label="YOURSANCTUARY"><img class="boot-mark" src="./assets/sanctuary-mark.svg?v=186" alt="" width="88" height="88" fetchpriority="high"><span class="boot-wordmark">YOURSANCTUARY</span><span class="boot-line" aria-hidden="true"></span></div>
@@ -194,7 +191,7 @@ body.is-pwa #entry .landing-signature{display:none;}
       <div class="entry-head">
         <h1 class="entry-title" id="entryTitle" hidden>YOURSANCTUARY</h1>
         <span class="entry-hairline" id="entryHairline" aria-hidden="true"></span>
-        <p class="entry-subtitle" id="entrySubtitle">У каждого<br>может быть <em>другой мир</em></p><p class="portal-tagline" id="portalTagline">Оставь привычный мир на пару минут</p>
+        <p class="entry-subtitle" id="entrySubtitle">У каждого<br>может быть <em>другой мир</em></p><p class="portal-tagline" id="portalTagline">Две минуты за пределами повседневности</p>
       </div>
       
       <div class="entry-portal">
@@ -202,8 +199,8 @@ body.is-pwa #entry .landing-signature{display:none;}
           <button class="entry-compass entry-action entry-action-primary" id="installBtn" inert tabindex="-1" type="button" aria-label="Отправиться в путешествие">
             <span class="entry-action-text" id="journeyLabel">Отправиться в путешествие</span>
           </button>
-          <button class="entry-fate entry-action entry-action-secondary" id="fateBtn" type="button" aria-label="Войти">
-            <span class="entry-action-text" id="fateLabel">Войти</span>
+          <button class="entry-fate entry-action entry-action-secondary" id="fateBtn" type="button" aria-label="Открыть пространство">
+            <span class="entry-action-text" id="fateLabel">Открыть пространство</span>
           </button>
           <button class="entry-stars entry-action entry-action-tertiary" id="starsBtn" inert tabindex="-1" type="button" aria-label="К звёздам">
             <span class="entry-action-text" id="starsLabel">К звёздам</span>
@@ -273,7 +270,7 @@ body.is-pwa #entry .landing-signature{display:none;}
   <script src="./player.js?v=186" defer></script>
   <script src="./buffer.js?v=186" defer></script>
   <script src="./audio.js?v=186" defer></script>
-  <script src="./app.js?v=186-landing-v23" defer></script>
+  <script src="./app.js?v=186-landing-v22-refined" defer></script>
   <script src="./diagnostics.js?v=186" defer></script>
   <script src="./brand-video.js?v=186" defer></script></body>
 </html>
