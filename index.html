@@ -114,7 +114,30 @@ body.is-pwa #entry .landing-signature{display:none;}
 body:has(#storyChoice:not([hidden])) #testHud{visibility:hidden;}
 @media(max-height:600px){#storyChoice .choice-card{min-height:clamp(160px,48dvh,280px);padding:10px;}#storyChoice .choice-title{margin-bottom:12px;}#storyChoice .choice-continue{margin-top:8px;}}
 @media(max-width:340px){#storyChoice{padding-inline:16px;}#storyChoice .choice-card{padding-inline:9px;}#storyChoice .choice-card-title{font-size:16px;}}
+
+/* Portals refinement */
+#storyChoice{background:linear-gradient(180deg,rgba(17,19,19,.86),rgba(9,11,11,.93));}
+#storyChoice .choice-card{min-height:clamp(250px,54dvh,490px);padding:16px 12px 20px;font-size:clamp(16px,4.25vw,23px);}
+#storyChoice .choice-card-body{gap:7px;}
+#storyChoice .choice-card-body::after{display:none;}
+#storyChoice .choice-card-meta{font-size:11px;line-height:1.55;max-width:100%;}
+#storyChoice .choice-card-meta-icon{display:none;}
+#storyChoice .choice-card-meta span{white-space:normal;}
+#storyChoice .choice-card::before{transition:transform 300ms ease;}
+#storyChoice .choice-card:active::before{transform:scale(1.035);}
+#storyChoice .choice-continue{color:rgba(245,242,235,.78);}
+@media(max-height:600px){#storyChoice .choice-card{min-height:clamp(150px,48dvh,280px);}}
+@media(prefers-reduced-motion:reduce){#storyChoice .choice-card::before{transition:none;}#storyChoice .choice-card:active::before{transform:none;}}
 </style>
+<script>
+document.addEventListener('DOMContentLoaded',function(){
+['chooseJourneyMeta','chooseStarsMeta'].forEach(function(id){
+var el=document.getElementById(id);if(!el)return;
+function format(){if(el.childElementCount)return;var parts=el.textContent.split(' · ');if(parts.length!==2)return;var direction=document.createElement('span');direction.style.display='block';direction.textContent=parts[1];var duration=document.createElement('span');duration.style.display='block';duration.style.opacity='.72';duration.textContent=parts[0];el.replaceChildren(direction,duration);}
+new MutationObserver(format).observe(el,{childList:true,characterData:true,subtree:true});format();
+});
+});
+</script>
 </head>
 <body>
   <div id="bootSplash" class="boot-splash" role="status" aria-label="YOURSANCTUARY"><img class="boot-mark" src="./assets/sanctuary-mark.svg?v=186" alt="" width="88" height="88" fetchpriority="high"><span class="boot-wordmark">YOURSANCTUARY</span><span class="boot-line" aria-hidden="true"></span></div>
