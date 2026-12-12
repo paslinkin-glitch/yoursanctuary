@@ -133,6 +133,13 @@ body:has(#storyChoice:not([hidden])) #testHud{visibility:hidden;}
 #storyChoice .choice-card::before{filter:blur(1.5px);transform:scale(1.025);}
 #storyChoice .choice-card:active::before{transform:scale(1.06);}
 @media(prefers-reduced-motion:reduce){#storyChoice .choice-card:active::before{transform:scale(1.025);}}
+
+/* Slow asynchronous light breathing; no flashing or layout motion */
+@media(prefers-reduced-motion:no-preference){
+#storyChoice:not([hidden]) .choice-card::before{animation:ysPortalBreathe 5.6s ease-in-out infinite;}
+#storyChoice:not([hidden]) .choice-stars::before{animation-delay:-2.8s;}
+@keyframes ysPortalBreathe{0%,100%{opacity:.82;}50%{opacity:1;}}
+}
 </style>
 <script>
 document.addEventListener('DOMContentLoaded',function(){
