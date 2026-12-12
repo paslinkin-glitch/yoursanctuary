@@ -145,7 +145,7 @@ body:has(#storyChoice:not([hidden])) #testHud{visibility:hidden;}
 document.addEventListener('DOMContentLoaded',function(){
 ['chooseJourneyMeta','chooseStarsMeta'].forEach(function(id){
 var el=document.getElementById(id);if(!el)return;
-function format(){if(el.childElementCount)return;var parts=el.textContent.split(' · ');if(parts.length!==2)return;var direction=document.createElement('span');direction.style.display='block';direction.textContent=parts[1];var duration=document.createElement('span');duration.style.display='block';duration.style.opacity='.72';duration.textContent=parts[0];el.replaceChildren(direction,duration);}
+function format(){if(el.childElementCount)return;var parts=el.textContent.split(' · ');if(parts.length!==2)return;var direction=document.createElement('span');direction.style.display='block';direction.textContent=parts[1];var duration=document.createElement('span');duration.style.display='block';duration.style.opacity='.72';duration.textContent=parts[0];el.replaceChildren(direction);}
 new MutationObserver(format).observe(el,{childList:true,characterData:true,subtree:true});format();
 });
 });
