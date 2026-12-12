@@ -1,0 +1,44 @@
+name: PostZen connected accounts check 2026-12-12
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/postzen-connectivity-2026-12-12.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read-only account verification and duplicate check
+        env:
+          POSTZEN_API_KEY: ${{ secrets.POSTZEN_API_KEY }}
+          CAPTION_HASH: b31f3c1ecebf238733ff0625519d4b97a8b070e64b9d3935231ac811286040fa
+        run: |
+          set -euo pipefail
+          api=https://api.postzen.dev/v1
+          get() { curl -fsS --max-time 30 -H "Authorization: Bearer $POSTZEN_API_KEY" "$@"; }
+          accounts=$(get "$api/accounts")
+          for target in 'instagram:p.a.slinkin' 'telegram:yoursanctuary_ru'; do
+            platform=${target%%:*}
+            username=${target#*:}
+            match=$(jq -c --arg p "$platform" --arg u "$username" '[.accounts[] | select(.platform==$p and (((.username // "")|ltrimstr("@")|ascii_downcase)==$u or ((.displayName // "")|ltrimstr("@")|ascii_downcase)==$u))]' <<< "$accounts")
+            echo "Account @$username ($platform): $(jq -c 'map({platform,status})' <<< "$match")"
+            if ! id=$(jq -er 'if length==1 and .[0].status=="connected" then .[0]._id else error("unconfirmed account") end' <<< "$match"); then
+              continue
+            fi
+            for page in $(seq 1 10); do
+              posts=$(get --get "$api/posts" --data-urlencode "accountId=$id" --data-urlencode "limit=100" --data-urlencode "page=$page")
+              count=$(jq -er '.posts|length' <<< "$posts")
+              echo "$platform page $page: $count posts checked"
+              while IFS= read -r encoded; do
+                post=$(printf '%s' "$encoded" | base64 -d)
+                hash=$(jq -jr '(.content // .caption // "") | gsub("[[:space:]]+";" ") | sub("^ ";"") | sub(" $";"")' <<< "$post" | sha256sum | cut -d' ' -f1)
+                if [ "$hash" = "$CAPTION_HASH" ]; then
+                  jq -c --arg p "$platform" '{id:._id,status,platforms:[.platforms[]? | select(.platform==$p) | {platform,status,platformPostUrl,publishedAt}]}' <<< "$post"
+                fi
+              done < <(jq -r '.posts[] | @base64' <<< "$posts")
+              if [ "$count" -lt 100 ]; then break; fi
+            done
+          done
+          echo "Read only verification completed; no posts created."
