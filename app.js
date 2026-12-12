@@ -3014,11 +3014,13 @@
     byId('prologueBeatThree').textContent = ru ? 'Каждый свайп — новая сцена.\nИногда путь выбираешь ты' : 'Each swipe reveals a new scene.\nSometimes you choose the path';
     byId('prologueBack').setAttribute('aria-label', ru ? 'Назад' : 'Back');
     byId('prologueNext').setAttribute('aria-label', ru ? 'Войти в пространство' : 'Enter the space');
+    byId('prologueNextLabel').textContent = ru ? 'Дальше' : 'Continue';
     byId('prologueNext').disabled = false;
     byId('prologueStatus').textContent = '';
     panel.classList.remove('is-loading', 'is-dissolving', 'is-touching');
     resetPrologueLight(panel);
     panel.inert = false;
+    el.entry.classList.add('is-prologue');
     panel.hidden = false;
     el.entry.inert = true;
     pushHistory();
@@ -3042,11 +3044,13 @@
         panel.hidden = true;
         panel.inert = false;
         panel.classList.remove('is-dissolving');
-      }, 675);
+        el.entry.classList.remove('is-prologue');
+      }, 790);
     } else {
       panel.hidden = true;
       panel.inert = false;
       panel.classList.remove('is-dissolving');
+      el.entry.classList.remove('is-prologue');
     }
     if (!state.inside) el.entry.inert = false;
   }
@@ -3084,7 +3088,7 @@
   }
 
   function resetPrologueLight(panel) {
-    ['--touch-x','--touch-y','--pan-x','--pan-y'].forEach(function (name) { panel.style.removeProperty(name); });
+    ['--touch-x','--touch-y'].forEach(function (name) { panel.style.removeProperty(name); });
   }
 
   function movePrologueLight(panel, event) {
@@ -3093,8 +3097,6 @@
     var y = Math.max(0, Math.min(1, event.clientY / (window.innerHeight || 844)));
     panel.style.setProperty('--touch-x', (x * 100).toFixed(2) + '%');
     panel.style.setProperty('--touch-y', (y * 100).toFixed(2) + '%');
-    panel.style.setProperty('--pan-x', ((x - .5) * -19).toFixed(2) + 'px');
-    panel.style.setProperty('--pan-y', ((y - .5) * -19).toFixed(2) + 'px');
   }
 
   function bindPrologue() {

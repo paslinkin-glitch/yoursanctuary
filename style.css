@@ -2532,69 +2532,65 @@ body.is-pwa.is-hint-gone .entry-swipe-hint{display:none!important}
 }
 
 
-/* ------------------------------------------------------------------ prologue UX experiment v4: responsive light and grounding */
+/* ------------------------------------------------------------------ v5: one continuous entrance, shared brand video */
+#entry.is-prologue > :not(.entry-bg):not(.entry-veil) { opacity:0!important; visibility:hidden; pointer-events:none; }
+#entry.is-prologue .entry-brand-video { visibility:visible; }
 .ys-prologue {
+  --prologue-gutter:max(24px,env(safe-area-inset-left,0px));
   position:fixed; inset:0; z-index:35; isolation:isolate; overflow:hidden;
-  color:#f5f2eb; background:#141c20; touch-action:none;
-  font-family:var(--sans); text-align:center; opacity:1;
-  transition:opacity 650ms var(--ease); outline:none;
+  color:#f5f2eb; background:transparent; touch-action:none;
+  font-family:"Helvetica Neue",Arial,sans-serif; text-align:left; opacity:1;
+  transition:opacity 760ms var(--ease); outline:none;
 }
-.ys-prologue-image,.ys-prologue-tone,.ys-prologue-shade { position:absolute; inset:0; z-index:-1; pointer-events:none; }
-.ys-prologue-image {
-  background:#263b42 url('./assets/entry-bay-poster.webp') center 46% / cover no-repeat;
-  transform:translate(var(--pan-x,0px),var(--pan-y,0px)) scale(1.08);
-}
+.ys-prologue-tone,.ys-prologue-shade { position:absolute; inset:0; z-index:-1; pointer-events:none; }
+.ys-prologue-tone { background:#080a0a; opacity:.12; }
+.ys-prologue-shade { background:linear-gradient(180deg,transparent 30%,rgba(8,10,10,.10) 50%,rgba(8,10,10,.72) 100%); }
 .ys-prologue-light,.ys-prologue-ripple { position:absolute; pointer-events:none; z-index:-1; }
 .ys-prologue-light {
-  width: min(105vw,610px); aspect-ratio:1; left:var(--touch-x,52%); top:var(--touch-y,38%);
+  width:min(100vw,610px); aspect-ratio:1; left:var(--touch-x,52%); top:var(--touch-y,38%);
   transform:translate(-50%,-50%); border-radius:50%;
-  background:radial-gradient(circle,rgba(239,221,167,.23),rgba(176,207,204,.12) 36%,transparent 71%);
-  mix-blend-mode:screen; opacity:.72; transition:opacity .8s ease;
+  background:radial-gradient(circle,rgba(245,242,235,.16),rgba(245,242,235,.05) 36%,transparent 71%);
+  opacity:.64; transition:opacity .8s ease;
 }
 .ys-prologue-ripple {
   width:112px; height:112px; left:var(--touch-x,52%); top:var(--touch-y,38%);
-  border:1px solid rgba(226,237,222,.42); border-radius:50%; opacity:0;
+  border:1px solid rgba(245,242,235,.38); border-radius:50%; opacity:0;
   transform:translate(-50%,-50%) scale(.3);
 }
 .ys-prologue.is-touching .ys-prologue-light {opacity:1;}
 .ys-prologue.is-touching .ys-prologue-ripple {animation:ysPrologueRipple 2.8s ease-out infinite;}
 @keyframes ysPrologueRipple {0%{opacity:.5;transform:translate(-50%,-50%) scale(.3)}100%{opacity:0;transform:translate(-50%,-50%) scale(3.2)}}
-.ys-prologue-tone { background:#050c0f; opacity:.47; }
-.ys-prologue-shade {
-  background:linear-gradient(180deg,rgba(0,0,0,.08),transparent 45%,rgba(5,10,13,.88) 100%);
-}
 .ys-prologue-back {
-  position:absolute; top:calc(18px + env(safe-area-inset-top,0px)); left:max(10px,env(safe-area-inset-left,0px));
-  width:48px; height:48px; display:grid; place-items:center;
+  position:absolute; top:calc(16px + env(safe-area-inset-top,0px)); left:calc(var(--prologue-gutter) - 12px);
+  width:48px; height:48px; color:inherit; border:0; background:transparent; display:grid; place-items:center;
 }
 .ys-prologue-back::before,.ys-prologue-chevron::before {
-  content:""; display:block; width:12px; height:12px; border-left:1.5px solid currentColor; border-top:1.5px solid currentColor;
-  transform:rotate(-45deg);
+  content:""; display:block; width:10px; height:10px; border-left:1.5px solid currentColor; border-top:1.5px solid currentColor; transform:rotate(-45deg);
 }
 .ys-prologue-titles {
-  position:absolute; left:50%; top:73.5%; transform:translate(-50%,-50%);
-  display:grid; place-items:center; width:calc(100% - 48px); max-width:540px;
+  position:absolute; left:var(--prologue-gutter); right:max(24px,env(safe-area-inset-right,0px)); bottom:calc(20dvh + env(safe-area-inset-bottom,0px));
+  display:grid; align-items:end; max-width:620px;
 }
 .ys-prologue-beat {
   grid-area:1/1; margin:0; width:100%; white-space:pre-line;
-  font:400 clamp(18px,5.9vw,25px)/1.52 var(--sans); color:#f5f2eb; text-align:center;
-  text-shadow:0 2px 14px #000b; opacity:0;
+  font:400 clamp(25px,7vw,39px)/1.14 "Helvetica Neue",Arial,sans-serif; letter-spacing:-.043em;
+  color:#f5f2eb; text-align:left; text-shadow:0 1px 5px #0006; opacity:0;
 }
 .ys-prologue-next {
-  position:absolute; left:50%; bottom:calc(26px + env(safe-area-inset-bottom,0px)); transform:translateX(-50%);
-  display:grid; place-items:center; width:54px; height:54px;
-  color:#f5f2eb; background:transparent; border:0; padding:0;
+  position:absolute; left:var(--prologue-gutter); bottom:calc(10dvh + env(safe-area-inset-bottom,0px));
+  display:flex; align-items:center; gap:15px; min-height:46px;
+  color:#f5f2eb; background:transparent; border:0; padding:0 12px 0 0;
+  font:400 13px/1 "Helvetica Neue",Arial,sans-serif; letter-spacing:0;
 }
-.ys-prologue-chevron { display:block; opacity:.5; }
-.ys-prologue-chevron::before { width:9px; height:9px; transform:translateY(3px) rotate(45deg); }
+.ys-prologue-chevron { display:block; opacity:.72; }
+.ys-prologue-chevron::before { width:8px; height:8px; transform:translateY(3px) rotate(45deg); }
 .ys-prologue button:focus-visible { outline:1px solid #f5f2eb; outline-offset:3px; border-radius:8px; }
-.ys-prologue-status { position:absolute; bottom:calc(8px + env(safe-area-inset-bottom,0px)); left:0; width:100%; margin:0; text-align:center; font:400 12px/1.2 var(--sans); color:#d5d9d4; }
-.ys-prologue.is-loading .ys-prologue-chevron { opacity:.4; }
+.ys-prologue-status { position:absolute; bottom:calc(8px + env(safe-area-inset-bottom,0px)); left:var(--prologue-gutter); margin:0; font:400 12px/1.2 "Helvetica Neue",Arial,sans-serif; color:#f5f2eb; }
+.ys-prologue.is-loading .ys-prologue-next { opacity:.4; }
 .ys-prologue.is-dissolving { opacity:0; pointer-events:none; }
-@media(min-width:700px) { .ys-prologue-image { background-image:url('./assets/entry-bay-4k.webp'); background-position:center 55%; } }
-@media(max-height:530px) { .ys-prologue-titles { top:67%; } .ys-prologue-next {bottom:calc(8px + env(safe-area-inset-bottom,0px));} }
+@media(min-width:700px) { .ys-prologue { --prologue-gutter:clamp(24px,7vw,100px); } }
+@media(max-height:530px) { .ys-prologue-titles { bottom:90px; } .ys-prologue-beat{font-size:clamp(23px,5vw,32px)} .ys-prologue-next {bottom:calc(15px + env(safe-area-inset-bottom,0px));} }
 @media(prefers-reduced-motion:no-preference) {
-  .ys-prologue:not([hidden]) .ys-prologue-image { animation:ysPrologueDrift 18s ease-in-out infinite alternate; }
   .ys-prologue:not([hidden]) .ys-prologue-tone { animation:ysPrologueIlluminate 10.9s ease-in-out both; }
   .ys-prologue:not([hidden]) #prologueBeatOne { animation:ysPrologueCaption 3.2s both; }
   .ys-prologue:not([hidden]) #prologueBeatTwo { animation:ysPrologueCaption 3.6s 3.2s both; }
@@ -2602,17 +2598,14 @@ body.is-pwa.is-hint-gone .entry-swipe-hint{display:none!important}
   .ys-prologue:not([hidden]) #prologueBeatThree { animation:ysPrologueLast 750ms 10.9s both; }
   .ys-prologue:not([hidden]):not(.is-loading) .ys-prologue-chevron { animation:ysPrologueInvite 2.8s 10.9s ease-in-out infinite; }
 }
-@keyframes ysPrologueDrift { from { transform:translate(var(--pan-x,0px),var(--pan-y,0px)) scale(1.08); } to { transform:translate(var(--pan-x,0px),calc(var(--pan-y,0px) - 1.2%)) scale(1.15); } }
-@keyframes ysPrologueIlluminate { 0% { opacity:.47; } 48% { opacity:.31; } 100% { opacity:.21; } }
-@keyframes ysPrologueCaption { 0% {opacity:0;transform:translateY(5px)} 16%,82% {opacity:1;transform:translateY(0)} 100% {opacity:0;transform:translateY(-3px)} }
-@keyframes ysPrologueLast { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:none; } }
+@keyframes ysPrologueIlluminate { 0% { opacity:0; } 48% { opacity:.16; } 100% { opacity:.08; } }
+@keyframes ysPrologueCaption { 0% {opacity:0;transform:translateY(8px)} 16%,82% {opacity:1;transform:translateY(0)} 100% {opacity:0;transform:translateY(-3px)} }
+@keyframes ysPrologueLast { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
 @keyframes ysPrologueInvite { 0%,100% { transform:translateY(2px); opacity:.5; } 50% { transform:translateY(-3px); opacity:.95; } }
 @media(prefers-reduced-motion:reduce) {
   .ys-prologue { transition:none; }
-  .ys-prologue-image { transform:none; }
   .ys-prologue-light,.ys-prologue-ripple { display:none; }
-  .ys-prologue-tone { opacity:.34; }
-  .ys-prologue-titles { top:57%; display:flex; flex-direction:column; gap:14px; }
-  .ys-prologue-beat { opacity:1; font-size:clamp(16px,4.5vw,20px); }
-  @media(max-height:530px){.ys-prologue-titles{top:48%;gap:8px}.ys-prologue-beat{font-size:15px;line-height:1.35}}
+  .ys-prologue-titles { display:flex; flex-direction:column; gap:14px; }
+  .ys-prologue-beat { opacity:1; font-size:clamp(17px,4.7vw,21px); letter-spacing:-.02em; }
+  @media(max-height:530px){.ys-prologue-titles{gap:7px}.ys-prologue-beat{font-size:15px;line-height:1.25}}
 }

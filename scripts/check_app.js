@@ -5787,7 +5787,7 @@ async function auditStabilization() {
 async function auditPrologue() {
   const h = createAppHarness({ firstVisit: true, storage: { 'sanctuary.lang': 'ru' } });
   h.element('fateBtn').fire('click');
-  check('prologue: first entrance pauses before the first scene', !h.element('prologue').hidden && h.element('entry').inert && !h.state().inside && !h.showCalls.length);
+  check('prologue: first entrance pauses before the first scene', !h.element('prologue').hidden && h.element('entry').classList.contains('is-prologue') && h.element('entry').inert && !h.state().inside && !h.showCalls.length);
   check('prologue: Russian title is localized', h.element('prologueBeatThree').textContent.includes('Иногда путь выбираешь ты'));
   check('prologue: grounding and awareness localized', h.element('prologueBeatGround').textContent.includes('Заземлиться') && h.element('prologueBeatGround').textContent.includes('осознанности'));
   h.element('prologue').fire('pointerdown', { isPrimary: true, pointerId: 7, clientX: 120, clientY: 400 });
@@ -5795,7 +5795,7 @@ async function auditPrologue() {
   h.element('prologue').fire('pointerup', { pointerId: 7, clientX: 122, clientY: 400 });
   check('prologue: a tap releases the light without starting a session', !h.element('prologue').classList.contains('is-touching') && !h.state().inside);
   h.element('prologueBack').fire('click');
-  check('prologue: back returns to entrance without marking seen', h.element('prologue').hidden && !h.element('entry').inert && !h.storage.has('sanctuary.prologue.v1'));
+  check('prologue: back returns to entrance without marking seen', h.element('prologue').hidden && !h.element('entry').classList.contains('is-prologue') && !h.element('entry').inert && !h.storage.has('sanctuary.prologue.v1'));
   h.element('fateBtn').fire('click');
   h.back();
   check('prologue: browser back closes the overlay', h.element('prologue').hidden && !h.element('entry').inert);
@@ -5806,8 +5806,8 @@ async function auditPrologue() {
   h.element('prologueNext').fire('click');
   check('prologue: repeated activation cannot start a second session', h.showCalls.length === 1);
   h.player.onReady(h.state().session.clips[0]);
-  await h.wait(710);
-  check('prologue: first ready frame dismisses overlay and releases stage', h.element('prologue').hidden && !h.element('stage').inert);
+  await h.wait(830);
+  check('prologue: first ready frame dismisses overlay and releases stage', h.element('prologue').hidden && !h.element('entry').classList.contains('is-prologue') && !h.element('stage').inert);
   h.app().abortSession('test');
   h.element('fateBtn').fire('click');
   check('prologue: returning visitors enter directly', h.element('prologue').hidden && h.state().inside);
