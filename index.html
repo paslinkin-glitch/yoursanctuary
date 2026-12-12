@@ -128,6 +128,11 @@ body:has(#storyChoice:not([hidden])) #testHud{visibility:hidden;}
 #storyChoice .choice-continue{color:rgba(245,242,235,.78);}
 @media(max-height:600px){#storyChoice .choice-card{min-height:clamp(150px,48dvh,280px);}}
 @media(prefers-reduced-motion:reduce){#storyChoice .choice-card::before{transition:none;}#storyChoice .choice-card:active::before{transform:none;}}
+
+/* Subtle portal image softness; text stays sharp */
+#storyChoice .choice-card::before{filter:blur(1.5px);transform:scale(1.025);}
+#storyChoice .choice-card:active::before{transform:scale(1.06);}
+@media(prefers-reduced-motion:reduce){#storyChoice .choice-card:active::before{transform:scale(1.025);}}
 </style>
 <script>
 document.addEventListener('DOMContentLoaded',function(){
