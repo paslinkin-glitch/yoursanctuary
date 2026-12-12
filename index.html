@@ -38,6 +38,12 @@
   <style>.boot-splash{position:fixed;inset:0;z-index:10000;display:grid;place-content:center;justify-items:center;background:#161715;color:#f1ede3}.boot-splash.is-ready{opacity:0;visibility:hidden;pointer-events:none}</style>
   <link rel="stylesheet" href="./style.css?v=186">
 <link rel="icon" type="image/svg+xml" href="./assets/brand-icon.svg?v=186"><link rel="icon" type="image/png" sizes="48x48" href="./favicon-48.png?v=186"><style id="landing-v2">
+#entry .entry-brand-mark{left:max(24px,env(safe-area-inset-left,0px));}
+#entry .landing-wordmark{position:absolute;z-index:5;left:calc(max(24px,env(safe-area-inset-left,0px)) + 34px);top:calc(24px + env(safe-area-inset-top,0px));height:25px;display:flex;align-items:center;font:300 11px/1 "Helvetica Neue",Arial,sans-serif;letter-spacing:.14em;color:#f5f2eb;text-shadow:0 1px 5px #0008;pointer-events:none;}
+body.is-pwa #entry .landing-wordmark{display:none;}
+@media(display-mode:standalone){#entry .landing-wordmark{display:none;}}
+@media(min-width:700px){#entry .entry-brand-mark{left:clamp(24px,7vw,100px);}#entry .landing-wordmark{left:calc(clamp(24px,7vw,100px) + 34px);}}
+
 #entry .entry-foot{inset:calc(86px + env(safe-area-inset-top,0px)) max(24px,env(safe-area-inset-right,0px)) auto max(24px,env(safe-area-inset-left,0px));}
 #entry .entry-subtitle{font:500 clamp(32px,11.3vw,52px)/1.02 "Helvetica Neue",Arial,sans-serif;letter-spacing:-.045em!important;line-height:1.02!important;text-align:left;max-width:680px;margin:0 0 16px;color:#f5f2eb;}
 #entry .entry-subtitle em{font-style:normal;font-weight:400;}
@@ -154,7 +160,7 @@ body.is-pwa #entry .landing-signature{display:none;}
     <div class="entry-bg" aria-hidden="true"><video id="brandVideo" class="entry-brand-video" autoplay muted loop playsinline preload="auto" fetchpriority="high" poster="https://s3.twcstorage.ru/digital-sanctuary/branding/branding-loop-poster.webp" src="https://s3.twcstorage.ru/digital-sanctuary/branding/branding-loop-v156.mp4" aria-hidden="true"></video></div>
     <div class="entry-veil" aria-hidden="true"></div>
 
-    <img class="entry-brand-mark" src="./assets/sanctuary-mark.svg?v=186" alt="YOURSANCTUARY"><details class="portal-menu entry-menu"><summary aria-label="Меню"><span></span><span></span></summary><nav><div class="entry-lang" id="lang" role="group" aria-label="Language">
+    <img class="entry-brand-mark" src="./assets/sanctuary-mark.svg?v=186" alt="YOURSANCTUARY"><span class="landing-wordmark" aria-hidden="true">YOURSANCTUARY</span><details class="portal-menu entry-menu"><summary aria-label="Меню"><span></span><span></span></summary><nav><div class="entry-lang" id="lang" role="group" aria-label="Language">
       <button class="entry-lang-btn" type="button" data-lang="en" aria-pressed="false">EN</button>
       <span class="entry-lang-sep" aria-hidden="true">/</span>
       <button class="entry-lang-btn is-active" type="button" data-lang="ru" aria-pressed="true">RU</button>
