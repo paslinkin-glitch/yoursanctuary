@@ -585,7 +585,7 @@
   function renderEntryNote() {
     if (!el.entryNote) return;
     var pack = I18N[state.lang] || I18N.en;
-    var text = state.entryPending ? pack.entryLoading :
+    var text = state.entryPending ? '' :
       (state.entryError ? pack.entryError : (state.gift && !state.inside ? pack.giftLine : ''));
     el.entryNote.textContent = text;
   }
