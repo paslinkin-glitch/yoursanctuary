@@ -935,7 +935,7 @@ check('entry: the keyboard focus ring is visible on both actions',
   /\.entry-action:focus-visible \{[\s\S]*?outline: 1px solid rgba\(245, 245, 240, 0\.62\);/.test(styleSource));
 check('entry: both actions carry bilingual accessible names',
   /aria-label="Отправиться в путешествие"/.test(compassHtml) &&
-  /aria-label="Войти"/.test(indexHtml) &&
+  /id="fateBtn"[^>]*aria-label="Открыть пространство"/.test(indexHtml) &&
   /setAttribute\('aria-label', pack\.journeyAction \|\| pack\.enterLabel\)/.test(appSource));
 check('entry: the journey action requests fullscreen and then enters',
   /on\(el\.entryCompass, 'click', enterFromCompass\)/.test(appSource) &&
@@ -2665,13 +2665,14 @@ function createAppHarness(options) {
     }
   };
   if (opts.connection) navigator.connection = opts.connection;
+  if (opts.dnt) navigator.doNotTrack = opts.dnt;
 
   const location = {
     search: opts.search || '',
     href: 'https://yoursanctuary.example/' + (opts.search || ''),
     origin: 'https://yoursanctuary.example',
     pathname: '/',
-    hostname: 'yoursanctuary.example',
+    hostname: opts.hostname || 'yoursanctuary.example',
     protocol: 'https:',
     reloads: 0,
     reload() {
@@ -2906,6 +2907,9 @@ function createAppHarness(options) {
     wait(ms) {
       return new Promise((resolve) => later(resolve, ms));
     },
+    mediaEvent(type, target) {
+      (documentListeners[type] || []).forEach(fn => fn({ type, target }));
+    },
     setHidden(value) {
       document.hidden = Boolean(value);
       dispatchDocument('visibilitychange');
@@ -3082,8 +3086,8 @@ async function auditEntrance() {
     state.inside === true && state.index === 0 && state.session.clips.length === 20);
   check('entrance: the photo stays visible while scene 1 buffers',
     state.entryPending && !h.element('entry').hidden && !h.element('entry').classList.contains('is-leaving'));
-  check('entrance: a pending route announces loading',
-    /Открываем первую сцену/.test(h.element('entryNote').textContent));
+  check('entrance: the status line stays empty during the first frame transition',
+    state.entryPending && h.element('entryNote').textContent === '');
   h.player.onStart(state.session.clips[0]);
   check('entrance: a start signal alone does not uncover the player or start music',
     state.entryPending && h.audioCalls.length === 0);
@@ -3206,12 +3210,14 @@ async function auditEntrance() {
   check('language: the journey aria-label follows the Russian pack',
     lang.element('installBtn').getAttribute('aria-label') === 'Отправиться в путешествие');
   check('language: the fate aria-label follows the Russian pack',
-    lang.element('fateBtn').getAttribute('aria-label') === 'Войти');
+    lang.element('fateBtn').getAttribute('aria-label') === 'Открыть пространство' &&
+    lang.element('fateLabel').textContent === 'Открыть пространство');
   lang.app().applyLanguage('en', false);
   check('language: English returns for every entry control',
     lang.element('entrySubtitle').textContent === 'Change your world with a swipe' &&
     lang.element('installBtn').getAttribute('aria-label') === 'Begin the journey' &&
-    lang.element('fateBtn').getAttribute('aria-label') === 'Enter');
+    lang.element('fateBtn').getAttribute('aria-label') === 'Open your sanctuary' &&
+    lang.element('fateLabel').textContent === 'Open your sanctuary');
   lang.cleanup();
 
   const full = createAppHarness({ fullscreen: true });
@@ -5783,7 +5789,83 @@ async function auditStabilization() {
   starsSeam.cleanup();
 }
 
+function auditUmami() {
+  const events = [];
+  const count = name => events.filter(item => item.name === name).length;
+  const h = createAppHarness({ hostname: 'yoursanctuary.ru', search: '?utm_source=yandex&utm_campaign=first' });
+  try {
+    const script = h.document.head.children.find(node => node.src === 'https://cloud.umami.is/script.js');
+    check('umami: one low priority script with DNT', script && script.async && script.fetchPriority === 'low' &&
+      script.getAttribute('data-do-not-track') === 'true' && h.document.head.children.filter(n => n.src === script.src).length === 1);
+    if (!script) return;
+    h.app().enter('fate');
+    const clips = h.state().session.clips;
+    const play = (steps, video = h.activeVideo) => {
+      for (let i = 0; i < steps; i++) {
+        video.currentTime += 0.25;
+        h.mediaEvent('timeupdate', video);
+      }
+    };
+    h.activeVideo.paused = false;
+    play(7);
+    h.sandbox.umami = { track(name, props) { events.push({ name, props }); } };
+    script.onload();
+    check('umami: initial queue includes boot and entry exactly once', count('boot') === 1 &&
+      count('enter') === 1 && count('session_start') === 1 && events[0].name === 'boot');
+    check('umami: frame request alone does not count', !count('first_scene_view'));
+    h.player.onReady(clips[0]);
+    play(6, { currentTime: 0, paused: false, readyState: 4 });
+    play(2);
+    h.setHidden(true);
+    play(12);
+    h.setHidden(false);
+    h.activeVideo.paused = true;
+    play(8);
+    h.activeVideo.paused = false;
+    h.mediaEvent('seeking', h.activeVideo);
+    h.activeVideo.currentTime += 5;
+    play(1);
+    check('umami: background, seeks, pause and spare slot do not count', !count('first_scene_view'));
+    play(5);
+    check('umami: first visible scene counted after playback', count('first_scene_view') === 1);
+    const show = (index, steps) => {
+      h.app().showFrame(index);
+      h.activeVideo.currentTime = 0;
+      h.player.onReady(clips[index]);
+      play(steps);
+    };
+    show(1, 2);
+    show(2, 6);
+    show(0, 6);
+    show(2, 6);
+    check('umami: swiping past and replaying scenes does not convert', !count('three_scenes_viewed'));
+    show(1, 6);
+    show(3, 6);
+    check('umami: third distinct scene converts once per entry', count('first_scene_view') === 1 &&
+      count('three_scenes_viewed') === 1 && events.find(e => e.name === 'three_scenes_viewed').props.route === 'fate');
+    h.app().abortSession('exit');
+    play(8);
+    h.app().enter('journey');
+    h.player.onReady(h.state().session.clips[0]);
+    play(7);
+    check('umami: fresh entry starts a new count', count('first_scene_view') === 2 && count('three_scenes_viewed') === 1);
+  } finally { h.cleanup(); }
+  for (const opts of [{}, { hostname: 'yoursanctuary.ru', dnt: '1' }]) {
+    const quiet = createAppHarness(opts);
+    check('umami: preview and DNT do not load tracker', !quiet.document.head.children.some(n => /umami/.test(n.src)));
+    quiet.cleanup();
+  }
+  const offline = createAppHarness({ hostname: 'yoursanctuary.ru' });
+  try {
+    const tag = offline.document.head.children.find(n => /umami/.test(n.src));
+    tag.onerror();
+    offline.app().enter('fate');
+    check('umami: blocked script does not prevent entry', offline.state().inside);
+  } finally { offline.cleanup(); }
+}
+
 (async () => {
+  auditUmami();
   if (ONLINE) await onlineAudit();
   auditQualitySelection();
   auditAppQualitySelection();

@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v186). */
+/* Yoursanctuary — application shell (v187). */
 (function () {
   'use strict';
 
@@ -1281,6 +1281,7 @@
       ? state.session.clips
       : buildSession(name);
     if (!clips.length) return false;
+    if (!state.inside) viewedScenes.clear();
     state.route = name;
     state.lastAction = name;
     state.stars.ended = false;
@@ -1551,6 +1552,7 @@
       state.frameStartedAt = nowMs();
     }
     state.index = index;
+    playbackSample = null;
     state.frameReady = false;
     state.pendingFrameError = null;
     var clip = clips[index];
@@ -3031,29 +3033,95 @@
 
   /* -------------------------------------------------------------- analytics */
 
-  window.trackSanctuaryEvent = window.trackSanctuaryEvent || function (name, props) {
+  // Preserve early actions until the async tracker loads. Keep no persistent
+  // queue or user identifier and fail closed if the tracker is blocked.
+  var pendingAnalytics = [];
+  var analyticsEnabled = false;
+  var viewedScenes = new Set();
+  var playbackSample = null;
+
+  function sendAnalytics(name, props) {
     try {
-      if (window.umami && typeof window.umami.track === 'function') window.umami.track(name, props || {});
+      var result = window.umami.track(name, props);
+      if (result && typeof result.catch === 'function') result.catch(function () {});
     } catch (_) {}
+  }
+
+  window.trackSanctuaryEvent = window.trackSanctuaryEvent || function (name, props) {
+    if (!analyticsEnabled) return;
+    if (pendingAnalytics) {
+      if (pendingAnalytics.length < 48) pendingAnalytics.push([name, props || {}]);
+    } else if (window.umami && typeof window.umami.track === 'function') {
+      sendAnalytics(name, props || {});
+    }
   };
 
   function track(name, props) {
     try { window.trackSanctuaryEvent(name, props); } catch (_) {}
   }
 
+  function flushAnalytics() {
+    var queue = pendingAnalytics || [];
+    pendingAnalytics = null;
+    if (window.umami && typeof window.umami.track === 'function') {
+      queue.forEach(function (item) { sendAnalytics(item[0], item[1]); });
+    }
+  }
+
+  // A requested frame can fail, be skipped or be warmed in a spare slot.
+  // Count one second of visible media progress on three distinct clips.
+  function samplePlayback(event) {
+    if (!analyticsEnabled || !state.inside || !state.frameReady || viewedScenes.size >= 3) return;
+    var video = event.target;
+    if (!video || !window.SanctuaryPlayer || typeof window.SanctuaryPlayer.active !== 'function' ||
+        video !== window.SanctuaryPlayer.active()) return;
+    if (event.type !== 'timeupdate' || document.hidden || state.paused || state.entryPending ||
+        state.errorOpen || state.storyActive || state.finaleOpen || video.paused ||
+        video.seeking || video.readyState < 2) {
+      playbackSample = null;
+      return;
+    }
+    var clip = currentClip();
+    if (!clip || viewedScenes.has(clip.id)) return;
+    var time = video.currentTime;
+    if (!playbackSample || playbackSample.video !== video) {
+      playbackSample = { video: video, time: time, elapsed: 0 };
+      return;
+    }
+    var delta = time - playbackSample.time;
+    playbackSample.time = time;
+    if (delta > 0 && delta <= 0.6) playbackSample.elapsed += delta;
+    if (playbackSample.elapsed < 1) return;
+    playbackSample = null;
+    viewedScenes.add(clip.id);
+    var props = { route: state.route, scene: clip.id, index: state.index + 1 };
+    if (viewedScenes.size === 1) track('first_scene_view', props);
+    if (viewedScenes.size === 3) track('three_scenes_viewed', props);
+  }
+
   function attachAnalytics() {
-    window.addEventListener('load', function () {
-      window.setTimeout(function () {
-        try {
-          var script = document.createElement('script');
-          script.async = true;
-          script.src = 'https://cloud.umami.is/script.js';
-          script.setAttribute('data-website-id', '98b1238a-4891-4ea4-b7ea-2b054f78a98d');
-          script.setAttribute('data-do-not-track', 'true');
-          document.head.appendChild(script);
-        } catch (_) {}
-      }, 3000);
-    }, { once: true });
+    if (!/^(www\.)?yoursanctuary\.ru$/i.test(location.hostname) ||
+        navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl === true) {
+      pendingAnalytics = null;
+      return;
+    }
+    analyticsEnabled = true;
+    ['timeupdate', 'pause', 'seeking'].forEach(function (type) {
+      document.addEventListener(type, samplePlayback, true);
+    });
+    document.addEventListener('visibilitychange', function () { playbackSample = null; });
+    if (window.umami && typeof window.umami.track === 'function') return flushAnalytics();
+    try {
+      var script = document.createElement('script');
+      script.async = true;
+      script.fetchPriority = 'low';
+      script.src = 'https://cloud.umami.is/script.js';
+      script.setAttribute('data-website-id', '98b1238a-4891-4ea4-b7ea-2b054f78a98d');
+      script.setAttribute('data-do-not-track', 'true');
+      script.onload = flushAnalytics;
+      script.onerror = function () { analyticsEnabled = false; pendingAnalytics = null; };
+      document.head.appendChild(script);
+    } catch (_) { analyticsEnabled = false; pendingAnalytics = null; }
   }
 
   function attachServiceWorker() {
@@ -3083,7 +3151,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=186', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=187', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
