@@ -3007,14 +3007,12 @@
     prologueRoute = route;
     prologueLoading = false;
     var ru = state.lang === 'ru';
-    byId('prologueChapter').textContent = 'YOURSANCTUARY';
-    byId('prologueKicker').textContent = ru ? 'Пространство для себя' : 'A space for yourself';
-    byId('prologueTitleFirst').textContent = ru ? 'Ненадолго' : 'For a moment';
-    byId('prologueTitleSecond').textContent = ru ? 'в другой мир' : 'another world';
-    byId('prologueBody').textContent = ru ? 'Здесь кино и музыка становятся путешествием. Каждый свайп — новая сцена. Иногда ты сам выбираешь, куда идти дальше.' : 'Film and music become a journey. Each swipe reveals a new scene. Sometimes you choose where to go next.';
+    panel.setAttribute('aria-label', ru ? 'Пролог' : 'Prologue');
+    byId('prologueBeatOne').textContent = ru ? 'Привычный день остаётся\nза кадром' : 'The everyday fades\nout of frame';
+    byId('prologueBeatTwo').textContent = ru ? 'Кино и музыка ведут тебя\nчерез разные миры' : 'Film and music guide you\nthrough different worlds';
+    byId('prologueBeatThree').textContent = ru ? 'Каждый свайп — новая сцена.\nИногда путь выбираешь ты' : 'Each swipe reveals a new scene.\nSometimes you choose the path';
     byId('prologueBack').setAttribute('aria-label', ru ? 'Назад' : 'Back');
-    byId('prologueNext').setAttribute('aria-label', ru ? 'Начать путешествие' : 'Begin the journey');
-    byId('prologueNextLabel').textContent = ru ? 'Начать путешествие' : 'Begin the journey';
+    byId('prologueNext').setAttribute('aria-label', ru ? 'Войти в пространство' : 'Enter the space');
     byId('prologueNext').disabled = false;
     byId('prologueStatus').textContent = '';
     panel.classList.remove('is-loading', 'is-dissolving');
@@ -3022,7 +3020,7 @@
     panel.hidden = false;
     el.entry.inert = true;
     pushHistory();
-    byId('prologueNext').focus({preventScroll:true});
+    panel.focus({preventScroll:true});
     track('prologue_view', {route:route});
     return true;
   }

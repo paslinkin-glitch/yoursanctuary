@@ -5788,7 +5788,7 @@ async function auditPrologue() {
   const h = createAppHarness({ firstVisit: true, storage: { 'sanctuary.lang': 'ru' } });
   h.element('fateBtn').fire('click');
   check('prologue: first entrance pauses before the first scene', !h.element('prologue').hidden && h.element('entry').inert && !h.state().inside && !h.showCalls.length);
-  check('prologue: Russian title is localized', h.element('prologueTitleSecond').textContent === 'в другой мир');
+  check('prologue: Russian title is localized', h.element('prologueBeatThree').textContent.includes('Иногда путь выбираешь ты'));
   h.element('prologueBack').fire('click');
   check('prologue: back returns to entrance without marking seen', h.element('prologue').hidden && !h.element('entry').inert && !h.storage.has('sanctuary.prologue.v1'));
   h.element('fateBtn').fire('click');
