@@ -214,6 +214,22 @@ document.addEventListener('DOMContentLoaded',function(){
     })(window,document,'script','https://mc.yandex.ru/metrika/tag.js','ym');
     if (typeof window.ym === 'function') window.ym(115057699,'init',{webvisor:false,clickmap:false,trackLinks:false,accurateTrackBounce:false});
   </script>
+  <!-- Google Analytics 4: basic traffic -->
+  <script>
+    (function () {
+      if (!/^(www\.)?yoursanctuary\.ru$/i.test(location.hostname) ||
+          navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl === true) return;
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
+      window.gtag('js', new Date());
+      window.gtag('config', 'G-D7QDP5G6DG', {allow_google_signals:false, allow_ad_personalization_signals:false});
+      var script = document.createElement('script');
+      script.async = true;
+      script.fetchPriority = 'low';
+      script.src = 'https://www.googletagmanager.com/gtag/js?id=G-D7QDP5G6DG';
+      document.head.appendChild(script);
+    })();
+  </script>
 </head>
 <body>
   <div id="bootSplash" class="boot-splash" role="status" aria-label="YOURSANCTUARY"><img class="boot-mark" src="./assets/sanctuary-mark.svg?v=194" alt="" width="88" height="88" fetchpriority="high"><span class="boot-wordmark">YOURSANCTUARY</span><span class="boot-line" aria-hidden="true"></span></div>
