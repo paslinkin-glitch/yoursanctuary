@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v186). */
+/* Yoursanctuary — application shell (v187). */
 (function () {
   'use strict';
 
@@ -6,6 +6,10 @@
   var LOCK_KEY = 'sanctuary.fate.door.until';
   var LEGACY_LOCK_KEY = 'sanctuary.door.until';
   var LANG_KEY = 'sanctuary.lang';
+  var SEO_TITLE_RU = 'YOURSANCTUARY — пространство для эмоционального отдыха';
+  var SEO_DESC_RU = 'Атмосферные путешествия через природу, музыку и кинематографические образы. Возможность отвлечься от повседневности.';
+  var SEO_TITLE_EN = 'YOURSANCTUARY — a space for emotional rest';
+  var SEO_DESC_EN = 'Atmospheric journeys through nature, music and cinematic imagery. A moment away from the everyday.';
   var MUTE_KEY = 'sanctuary.muted';
   var HOLD_DELAY_MS = 250;
   var SWIPE_MIN = 42;
@@ -513,7 +517,38 @@
     }
   }
 
+  function readLangParam() {
+    try {
+      var value = new URLSearchParams(window.location.search).get('lang');
+      return value === 'ru' || value === 'en' ? value : '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function syncSeoForLanguage(lang) {
+    var russian = lang !== 'en';
+    var title = russian ? SEO_TITLE_RU : SEO_TITLE_EN;
+    var description = russian ? SEO_DESC_RU : SEO_DESC_EN;
+    document.title = title;
+    function setMeta(selector, value) {
+      var node = document.head ? document.head.querySelector(selector) : null;
+      if (node) node.setAttribute('content', value);
+    }
+    setMeta('meta[name="description"]', description);
+    setMeta('meta[property="og:title"]', title);
+    setMeta('meta[property="og:description"]', description);
+    setMeta('meta[property="og:locale"]', russian ? 'ru_RU' : 'en_US');
+    setMeta('meta[property="og:locale:alternate"]', russian ? 'en_US' : 'ru_RU');
+    setMeta('meta[name="twitter:title"]', title);
+    setMeta('meta[name="twitter:description"]', description);
+    setMeta('meta[property="og:image:alt"]', title);
+    setMeta('meta[name="twitter:image:alt"]', title);
+  }
+
   function readLanguage() {
+    var requested = readLangParam();
+    if (requested) return requested;
     var saved = storageGet(LANG_KEY);
     if (saved === 'ru' || saved === 'en') return saved;
     return 'ru';
@@ -538,7 +573,7 @@
     }
     if (el.entryTitle) el.entryTitle.textContent = pack.brand;
     if (document.getElementById('portalTagline')) document.getElementById('portalTagline').textContent = pack.subtitle === 'Смени мир свайпом' ? 'Две минуты за пределами повседневности' : 'Two minutes beyond the everyday';
-    if (el.entrySubtitle) { el.entrySubtitle.textContent = pack.subtitle; if (typeof el.entrySubtitle.replaceChildren === 'function') { var parts = pack.subtitle === I18N.ru.subtitle ? ['У каждого', 'может быть ', 'другой мир'] : ['Everyone', 'can have another ', 'world']; var emphasis = document.createElement('em'); emphasis.textContent = parts[2]; el.entrySubtitle.replaceChildren(parts[0], document.createElement('br'), parts[1], emphasis); } }
+    if (el.entrySubtitle) { el.entrySubtitle.textContent = pack.subtitle; if (typeof el.entrySubtitle.replaceChildren === 'function') { var parts = pack.subtitle === I18N.ru.subtitle ? ['У каждого ', 'может быть ', 'другой мир'] : ['Everyone ', 'can have another ', 'world']; var emphasis = document.createElement('em'); emphasis.textContent = parts[2]; el.entrySubtitle.replaceChildren(parts[0], document.createElement('br'), parts[1], emphasis); } }
     if (el.entryActions) el.entryActions.setAttribute('aria-label', pack.entryGroup || 'Choose a route');
     if (el.swipeHintText) el.swipeHintText.textContent = pack.swipeHint || 'Swipe';
     if (el.journeyLabel) el.journeyLabel.textContent = pack.journeyAction || pack.enterLabel;
@@ -3083,7 +3118,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=186', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=187', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -3188,6 +3223,7 @@
     }
 
     applyLanguage(readLanguage(), false);
+    if (readLangParam()) syncSeoForLanguage(state.lang);
 
     state.lockUntil = readLock();
     if (!state.gift && state.lockUntil > nowMs()) {
