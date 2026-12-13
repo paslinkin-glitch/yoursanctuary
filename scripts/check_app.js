@@ -784,22 +784,31 @@ check('onboarding: the first-visit screen exists once with a single h1',
   (indexHtml.match(/id="onboarding"/g) || []).length === 1 &&
   (indexHtml.match(/<h1\b/g) || []).length === 1 &&
   /<h1[^>]*id="onboardingTitle"[^>]*>YOURSANCTUARY<\/h1>/.test(indexHtml));
-check('onboarding: the versioned flag is read before the first paint and written in app.js',
-  /localStorage\.getItem\('sanctuary_onboarding_seen_v1'\)/.test(indexHtml) &&
-  /var ONBOARDING_KEY = 'sanctuary_onboarding_seen_v1';/.test(appSource) &&
+check('onboarding: the first paint is the entrance; the overlay starts hidden',
+  /<main class="onboarding" id="onboarding" hidden/.test(indexHtml) &&
+  indexHtml.indexOf('sanctuary_onboarding_seen_v1') === -1);
+check('onboarding: the versioned flag is only written after Continue',
+  /var ONBOARDING_KEY = 'sanctuary_onboarding_seen_v2';/.test(appSource) &&
+  /function onboardingSeen\(\)/.test(appSource) &&
+  /function gateOnboarding\(/.test(appSource) &&
+  /function finishOnboarding\(/.test(appSource) &&
   /storageSet\(ONBOARDING_KEY, '1'\)/.test(appSource) &&
-  /function finishOnboarding/.test(appSource));
+  !/localStorage\.getItem\('sanctuary_onboarding_seen/.test(indexHtml));
+check('onboarding: the entrance action opens the screen and About reopens it on demand',
+  /if \(gateOnboarding\('fate'\)\) return;/.test(appSource) &&
+  /id="onboardingAbout"/.test(indexHtml) &&
+  /forced: true/.test(appSource));
 check('onboarding: both social links are external and safe',
   /href="https:\/\/t\.me\/yoursanctuary_ru" target="_blank" rel="noopener noreferrer"/.test(indexHtml) &&
   /href="https:\/\/instagram\.com\/p\.a\.slinkin" target="_blank" rel="noopener noreferrer"/.test(indexHtml));
 check('onboarding: Continue is the last focusable control and keeps a 44 px target',
-  indexHtml.indexOf('id="onboardingContinue"') > indexHtml.indexOf('id="onboardingTelegram"') &&
+  indexHtml.indexOf('id="onboardingContinue"') > indexHtml.indexOf('id="onboardingInstagram"') &&
   /\.onboarding-link\{[^}]*min-height:44px/.test(indexHtml) &&
   /\.onboarding-cta\{[^}]*min-height:56px/.test(indexHtml));
 check('onboarding: the screen respects the safe areas and reduced motion',
   /#onboarding\{[^}]*env\(safe-area-inset-top,0px\)/.test(indexHtml) &&
   /#onboarding\{[^}]*env\(safe-area-inset-bottom,0px\)/.test(indexHtml) &&
-  /@media\(prefers-reduced-motion:reduce\)\{#onboarding \.onboarding-inner\{animation:none;\}/.test(indexHtml));
+  /@media\(prefers-reduced-motion:reduce\)\{[\s\S]*?\.onboarding-cta:active,\.onboarding-link:active\{transform:none!important;\}/.test(indexHtml));
 check('finale: Fate uses the same closing timeline',
   /fateClosing 4200ms/.test(styleSource) && /el\.fateFinale\.classList\.add\('is-actions'\)/.test(appSource));
 check('finale: the stars route closes on the stay loop',
@@ -2624,7 +2633,6 @@ function createAppHarness(options) {
 
   const documentElement = new AppElement('html', '');
   documentElement.lang = 'en';
-  if (opts.onboarding) documentElement.classList.add('is-onboarding');
   const body = new AppElement('body', '');
   const head = new AppElement('head', '');
   const documentListeners = {};
@@ -2672,7 +2680,9 @@ function createAppHarness(options) {
     };
   }
 
-  const storage = new Map(Object.entries(opts.storage || {}));
+  const storage = new Map(Object.entries(opts.fresh
+    ? Object.assign({}, opts.storage || {})
+    : Object.assign({ 'sanctuary_onboarding_seen_v2': '1' }, opts.storage || {})));
   const localStorage = {
     getItem: (key) => (storage.has(key) ? storage.get(key) : null),
     setItem: (key, value) => storage.set(key, String(value)),
@@ -3272,48 +3282,86 @@ async function auditEntrance() {
     standalone.fullscreen().requests === 0 && standalone.state().inside === true);
   standalone.cleanup();
 
-  const firstVisit = createAppHarness({ onboarding: true });
-  check('onboarding: the first visit opens the screen and locks the entrance',
-    firstVisit.state().onboardingOpen === true &&
-    firstVisit.document.documentElement.classList.contains('is-onboarding') &&
-    firstVisit.element('entry').inert === true &&
-    firstVisit.storage.has('sanctuary_onboarding_seen_v1') === false &&
-    firstVisit.showCalls.length === 0);
+  const fresh = createAppHarness({ fresh: true });
+  check('onboarding: a first visit lands on the entrance without the overlay',
+    fresh.state().onboardingOpen === false &&
+    !fresh.document.documentElement.classList.contains('is-onboarding') &&
+    !fresh.storage.has('sanctuary_onboarding_seen_v2') &&
+    fresh.showCalls.length === 0);
+  fresh.element('fateBtn').fire('click');
+  check('onboarding: the entrance action opens the screen before the first scene',
+    fresh.state().onboardingOpen === true &&
+    fresh.document.documentElement.classList.contains('is-onboarding') &&
+    fresh.element('entry').inert === true &&
+    fresh.element('stage').inert === true &&
+    fresh.storage.has('sanctuary_onboarding_seen_v2') === false &&
+    fresh.showCalls.length === 0);
   check('onboarding: the copy follows the saved language pack',
-    firstVisit.element('onboardingContinue').textContent === 'Продолжить' &&
-    firstVisit.element('onboardingIntro').textContent.indexOf('Место, где можно остановиться') === 0);
-  firstVisit.element('onboardingContinue').fire('click');
-  check('onboarding: Continue writes the flag and starts the first scene',
-    firstVisit.storage.get('sanctuary_onboarding_seen_v1') === '1' &&
-    firstVisit.state().onboardingOpen === false &&
-    firstVisit.state().inside === true && firstVisit.state().route === 'fate');
+    fresh.element('onboardingContinue').textContent === 'Продолжить' &&
+    fresh.element('onboardingIntro').textContent.indexOf('Место, где можно остановиться') === 0 &&
+    fresh.element('onboardingEyebrow').textContent === 'Перед началом');
+  fresh.element('onboardingContinue').fire('click');
+  check('onboarding: Continue writes the versioned flag and starts the first scene',
+    fresh.storage.get('sanctuary_onboarding_seen_v2') === '1' &&
+    fresh.state().onboardingOpen === false &&
+    fresh.state().inside === true && fresh.state().route === 'fate');
   check('onboarding: the screen starts leaving before the frame arrives',
-    firstVisit.element('onboarding').classList.contains('is-leaving') === true &&
-    firstVisit.document.body.classList.contains('is-onboarding-handoff'));
-  firstVisit.player.onReady(firstVisit.state().session.clips[0]);
+    fresh.element('onboarding').classList.contains('is-leaving') === true &&
+    fresh.document.body.classList.contains('is-onboarding-handoff'));
+  fresh.player.onReady(fresh.state().session.clips[0]);
   check('onboarding: the entrance dissolves under the first frame, never its menu',
-    firstVisit.element('entry').classList.contains('is-leaving') === true);
-  await firstVisit.wait(330);
+    fresh.element('entry').classList.contains('is-leaving') === true);
+  await fresh.wait(330);
   check('onboarding: the screen is hidden after its fade',
-    firstVisit.element('onboarding').hidden === true &&
-    firstVisit.document.documentElement.classList.contains('is-onboarding') === false);
-  await firstVisit.wait(520);
+    fresh.element('onboarding').hidden === true &&
+    fresh.document.documentElement.classList.contains('is-onboarding') === false);
+  await fresh.wait(520);
   check('onboarding: the entrance chrome returns for the rest of the visit',
-    firstVisit.document.body.classList.contains('is-onboarding-handoff') === false);
-  firstVisit.cleanup();
+    fresh.document.body.classList.contains('is-onboarding-handoff') === false);
+  fresh.cleanup();
 
-  const keyboardVisit = createAppHarness({ onboarding: true });
+  const about = createAppHarness({ fresh: true });
+  about.element('onboardingAbout').fire('click');
+  check('onboarding: About opens the screen without the flag and without locking the entry for good',
+    about.state().onboardingOpen === true &&
+    !about.storage.has('sanctuary_onboarding_seen_v2') &&
+    about.state().inside === false);
+  about.element('onboardingClose').fire('click');
+  await about.wait(340);
+  check('onboarding: closing without Continue never writes the flag',
+    about.state().onboardingOpen === false &&
+    !about.storage.has('sanctuary_onboarding_seen_v2') &&
+    about.element('entry').inert === false &&
+    about.element('onboarding').hidden === true);
+  about.element('fateBtn').fire('click');
+  check('onboarding: after a close the entrance action shows the screen again',
+    about.state().onboardingOpen === true &&
+    !about.storage.has('sanctuary_onboarding_seen_v2'));
+  about.cleanup();
+
+  const keyboardVisit = createAppHarness({ fresh: true });
   keyboardVisit.key('Enter');
-  check('onboarding: Enter continues from the keyboard',
+  check('onboarding: Enter on the entrance opens the screen first',
+    keyboardVisit.state().onboardingOpen === true && keyboardVisit.state().inside === false);
+  keyboardVisit.key('Enter');
+  check('onboarding: Enter on the screen continues to the first scene',
     keyboardVisit.state().inside === true && keyboardVisit.state().route === 'fate' &&
-    keyboardVisit.storage.get('sanctuary_onboarding_seen_v1') === '1');
+    keyboardVisit.storage.get('sanctuary_onboarding_seen_v2') === '1');
   keyboardVisit.cleanup();
 
-  const returning = createAppHarness({ storage: { 'sanctuary_onboarding_seen_v1': '1' } });
-  check('onboarding: a saved flag keeps the ordinary entrance',
-    returning.state().onboardingOpen === false &&
-    !returning.element('entry').inert &&
-    returning.element('fateBtn').hidden === false);
+  const deepLink = createAppHarness({ fresh: true, search: '?route=stars' });
+  deepLink.element('fateBtn').fire('click');
+  deepLink.element('onboardingContinue').fire('click');
+  check('onboarding: a route in the URL decides the first scene after Continue',
+    deepLink.state().inside === true && deepLink.state().route === 'stars');
+  deepLink.cleanup();
+
+  const returning = createAppHarness({ storage: { 'sanctuary_onboarding_seen_v2': '1' } });
+  returning.element('fateBtn').fire('click');
+  await returning.wait(10);
+  check('onboarding: a saved flag sends the entrance action straight into the first scene',
+    returning.state().onboardingOpen === false && returning.state().inside === true &&
+    returning.state().route === 'fate');
   returning.cleanup();
 
   const pwaSwipe = createAppHarness({ standalone: true });
@@ -3323,6 +3371,17 @@ async function auditEntrance() {
   check('pwa: an upward swipe starts the fate session without the hidden button',
     pwaSwipe.state().inside === true && pwaSwipe.state().route === 'fate');
   pwaSwipe.cleanup();
+
+  const pwaFresh = createAppHarness({ standalone: true, fresh: true });
+  pwaFresh.element('entry').fire('touchstart', { touches: [{ clientX: 180, clientY: 700 }] });
+  pwaFresh.element('entry').fire('touchend', { changedTouches: [{ clientX: 180, clientY: 580 }] });
+  await pwaFresh.wait(20);
+  check('pwa: the first upward swipe opens the screen instead of dropping into fate',
+    pwaFresh.state().onboardingOpen === true && pwaFresh.state().inside === false);
+  pwaFresh.element('onboardingContinue').fire('click');
+  check('pwa: Continue starts fate after the screen',
+    pwaFresh.state().inside === true && pwaFresh.state().route === 'fate');
+  pwaFresh.cleanup();
 }
 
 /* ------------------------------------------- first frame continuity (player) */

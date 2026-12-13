@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v191). */
+/* Yoursanctuary — application shell (v192). */
 (function () {
   'use strict';
 
@@ -6,7 +6,7 @@
   var LOCK_KEY = 'sanctuary.fate.door.until';
   var LEGACY_LOCK_KEY = 'sanctuary.door.until';
   var LANG_KEY = 'sanctuary.lang';
-  var ONBOARDING_KEY = 'sanctuary_onboarding_seen_v1';
+  var ONBOARDING_KEY = 'sanctuary_onboarding_seen_v2';
   var SEO_TITLE_RU = 'YOURSANCTUARY — пространство для эмоционального отдыха';
   var SEO_DESC_RU = 'Атмосферные путешествия через природу, музыку и кинематографические образы. Возможность отвлечься от повседневности.';
   var SEO_TITLE_EN = 'YOURSANCTUARY — a space for emotional rest';
@@ -114,6 +114,9 @@
     controlsTimer: 0,
     entryPending: false,
     onboardingOpen: false,
+    onboardingRoute: 'fate',
+    onboardingTimer: 0,
+    onboardingSeenThisSession: false,
     prickTimer: 0,
     prickClassTimer: 0,
     swUpdatePending: false,
@@ -157,6 +160,9 @@
       starsAction: 'To the stars',
       entryGroup: 'Choose a route',
       onboardingIntro: 'A place to stop. For those who are tired. Ground yourself, exhale, and come back to yourself.',
+      onboardingEyebrow: 'Before we begin',
+      onboardingAbout: 'About the project',
+      onboardingClose: 'Back to the entrance',
       onboardingGuide: 'How to use',
       onboardingSwipe: 'Swipe or arrow keys — next video.',
       onboardingSound: 'Sound — on or off at any moment.',
@@ -256,6 +262,9 @@
       starsAction: 'К звёздам',
       entryGroup: 'Выберите маршрут',
       onboardingIntro: 'Место, где можно остановиться. Для тех, кто устал. Здесь можно заземлиться, выдохнуть и вернуться к себе.',
+      onboardingEyebrow: 'Перед началом',
+      onboardingAbout: 'О проекте',
+      onboardingClose: 'Вернуться на главную',
       onboardingGuide: 'Как пользоваться',
       onboardingSwipe: 'Свайп или стрелки — переход между видео.',
       onboardingSound: 'Звук — включить или выключить в любой момент.',
@@ -599,6 +608,9 @@
     if (el.starsLabel) el.starsLabel.textContent = pack.starsAction || 'To the stars';
     if (el.entryCompass) el.entryCompass.setAttribute('aria-label', pack.journeyAction || pack.enterLabel);
     if (el.onboardingIntro) el.onboardingIntro.textContent = pack.onboardingIntro || I18N.en.onboardingIntro;
+    if (el.onboardingEyebrow) el.onboardingEyebrow.textContent = pack.onboardingEyebrow || I18N.en.onboardingEyebrow;
+    if (el.onboardingClose) el.onboardingClose.setAttribute('aria-label', pack.onboardingClose || I18N.en.onboardingClose);
+    if (el.onboardingAbout) el.onboardingAbout.textContent = pack.onboardingAbout || I18N.en.onboardingAbout;
     if (el.onboardingGuideLabel) el.onboardingGuideLabel.textContent = pack.onboardingGuide || I18N.en.onboardingGuide;
     if (el.onboardingSwipe) el.onboardingSwipe.textContent = pack.onboardingSwipe || I18N.en.onboardingSwipe;
     if (el.onboardingSound) el.onboardingSound.textContent = pack.onboardingSound || I18N.en.onboardingSound;
@@ -2025,7 +2037,9 @@
         return;
       }
       if (state.inside) return;
-      if (dy < ENTRY_SWIPE && Math.abs(dy) > Math.abs(dx) && dt < 900) enter('fate');
+      if (dy < ENTRY_SWIPE && Math.abs(dy) > Math.abs(dx) && dt < 900) {
+        if (!gateOnboarding('fate')) enter('fate');
+      }
     }, { passive: true });
 
     on(el.entry, 'mousedown', function (event) {
@@ -2040,7 +2054,9 @@
       var dy = event.clientY - state.pointer.y;
       var dt = nowMs() - state.pointer.at;
       state.pointer = null;
-      if (dy < ENTRY_SWIPE && dt < 900) enter('fate');
+      if (dy < ENTRY_SWIPE && dt < 900) {
+        if (!gateOnboarding('fate')) enter('fate');
+      }
     });
 
     on(el.stage, 'touchstart', function (event) {
@@ -2285,7 +2301,12 @@
 
     on(document, 'keydown', function (event) {
       if (state.onboardingOpen) {
-        if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
+        if (event.key === 'Escape') {
+          if (event.preventDefault) event.preventDefault();
+          closeOnboarding();
+          return;
+        }
+        if (event.key === 'Enter') {
           var onboardingTarget = event.target;
           var onboardingTag = onboardingTarget && onboardingTarget.tagName ? String(onboardingTarget.tagName).toUpperCase() : '';
           if (onboardingTag !== 'BUTTON' && onboardingTag !== 'A') {
@@ -2308,7 +2329,7 @@
       }
       if (event.key === 'Enter' && !state.inside && el.entry && !el.entry.hidden) {
         var enterTag = event.target && event.target.tagName ? String(event.target.tagName).toUpperCase() : '';
-        if (enterTag !== 'BUTTON') enter('fate');
+        if (enterTag !== 'BUTTON' && !gateOnboarding('fate')) enter('fate');
       }
       if (event.key === 'ArrowDown' && state.inside && !state.finaleOpen && !state.paused && !state.errorOpen) nextFrame();
       if (event.key === 'ArrowUp' && state.inside && !state.finaleOpen && !state.paused && !state.errorOpen) previousFrame();
@@ -3026,6 +3047,7 @@
       if (event.preventDefault) event.preventDefault();
     }
     if (state.inside) return;
+    if (gateOnboarding('journey')) return;
     if (el.iosSheet) el.iosSheet.hidden = true;
     window.SanctuaryAudio.unlock();
     requestFullscreen();
@@ -3042,6 +3064,7 @@
       renderFateLock();
       return;
     }
+    if (gateOnboarding('fate')) return;
     if (el.iosSheet) el.iosSheet.hidden = true;
     window.SanctuaryAudio.unlock();
     requestFullscreen();
@@ -3054,6 +3077,7 @@
       if (event.preventDefault) event.preventDefault();
     }
     if (state.inside) return;
+    if (gateOnboarding('stars')) return;
     if (el.iosSheet) el.iosSheet.hidden = true;
     window.SanctuaryAudio.unlock();
     requestFullscreen();
@@ -3100,20 +3124,86 @@
     return true;
   }
 
-  function hideOnboarding() {
+  function onboardingSeen() {
+    return state.onboardingSeenThisSession === true || storageGet(ONBOARDING_KEY) === '1';
+  }
+
+  function readOnboardingRoute() {
+    try {
+      var value = new URLSearchParams(window.location.search).get('route');
+      return value === 'fate' || value === 'stars' || value === 'journey' ? value : '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function openOnboarding(route, options) {
     var node = el.onboarding;
-    document.documentElement.classList.remove('is-onboarding');
-    if (!node) return;
-    if (prefersReducedMotion()) {
+    if (!node || state.inside) return false;
+    var target = readOnboardingRoute() || routeName(route || 'fate');
+    var forced = Boolean(options && options.forced);
+    window.clearTimeout(state.onboardingTimer);
+    state.onboardingTimer = 0;
+    state.onboardingOpen = true;
+    state.onboardingRoute = target;
+    node.hidden = false;
+    node.scrollTop = 0;
+    node.classList.remove('is-leaving');
+    document.documentElement.classList.add('is-onboarding');
+    if (el.entry) el.entry.inert = true;
+    if (el.stage) el.stage.inert = true;
+    if (el.onboardingTitle && typeof el.onboardingTitle.focus === 'function') {
+      window.setTimeout(function () {
+        if (!state.onboardingOpen) return;
+        try { el.onboardingTitle.focus({ preventScroll: true }); } catch (_) {}
+      }, 40);
+    }
+    track('onboarding_show', { route: target, forced: forced });
+    return true;
+  }
+
+  function gateOnboarding(route) {
+    if (onboardingSeen()) return false;
+    return openOnboarding(route);
+  }
+
+  function hideOnboarding(done) {
+    var node = el.onboarding;
+    window.clearTimeout(state.onboardingTimer);
+    state.onboardingTimer = 0;
+    if (!node) {
+      document.documentElement.classList.remove('is-onboarding');
+      if (done) done();
+      return;
+    }
+    var finish = function () {
+      state.onboardingTimer = 0;
       node.classList.remove('is-leaving');
       node.hidden = true;
+      document.documentElement.classList.remove('is-onboarding');
+      if (done) done();
+    };
+    if (prefersReducedMotion()) {
+      finish();
       return;
     }
     node.classList.add('is-leaving');
-    window.setTimeout(function () {
-      node.classList.remove('is-leaving');
-      node.hidden = true;
-    }, 300);
+    state.onboardingTimer = window.setTimeout(finish, 300);
+  }
+
+  function closeOnboarding(event) {
+    if (event) {
+      if (event.preventDefault) event.preventDefault();
+      if (event.stopPropagation) event.stopPropagation();
+    }
+    if (!state.onboardingOpen) return;
+    state.onboardingOpen = false;
+    hideOnboarding(function () {
+      if (el.entry) el.entry.inert = false;
+      if (el.stage) el.stage.inert = true;
+      focusEntry();
+    });
+    track('onboarding_close', { route: state.onboardingRoute });
   }
 
   function finishOnboarding(event) {
@@ -3123,26 +3213,43 @@
       if (event.stopPropagation) event.stopPropagation();
     }
     state.onboardingOpen = false;
+    state.onboardingSeenThisSession = true;
     storageSet(ONBOARDING_KEY, '1');
-    hideOnboarding();
+    hideOnboarding(function () {
+      if (el.entry) el.entry.inert = false;
+      if (el.stage && !state.inside) el.stage.inert = true;
+    });
     document.body.classList.add('is-onboarding-handoff');
     window.setTimeout(function () {
       if (state.inside && state.entryPending) document.body.classList.remove('is-onboarding-handoff');
     }, 12000);
-    if (el.entry) el.entry.inert = false;
     window.SanctuaryAudio.unlock();
     requestFullscreen();
-    var started = enter('fate');
-    if (started === false) document.body.classList.remove('is-onboarding-handoff');
-    track('onboarding_continue', { started: started !== false });
+    var route = state.onboardingRoute || 'fate';
+    var started = enter(route);
+    if (started === false) {
+      document.body.classList.remove('is-onboarding-handoff');
+      if (el.entry) el.entry.inert = false;
+      focusEntry();
+    }
+    track('onboarding_continue', { started: started !== false, route: route });
   }
 
   function bindOnboarding() {
-    if (!el.onboarding || el.onboarding.hidden) return false;
-    if (!document.documentElement.classList.contains('is-onboarding')) return false;
-    state.onboardingOpen = true;
-    if (el.entry) el.entry.inert = true;
+    if (!el.onboarding) return false;
     on(el.onboardingContinue, 'click', finishOnboarding);
+    if (el.onboardingClose) on(el.onboardingClose, 'click', closeOnboarding);
+    if (el.onboardingAbout) {
+      on(el.onboardingAbout, 'click', function (event) {
+        if (event) {
+          if (event.preventDefault) event.preventDefault();
+          if (event.stopPropagation) event.stopPropagation();
+        }
+        var menu = byId('entryMenu');
+        if (menu) menu.open = false;
+        if (!state.onboardingOpen) openOnboarding(readOnboardingRoute() || 'fate', { forced: true });
+      });
+    }
     return true;
   }
 
@@ -3281,7 +3388,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=191', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=192', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -3363,6 +3470,10 @@
     el.lockKicker = byId('entryLockKicker');
     el.lockHint = byId('entryLockHint');
     el.onboarding = byId('onboarding');
+    el.onboardingTitle = byId('onboardingTitle');
+    el.onboardingEyebrow = byId('onboardingEyebrow');
+    el.onboardingClose = byId('onboardingClose');
+    el.onboardingAbout = byId('onboardingAbout');
     el.onboardingIntro = byId('onboardingIntro');
     el.onboardingGift = byId('onboardingGift');
     el.onboardingGuideLabel = byId('onboardingGuideLabel');
@@ -3462,7 +3573,6 @@
       window.setTimeout(finishSplash, 2500);
     }
     track('boot', { lang: state.lang, gift: state.gift, locked: state.locked });
-    if (state.onboardingOpen) track('onboarding_show', {});
   }
 
   if (document.readyState === 'loading') {
