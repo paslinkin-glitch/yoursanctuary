@@ -803,12 +803,16 @@ check('onboarding: both social links are external and safe',
   /href="https:\/\/instagram\.com\/p\.a\.slinkin" target="_blank" rel="noopener noreferrer"/.test(indexHtml));
 check('onboarding: Continue is the last focusable control and keeps a 44 px target',
   indexHtml.indexOf('id="onboardingContinue"') > indexHtml.indexOf('id="onboardingInstagram"') &&
-  /\.onboarding-link\{[^}]*min-height:44px/.test(indexHtml) &&
-  /\.onboarding-cta\{[^}]*min-height:56px/.test(indexHtml));
+  /\.onboarding-link\{[^}]*min-height:44px/.test(styleSource) &&
+  /\.onboarding-cta\{[^}]*min-height:56px/.test(styleSource));
 check('onboarding: the screen respects the safe areas and reduced motion',
-  /#onboarding\{[^}]*env\(safe-area-inset-top,0px\)/.test(indexHtml) &&
-  /#onboarding\{[^}]*env\(safe-area-inset-bottom,0px\)/.test(indexHtml) &&
-  /@media\(prefers-reduced-motion:reduce\)\{[\s\S]*?\.onboarding-cta:active,\.onboarding-link:active\{transform:none!important;\}/.test(indexHtml));
+  /#onboarding\{[^}]*env\(safe-area-inset-top,0px\)/.test(styleSource) &&
+  /#onboarding\{[^}]*env\(safe-area-inset-bottom,0px\)/.test(styleSource) &&
+  /@media\(prefers-reduced-motion:reduce\)\{[\s\S]*?\.onboarding-cta:active,\.onboarding-link:active\{transform:none!important;\}/.test(styleSource));
+check('onboarding: the CSS lives in style.css, not in stacked head patches',
+  !/<style id="onboarding-/.test(indexHtml) &&
+  /#onboarding \.onboarding-cta \{/.test(styleSource) &&
+  /#onboarding \.threshold-canvas \{/.test(styleSource));
 check('finale: Fate uses the same closing timeline',
   /fateClosing 4200ms/.test(styleSource) && /el\.fateFinale\.classList\.add\('is-actions'\)/.test(appSource));
 check('finale: the stars route closes on the stay loop',
@@ -880,7 +884,7 @@ check('motion: caption and route buttons animate while reduced motion is respect
 check('video: one shared static dream tint applies to both playback slots', /\.player-video\s*\{[^{}]*filter:\s*none;/.test(styleSource) && /\.video-slots::after\s*\{[^{}]*background:linear-gradient/.test(styleSource) && !/\.player-video\[data-grade/.test(styleSource));
 check('css: balanced braces', (styleSource.match(/{/g) || []).length === (styleSource.match(/}/g) || []).length);
 const cssUrls = Array.from(styleSource.matchAll(/url\((?:"|')?([^"')]+)(?:"|')?\)/g), (match) => match[1])
-  .filter((ref) => !/^(?:https?:|data:)/.test(ref));
+  .filter((ref) => !/^(?:https?:|data:|#|%23)/.test(ref));
 cssUrls.forEach((ref) => {
   const file = ref.replace(/^\.\//, '').replace(/\?.*$/, '');
   check('css asset exists: ' + file, exists(file));
@@ -3297,28 +3301,53 @@ async function auditEntrance() {
     fresh.storage.has('sanctuary_onboarding_seen_v2') === false &&
     fresh.showCalls.length === 0);
   check('onboarding: the copy follows the saved language pack',
-    fresh.element('onboardingContinue').textContent === 'Продолжить' &&
-    fresh.element('onboardingIntro').textContent.indexOf('Место, где можно остановиться') === 0 &&
-    fresh.element('onboardingEyebrow').textContent === 'Перед началом');
+    fresh.element('onboardingContinue').textContent === 'Погрузиться' &&
+    fresh.element('onboardingIntro').textContent.indexOf('Кинематографические образы и звук') === 0 &&
+    fresh.element('onboardingEyebrow').textContent === 'YOURSANCTUARY');
   fresh.element('onboardingContinue').fire('click');
+  const firstShowCount = fresh.showCalls.length;
   check('onboarding: Continue writes the versioned flag and starts the first scene',
     fresh.storage.get('sanctuary_onboarding_seen_v2') === '1' &&
     fresh.state().onboardingOpen === false &&
     fresh.state().inside === true && fresh.state().route === 'fate');
-  check('onboarding: the screen starts leaving before the frame arrives',
-    fresh.element('onboarding').classList.contains('is-leaving') === true &&
-    fresh.document.body.classList.contains('is-onboarding-handoff'));
+  check('onboarding: the plate holds while the first frame is loading',
+    fresh.element('onboarding').hidden === false &&
+    fresh.element('onboarding').classList.contains('is-handoff') === true &&
+    fresh.element('onboarding').classList.contains('is-leaving') === false &&
+    fresh.document.body.classList.contains('is-onboarding-handoff') === true);
+  fresh.element('onboardingContinue').fire('click');
+  fresh.element('onboardingContinue').fire('click');
+  check('onboarding: a double tap cannot open a second scene', fresh.showCalls.length === firstShowCount);
   fresh.player.onReady(fresh.state().session.clips[0]);
-  check('onboarding: the entrance dissolves under the first frame, never its menu',
+  check('onboarding: the first presented frame releases the plate, not a timer',
+    fresh.element('onboarding').classList.contains('is-leaving') === true &&
     fresh.element('entry').classList.contains('is-leaving') === true);
   await fresh.wait(330);
-  check('onboarding: the screen is hidden after its fade',
+  check('onboarding: the plate is still dissolving over the video at 330 ms',
+    fresh.element('onboarding').hidden === false);
+  await fresh.wait(300);
+  check('onboarding: the screen is hidden after the crossfade',
     fresh.element('onboarding').hidden === true &&
     fresh.document.documentElement.classList.contains('is-onboarding') === false);
   await fresh.wait(520);
   check('onboarding: the entrance chrome returns for the rest of the visit',
     fresh.document.body.classList.contains('is-onboarding-handoff') === false);
   fresh.cleanup();
+
+  const failedFrame = createAppHarness({ fresh: true });
+  failedFrame.element('fateBtn').fire('click');
+  failedFrame.element('onboardingContinue').fire('click');
+  failedFrame.player.onError(failedFrame.state().session.clips[0]);
+  check('onboarding: a first frame that never arrives falls back to the entrance',
+    failedFrame.element('onboarding').classList.contains('is-leaving') === true &&
+    failedFrame.state().inside === false);
+  await failedFrame.wait(640);
+  check('onboarding: the fallback uncovers the entrance instead of a black screen',
+    failedFrame.element('onboarding').hidden === true &&
+    failedFrame.document.body.classList.contains('is-onboarding-handoff') === false &&
+    failedFrame.document.documentElement.classList.contains('is-onboarding') === false &&
+    failedFrame.element('entry').inert === false);
+  failedFrame.cleanup();
 
   const about = createAppHarness({ fresh: true });
   about.element('onboardingAbout').fire('click');

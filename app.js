@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v192). */
+/* Yoursanctuary — application shell (v193). */
 (function () {
   'use strict';
 
@@ -17,6 +17,8 @@
   var SWIPE_INTENT_MIN = 22;
   var ENTRY_SWIPE = -45;
   var ENTRY_DISSOLVE_MS = 760;
+  var ONBOARDING_DISSOLVE_MS = 560;
+  var ONBOARDING_HANDOFF_MAX_MS = 12000;
   var CONTROLS_IDLE_MS = 3000;
   var PRESENCE_MIN = 940;
   var PRESENCE_MAX = 1780;
@@ -116,6 +118,8 @@
     onboardingOpen: false,
     onboardingRoute: 'fate',
     onboardingTimer: 0,
+    onboardingHandoff: false,
+    onboardingHandoffTimer: 0,
     onboardingSeenThisSession: false,
     prickTimer: 0,
     prickClassTimer: 0,
@@ -1499,6 +1503,7 @@
     updateCaption(clip, state.index);
     revealEntryOnFirstFrame();
     startPendingAudio(clip);
+    settleOnboardingHandoff();
   }
 
 
@@ -1528,6 +1533,7 @@
       startPresence();
       focusEntry();
       dropHistory();
+      abortOnboardingHandoff('frame_error');
       return;
     }
     showSceneError(clip);
@@ -2886,6 +2892,10 @@
     }
     document.body.classList.remove('is-hint-gone');
     document.body.classList.remove('is-onboarding-handoff');
+    if (state.onboardingHandoff) {
+      endOnboardingHandoff();
+      hideOnboarding(null, { duration: ONBOARDING_DISSOLVE_MS + 20 });
+    }
     if (el.entryHead) el.entryHead.hidden = false;
     if (el.entryLock) el.entryLock.hidden = true;
     if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding', 'is-story-active', 'is-prick', 'is-controls-visible', 'is-error', 'is-zero-ui', 'is-fate-route');
@@ -3147,11 +3157,14 @@
     var forced = Boolean(options && options.forced);
     window.clearTimeout(state.onboardingTimer);
     state.onboardingTimer = 0;
+    endOnboardingHandoff();
     state.onboardingOpen = true;
     state.onboardingRoute = target;
     node.hidden = false;
     node.scrollTop = 0;
-    node.classList.remove('is-leaving');
+    node.classList.remove('is-leaving', 'is-handoff');
+    node.removeAttribute('aria-busy');
+    document.body.classList.remove('is-onboarding-handoff');
     document.documentElement.classList.add('is-onboarding');
     if (el.entry) el.entry.inert = true;
     if (el.stage) el.stage.inert = true;
@@ -3170,8 +3183,62 @@
     return openOnboarding(route);
   }
 
-  function hideOnboarding(done) {
+  /* The handoff keeps the graphite plate on screen after Continue: the copy
+     leaves at once, the first scene loads underneath, and only the player's
+     own onReady (a really presented frame) releases the plate. */
+  function endOnboardingHandoff() {
+    state.onboardingHandoff = false;
+    window.clearTimeout(state.onboardingHandoffTimer);
+    state.onboardingHandoffTimer = 0;
+  }
+
+  function markOnboardingHandoff() {
+    state.onboardingHandoff = true;
+    window.clearTimeout(state.onboardingHandoffTimer);
+    state.onboardingHandoffTimer = window.setTimeout(function () {
+      state.onboardingHandoffTimer = 0;
+      if (!state.onboardingHandoff) return;
+      abortOnboardingHandoff('timeout');
+    }, ONBOARDING_HANDOFF_MAX_MS);
+    document.body.classList.add('is-onboarding-handoff');
+    if (el.onboarding) {
+      el.onboarding.classList.add('is-handoff');
+      el.onboarding.setAttribute('aria-busy', 'true');
+    }
+  }
+
+  function settleOnboardingHandoff() {
+    if (!state.onboardingHandoff) return;
+    endOnboardingHandoff();
+    if (el.stage) el.stage.inert = true;
+    hideOnboarding(function () {
+      if (el.stage) {
+        el.stage.inert = false;
+        try { el.stage.focus({ preventScroll: true }); } catch (_) {}
+      }
+      if (!state.entryTimer) document.body.classList.remove('is-onboarding-handoff');
+      updateEntryControlVisibility();
+    }, { duration: ONBOARDING_DISSOLVE_MS + 20 });
+    track('onboarding_handoff', { settled: true });
+  }
+
+  function abortOnboardingHandoff(reason) {
+    if (!state.onboardingHandoff) return;
+    endOnboardingHandoff();
+    if (state.inside) abortSession(reason || 'onboarding_handoff');
+    document.documentElement.classList.remove('is-onboarding');
+    document.body.classList.remove('is-onboarding-handoff');
+    if (el.entry) el.entry.inert = false;
+    if (el.stage) el.stage.inert = true;
+    hideOnboarding(function () {
+      focusEntry();
+    }, { duration: ONBOARDING_DISSOLVE_MS + 20 });
+    track('onboarding_handoff', { settled: false, reason: String(reason || 'abort') });
+  }
+
+  function hideOnboarding(done, options) {
     var node = el.onboarding;
+    var duration = options && isFinite(options.duration) ? Number(options.duration) : 300;
     window.clearTimeout(state.onboardingTimer);
     state.onboardingTimer = 0;
     if (!node) {
@@ -3181,7 +3248,8 @@
     }
     var finish = function () {
       state.onboardingTimer = 0;
-      node.classList.remove('is-leaving');
+      node.classList.remove('is-leaving', 'is-handoff');
+      node.removeAttribute('aria-busy');
       node.hidden = true;
       document.documentElement.classList.remove('is-onboarding');
       if (done) done();
@@ -3191,7 +3259,7 @@
       return;
     }
     node.classList.add('is-leaving');
-    state.onboardingTimer = window.setTimeout(finish, 300);
+    state.onboardingTimer = window.setTimeout(finish, duration);
   }
 
   function closeOnboarding(event) {
@@ -3210,7 +3278,7 @@
   }
 
   function finishOnboarding(event) {
-    if (!state.onboardingOpen) return;
+    if (!state.onboardingOpen || state.onboardingHandoff) return;
     if (event) {
       if (event.preventDefault) event.preventDefault();
       if (event.stopPropagation) event.stopPropagation();
@@ -3218,24 +3286,30 @@
     state.onboardingOpen = false;
     state.onboardingSeenThisSession = true;
     storageSet(ONBOARDING_KEY, '1');
-    hideOnboarding(function () {
-      if (el.entry) el.entry.inert = false;
-      if (el.stage && !state.inside) el.stage.inert = true;
-    });
-    document.body.classList.add('is-onboarding-handoff');
-    window.setTimeout(function () {
-      if (state.inside && state.entryPending) document.body.classList.remove('is-onboarding-handoff');
-    }, 12000);
+    var route = state.onboardingRoute || 'fate';
+    markOnboardingHandoff();
     window.SanctuaryAudio.unlock();
     requestFullscreen();
-    var route = state.onboardingRoute || 'fate';
     var started = enter(route);
     if (started === false) {
+      /* The session never started: put the screen back exactly as it was. */
+      endOnboardingHandoff();
+      state.onboardingOpen = true;
+      document.documentElement.classList.add('is-onboarding');
       document.body.classList.remove('is-onboarding-handoff');
-      if (el.entry) el.entry.inert = false;
-      focusEntry();
+      if (el.onboarding) {
+        el.onboarding.classList.remove('is-handoff');
+        el.onboarding.removeAttribute('aria-busy');
+      }
+      if (el.entry) el.entry.inert = true;
+      if (el.stage) el.stage.inert = true;
+      if (el.onboardingContinue && typeof el.onboardingContinue.focus === 'function') {
+        try { el.onboardingContinue.focus({ preventScroll: true }); } catch (_) {}
+      }
+      track('onboarding_continue', { started: false, route: route });
+      return;
     }
-    track('onboarding_continue', { started: started !== false, route: route });
+    track('onboarding_continue', { started: true, route: route });
   }
 
   function bindOnboarding() {
@@ -3391,7 +3465,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=192', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=193', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
