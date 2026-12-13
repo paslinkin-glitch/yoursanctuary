@@ -35,6 +35,7 @@ jobs:
                 await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:30,downloadThroughput:2500000,uploadThroughput:625000,connectionType:'wifi'});
                 await cdp.send('Emulation.setCPUThrottlingRate',{rate:cpu});
                 await page.addInitScript(()=>{
+                  try{localStorage.setItem('sanctuary_onboarding_seen_v1','1')}catch(_){}
                   window.metrics={events:[],longTasks:[],errors:[],frames:[],noFrame:0,samples:0,visibleReloads:0};
                   new PerformanceObserver(l=>{for(const e of l.getEntries())metrics.longTasks.push(e.duration)}).observe({entryTypes:['longtask']});
                   for(const type of ['waiting','stalled','playing','error','loadstart','abort','emptied'])document.addEventListener(type,e=>{if(e.target.tagName!=='VIDEO')return;const current=e.target.classList.contains('is-current');metrics.events.push({type,t:performance.now(),src:e.target.currentSrc,current});if(current&&document.body.classList.contains('is-inside')&&(type==='loadstart'||type==='abort'||type==='emptied'))metrics.visibleReloads+=1;},true);

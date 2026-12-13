@@ -780,6 +780,26 @@ check('finale: Journey has no bridge to Stars',
 check('entry: only Fate is visible and alternate entrances are inert',
   /id="installBtn" inert tabindex="-1"/.test(indexHtml) && /id="starsBtn" inert tabindex="-1"/.test(indexHtml) &&
   /#entryActions #installBtn, #entryActions #starsBtn \{ display: none !important; \}/.test(styleSource));
+check('onboarding: the first-visit screen exists once with a single h1',
+  (indexHtml.match(/id="onboarding"/g) || []).length === 1 &&
+  (indexHtml.match(/<h1\b/g) || []).length === 1 &&
+  /<h1[^>]*id="onboardingTitle"[^>]*>YOURSANCTUARY<\/h1>/.test(indexHtml));
+check('onboarding: the versioned flag is read before the first paint and written in app.js',
+  /localStorage\.getItem\('sanctuary_onboarding_seen_v1'\)/.test(indexHtml) &&
+  /var ONBOARDING_KEY = 'sanctuary_onboarding_seen_v1';/.test(appSource) &&
+  /storageSet\(ONBOARDING_KEY, '1'\)/.test(appSource) &&
+  /function finishOnboarding/.test(appSource));
+check('onboarding: both social links are external and safe',
+  /href="https:\/\/t\.me\/yoursanctuary_ru" target="_blank" rel="noopener noreferrer"/.test(indexHtml) &&
+  /href="https:\/\/instagram\.com\/p\.a\.slinkin" target="_blank" rel="noopener noreferrer"/.test(indexHtml));
+check('onboarding: Continue is the last focusable control and keeps a 44 px target',
+  indexHtml.indexOf('id="onboardingContinue"') > indexHtml.indexOf('id="onboardingTelegram"') &&
+  /\.onboarding-link\{[^}]*min-height:44px/.test(indexHtml) &&
+  /\.onboarding-cta\{[^}]*min-height:56px/.test(indexHtml));
+check('onboarding: the screen respects the safe areas and reduced motion',
+  /#onboarding\{[^}]*env\(safe-area-inset-top,0px\)/.test(indexHtml) &&
+  /#onboarding\{[^}]*env\(safe-area-inset-bottom,0px\)/.test(indexHtml) &&
+  /@media\(prefers-reduced-motion:reduce\)\{#onboarding \.onboarding-inner\{animation:none;\}/.test(indexHtml));
 check('finale: Fate uses the same closing timeline',
   /fateClosing 4200ms/.test(styleSource) && /el\.fateFinale\.classList\.add\('is-actions'\)/.test(appSource));
 check('finale: the stars route closes on the stay loop',
@@ -2604,6 +2624,7 @@ function createAppHarness(options) {
 
   const documentElement = new AppElement('html', '');
   documentElement.lang = 'en';
+  if (opts.onboarding) documentElement.classList.add('is-onboarding');
   const body = new AppElement('body', '');
   const head = new AppElement('head', '');
   const documentListeners = {};
@@ -3250,6 +3271,50 @@ async function auditEntrance() {
   check('compass: standalone enters without asking the Fullscreen API',
     standalone.fullscreen().requests === 0 && standalone.state().inside === true);
   standalone.cleanup();
+
+  const firstVisit = createAppHarness({ onboarding: true });
+  check('onboarding: the first visit opens the screen and locks the entrance',
+    firstVisit.state().onboardingOpen === true &&
+    firstVisit.document.documentElement.classList.contains('is-onboarding') &&
+    firstVisit.element('entry').inert === true &&
+    firstVisit.storage.has('sanctuary_onboarding_seen_v1') === false &&
+    firstVisit.showCalls.length === 0);
+  check('onboarding: the copy follows the saved language pack',
+    firstVisit.element('onboardingContinue').textContent === 'Продолжить' &&
+    firstVisit.element('onboardingIntro').textContent.indexOf('Место, где можно остановиться') === 0);
+  firstVisit.element('onboardingContinue').fire('click');
+  check('onboarding: Continue writes the flag and starts the first scene',
+    firstVisit.storage.get('sanctuary_onboarding_seen_v1') === '1' &&
+    firstVisit.state().onboardingOpen === false &&
+    firstVisit.state().inside === true && firstVisit.state().route === 'fate');
+  check('onboarding: the screen starts leaving before the frame arrives',
+    firstVisit.element('onboarding').classList.contains('is-leaving') === true &&
+    firstVisit.document.body.classList.contains('is-onboarding-handoff'));
+  firstVisit.player.onReady(firstVisit.state().session.clips[0]);
+  check('onboarding: the entrance dissolves under the first frame, never its menu',
+    firstVisit.element('entry').classList.contains('is-leaving') === true);
+  await firstVisit.wait(330);
+  check('onboarding: the screen is hidden after its fade',
+    firstVisit.element('onboarding').hidden === true &&
+    firstVisit.document.documentElement.classList.contains('is-onboarding') === false);
+  await firstVisit.wait(520);
+  check('onboarding: the entrance chrome returns for the rest of the visit',
+    firstVisit.document.body.classList.contains('is-onboarding-handoff') === false);
+  firstVisit.cleanup();
+
+  const keyboardVisit = createAppHarness({ onboarding: true });
+  keyboardVisit.key('Enter');
+  check('onboarding: Enter continues from the keyboard',
+    keyboardVisit.state().inside === true && keyboardVisit.state().route === 'fate' &&
+    keyboardVisit.storage.get('sanctuary_onboarding_seen_v1') === '1');
+  keyboardVisit.cleanup();
+
+  const returning = createAppHarness({ storage: { 'sanctuary_onboarding_seen_v1': '1' } });
+  check('onboarding: a saved flag keeps the ordinary entrance',
+    returning.state().onboardingOpen === false &&
+    !returning.element('entry').inert &&
+    returning.element('fateBtn').hidden === false);
+  returning.cleanup();
 
   const pwaSwipe = createAppHarness({ standalone: true });
   pwaSwipe.element('entry').fire('touchstart', { touches: [{ clientX: 180, clientY: 700 }] });

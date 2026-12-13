@@ -24,7 +24,7 @@
   <meta property="og:url" content="https://yoursanctuary.ru/">
   <meta property="og:locale" content="ru_RU">
   <meta property="og:locale:alternate" content="en_US">
-  <meta property="og:image" content="https://yoursanctuary.ru/og-preview.png?v=190">
+  <meta property="og:image" content="https://yoursanctuary.ru/og-preview.png?v=191">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -32,7 +32,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="YOURSANCTUARY — пространство для эмоционального отдыха">
   <meta name="twitter:description" content="Атмосферные путешествия через природу, музыку и кинематографические образы. Возможность отвлечься от повседневности.">
-  <meta name="twitter:image" content="https://yoursanctuary.ru/og-preview.png?v=190">
+  <meta name="twitter:image" content="https://yoursanctuary.ru/og-preview.png?v=191">
   <meta name="twitter:image:alt" content="YOURSANCTUARY — пространство для эмоционального отдыха">
   <script type="application/ld+json">
 {
@@ -70,15 +70,15 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
   
   
-  <link rel="manifest" href="./manifest.json?v=190">
+  <link rel="manifest" href="./manifest.json?v=191">
   <link rel="preconnect" href="https://s3.twcstorage.ru" crossorigin>
   <link rel="dns-prefetch" href="https://s3.twcstorage.ru">
   <link rel="preload" as="video" href="https://s3.twcstorage.ru/digital-sanctuary/branding/branding-loop-v156.mp4" type="video/mp4" fetchpriority="high">
   
   
   <style>.boot-splash{position:fixed;inset:0;z-index:10000;display:grid;place-content:center;justify-items:center;background:#161715;color:#f1ede3}.boot-splash.is-ready{opacity:0;visibility:hidden;pointer-events:none}</style>
-  <link rel="stylesheet" href="./style.css?v=190">
-<link rel="icon" type="image/svg+xml" href="./assets/brand-icon.svg?v=190"><link rel="icon" type="image/png" sizes="48x48" href="./favicon-48.png?v=190"><style id="landing-v2">
+  <link rel="stylesheet" href="./style.css?v=191">
+<link rel="icon" type="image/svg+xml" href="./assets/brand-icon.svg?v=191"><link rel="icon" type="image/png" sizes="48x48" href="./favicon-48.png?v=191"><style id="landing-v2">
 #entry .entry-brand-mark{left:max(24px,env(safe-area-inset-left,0px));}
 #entry .landing-wordmark{position:absolute;z-index:5;left:calc(max(24px,env(safe-area-inset-left,0px)) + 34px);top:calc(24px + env(safe-area-inset-top,0px));height:25px;display:flex;align-items:center;font:300 11px/1 "Helvetica Neue",Arial,sans-serif;letter-spacing:.14em;color:#f5f2eb;text-shadow:0 1px 5px #0008;pointer-events:none;}
 body.is-pwa #entry .landing-wordmark{display:none;}
@@ -181,6 +181,36 @@ body:has(#storyChoice:not([hidden])) #testHud{visibility:hidden;}
 #storyChoice:not([hidden]) .choice-stars::before{animation-delay:-2.8s;}
 @keyframes ysPortalBreathe{0%,100%{opacity:.82;}50%{opacity:1;}}
 }
+</style><style id="onboarding-v1">
+#onboarding{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;width:100%;max-width:100%;padding:calc(env(safe-area-inset-top,0px) + clamp(20px,5vh,42px)) max(clamp(20px,5.2vw,34px),env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + clamp(18px,4vh,30px)) max(clamp(20px,5.2vw,34px),env(safe-area-inset-left,0px));background:radial-gradient(120% 82% at 50% 0%,#1c1e1b 0%,rgba(28,30,27,0) 62%),#161715;color:#F1EDE3;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;-webkit-tap-highlight-color:transparent;}
+#onboarding[hidden]{display:none!important;}
+#onboarding.is-leaving{opacity:0;pointer-events:none;}
+@media(prefers-reduced-motion:no-preference){#onboarding.is-leaving{transition:opacity 260ms ease;}}
+.onboarding-inner{display:flex;flex-direction:column;flex:1 0 auto;width:100%;max-width:520px;min-width:0;margin:0 auto;padding-block:4px;}
+@media(prefers-reduced-motion:no-preference){#onboarding .onboarding-inner{animation:ysOnboardingRise 620ms cubic-bezier(.22,1,.36,1) both;}}
+@keyframes ysOnboardingRise{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:none;}}
+.onboarding-title{margin:0;font-family:var(--serif,'Cormorant Garamond',Georgia,serif);font-weight:500;font-size:min(30px,6.6vw);line-height:1.08;letter-spacing:.17em;color:#F5F2EB;}
+.onboarding-intro{margin:18px 0 0;max-width:42ch;font-family:var(--sans,'Manrope',sans-serif);font-weight:400;font-size:clamp(15px,4.2vw,17px);line-height:1.62;color:rgba(241,237,227,.85);text-wrap:pretty;}
+.onboarding-gift{margin:14px 0 0;font-family:var(--serif,'Cormorant Garamond',Georgia,serif);font-style:italic;font-size:clamp(16px,4.6vw,19px);line-height:1.45;color:#D8CDBA;}
+.onboarding-guide{margin-top:clamp(30px,7vh,56px);}
+.onboarding-label{margin:0 0 16px;font-family:var(--sans,'Manrope',sans-serif);font-weight:500;font-size:11px;line-height:1;letter-spacing:.18em;text-transform:uppercase;color:rgba(241,237,227,.62);}
+.onboarding-list{display:flex;flex-direction:column;gap:16px;margin:0;padding:0;list-style:none;}
+.onboarding-item{display:grid;grid-template-columns:26px minmax(0,1fr);gap:14px;align-items:start;font-family:var(--sans,'Manrope',sans-serif);font-weight:400;font-size:clamp(14px,3.9vw,16px);line-height:1.55;color:rgba(241,237,227,.9);}
+.onboarding-icon{width:22px;height:22px;margin-top:1px;color:rgba(241,237,227,.58);}
+.onboarding-social{display:flex;flex-wrap:wrap;gap:4px 26px;margin-top:auto;padding-top:clamp(30px,7vh,58px);}
+.onboarding-link{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:8px 0;color:rgba(241,237,227,.82);font-family:var(--sans,'Manrope',sans-serif);font-weight:400;font-size:14px;line-height:1.2;letter-spacing:.01em;text-decoration:none;}
+.onboarding-link:hover{color:#F5F2EB;}
+.onboarding-link:focus-visible,.onboarding-cta:focus-visible{outline:2px solid #F5F2EB;outline-offset:4px;}
+.onboarding-social-icon{flex:0 0 18px;width:18px;height:18px;}
+.onboarding-cta{display:flex;align-items:center;justify-content:center;width:100%;max-width:520px;min-height:56px;margin:clamp(16px,3.4vh,26px) 0 0;padding:0 24px;border:0;border-radius:999px;background:#F1EDE3;color:#161715;font-family:var(--sans,'Manrope',sans-serif);font-weight:500;font-size:15px;line-height:1;letter-spacing:.03em;cursor:pointer;-webkit-appearance:none;appearance:none;}
+.onboarding-cta:hover{background:#FFFFFF;}
+@media(hover:hover){.onboarding-link,.onboarding-cta{transition:color 180ms ease,background-color 180ms ease;}}
+@media(prefers-reduced-motion:no-preference){.onboarding-cta:active{transform:scale(.985);}}
+@media(prefers-reduced-motion:reduce){#onboarding .onboarding-inner{animation:none;}.onboarding-link,.onboarding-cta{transition:none;}.onboarding-cta:active{transform:none;}}
+@media(max-width:360px){.onboarding-social{gap:2px 20px;}}
+@media(max-height:560px){.onboarding-guide{margin-top:18px;}.onboarding-social{padding-top:18px;}.onboarding-cta{min-height:48px;margin-top:12px;}.onboarding-intro{margin-top:12px;}}
+@media(min-width:700px){.onboarding-inner{padding-block:8px;}.onboarding-intro{max-width:46ch;}}
+body.is-onboarding-handoff #entry .entry-brand-mark,body.is-onboarding-handoff #entry .landing-wordmark,body.is-onboarding-handoff #entry .portal-menu,body.is-onboarding-handoff #entry .entry-foot,body.is-onboarding-handoff #entry .entry-swipe-hint,body.is-onboarding-handoff #entry .landing-signature{visibility:hidden;}
 </style>
 <script>
 document.addEventListener('DOMContentLoaded',function(){
@@ -193,8 +223,40 @@ new MutationObserver(format).observe(el,{childList:true,characterData:true,subtr
 </script>
 </head>
 <body>
-  <div id="bootSplash" class="boot-splash" role="status" aria-label="YOURSANCTUARY"><img class="boot-mark" src="./assets/sanctuary-mark.svg?v=190" alt="" width="88" height="88" fetchpriority="high"><span class="boot-wordmark">YOURSANCTUARY</span><span class="boot-line" aria-hidden="true"></span></div>
+  <div id="bootSplash" class="boot-splash" role="status" aria-label="YOURSANCTUARY"><img class="boot-mark" src="./assets/sanctuary-mark.svg?v=191" alt="" width="88" height="88" fetchpriority="high"><span class="boot-wordmark">YOURSANCTUARY</span><span class="boot-line" aria-hidden="true"></span></div>
   <noscript><style>#bootSplash{display:none}</style></noscript>
+  <section class="onboarding" id="onboarding" hidden aria-labelledby="onboardingTitle">
+    <div class="onboarding-inner">
+      <h1 class="onboarding-title" id="onboardingTitle">YOURSANCTUARY</h1>
+      <p class="onboarding-intro" id="onboardingIntro">Место, где можно остановиться. Для тех, кто устал. Здесь можно заземлиться, выдохнуть и вернуться к себе.</p>
+      <p class="onboarding-gift" id="onboardingGift" hidden></p>
+      <div class="onboarding-guide">
+        <h2 class="onboarding-label" id="onboardingGuideLabel">Как пользоваться</h2>
+        <ul class="onboarding-list">
+          <li class="onboarding-item">
+            <svg class="onboarding-icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4.5v15M8.4 8.1 12 4.5l3.6 3.6M8.4 15.9 12 19.5l3.6-3.6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span id="onboardingSwipe">Свайп или стрелки — переход между видео.</span>
+          </li>
+          <li class="onboarding-item">
+            <svg class="onboarding-icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9.5h3.2L12 5.8v12.4L7.2 14.5H4z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M15.4 9.2a4 4 0 0 1 0 5.6M18 6.8a7.4 7.4 0 0 1 0 10.4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+            <span id="onboardingSound">Звук — включить или выключить в любой момент.</span>
+          </li>
+        </ul>
+      </div>
+      <nav class="onboarding-social" id="onboardingSocial" aria-label="Соцсети">
+        <a class="onboarding-link" id="onboardingTelegram" href="https://t.me/yoursanctuary_ru" target="_blank" rel="noopener noreferrer" aria-label="Telegram — YOURSANCTUARY, новая вкладка">
+          <svg class="onboarding-social-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.6 4.6 3.9 11.1l5.2 1.8 1.9 4.9 2.6-3 3.6 2.5z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M9.1 12.9 20.6 4.6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
+          <span>Telegram</span>
+        </a>
+        <a class="onboarding-link" id="onboardingInstagram" href="https://instagram.com/p.a.slinkin" target="_blank" rel="noopener noreferrer" aria-label="Instagram — YOURSANCTUARY, новая вкладка">
+          <svg class="onboarding-social-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="4" width="16" height="16" rx="4.6" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="12" cy="12" r="3.6" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="16.6" cy="7.4" r=".9" fill="currentColor"/></svg>
+          <span>Instagram</span>
+        </a>
+      </nav>
+      <button class="onboarding-cta" id="onboardingContinue" type="button">Продолжить</button>
+    </div>
+  </section>
+  <script>(function(){try{if(window.localStorage.getItem('sanctuary_onboarding_seen_v1')==='1')return;var node=document.getElementById('onboarding');if(!node)return;document.documentElement.classList.add('is-onboarding');node.hidden=false;}catch(_){}})();</script>
   <main class="stage" id="stage" tabindex="-1" inert aria-label="Yoursanctuary — a quiet vertical space">
     <div class="stage-videos" aria-hidden="true">
       <div class="video-slots" aria-hidden="true">
@@ -291,7 +353,7 @@ new MutationObserver(format).observe(el,{childList:true,characterData:true,subtr
     <div class="entry-bg" aria-hidden="true"><video id="brandVideo" class="entry-brand-video" autoplay muted loop playsinline preload="auto" fetchpriority="high" poster="https://s3.twcstorage.ru/digital-sanctuary/branding/branding-loop-poster.webp" src="https://s3.twcstorage.ru/digital-sanctuary/branding/branding-loop-v156.mp4" aria-hidden="true"></video></div>
     <div class="entry-veil" aria-hidden="true"></div>
 
-    <img class="entry-brand-mark" src="./assets/sanctuary-mark.svg?v=190" alt="YOURSANCTUARY"><span class="landing-wordmark" aria-hidden="true">YOURSANCTUARY</span><details class="portal-menu entry-menu"><summary aria-label="Меню"><span></span><span></span></summary><nav><div class="entry-lang" id="lang" role="group" aria-label="Language">
+    <img class="entry-brand-mark" src="./assets/sanctuary-mark.svg?v=191" alt="YOURSANCTUARY"><span class="landing-wordmark" aria-hidden="true">YOURSANCTUARY</span><details class="portal-menu entry-menu"><summary aria-label="Меню"><span></span><span></span></summary><nav><div class="entry-lang" id="lang" role="group" aria-label="Language">
       <button class="entry-lang-btn" type="button" data-lang="en" aria-pressed="false">EN</button>
       <span class="entry-lang-sep" aria-hidden="true">/</span>
       <button class="entry-lang-btn is-active" type="button" data-lang="ru" aria-pressed="true">RU</button>
@@ -301,7 +363,7 @@ new MutationObserver(format).observe(el,{childList:true,characterData:true,subtr
       <div class="entry-head">
         <p class="entry-title" id="entryTitle" hidden>YOURSANCTUARY</p>
         <span class="entry-hairline" id="entryHairline" aria-hidden="true"></span>
-        <h1 class="entry-subtitle" id="entrySubtitle">У каждого <br>может быть <em>другой мир</em></h1><p class="portal-tagline" id="portalTagline">Две минуты за пределами повседневности</p>
+        <p class="entry-subtitle" id="entrySubtitle">У каждого <br>может быть <em>другой мир</em></p><p class="portal-tagline" id="portalTagline">Две минуты за пределами повседневности</p>
         <noscript><style>.entry-noscript{margin:14px auto 0;max-width:36ch;font-family:var(--sans);font-size:clamp(12px,3.2vw,14px);line-height:1.6;color:var(--champagne);opacity:.82}</style><p class="entry-noscript">YOURSANCTUARY — пространство для эмоционального отдыха. Атмосферные путешествия через природу, музыку и кинематографические образы. Возможность отвлечься от повседневности.</p></noscript>
       </div>
       
@@ -375,13 +437,13 @@ new MutationObserver(format).observe(el,{childList:true,characterData:true,subtr
     </div>
   </section>
 
-  <script src="./videos-data.js?v=190" defer></script>
-  <script src="./videos-pexels.js?v=190" defer></script>
-  <script src="./videos-unified.js?v=190" defer></script>
-  <script src="./player.js?v=190" defer></script>
-  <script src="./buffer.js?v=190" defer></script>
-  <script src="./audio.js?v=190" defer></script>
-  <script src="./app.js?v=190" defer></script>
-  <script src="./diagnostics.js?v=190" defer></script>
-  <script src="./brand-video.js?v=190" defer></script></body>
+  <script src="./videos-data.js?v=191" defer></script>
+  <script src="./videos-pexels.js?v=191" defer></script>
+  <script src="./videos-unified.js?v=191" defer></script>
+  <script src="./player.js?v=191" defer></script>
+  <script src="./buffer.js?v=191" defer></script>
+  <script src="./audio.js?v=191" defer></script>
+  <script src="./app.js?v=191" defer></script>
+  <script src="./diagnostics.js?v=191" defer></script>
+  <script src="./brand-video.js?v=191" defer></script></body>
 </html>

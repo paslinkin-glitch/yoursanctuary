@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v190). */
+/* Yoursanctuary — application shell (v191). */
 (function () {
   'use strict';
 
@@ -6,6 +6,7 @@
   var LOCK_KEY = 'sanctuary.fate.door.until';
   var LEGACY_LOCK_KEY = 'sanctuary.door.until';
   var LANG_KEY = 'sanctuary.lang';
+  var ONBOARDING_KEY = 'sanctuary_onboarding_seen_v1';
   var SEO_TITLE_RU = 'YOURSANCTUARY — пространство для эмоционального отдыха';
   var SEO_DESC_RU = 'Атмосферные путешествия через природу, музыку и кинематографические образы. Возможность отвлечься от повседневности.';
   var SEO_TITLE_EN = 'YOURSANCTUARY — a space for emotional rest';
@@ -112,6 +113,7 @@
     entryTimer: 0,
     controlsTimer: 0,
     entryPending: false,
+    onboardingOpen: false,
     prickTimer: 0,
     prickClassTimer: 0,
     swUpdatePending: false,
@@ -154,6 +156,14 @@
       fateAction: 'Open your sanctuary',
       starsAction: 'To the stars',
       entryGroup: 'Choose a route',
+      onboardingIntro: 'A place to stop. For those who are tired. Ground yourself, exhale, and come back to yourself.',
+      onboardingGuide: 'How to use',
+      onboardingSwipe: 'Swipe or arrow keys — next video.',
+      onboardingSound: 'Sound — on or off at any moment.',
+      onboardingContinue: 'Continue',
+      onboardingSocial: 'Social',
+      onboardingTelegram: 'Telegram — YOURSANCTUARY, new tab',
+      onboardingInstagram: 'Instagram — YOURSANCTUARY, new tab',
       choiceTitle: 'Choose your path',
       choiceGroup: 'Choose a story',
       choiceJourneyMeta: '2 min 20 s · from light to storm',
@@ -245,6 +255,14 @@
       fateAction: 'Открыть пространство',
       starsAction: 'К звёздам',
       entryGroup: 'Выберите маршрут',
+      onboardingIntro: 'Место, где можно остановиться. Для тех, кто устал. Здесь можно заземлиться, выдохнуть и вернуться к себе.',
+      onboardingGuide: 'Как пользоваться',
+      onboardingSwipe: 'Свайп или стрелки — переход между видео.',
+      onboardingSound: 'Звук — включить или выключить в любой момент.',
+      onboardingContinue: 'Продолжить',
+      onboardingSocial: 'Соцсети',
+      onboardingTelegram: 'Telegram — YOURSANCTUARY, новая вкладка',
+      onboardingInstagram: 'Instagram — YOURSANCTUARY, новая вкладка',
       choiceTitle: 'Выбери свой путь',
       choiceGroup: 'Выберите историю',
       choiceJourneyMeta: '2 мин 20 с · от света к буре',
@@ -580,6 +598,15 @@
     if (el.fateLabel) el.fateLabel.textContent = pack.fateAction || 'Leave it to fate';
     if (el.starsLabel) el.starsLabel.textContent = pack.starsAction || 'To the stars';
     if (el.entryCompass) el.entryCompass.setAttribute('aria-label', pack.journeyAction || pack.enterLabel);
+    if (el.onboardingIntro) el.onboardingIntro.textContent = pack.onboardingIntro || I18N.en.onboardingIntro;
+    if (el.onboardingGuideLabel) el.onboardingGuideLabel.textContent = pack.onboardingGuide || I18N.en.onboardingGuide;
+    if (el.onboardingSwipe) el.onboardingSwipe.textContent = pack.onboardingSwipe || I18N.en.onboardingSwipe;
+    if (el.onboardingSound) el.onboardingSound.textContent = pack.onboardingSound || I18N.en.onboardingSound;
+    if (el.onboardingContinue) el.onboardingContinue.textContent = pack.onboardingContinue || I18N.en.onboardingContinue;
+    if (el.onboardingSocial) el.onboardingSocial.setAttribute('aria-label', pack.onboardingSocial || I18N.en.onboardingSocial);
+    if (el.onboardingTelegram) el.onboardingTelegram.setAttribute('aria-label', pack.onboardingTelegram || I18N.en.onboardingTelegram);
+    if (el.onboardingInstagram) el.onboardingInstagram.setAttribute('aria-label', pack.onboardingInstagram || I18N.en.onboardingInstagram);
+    renderOnboardingGift();
     if (el.fateBtn) el.fateBtn.setAttribute('aria-label', pack.fateAction || 'Leave it to fate');
     if (el.starsBtn) el.starsBtn.setAttribute('aria-label', pack.starsAction || 'To the stars');
     if (el.iosSheetStep) el.iosSheetStep.textContent = pack.iosFullscreenHint;
@@ -623,6 +650,13 @@
     var text = state.entryPending ? '' :
       (state.entryError ? pack.entryError : (state.gift && !state.inside ? pack.giftLine : ''));
     el.entryNote.textContent = text;
+  }
+
+  function renderOnboardingGift() {
+    if (!el.onboardingGift) return;
+    var visible = Boolean(state.gift);
+    el.onboardingGift.hidden = !visible;
+    if (visible) el.onboardingGift.textContent = t('giftLine');
   }
 
   /* --------------------------------------------------------------- session */
@@ -1111,7 +1145,7 @@
 
   function maybeReloadForUpdate() {
     if (!state.swUpdatePending || state.swReloading) return;
-    if (state.inside || state.finaleOpen || document.hidden) return;
+    if (state.inside || state.finaleOpen || state.onboardingOpen || document.hidden) return;
     state.swUpdatePending = false;
     state.swReloading = true;
     window.location.reload();
@@ -1402,6 +1436,7 @@
     state.entryTimer = window.setTimeout(function () {
       state.entryTimer = 0;
       if (state.inside) el.entry.hidden = true;
+      document.body.classList.remove('is-onboarding-handoff');
       updateEntryControlVisibility();
     }, reduce ? 0 : ENTRY_DISSOLVE_MS + 25);
     startPendingAudio(currentClip());
@@ -2249,6 +2284,17 @@
     });
 
     on(document, 'keydown', function (event) {
+      if (state.onboardingOpen) {
+        if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
+          var onboardingTarget = event.target;
+          var onboardingTag = onboardingTarget && onboardingTarget.tagName ? String(onboardingTarget.tagName).toUpperCase() : '';
+          if (onboardingTag !== 'BUTTON' && onboardingTag !== 'A') {
+            if (event.preventDefault) event.preventDefault();
+            finishOnboarding();
+          }
+        }
+        return;
+      }
       if (event.key === 'Tab' && state.inside && !state.entryPending && !state.errorOpen && el.stage) {
         setControls(true);
       }
@@ -2730,6 +2776,7 @@
       el.entry.classList.remove('is-leaving');
     }
     document.body.classList.remove('is-hint-gone');
+    document.body.classList.remove('is-onboarding-handoff');
     if (el.entryHead) el.entryHead.hidden = false;
     if (el.entryLock) el.entryLock.hidden = true;
     if (el.stage) el.stage.classList.remove('is-controls-visible', 'is-error', 'is-zero-ui', 'is-fate-route');
@@ -2814,6 +2861,7 @@
       el.entry.classList.remove('is-leaving');
     }
     document.body.classList.remove('is-hint-gone');
+    document.body.classList.remove('is-onboarding-handoff');
     if (el.entryHead) el.entryHead.hidden = false;
     if (el.entryLock) el.entryLock.hidden = true;
     if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding', 'is-story-active', 'is-prick', 'is-controls-visible', 'is-error', 'is-zero-ui', 'is-fate-route');
@@ -3027,10 +3075,10 @@
 
   function enter(route) {
     var name = routeName(route);
-    if (state.inside) return;
+    if (state.inside) return false;
     if (name === 'fate' && state.locked) {
       renderFateLock();
-      return;
+      return false;
     }
     state.lastAction = name;
     window.SanctuaryAudio.unlock();
@@ -3045,10 +3093,57 @@
       if (el.entry) el.entry.hidden = false;
       updateEntryControlVisibility();
       focusEntry();
-      return;
+      return false;
     }
     pulse(4);
     track('enter', { route: name });
+    return true;
+  }
+
+  function hideOnboarding() {
+    var node = el.onboarding;
+    document.documentElement.classList.remove('is-onboarding');
+    if (!node) return;
+    if (prefersReducedMotion()) {
+      node.classList.remove('is-leaving');
+      node.hidden = true;
+      return;
+    }
+    node.classList.add('is-leaving');
+    window.setTimeout(function () {
+      node.classList.remove('is-leaving');
+      node.hidden = true;
+    }, 300);
+  }
+
+  function finishOnboarding(event) {
+    if (!state.onboardingOpen) return;
+    if (event) {
+      if (event.preventDefault) event.preventDefault();
+      if (event.stopPropagation) event.stopPropagation();
+    }
+    state.onboardingOpen = false;
+    storageSet(ONBOARDING_KEY, '1');
+    hideOnboarding();
+    document.body.classList.add('is-onboarding-handoff');
+    window.setTimeout(function () {
+      if (state.inside && state.entryPending) document.body.classList.remove('is-onboarding-handoff');
+    }, 12000);
+    if (el.entry) el.entry.inert = false;
+    window.SanctuaryAudio.unlock();
+    requestFullscreen();
+    var started = enter('fate');
+    if (started === false) document.body.classList.remove('is-onboarding-handoff');
+    track('onboarding_continue', { started: started !== false });
+  }
+
+  function bindOnboarding() {
+    if (!el.onboarding || el.onboarding.hidden) return false;
+    if (!document.documentElement.classList.contains('is-onboarding')) return false;
+    state.onboardingOpen = true;
+    if (el.entry) el.entry.inert = true;
+    on(el.onboardingContinue, 'click', finishOnboarding);
+    return true;
   }
 
   function bindEntry() {
@@ -3169,7 +3264,7 @@
         navigator.serviceWorker.addEventListener('controllerchange', function () {
           if (!hadController || state.swReloading) return;
           hadController = false;
-          if (state.inside || state.finaleOpen || document.hidden) {
+          if (state.inside || state.finaleOpen || state.onboardingOpen || document.hidden) {
             state.swUpdatePending = true;
             return;
           }
@@ -3186,7 +3281,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=190', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=191', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -3267,6 +3362,16 @@
     el.lockTime = byId('entryLockTime');
     el.lockKicker = byId('entryLockKicker');
     el.lockHint = byId('entryLockHint');
+    el.onboarding = byId('onboarding');
+    el.onboardingIntro = byId('onboardingIntro');
+    el.onboardingGift = byId('onboardingGift');
+    el.onboardingGuideLabel = byId('onboardingGuideLabel');
+    el.onboardingSwipe = byId('onboardingSwipe');
+    el.onboardingSound = byId('onboardingSound');
+    el.onboardingSocial = byId('onboardingSocial');
+    el.onboardingTelegram = byId('onboardingTelegram');
+    el.onboardingInstagram = byId('onboardingInstagram');
+    el.onboardingContinue = byId('onboardingContinue');
   }
 
   function readGift() {
@@ -3315,6 +3420,7 @@
     bindEntry();
     bindGestures();
     bindCompass();
+    bindOnboarding();
     attachAnalytics();
     attachServiceWorker();
 
@@ -3356,6 +3462,7 @@
       window.setTimeout(finishSplash, 2500);
     }
     track('boot', { lang: state.lang, gift: state.gift, locked: state.locked });
+    if (state.onboardingOpen) track('onboarding_show', {});
   }
 
   if (document.readyState === 'loading') {

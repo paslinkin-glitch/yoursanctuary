@@ -42,6 +42,7 @@ jobs:
                   await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:100,downloadThroughput:375000,uploadThroughput:93750,connectionType:'cellular4g'});
                   await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
                   await page.addInitScript(()=>{
+                    try{localStorage.setItem('sanctuary_onboarding_seen_v1','1')}catch(_){}
                     window.metrics={frames:0,dropped:0,waiting:0,playing:0,longTasks:0,events:[]};
                     new PerformanceObserver(l=>{window.metrics.longTasks+=l.getEntries().length}).observe({entryTypes:['longtask']});
                     for(const type of ['waiting','playing','stalled'])document.addEventListener(type,e=>{if(e.target.tagName==='VIDEO'){window.metrics.events.push({type,t:performance.now(),src:e.target.currentSrc});if(type==='waiting')window.metrics.waiting++;if(type==='playing')window.metrics.playing++;}},true);

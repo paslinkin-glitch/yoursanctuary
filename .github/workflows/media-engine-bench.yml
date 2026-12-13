@@ -49,6 +49,7 @@ jobs:
           ];
 
           const INIT = () => {
+            try { localStorage.setItem('sanctuary_onboarding_seen_v1', '1'); } catch (_) {}
             const bench = {
               loads: 0, videoLoads: 0, audioLoads: 0, mediaCreated: 0, longTasks: [], errors: [],
               swipes: [], cuts: [], presented: [], stalls: [], stallStart: 0, stallMs: 0,
