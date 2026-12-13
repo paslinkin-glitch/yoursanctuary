@@ -340,6 +340,26 @@ body.is-onboarding-handoff #entry #fateBtn{visibility:hidden;}
 @media(prefers-reduced-motion:no-preference){#onboarding:not([hidden]) .onboarding-atmosphere{animation:ysLightShift 12s ease-in-out infinite alternate;}@keyframes ysLightShift{from{opacity:.35}to{opacity:.85}}}
 body.is-onboarding-handoff #entry .entry-menu{visibility:hidden;}
 </style>
+<style id="onboarding-threshold">
+#onboarding{background:#101413;isolation:isolate;}
+#onboarding .onboarding-atmosphere{background:none;animation:none;opacity:1;}
+#onboarding .onboarding-vignette{opacity:.65;}
+#onboarding .threshold-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;background:radial-gradient(ellipse at 75% 30%,#39443e,#101413 70%);}
+#onboarding .onboarding-shell{z-index:2;}
+#onboarding.is-leaving{opacity:0;}
+</style>
+<script>
+document.addEventListener('DOMContentLoaded',function(){
+ const host=document.querySelector('#onboarding .onboarding-atmosphere'), panel=document.getElementById('onboarding');
+ if(!host||!panel)return;
+ const canvas=document.createElement('canvas');canvas.className='threshold-canvas';host.prepend(canvas);
+ const gl=canvas.getContext('webgl',{alpha:false,antialias:false,preserveDrawingBuffer:false});if(!gl)return;
+ const vertex='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+ const fragment='precision mediump float;uniform vec2 res;uniform float t;void main(){vec2 uv=gl_FragCoord.xy/res;vec2 p=(uv-vec2(.78,.68))*vec2(res.x/res.y,1.);float light=exp(-3.8*dot(p,p));float haze=0.5+0.5*sin(uv.x*3.+uv.y*4.+sin(t*.12)*.6);float depth=smoothstep(0.,1.,uv.y);vec3 c=mix(vec3(.035,.045,.043),vec3(.13,.17,.15),light*(.65+.25*haze));c+=vec3(.07,.065,.045)*light*depth;gl_FragColor=vec4(c,1.);}';
+ function shader(type,src){const a=gl.createShader(type);gl.shaderSource(a,src);gl.compileShader(a);if(!gl.getShaderParameter(a,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(a));return a;}
+ try{const prog=gl.createProgram();gl.attachShader(prog,shader(gl.VERTEX_SHADER,vertex));gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,fragment));gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))return;gl.useProgram(prog);const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);const p=gl.getAttribLocation(prog,'p');gl.enableVertexAttribArray(p);gl.vertexAttribPointer(p,2,gl.FLOAT,false,0,0);const res=gl.getUniformLocation(prog,'res'),time=gl.getUniformLocation(prog,'t');let raf=0;const reduce=matchMedia('(prefers-reduced-motion: reduce)');function draw(ms){raf=0;if(panel.hidden||document.hidden)return;const w=Math.max(1,Math.round(canvas.clientWidth*.65)),h=Math.max(1,Math.round(canvas.clientHeight*.65));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}gl.viewport(0,0,w,h);gl.uniform2f(res,w,h);gl.uniform1f(time,reduce.matches?0:ms*.001);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);if(!reduce.matches)raf=requestAnimationFrame(draw);}function sync(){if(raf)cancelAnimationFrame(raf);raf=0;if(!panel.hidden&&!document.hidden)raf=requestAnimationFrame(draw);}new MutationObserver(sync).observe(panel,{attributes:true,attributeFilter:['hidden']});document.addEventListener('visibilitychange',sync);window.addEventListener('resize',sync);canvas.addEventListener('webglcontextlost',function(e){e.preventDefault();if(raf)cancelAnimationFrame(raf);raf=0;canvas.style.visibility='hidden';});sync();}catch(e){canvas.style.visibility='hidden';}
+});
+</script>
 </head>
 <body>
   <div id="bootSplash" class="boot-splash" role="status" aria-label="YOURSANCTUARY"><img class="boot-mark" src="./assets/sanctuary-mark.svg?v=192" alt="" width="88" height="88" fetchpriority="high"><span class="boot-wordmark">YOURSANCTUARY</span><span class="boot-line" aria-hidden="true"></span></div>
