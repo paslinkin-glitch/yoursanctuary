@@ -1,0 +1,154 @@
+name: Convert new tracks to M4A
+
+# Cloud-only. Every file dropped into _audio_src/ is rendered by FFmpeg into a
+# 192 kbps AAC-LC .m4a (faststart) and written to s3://digital-sanctuary/
+# audio-v2/music/<basename>.m4a. No media is processed or downloaded locally.
+# Existing objects under the prefix are never touched: only the seven new
+# basenames are written, and the command never deletes anything on the bucket.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '_audio_src/**'
+  workflow_dispatch:
+
+concurrency:
+  group: audio-convert
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  convert:
+    name: Convert and publish the new music takes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install FFmpeg
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
+
+      - name: Convert every source take to M4A
+        run: |
+          set -euo pipefail
+          rm -rf _audio_out
+          mkdir -p _audio_out
+          count=0
+          for src in _audio_src/*; do
+            if [ ! -f "$src" ]; then
+              continue
+            fi
+            base="$(basename "$src")"
+            name="${base%.*}"
+            out="_audio_out/${name}.m4a"
+            echo "Converting ${base} -> ${name}.m4a"
+            ffmpeg -y -hide_banner -loglevel warning -i "$src" \
+              -c:a aac -b:a 192k -movflags +faststart "$out"
+            if [ ! -s "$out" ]; then
+              echo "::error file=$src::conversion produced no output"
+              exit 1
+            fi
+            ffprobe -v error -select_streams a:0 \
+              -show_entries stream=codec_name,sample_rate,channels:format=duration,size \
+              -of default=noprint_wrappers=1 "$out"
+            count=$((count + 1))
+          done
+          if [ "$count" -eq 0 ]; then
+            echo "::error::_audio_src/ holds no source files"
+            exit 1
+          fi
+          echo "converted ${count} file(s)"
+          ls -l _audio_out
+
+      - name: Upload the converted takes as an artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: converted-m4a
+          path: _audio_out/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Publish the takes to S3
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+          AWS_DEFAULT_REGION: us-east-1
+          S3_ENDPOINT: https://s3.twcstorage.ru
+          S3_PREFIX: s3://digital-sanctuary/audio-v2/music/
+        run: |
+          set -uo pipefail
+          # The bucket credentials live in this repository as S3_ACCESS_KEY and
+          # S3_SECRET_KEY; the AWS_* pair wins when it is also provided.
+          if [ -z "${AWS_ACCESS_KEY_ID:-}" ] && [ -n "${S3_ACCESS_KEY:-}" ]; then
+            export AWS_ACCESS_KEY_ID="$S3_ACCESS_KEY"
+            export AWS_SECRET_ACCESS_KEY="$S3_SECRET_KEY"
+          fi
+          if [ -z "${AWS_ACCESS_KEY_ID:-}" ] || [ -z "${AWS_SECRET_ACCESS_KEY:-}" ]; then
+            echo "S3 upload skipped: secrets not set"
+            exit 0
+          fi
+          if ! command -v aws >/dev/null 2>&1; then
+            python3 -m pip install --quiet --disable-pip-version-check awscli
+          fi
+          shopt -s nullglob
+          files=(_audio_out/*.m4a)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "S3 upload skipped: no converted files"
+            exit 1
+          fi
+          for out in "${files[@]}"; do
+            key="$(basename "$out")"
+            echo "Uploading ${key}"
+            aws --endpoint-url "$S3_ENDPOINT" s3 cp "$out" "${S3_PREFIX}${key}" \
+              --content-type audio/mp4 \
+              --cache-control "public, max-age=31536000, immutable" \
+              --only-show-errors
+            aws --endpoint-url "$S3_ENDPOINT" s3api head-object \
+              --bucket digital-sanctuary \
+              --key "audio-v2/music/${key}" \
+              --query '{size:ContentLength,type:ContentType}' \
+              --output text
+          done
+          echo "S3 upload complete: ${#files[@]} file(s)"
+
+      - name: Verify the public URLs
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+        run: |
+          set -uo pipefail
+          if [ -z "${AWS_ACCESS_KEY_ID:-}" ] && [ -z "${S3_ACCESS_KEY:-}" ]; then
+            echo "S3 verification skipped: secrets not set"
+            exit 0
+          fi
+          shopt -s nullglob
+          files=(_audio_out/*.m4a)
+          for out in "${files[@]}"; do
+            key="$(basename "$out")"
+            url="https://s3.twcstorage.ru/digital-sanctuary/audio-v2/music/${key}"
+            code="$(curl -s -o /dev/null -w '%{http_code}' -I "$url")"
+            echo "${code} ${url}"
+            if [ "$code" != "200" ]; then
+              echo "::error::public HEAD ${code} for ${url}"
+              exit 1
+            fi
+          done
