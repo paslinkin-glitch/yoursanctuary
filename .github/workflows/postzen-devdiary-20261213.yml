@@ -1,0 +1,58 @@
+name: Publish authorized Telegram diary 2026-12-13
+on:
+  push:
+    branches: [ops/postzen-devdiary-20261213]
+    paths: ['.github/workflows/postzen-devdiary-20261213.yml']
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check and send exact authorized text
+        env:
+          POSTZEN_API_KEY: ${{ secrets.POSTZEN_API_KEY }}
+        run: |
+          set -euo pipefail
+          cat > /tmp/caption <<'CAPTION'
+          Дневник разработки — YOURSANCTUARY
+          
+          Продолжаю работу над приложением. Сейчас основное внимание — плавности переходов, стабильности воспроизведения видео и доработке интерфейса.
+          
+          Хочу, чтобы погружение в другой мир начиналось с первого касания. Без лишних действий, инструкций и визуального шума.
+          
+          Работа продолжается.
+          
+          https://yoursanctuary.ru/
+          
+          #YOURSANCTUARY #ДневникРазработки #РазработкаПриложения
+          CAPTION
+          api=https://api.postzen.dev/v1
+          get() { curl -fsS --max-time 30 -H "Authorization: Bearer $POSTZEN_API_KEY" "$@"; }
+          id=$(get "$api/accounts" | jq -er '[.accounts[] | select(.platform=="telegram" and ((.username // "")|ltrimstr("@")|ascii_downcase)=="yoursanctuary_ru" and .status=="connected")] | if length==1 then .[0]._id else error("account not confirmed") end')
+          echo "Telegram account connected"
+          caption=$(cat /tmp/caption)
+          for page in $(seq 1 100); do
+            posts=$(get --get "$api/posts" --data-urlencode "accountId=$id" --data-urlencode "limit=100" --data-urlencode "page=$page")
+            count=$(jq -er '.posts|length' <<< "$posts")
+            duplicate=$(jq -c --arg c "$caption" '.posts[] | select((.content // .caption // "") == $c) | {id:._id,status,platforms}' <<< "$posts")
+            if [ -n "$duplicate" ]; then echo "Existing matching post"; echo "$duplicate" | jq '{id,status,platforms:[.platforms[]? | {platform,status,platformPostUrl}]}'; exit 0; fi
+            if [ "$count" -lt 100 ]; then break; fi
+            if [ "$page" -eq 100 ]; then exit 1; fi
+          done
+          curl -fsSL --max-time 30 https://t.me/s/yoursanctuary_ru > /tmp/preview
+          grep -q 'data-post="yoursanctuary_ru/' /tmp/preview || { echo "Telegram public preview unavailable; blocked"; exit 1; }
+          if grep -Fq 'Хочу, чтобы погружение в другой мир начиналось с первого касания' /tmp/preview; then echo "Possible duplicate in public feed; blocked"; exit 1; fi
+          echo "Duplicate checks passed"
+          jq -n --arg c "$caption" --arg id "$id" '{content:$c,publishNow:true,platforms:[{platform:"telegram",accountId:$id}]}' > /tmp/payload
+          result=$(curl -fsS --max-time 40 -X POST "$api/posts" -H "Authorization: Bearer $POSTZEN_API_KEY" -H "Content-Type: application/json" -H "x-request-id: ys-20261213-devdiary-tg-v1" --data-binary @/tmp/payload)
+          postid=$(jq -er '(.post // .existingPost)._id' <<< "$result")
+          echo "Post ID: $postid"
+          for i in $(seq 1 12); do
+            post=$(get "$api/posts/$postid")
+            summary=$(jq -c '(.post // .) | {status,platforms:[.platforms[]? | {platform,status,platformPostUrl}]}' <<< "$post")
+            echo "$summary"
+            if jq -e '.platforms[] | select(.platform=="telegram" and .status=="published" and (.platformPostUrl // "")!="")' <<< "$summary" >/dev/null; then exit 0; fi
+            sleep 5
+          done
+          exit 1
