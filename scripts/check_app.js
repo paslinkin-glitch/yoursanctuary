@@ -512,7 +512,7 @@ check('audio: a continuous master is never restarted while it already sounds',
   /if \(record\.starting\)/.test(audioSource) &&
   /if \(record\.starting\) \{[\s\S]{0,220}record\.pendingScene = scene;/.test(audioSource));
 check('audio: the takes stream through media elements instead of decoded full-length buffers',
-  /createMediaElementSource/.test(audioSource) && /el\.loop = !spec\.master;/.test(audioSource) &&
+  /createMediaElementSource/.test(audioSource) && /el\.loop = !spec\.master && !spec\.stream;/.test(audioSource) &&
   audioSource.indexOf('decodeAudioData') === -1 && audioSource.indexOf('createBufferSource') === -1);
 check('audio: a single M4A format replaces the old WebM branch',
   /var FORMAT = 'm4a';/.test(audioSource) && audioSource.indexOf('audio/webm') === -1);
@@ -526,13 +526,15 @@ check('audio: the four fate archetypes own their palettes',
   /shadow: \['stars_dark', 'abyss'\]/.test(audioSource) &&
   /anima_animus: \['abyss', 'tension'\]/.test(audioSource) &&
   /self: \['stars_rise', 'stars_light', 'hope'\]/.test(audioSource));
-check('audio: an archetype change dissolves over 3.5 s',
+check('audio: a Fate take leaves over the 3.5 s archetype dissolve',
   /var ARCHETYPE_CROSSFADE = 3\.5;/.test(audioSource) &&
-  /setMusic\(key, crossing \? ARCHETYPE_CROSSFADE : MUSIC_IN\)/.test(audioSource) &&
+  /setMusic\(next, ARCHETYPE_CROSSFADE\)/.test(audioSource) &&
   /fadeVoice\(previous, crossfade\)/.test(audioSource));
-check('audio: the fate score follows the archetype, not the frame number',
-  /function fateMusicFor/.test(audioSource) && /function commitFateArchetype/.test(audioSource) &&
-  /if \(archetype === fateArchetype && fateMusicKey\) return fateMusicKey;/.test(audioSource) &&
+check('audio: the Fate score is a random stream, independent of the archetype and the frame',
+  /var FATE_RANDOM_TRACKS = \[/.test(audioSource) &&
+  (audioSource.match(/stream: true/g) || []).length === 7 &&
+  /function selectFateTrack/.test(audioSource) && /function advanceFateTrack/.test(audioSource) &&
+  /var fateKey = fatePoolKey\(currentFateTrack\) \|\| selectFateTrack\(\);/.test(audioSource) &&
   audioSource.indexOf('fate: FATE_MUSIC') === -1);
 check('audio: no local audio assets are referenced', audioSource.indexOf('assets/audio') === -1);
 
@@ -658,7 +660,7 @@ check('player: ordinary scenes repeat and explicit finales hold',
 check('audio: the two story masters never loop as elements; the Fate takes still fold their seam',
   /journey_master: \{ file: 'journey_master', level: 1, master: true \}/.test(audioSource) &&
   /stars_master: \{ file: 'stars_master', level: 1, master: true \}/.test(audioSource) &&
-  /el\.loop = !spec\.master;/.test(audioSource) &&
+  /el\.loop = !spec\.master && !spec\.stream;/.test(audioSource) &&
   /function scheduleVoicePause/.test(audioSource) &&
   /crossfade=d=/.test(read('scripts/build_audio_v2.py')));
 check('player: a blocked play() is reported instead of silently freezing',
@@ -3662,12 +3664,6 @@ function repeatKey(key, count) {
 
 const MASTER_JOURNEY_FRAMES = [0].concat(repeatKey('journey_master', 20));
 const MASTER_STARS_FRAMES = [0].concat(repeatKey('stars_master', 20));
-const FATE_ARCHETYPE_MUSIC = {
-  persona: ['journey', 'tension'],
-  shadow: ['stars_dark', 'abyss'],
-  anima_animus: ['abyss', 'tension'],
-  self: ['stars_rise', 'stars_light', 'hope']
-};
 
 const ROUTE_TABLES = {
   journey: { master: 'journey_master', music: MASTER_JOURNEY_FRAMES, amb: JOURNEY_AMB_TABLE, frames: 20 },
@@ -3768,72 +3764,151 @@ async function auditRouteTables() {
     ocean.join(','));
 }
 
-async function auditFateArchetypeMusic() {
-  const sequence = UNIFIED.map((clip) => clip.archetype);
+async function auditFateStream() {
+  const POOL = [
+    'alex-morgan-nature-ambient-548640',
+    'atlasaudio-ambient-636769',
+    'atlasaudio-nature-ambient-625716',
+    'leberch-ambient-ambient-music-595680',
+    'starostin-cinematic-cinematic-music-647717',
+    'tunetank-cinematic-ambient-348342',
+    'velariomusic-ambient-cinematic-598430'
+  ];
+  const poolBlock = audioSource.match(/var FATE_RANDOM_TRACKS = \[([\s\S]*?)\];/);
+  const poolKeys = poolBlock ? Array.from(poolBlock[1].matchAll(/'([^']+)'/g), (match) => match[1]) : [];
+  check('fate pool: the seven published keys are declared in the engine',
+    JSON.stringify(poolKeys) === JSON.stringify(POOL), poolKeys.join(','));
+  check('fate pool: every key is a streaming take of the music registry',
+    POOL.every((key) => new RegExp("'" + key + "': \\{").test(audioSource)) &&
+    (audioSource.match(/stream: true/g) || []).length === 7);
+
+  const music = (h) => h.audios.filter((item) => item.src.indexOf('/music/') !== -1);
+  const keyOf = (item) => item.src.split('/').pop().replace('.m4a', '');
   const h = makeAudioHarness();
   h.audio.unlock();
   h.audio.setRoute('fate');
 
-  const runs = {};
-  let runArchetype = '';
-  let runKey = '';
-  const expected = sequence.map((archetype) => {
-    if (archetype !== runArchetype) {
-      const list = FATE_ARCHETYPE_MUSIC[archetype];
-      runKey = list[(runs[archetype] || 0) % list.length];
-      runs[archetype] = (runs[archetype] || 0) + 1;
-      runArchetype = archetype;
-    }
-    return runKey;
-  });
+  h.audio.play(1, 'persona');
+  await h.wait(40);
+  const first = h.audio.current();
+  const firstEl = h.findMusic(first)[0];
+  check('fate stream: the first visit opens on one of the seven takes',
+    POOL.indexOf(first) !== -1, first);
+  check('fate stream: the take plays once, without the native loop',
+    Boolean(firstEl) && firstEl.loop === false && firstEl.paused === false &&
+    firstEl.playCalls === 1, firstEl ? String(firstEl.playCalls) : 'none');
+  check('fate stream: only the take on air is preloaded, plus one metadata candidate',
+    music(h).length === 2 &&
+    music(h).filter((item) => item.preload === 'auto').length === 1 &&
+    music(h).filter((item) => item.preload === 'metadata').length === 1,
+    music(h).map((item) => keyOf(item) + ':' + item.preload).join(' '));
 
-  const musicMisses = [];
+  /* Sixty swipes through every archetype and every frame: the music keeps its
+     take while the ambience still follows the published frame. */
   const ambMisses = [];
-  const restarts = [];
-  let previousArchetype = '';
-  let previousKey = '';
-  let previousElement = null;
-  let previousPlayCalls = 0;
-
-  for (let scene = 1; scene <= sequence.length; scene += 1) {
-    const archetype = sequence[scene - 1];
-    h.audio.play(scene, archetype);
+  for (let scene = 2; scene <= UNIFIED.length; scene += 1) {
+    h.audio.play(scene, UNIFIED[scene - 1].archetype);
     await h.wait(900);
-    const key = h.audio.current();
-    if (key !== expected[scene - 1]) {
-      musicMisses.push(scene + ':' + archetype + ':' + key + '!=' + expected[scene - 1]);
-    }
-    if (FATE_ARCHETYPE_MUSIC[archetype].indexOf(key) === -1) {
-      musicMisses.push(scene + ':outside:' + key);
-    }
-    if (h.audio.snapshot().archetype !== archetype) {
-      musicMisses.push(scene + ':snapshot:' + h.audio.snapshot().archetype);
-    }
     if (h.audio.ambience() !== FATE_AMB_TABLE[scene]) {
       ambMisses.push(scene + ':' + h.audio.ambience() + '!=' + FATE_AMB_TABLE[scene]);
     }
-    if (archetype === previousArchetype && key === previousKey) {
-      const element = h.findMusic(key)[0];
-      if (!element || element !== previousElement || element.playCalls !== previousPlayCalls) {
-        restarts.push(scene + ':' + key);
-      }
-    }
-    previousArchetype = archetype;
-    previousKey = key;
-    previousElement = h.findMusic(key)[0] || null;
-    previousPlayCalls = previousElement ? previousElement.playCalls : 0;
   }
-
-  check('fate music: every scene takes a track from its archetype palette',
-    musicMisses.length === 0, musicMisses.slice(0, 6).join(' '));
-  check('fate music: a swipe inside one archetype never restarts the track',
-    restarts.length === 0, restarts.slice(0, 6).join(' '));
+  check('fate stream: sixty swipes over four archetypes never restart or change the take',
+    h.audio.current() === first && firstEl.playCalls === 1 && firstEl.paused === false &&
+    music(h).length === 2,
+    h.audio.current() + ' / ' + String(firstEl.playCalls));
   check('fate ambience: the published bed still follows the frame',
     ambMisses.length === 0, ambMisses.slice(0, 6).join(' '));
-  check('fate music: the four palettes hand the score over on archetype changes',
-    new Set(expected).size === 7 && sequence.some((archetype, index) => index > 0 && archetype !== sequence[index - 1]),
-    [...new Set(expected)].join(','));
+
+  /* A real ending: the next random take dissolves in over 3.5 s. */
+  const fadeFrom = h.eventsFor(first, 'music').length;
+  firstEl.finish();
+  await h.wait(40);
+  const second = h.audio.current();
+  const secondEl = h.findMusic(second)[0];
+  const fadeOut = h.eventsFor(first, 'music').slice(fadeFrom);
+  const fadeSpan = fadeOut.length ? fadeOut[fadeOut.length - 1].at - fadeOut[0].at : 0;
+  check('fate stream: a real ending dissolves the next random take in over 3.5 s',
+    second !== first && POOL.indexOf(second) !== -1 && Boolean(secondEl) &&
+    secondEl.paused === false && fadeOut.length >= 16 && Math.abs(fadeSpan - 3.5) < 0.05,
+    second + ' / ' + String(fadeSpan));
+  check('fate stream: the new take gets one candidate behind it, never the pool',
+    music(h).length <= 3 &&
+    music(h).filter((item) => item.preload === 'metadata').length >= 1,
+    music(h).map((item) => keyOf(item) + ':' + item.preload).join(' '));
+
+  /* An ending inside the running dissolve waits for it instead of stacking a
+     second crossfade. */
+  const pending = music(h).filter((item) => item !== firstEl && item !== secondEl)[0];
+  await h.wait(1000);
+  secondEl.finish();
+  await h.wait(40);
+  check('fate stream: an ending inside the dissolve waits instead of stacking a fade',
+    h.audio.current() === second && (!pending || pending.playCalls === 0),
+    h.audio.current() + ' / ' + (pending ? String(pending.playCalls) : 'none'));
+  await h.wait(3000);
+  const third = h.audio.current();
+  check('fate stream: the queued ending starts one new take once the dissolve ends',
+    third !== second && POOL.indexOf(third) !== -1 &&
+    h.findMusic(third)[0].paused === false,
+    third + ' after ' + second);
+  check('fate stream: a queued take never pulls the whole pool into the engine',
+    music(h).length <= 4 &&
+    music(h).filter((item) => item.preload === 'metadata').length >= 1,
+    music(h).map((item) => keyOf(item) + ':' + item.preload).join(' '));
+
+  await h.wait(4000);
+  check('fate stream: at rest only the take on air keeps preload="auto"',
+    music(h).filter((item) => item.preload === 'auto').length === 1,
+    music(h).map((item) => keyOf(item) + ':' + item.preload).join(' '));
+
+  /* A take that spends its retry leaves the pool; the stream moves on. */
+  const doomed = h.audio.current();
+  const doomedEl = h.findMusic(doomed)[0];
+  doomedEl.fire('error');
+  await h.wait(20);
+  check('fate fail: the first failure reloads the same take once',
+    doomedEl.loadCalls === 1 && h.audio.current() === doomed,
+    String(doomedEl.loadCalls));
+  doomedEl.fire('error');
+  await h.wait(120);
+  check('fate fail: an exhausted take is replaced by another pool take',
+    h.audio.current() !== doomed && POOL.indexOf(h.audio.current()) !== -1,
+    doomed + ' -> ' + h.audio.current());
+
+  for (let guard = 0; guard < 10; guard += 1) {
+    const current = h.audio.current();
+    if (!current) break;
+    const element = h.findMusic(current)[0];
+    if (!element) break;
+    element.fire('error');
+    element.fire('error');
+    await h.wait(4200);
+  }
+  check('fate fail: when every take is gone the stream falls silent without an error',
+    h.audio.current() === '' && music(h).filter((item) => !item.paused).length === 0,
+    h.audio.current() + ' / ' + music(h).filter((item) => !item.paused).map(keyOf).join(','));
   h.audio.stop(0.1);
+
+  /* Leaving the route fades the stream; a new visit opens on a fresh take. */
+  const visit = makeAudioHarness();
+  visit.audio.unlock();
+  visit.audio.setRoute('fate');
+  visit.audio.play(1, 'persona');
+  await visit.wait(40);
+  visit.audio.setRoute('journey');
+  check('fate exit: leaving the route fades the whole stream',
+    visit.audio.current() === '' &&
+    visit.audios.filter((item) => item.src.indexOf('/music/') !== -1).every((item) => item.paused),
+    visit.audio.current());
+  visit.audio.setRoute('fate');
+  visit.audio.play(1, 'persona');
+  await visit.wait(40);
+  const reentry = visit.audio.current();
+  check('fate re-entry: a new visit opens on a fresh take from the pool at its start',
+    POOL.indexOf(reentry) !== -1 && visit.findMusic(reentry)[0].currentTime === 0,
+    reentry + ' / ' + String(visit.findMusic(reentry) ? visit.findMusic(reentry)[0].currentTime : 'none'));
+  visit.audio.stop(0.1);
 }
 
 async function auditAudioEngine() {
@@ -4105,55 +4180,44 @@ async function auditAudioEngine() {
     route.audio.ambience() === 'night', route.audio.ambience());
   route.audio.stop(0.1);
 
-  /* Fate hands over between archetypes and never inside one: the new theme
-     enters while the old one still sounds, and the old element is released
-     only after the longer 3.5 s dissolve. */
+  /* Fate is a stream of single takes: a swipe never touches the music, and the
+     end of a take dissolves the next random one in over 3.5 s. */
   const fate = makeAudioHarness();
   fate.audio.unlock();
   fate.audio.setRoute('fate');
   fate.audio.play(1, 'persona');
   await fate.wait(40);
-  const fateJourney = fate.findMusic('journey')[0];
-  const fadeStart = fate.eventsFor('journey', 'music').length;
+  const fateFirstKey = fate.audio.current();
+  const fateFirst = fate.findMusic(fateFirstKey)[0];
   fate.audio.play(2, 'shadow');
-  await fate.wait(20);
-  check('audio fate: a new archetype enters while the old theme still sounds',
-    fate.findMusic('stars_dark').length === 1 && fate.findMusic('stars_dark')[0].paused === false &&
-    fateJourney.paused === false,
-    String(fateJourney.paused));
-  const fadeEvents = fate.eventsFor('journey', 'music').slice(fadeStart);
-  const fadeSpan = fadeEvents.length ? fadeEvents[fadeEvents.length - 1].at - fadeEvents[0].at : 0;
-  check('audio fate: the archetype dissolve runs for 3.5 s',
-    fadeEvents.length >= 16 && Math.abs(fadeSpan - 3.5) < 0.05, String(fadeSpan));
-  await fate.wait(1500);
-  check('audio fate: the old theme is still audible 1.5 s into the dissolve',
-    fateJourney.paused === false, String(fateJourney.paused));
-  await fate.wait(2200);
-  check('audio fate: the outgoing theme is released only after 3.5 s',
-    fateJourney.paused === true && fate.findMusic('stars_dark')[0].paused === false,
-    String(fateJourney.paused));
+  fate.audio.play(3, 'anima_animus');
+  await fate.wait(40);
+  check('audio fate: a swipe changes the frame, never the take',
+    fate.audio.current() === fateFirstKey && fateFirst.playCalls === 1 &&
+    fateFirst.paused === false,
+    fate.audio.current() + ' / ' + String(fateFirst.playCalls));
+  const fateFadeFrom = fate.eventsFor(fateFirstKey, 'music').length;
+  fateFirst.finish();
+  await fate.wait(40);
+  const fateSecondKey = fate.audio.current();
+  const fateSecond = fate.findMusic(fateSecondKey)[0];
+  check('audio fate: the ending take hands the stream to another random take',
+    fateSecondKey !== '' && fateSecondKey !== fateFirstKey && Boolean(fateSecond) &&
+    fateSecond.paused === false && fateSecond.loop === false,
+    fateSecondKey + ' after ' + fateFirstKey);
+  const fateFadeOut = fate.eventsFor(fateFirstKey, 'music').slice(fateFadeFrom);
+  const fateFadeSpan = fateFadeOut.length ? fateFadeOut[fateFadeOut.length - 1].at - fateFadeOut[0].at : 0;
+  const fateIn = fate.eventsFor(fateSecondKey, 'music');
+  const fateInSpan = fateIn.length ? fateIn[fateIn.length - 1].at - fateIn[0].at : 0;
+  check('audio fate: both sides of the handover run for 3.5 s',
+    fateFadeOut.length >= 16 && Math.abs(fateFadeSpan - 3.5) < 0.05 &&
+    fateIn.length >= 16 && Math.abs(fateInSpan - 3.5) < 0.05,
+    String(fateFadeSpan) + ' / ' + String(fateInSpan));
+  check('audio fate: the dissolve ramps the outgoing take to silence',
+    fate.gainFor(fateFirstKey, 'music').gain.value === 0 &&
+    fate.gainFor(fateSecondKey, 'music').gain.value > 0.9,
+    String(fate.gainFor(fateFirstKey, 'music').gain.value));
   fate.audio.stop(0.1);
-
-  const fateRun = makeAudioHarness();
-  fateRun.audio.unlock();
-  fateRun.audio.setRoute('fate');
-  fateRun.audio.play(1, 'persona');
-  await fateRun.wait(40);
-  const personaTake = fateRun.findMusic('journey')[0];
-  fateRun.audio.play(2, 'persona');
-  await fateRun.wait(20);
-  check('audio fate: a swipe inside one archetype keeps one take',
-    fateRun.audio.current() === 'journey' && personaTake.paused === false &&
-    personaTake.playCalls === 1 && fateRun.findMusic('journey').length === 1,
-    String(personaTake.playCalls) + ' / ' + fateRun.audio.current());
-  fateRun.audio.play(3, 'shadow');
-  await fateRun.wait(40);
-  fateRun.audio.play(4, 'persona');
-  await fateRun.wait(40);
-  check('audio fate: re-entering an archetype moves to its next palette track',
-    fateRun.audio.current() === 'tension' && fateRun.findMusic('tension').length === 1,
-    fateRun.audio.current());
-  fateRun.audio.stop(0.1);
 
   const broken = makeAudioHarness();
   broken.audio.unlock();
@@ -5796,7 +5860,7 @@ async function auditStabilization() {
   await auditStallPause();
   await auditThresholdFog();
   await auditRouteTables();
-  await auditFateArchetypeMusic();
+  await auditFateStream();
   await auditAudioEngine();
   await auditProductionRoute();
   await auditMistAudioDecoupling();

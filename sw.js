@@ -1,7 +1,7 @@
-/* Yoursanctuary — service worker (sanctuary-shell-v187). */
+/* Yoursanctuary — service worker (sanctuary-shell-v189). */
 'use strict';
 
-const VERSION = '187';
+const VERSION = '189';
 const CACHE = 'sanctuary-shell-v' + VERSION;
 const CACHE_PREFIX = 'sanctuary-shell-';
 const NETWORK_TIMEOUT_MS = 4200;
@@ -9,29 +9,29 @@ const NETWORK_TIMEOUT_MS = 4200;
 /* Every shell file carries the same version marker as index.html. The whole
    list is mandatory: a partial shell must not activate. */
 const SHELL = [
-  './index.html?v=187',
-  './landing.html?v=187',
-  './style.css?v=187',
-  './app.js?v=187',
-  './diagnostics.js?v=187',
-  './brand-video.js?v=187',
-  './player.js?v=187',
-  './buffer.js?v=187',
-  './audio.js?v=187',
-  './videos-data.js?v=187',
-  './videos-pexels.js?v=187',
-  './videos-unified.js?v=187',
-  './manifest.json?v=187',
-  './assets/sanctuary-mark.svg?v=187',
+  './index.html?v=189',
+  './landing.html?v=189',
+  './style.css?v=189',
+  './app.js?v=189',
+  './diagnostics.js?v=189',
+  './brand-video.js?v=189',
+  './player.js?v=189',
+  './buffer.js?v=189',
+  './audio.js?v=189',
+  './videos-data.js?v=189',
+  './videos-pexels.js?v=189',
+  './videos-unified.js?v=189',
+  './manifest.json?v=189',
+  './assets/sanctuary-mark.svg?v=189',
   './fonts/cormorant-garamond-cyrillic.woff2',
   './fonts/cormorant-garamond-latin.woff2',
   './fonts/manrope-cyrillic.woff2',
   './fonts/manrope-latin.woff2',
-  './icon-192.png?v=187',
-  './icon-512.png?v=187',
-  './icon-512-maskable.png?v=187',
+  './icon-192.png?v=189',
+  './icon-512.png?v=189',
+  './icon-512-maskable.png?v=189',
   './apple-touch-icon.png',
-  './favicon.ico', './assets/brand-icon.svg?v=187', './favicon-48.png?v=187'
+  './favicon.ico', './assets/brand-icon.svg?v=189', './favicon-48.png?v=189'
 ];
 
 function isCacheable(response) {
@@ -101,6 +101,10 @@ self.addEventListener('fetch', function (event) {
 
   if (!url || url.origin !== self.location.origin) return;
 
+  /* _audio_src/ is conversion material for the cloud workflow: it is never
+     part of the shell, never precached and never stashed. */
+  if (url.pathname.indexOf('/_audio_src/') !== -1) return;
+
   let range = '';
   try {
     range = request.headers.get('range') || '';
@@ -120,7 +124,7 @@ self.addEventListener('fetch', function (event) {
       return response;
     }).catch(function() {
       const isApp = url.searchParams.has('app') || url.pathname.endsWith('/index.html');
-      return matchInCurrentCache(isApp ? './index.html?v=187' : './landing.html?v=187', false).then(function(hit) {
+      return matchInCurrentCache(isApp ? './index.html?v=189' : './landing.html?v=189', false).then(function(hit) {
         return hit || offlineFallback();
       });
     }));
@@ -178,7 +182,7 @@ function cachedFallback(request) {
   return matchInCurrentCache(request, false).then(function (hit) {
     if (hit) return hit;
     if (request.mode !== 'navigate') return Response.error();
-    return matchInCurrentCache('./index.html?v=187', false).then(function (shell) {
+    return matchInCurrentCache('./index.html?v=189', false).then(function (shell) {
       return shell || offlineFallback();
     });
   });

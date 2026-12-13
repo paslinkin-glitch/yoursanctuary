@@ -68,8 +68,9 @@ jobs:
             count=$((count + 1))
           done
           if [ "$count" -eq 0 ]; then
-            echo "::error::_audio_src/ holds no source files"
-            exit 1
+            # A commit that removes the sources must not fail the release.
+            echo "no source takes in _audio_src/: nothing to convert"
+            exit 0
           fi
           echo "converted ${count} file(s)"
           ls -l _audio_out
@@ -111,7 +112,7 @@ jobs:
           files=(_audio_out/*.m4a)
           if [ "${#files[@]}" -eq 0 ]; then
             echo "S3 upload skipped: no converted files"
-            exit 1
+            exit 0
           fi
           for out in "${files[@]}"; do
             key="$(basename "$out")"
@@ -142,6 +143,10 @@ jobs:
           fi
           shopt -s nullglob
           files=(_audio_out/*.m4a)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "S3 verification skipped: no converted files"
+            exit 0
+          fi
           for out in "${files[@]}"; do
             key="$(basename "$out")"
             url="https://s3.twcstorage.ru/digital-sanctuary/audio-v2/music/${key}"

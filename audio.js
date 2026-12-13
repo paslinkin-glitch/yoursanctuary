@@ -89,9 +89,10 @@
   var LIMIT_KNEE = 0.70;
   var LIMIT_STEPS = 8192;
 
-  /* Two continuous story masters plus the seven single-theme takes Fate still
-     uses. The masters are never restarted and never loop as elements; the seven
-     legacy takes keep their native loop. */
+  /* Two continuous story masters, the seven single-theme legacy takes, and the
+     seven Fate stream takes rendered from _audio_src/ by audio-convert.yml.
+     The masters are never restarted and never loop as elements; the legacy
+     takes keep their native loop; a stream take plays exactly once. */
   var MUSIC = {
     journey_master: { file: 'journey_master', level: 1, master: true },
     stars_master: { file: 'stars_master', level: 1, master: true },
@@ -101,8 +102,42 @@
     hope: { file: 'hope', level: 1 },
     stars_dark: { file: 'stars_dark', level: 1 },
     stars_rise: { file: 'stars_rise', level: 1 },
-    stars_light: { file: 'stars_light', level: 1 }
+    stars_light: { file: 'stars_light', level: 1 },
+    'alex-morgan-nature-ambient-548640': {
+      file: 'alex-morgan-nature-ambient-548640', level: 1, stream: true
+    },
+    'atlasaudio-ambient-636769': {
+      file: 'atlasaudio-ambient-636769', level: 1, stream: true
+    },
+    'atlasaudio-nature-ambient-625716': {
+      file: 'atlasaudio-nature-ambient-625716', level: 1, stream: true
+    },
+    'leberch-ambient-ambient-music-595680': {
+      file: 'leberch-ambient-ambient-music-595680', level: 1, stream: true
+    },
+    'starostin-cinematic-cinematic-music-647717': {
+      file: 'starostin-cinematic-cinematic-music-647717', level: 1, stream: true
+    },
+    'tunetank-cinematic-ambient-348342': {
+      file: 'tunetank-cinematic-ambient-348342', level: 1, stream: true
+    },
+    'velariomusic-ambient-cinematic-598430': {
+      file: 'velariomusic-ambient-cinematic-598430', level: 1, stream: true
+    }
   };
+
+  /* Fate plays a continuous random stream out of this pool. The key is the
+     source file without its extension, so a new image is published as
+     audio-v2/music/<basename>.m4a with no list change beyond this array. */
+  var FATE_RANDOM_TRACKS = [
+    'alex-morgan-nature-ambient-548640',
+    'atlasaudio-ambient-636769',
+    'atlasaudio-nature-ambient-625716',
+    'leberch-ambient-ambient-music-595680',
+    'starostin-cinematic-cinematic-music-647717',
+    'tunetank-cinematic-ambient-348342',
+    'velariomusic-ambient-cinematic-598430'
+  ];
 
   /* Seven field recordings for the second, quieter layer. The owner's water
      take is split in two: a river bed for inland water and an ocean bed for the
@@ -150,9 +185,9 @@
     repeat('hope', 3)         /* 18-20 rebirth */
   );
 
-  /* Fate, 60 frames. The score follows the archetype, not the frame number:
-     every run of one archetype keeps one take, so swipes inside it never
-     restart the music, and a new archetype enters from its own palette. */
+  /* The four Fate archetype palettes stay in the engine as the documented
+     design vocabulary, but they no longer choose the music: the route runs on
+     FATE_RANDOM_TRACKS, independent of the archetype and of the frame number. */
   var FATE_ARCHETYPE_MUSIC = {
     persona: ['journey', 'tension'],
     shadow: ['stars_dark', 'abyss'],
@@ -224,13 +259,22 @@
   var ambienceTimer = 0;
   var lastMusicScene = 0;
 
-  /* The Fate score is a property of the archetype run, never of the frame
-     number: the active run keeps one take until the archetype really changes. */
+  /* The archetype bookkeeping stays as the documented Fate vocabulary; the
+     stream below never reads it. */
   var activeArchetype = '';
   var pendingArchetype = '';
   var fateArchetype = '';
   var fateMusicKey = '';
   var fateArchetypeRuns = { persona: 0, shadow: 0, anima_animus: 0, self: 0 };
+
+  /* The Fate stream itself: the take on air, the single take prepared behind
+     it, and the one dissolve that may be running. A second ending inside the
+     same dissolve is queued instead of starting a second crossfade. */
+  var currentFateTrack = '';
+  var nextFateCandidate = '';
+  var fateSwitchTimer = 0;
+  var fateSwitchEnd = 0;
+  var fateQueuedEnd = false;
 
   /* Raw test mode (v182): the Fate route keeps its score but loses the field
      recordings, so the ambience bus is held at silence on that route only. */
@@ -327,13 +371,129 @@
     var number = Math.round(Number(scene) || 0);
     if (number < 1) return '';
     if (activeRoute === 'fate') {
-      var next = fateArchetypeKey(archetype) || activeArchetype || fateArchetype;
-      var fateKey = fateMusicFor(next);
+      /* The stream ignores the archetype and the frame number: a swipe asks
+         for the take that is already on air, so setMusic sees the same key and
+         never restarts it. The first call of a visit picks a random take. */
+      var fateKey = fatePoolKey(currentFateTrack) || selectFateTrack();
       return storyKey(fateKey) ? '' : fateKey;
     }
     var table = SCENE_MUSIC[activeRoute] || JOURNEY_MUSIC;
     if (number >= table.length) return '';
     return activeRoute + '_master';
+  }
+
+  function fatePoolKey(key) {
+    return key && MUSIC[key] && MUSIC[key].stream && FATE_RANDOM_TRACKS.indexOf(key) !== -1 ? key : '';
+  }
+
+  /* A random take that is neither the one leaving nor one that already failed,
+     so seven files always offer six alternatives. */
+  function fateRandomTrack(exclude) {
+    var pool = [];
+    for (var i = 0; i < FATE_RANDOM_TRACKS.length; i += 1) {
+      var key = fatePoolKey(FATE_RANDOM_TRACKS[i]);
+      if (!key || key === exclude) continue;
+      var record = musicVoices[key];
+      if (record && record.failed) continue;
+      pool.push(key);
+    }
+    if (!pool.length) return '';
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  /* Exactly one take is prepared behind the current one, and only its
+     metadata: the other five files are never fetched at the same time. */
+  function prepareFateCandidate(exclude) {
+    nextFateCandidate = fateRandomTrack(exclude);
+    if (!nextFateCandidate) return '';
+    var record = voiceFor('music', nextFateCandidate);
+    if (record && record.el && !record.live) {
+      try { record.el.preload = 'metadata'; } catch (_) {}
+    }
+    return nextFateCandidate;
+  }
+
+  function selectFateTrack() {
+    currentFateTrack = fateRandomTrack();
+    rewindFateVoice(currentFateTrack);
+    prepareFateCandidate(currentFateTrack);
+    return currentFateTrack;
+  }
+
+  /* Every visit and every new take starts at its own beginning, never at the
+     second where a previous visit left it. */
+  function rewindFateVoice(key) {
+    var record = key ? musicVoices[key] : null;
+    if (!record || !record.el) return;
+    try { record.el.currentTime = 0; } catch (_) {}
+  }
+
+  function resetFateStream() {
+    window.clearTimeout(fateSwitchTimer);
+    fateSwitchTimer = 0;
+    fateSwitchEnd = 0;
+    fateQueuedEnd = false;
+    currentFateTrack = '';
+    nextFateCandidate = '';
+  }
+
+  function startFateCrossfade() {
+    fateSwitchEnd = now() + ARCHETYPE_CROSSFADE;
+    window.clearTimeout(fateSwitchTimer);
+    fateSwitchTimer = window.setTimeout(function () {
+      fateSwitchTimer = 0;
+      fateSwitchEnd = 0;
+      if (!fateQueuedEnd) return;
+      fateQueuedEnd = false;
+      advanceFateTrack(currentFateTrack);
+    }, ARCHETYPE_CROSSFADE * 1000 + 40);
+  }
+
+  /* The next take enters only when the current one really ended, or when it
+     failed. Never on a swipe. */
+  function advanceFateTrack(leaving) {
+    if (!ctx || activeRoute !== 'fate' || stopped || muted) return false;
+    if (fateSwitchEnd && now() < fateSwitchEnd) {
+      /* A dissolve is still running: wait for it instead of stacking one. */
+      fateQueuedEnd = true;
+      return false;
+    }
+    var next = fatePoolKey(nextFateCandidate) && nextFateCandidate !== leaving ? nextFateCandidate : '';
+    if (!next || (musicVoices[next] && musicVoices[next].failed)) next = fateRandomTrack(leaving);
+    nextFateCandidate = '';
+    if (!next) {
+      /* Every take in the pool failed: silence, and the picture keeps running. */
+      currentFateTrack = '';
+      var dead = musicVoices[musicKey];
+      if (dead && dead.failed) musicKey = '';
+      return false;
+    }
+    currentFateTrack = next;
+    rewindFateVoice(next);
+    if (!setMusic(next, ARCHETYPE_CROSSFADE)) {
+      currentFateTrack = '';
+      return false;
+    }
+    startFateCrossfade();
+    prepareFateCandidate(next);
+    return true;
+  }
+
+  /* A take that spent its retry is out of the pool. If it was the one on air,
+     the stream steps to another take on its own and the listener hears no gap
+     longer than the dissolve. */
+  function noteVoiceFailure(record) {
+    if (!record || record.layer !== 'music' || record.master) return;
+    if (!fatePoolKey(record.key)) return;
+    if (nextFateCandidate === record.key) {
+      nextFateCandidate = '';
+      if (activeRoute === 'fate' && !stopped && !muted && ctx) prepareFateCandidate(currentFateTrack);
+    }
+    if (activeRoute !== 'fate') return;
+    if (record.key !== currentFateTrack && record.key !== musicKey) return;
+    /* A failed take must not keep the bus open under the next one. */
+    fadeVoice(record, 0.3);
+    advanceFateTrack(record.key);
   }
 
   function ambFor(scene) {
@@ -820,11 +980,12 @@
       starting: false,
       pendingScene: 0,
       master: Boolean(spec.master),
+      stream: Boolean(spec.stream),
       url: root + spec.file + '.' + FORMAT
     };
     el.crossOrigin = 'anonymous';
     el.preload = layer === 'music' ? 'metadata' : 'none';
-    el.loop = !spec.master;
+    el.loop = !spec.master && !spec.stream;
     el.volume = 1;
     try {
       record.node = ctx.createMediaElementSource(el);
@@ -851,6 +1012,7 @@
       record.failed = true;
       record.live = false;
       record.starting = false;
+      noteVoiceFailure(record);
       return;
     }
     record.retries += 1;
@@ -870,6 +1032,7 @@
     } catch (_) {
       record.failed = true;
       record.starting = false;
+      noteVoiceFailure(record);
     }
   }
 
@@ -898,6 +1061,11 @@
       record.timer = 0;
       if (record.live) return;
       try { record.el.pause(); } catch (_) {}
+      /* A take that is leaving keeps no download budget: only the take on air
+         stays at preload="auto". */
+      if (record.stream) {
+        try { record.el.preload = 'metadata'; } catch (_) {}
+      }
     }, Math.max(0, Number(seconds) || 0) * 1000 + 90);
   }
 
@@ -933,8 +1101,17 @@
   }
 
   function onVoiceEnded(record) {
-    if (!record || !record.master || record.key !== musicKey) return;
+    if (!record || record.key !== musicKey) return;
     if (stopped || muted || uiPaused || hidden()) return;
+    /* A Fate stream take plays once. When it really ends, the next random take
+       dissolves in over ARCHETYPE_CROSSFADE; nothing else moves the stream. */
+    if (record.layer === 'music' && !record.master && activeRoute === 'fate' &&
+        fatePoolKey(record.key)) {
+      record.live = false;
+      advanceFateTrack(record.key);
+      return;
+    }
+    if (!record.master) return;
     /* The master is not an element loop: when the 140 s take reaches its own
        5 s tail, the score returns to the current frame with the sought fade, so
        a long stay on the last page is never left in silence. A seek that is
@@ -1320,10 +1497,11 @@
     pendingArchetype = '';
     activeScene = number;
     activeArchetype = nextArchetype;
-    var crossing = activeRoute === 'fate' && Boolean(fateArchetype) && nextArchetype !== fateArchetype;
     if (activeRoute === 'fate') commitFateArchetype(nextArchetype);
     rampMaster(MASTER_RAMP);
-    setMusic(key, crossing ? ARCHETYPE_CROSSFADE : MUSIC_IN);
+    /* On Fate a swipe never fades the score: the stream opens and changes only
+       on its own ending (onVoiceEnded) or on a failure. */
+    setMusic(key, MUSIC_IN);
     startSync();
     if (rawFateSilence()) muteRawAmbience();
     else scheduleAmbience(number, AMB_DELAY_MS, 0);
@@ -1340,10 +1518,11 @@
     var key = musicFor(number, nextArchetype);
     if (!key) return false;
     /* The story master is already streaming; warming it would only compete with
-       the video. Fate's short takes are still warmed, metadata only. */
+       the video. A Fate stream key is the take that is already on air, so it is
+       never re-announced behind itself. */
     if (storyKey(key)) return true;
     var record = voiceFor('music', key);
-    if (record && record.el) {
+    if (record && record.el && !record.live) {
       try { record.el.preload = 'metadata'; } catch (_) {}
     }
     return true;
@@ -1427,6 +1606,7 @@
     pauseLiveVoices(0.35);
     musicKey = '';
     ambKeys = [];
+    resetFateStream();
     fireChange();
   }
 
@@ -1459,6 +1639,7 @@
     activeScene = 0;
     activeArchetype = '';
     pendingArchetype = '';
+    resetFateStream();
     syncOffset = 0;
     depth = 1;
     videoRef.scene = 0;
@@ -1516,6 +1697,8 @@
     activeScene = 0;
     activeArchetype = '';
     pendingArchetype = '';
+    /* Every visit opens on a fresh random take, whatever the previous one was. */
+    resetFateStream();
     if (next === 'fate') {
       fateArchetype = '';
       fateMusicKey = '';
