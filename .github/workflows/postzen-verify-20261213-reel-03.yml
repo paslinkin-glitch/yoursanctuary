@@ -1,0 +1,25 @@
+name: Verify Instagram reel 03 permalink
+on:
+  push:
+    branches: [postzen-transfer-20261213-reel-03]
+    paths: ['.github/workflows/postzen-verify-20261213-reel-03.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Read exact post and Instagram feed
+        env:
+          POSTZEN_API_KEY: ${{ secrets.POSTZEN_API_KEY }}
+        run: |
+          node <<'NODE'
+          const crypto=require('crypto');
+          const id='m1766ydp5ddv8fp2gr4jfg2bbn8m0tam',norm='2ec67c69ad6503b09bc8fd41f30f8fbf837e6a3f595caad01c135532f2b47e8d';
+          const H=s=>crypto.createHash('sha256').update(String(s||'').replace(/\s+/g,' ').trim()).digest('hex');
+          async function get(path,params={}){const u=new URL('https://api.postzen.dev/v1'+path);for(const [k,v] of Object.entries(params))u.searchParams.set(k,v);const r=await fetch(u,{headers:{Authorization:'Bearer '+process.env.POSTZEN_API_KEY},signal:AbortSignal.timeout(30000)});if(!r.ok)throw Error('HTTP '+r.status+' '+path);return r.json()}
+          function links(o){let out=[];function walk(x){if(typeof x==='string'&&/^https:\/\/(www\.)?instagram\.com\/(p|reel)\/[A-Za-z0-9_-]+/.test(x))out.push(x.split('?')[0]);else if(x&&typeof x==='object')Object.values(x).forEach(walk)}walk(o);return [...new Set(out)]}
+          (async()=>{const a=await get('/accounts');const m=(a.accounts||[]).filter(x=>x.platform==='instagram'&&x.status==='connected'&&[x.username,x.displayName].some(t=>String(t||'').replace(/^@/,'').toLowerCase()==='p.a.slinkin'));if(m.length!==1)throw Error('account unverified');const p=await get('/posts/'+id);const q=p.post||p;const t=(q.platforms||[]).find(x=>x.platform==='instagram'&&(!x.accountId||x.accountId===m[0]._id));console.log('POST STATUS '+String(t?.status||q.status)+' LINK '+JSON.stringify(links(t||q)));
+          const r=await get('/inbox/comments',{view:'summary',accountId:m[0]._id,platform:'instagram',limit:100,sortBy:'date',sortOrder:'desc'});if(r.meta?.failedAccounts?.length||r.meta?.accountsSkipped?.length)throw Error('feed refresh failed');const rows=r.posts||r.data?.posts||r.data;if(!Array.isArray(rows))throw Error('feed response unexpected');const hits=rows.filter(x=>H(x.caption||x.content)===norm);console.log('FEED MATCHES '+hits.length+' LINK '+JSON.stringify(hits.flatMap(links)));})().catch(e=>{console.log('VERIFY ERROR '+e.message);process.exitCode=1});
+          NODE
