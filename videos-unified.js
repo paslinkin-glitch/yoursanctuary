@@ -103,7 +103,8 @@
     'sc-05': 'new-08',
     'px-13-31862745': 'new-10',
     'px-28-26974682': 'new-11',
-    'sc-25': 'new-12'
+    'sc-25': 'new-12',
+    'px-07-36805605': '097_put'
   };
 
   var FATE_MEDIA = {
@@ -116,7 +117,8 @@
     'sc-05': { size: 16197727, size720: 4351829, duration: 12.95 },
     'px-13-31862745': { size: 10726533, size720: 1557949, duration: 12.79 },
     'px-28-26974682': { size: 14729719, size720: 2895024, duration: 14.96 },
-    'sc-25': { size: 20112921, size720: 5582273, duration: 22.0 }
+    'sc-25': { size: 20112921, size720: 5582273, duration: 22.0 },
+    'px-07-36805605': { size: 24985745, size720: 8693770, duration: 20.6 }
   };
 
   function fateFile(id) {

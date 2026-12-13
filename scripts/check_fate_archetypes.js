@@ -43,8 +43,9 @@ const EXPECTED = {
   ]
 };
 
-/* v186: the ten slots whose master was replaced, and the file that now serves
-   the same archetype folder. The scene identity and the archetype never move. */
+/* v186 plus v194: the eleven slots whose master was replaced, and the file that
+   now serves the same archetype folder. The scene identity and the archetype
+   never move. */
 const REPLACEMENTS = {
   'sc-21': 'new-01',
   'px-19-16193169': 'new-03',
@@ -55,7 +56,8 @@ const REPLACEMENTS = {
   'sc-05': 'new-08',
   'px-13-31862745': 'new-10',
   'px-28-26974682': 'new-11',
-  'sc-25': 'new-12'
+  'sc-25': 'new-12',
+  'px-07-36805605': '097_put'
 };
 
 let passed = 0;
@@ -92,7 +94,7 @@ const W = sandbox.window;
 const UNIFIED = W.VIDEOS_UNIFIED;
 const EXPORTED_FILES = W.VIDEOS_FATE_FILES || {};
 
-check('v186: replacement map is exported', JSON.stringify(EXPORTED_FILES) === JSON.stringify(REPLACEMENTS),
+check('v194: replacement map is exported', JSON.stringify(EXPORTED_FILES) === JSON.stringify(REPLACEMENTS),
   JSON.stringify(EXPORTED_FILES));
 
 check('registry holds all 60 scenes', Array.isArray(UNIFIED) && UNIFIED.length === 60,
@@ -123,7 +125,7 @@ for (const clip of Array.isArray(UNIFIED) ? UNIFIED : []) {
   urlChecks.push(clip.url, clip.url720, clip.url1080);
 }
 
-check('v186: all ten replaced slots are present', Object.keys(REPLACEMENTS).length === 10 &&
+check('v194: all eleven replaced slots are present', Object.keys(REPLACEMENTS).length === 11 &&
   Object.keys(REPLACEMENTS).every((stem) => Boolean(seen[stem])),
   Object.keys(REPLACEMENTS).filter((stem) => !seen[stem]).join(','));
 
@@ -235,7 +237,7 @@ if (ONLINE) {
 }
 
 const report = {
-  version: 186,
+  version: 194,
   scenes: UNIFIED.length,
   archetypes: counts,
   replacements: Object.keys(REPLACEMENTS).length,
@@ -244,9 +246,9 @@ const report = {
   online: onlineReport
 };
 fs.mkdirSync(path.join(ROOT, 'reports'), { recursive: true });
-fs.writeFileSync(path.join(ROOT, 'reports', 'fate-archetypes-v186.json'), JSON.stringify(report, null, 2));
+fs.writeFileSync(path.join(ROOT, 'reports', 'fate-archetypes-v194.json'), JSON.stringify(report, null, 2));
 
-console.log('FATE ARCHETYPES v186');
+console.log('FATE ARCHETYPES v194');
 console.log('scenes: ' + UNIFIED.length + '  archetypes: ' + JSON.stringify(counts));
 console.log('urls: ' + (onlineReport ? onlineReport.ok + '/' + onlineReport.requested + ' HEAD 200' : '180 defined, online check skipped'));
 if (fs.existsSync(VIDEO_DIR)) {
