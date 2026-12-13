@@ -296,6 +296,25 @@ new MutationObserver(format).observe(el,{childList:true,characterData:true,subtr
 });
 });
 </script>
+<style id="onboarding-continuity">
+#onboarding{background:linear-gradient(180deg,rgba(8,10,10,.78),rgba(8,10,10,.48) 45%,rgba(8,10,10,.85));padding-inline:max(24px,env(safe-area-inset-left,0px));}
+#onboarding .onboarding-shell{max-width:680px;margin-inline:0;}
+#onboarding .onboarding-brand-line,#onboarding .onboarding-rule,#onboarding .onboarding-label,#onboarding .onboarding-grain{display:none;}
+#onboarding .onboarding-mark{width:25px;height:25px;opacity:1;}
+#onboarding .onboarding-eyebrow{font:300 11px/1 "Helvetica Neue",Arial,sans-serif;letter-spacing:.14em;color:#f5f2eb;}
+#onboarding .onboarding-body{justify-content:center;gap:clamp(20px,5dvh,48px);padding-block:20px;}
+#onboarding .onboarding-title{font:400 clamp(32px,10vw,52px)/1.02 "Helvetica Neue",Arial,sans-serif;letter-spacing:-.045em;white-space:normal;max-width:12ch;text-shadow:0 1px 3px #0006;}
+#onboarding .onboarding-intro{font:400 15px/1.5 "Helvetica Neue",Arial,sans-serif;margin-top:18px;max-width:34ch;color:#f5f2eb;}
+#onboarding .onboarding-list,#onboarding .onboarding-item{border:0;}
+#onboarding .onboarding-item{font:400 13px/1.45 "Helvetica Neue",Arial,sans-serif;padding:7px 0;color:#f5f2eb;gap:10px;}
+#onboarding .onboarding-social{display:none;}
+#onboarding .onboarding-cta{width:auto;min-height:46px;height:46px;padding:0 17px;gap:14px;background:rgba(245,242,235,.88);color:#161715;font:500 13px/1 "Helvetica Neue",Arial,sans-serif;letter-spacing:0;box-shadow:none;}
+#onboarding .onboarding-foot{padding-bottom:clamp(8px,5dvh,44px);}
+html.is-onboarding #entry .entry-brand-mark,html.is-onboarding #entry .landing-wordmark,html.is-onboarding #entry .entry-foot,html.is-onboarding #entry .portal-menu,html.is-onboarding #entry #fateBtn,html.is-onboarding #entry .landing-signature,html.is-onboarding #entry .entry-swipe-hint{visibility:hidden;}
+@media(prefers-reduced-motion:no-preference){#onboarding{animation:ysOnbDissolve 280ms ease both;}#onboarding.is-leaving{animation:none;transition:opacity 280ms ease;}@keyframes ysOnbDissolve{from{opacity:0}to{opacity:1}}}
+@media(min-width:700px){#onboarding{padding-inline:clamp(24px,7vw,100px);}}
+@media(max-height:480px){#onboarding .onboarding-body{gap:12px;padding-block:8px;}#onboarding .onboarding-title{font-size:28px;}#onboarding .onboarding-foot{padding-bottom:0;}}
+</style>
 </head>
 <body>
   <div id="bootSplash" class="boot-splash" role="status" aria-label="YOURSANCTUARY"><img class="boot-mark" src="./assets/sanctuary-mark.svg?v=192" alt="" width="88" height="88" fetchpriority="high"><span class="boot-wordmark">YOURSANCTUARY</span><span class="boot-line" aria-hidden="true"></span></div>
