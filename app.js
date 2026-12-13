@@ -159,14 +159,15 @@
       fateAction: 'Open your sanctuary',
       starsAction: 'To the stars',
       entryGroup: 'Choose a route',
-      onboardingIntro: 'A place to stop. For those who are tired. Ground yourself, exhale, and come back to yourself.',
-      onboardingEyebrow: 'Before we begin',
+      onboardingTitle: 'You can simply be',
+      onboardingIntro: 'Cinematic imagery and sound — a space for mindfulness, grounding and rest.',
+      onboardingEyebrow: 'YOURSANCTUARY',
       onboardingAbout: 'About the project',
       onboardingClose: 'Back to the entrance',
       onboardingGuide: 'How to use',
       onboardingSwipe: 'Swipe or arrow keys — next video.',
       onboardingSound: 'Sound — on or off at any moment.',
-      onboardingContinue: 'Continue',
+      onboardingContinue: 'Immerse yourself',
       onboardingSocial: 'Social',
       onboardingTelegram: 'Telegram — YOURSANCTUARY, new tab',
       onboardingInstagram: 'Instagram — YOURSANCTUARY, new tab',
@@ -261,14 +262,15 @@
       fateAction: 'Открыть пространство',
       starsAction: 'К звёздам',
       entryGroup: 'Выберите маршрут',
-      onboardingIntro: 'Место, где можно остановиться. Для тех, кто устал. Здесь можно заземлиться, выдохнуть и вернуться к себе.',
-      onboardingEyebrow: 'Перед началом',
+      onboardingTitle: 'Можно просто быть',
+      onboardingIntro: 'Кинематографические образы и звук — пространство для осознанности, заземления и отдыха.',
+      onboardingEyebrow: 'YOURSANCTUARY',
       onboardingAbout: 'О проекте',
       onboardingClose: 'Вернуться на главную',
       onboardingGuide: 'Как пользоваться',
       onboardingSwipe: 'Свайп или стрелки — переход между видео.',
       onboardingSound: 'Звук — включить или выключить в любой момент.',
-      onboardingContinue: 'Продолжить',
+      onboardingContinue: 'Погрузиться',
       onboardingSocial: 'Соцсети',
       onboardingTelegram: 'Telegram — YOURSANCTUARY, новая вкладка',
       onboardingInstagram: 'Instagram — YOURSANCTUARY, новая вкладка',
@@ -607,6 +609,7 @@
     if (el.fateLabel) el.fateLabel.textContent = pack.fateAction || 'Leave it to fate';
     if (el.starsLabel) el.starsLabel.textContent = pack.starsAction || 'To the stars';
     if (el.entryCompass) el.entryCompass.setAttribute('aria-label', pack.journeyAction || pack.enterLabel);
+    if (el.onboardingTitle) el.onboardingTitle.textContent = pack.onboardingTitle || I18N.en.onboardingTitle;
     if (el.onboardingIntro) el.onboardingIntro.textContent = pack.onboardingIntro || I18N.en.onboardingIntro;
     if (el.onboardingEyebrow) el.onboardingEyebrow.textContent = pack.onboardingEyebrow || I18N.en.onboardingEyebrow;
     if (el.onboardingClose) el.onboardingClose.setAttribute('aria-label', pack.onboardingClose || I18N.en.onboardingClose);
