@@ -355,11 +355,23 @@ document.addEventListener('DOMContentLoaded',function(){
  const canvas=document.createElement('canvas');canvas.className='threshold-canvas';host.prepend(canvas);
  const gl=canvas.getContext('webgl',{alpha:false,antialias:false,preserveDrawingBuffer:false});if(!gl)return;
  const vertex='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
- const fragment='precision mediump float;uniform vec2 res;uniform float t;void main(){vec2 uv=gl_FragCoord.xy/res;vec2 p=(uv-vec2(.78,.68))*vec2(res.x/res.y,1.);float light=exp(-3.8*dot(p,p));float haze=0.5+0.5*sin(uv.x*3.+uv.y*4.+sin(t*.12)*.6);float depth=smoothstep(0.,1.,uv.y);vec3 c=mix(vec3(.035,.045,.043),vec3(.13,.17,.15),light*(.65+.25*haze));c+=vec3(.07,.065,.045)*light*depth;gl_FragColor=vec4(c,1.);}';
+ const fragment='precision mediump float;uniform vec2 res;uniform float t;void main(){vec2 uv=gl_FragCoord.xy/res;vec2 p=(uv-vec2(.78,.68))*vec2(res.x/res.y,1.);float light=exp(-3.8*dot(p,p));float haze=0.5+0.5*sin(uv.x*3.+uv.y*4.+sin(t*.12)*.6);float depth=smoothstep(0.,1.,uv.y);vec3 c=mix(vec3(.035,.045,.043),vec3(.20,.24,.21),light*(.65+.25*haze));c+=vec3(.11,.095,.07)*light*depth;gl_FragColor=vec4(c,1.);}';
  function shader(type,src){const a=gl.createShader(type);gl.shaderSource(a,src);gl.compileShader(a);if(!gl.getShaderParameter(a,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(a));return a;}
  try{const prog=gl.createProgram();gl.attachShader(prog,shader(gl.VERTEX_SHADER,vertex));gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,fragment));gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))return;gl.useProgram(prog);const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);const p=gl.getAttribLocation(prog,'p');gl.enableVertexAttribArray(p);gl.vertexAttribPointer(p,2,gl.FLOAT,false,0,0);const res=gl.getUniformLocation(prog,'res'),time=gl.getUniformLocation(prog,'t');let raf=0;const reduce=matchMedia('(prefers-reduced-motion: reduce)');function draw(ms){raf=0;if(panel.hidden||document.hidden)return;const w=Math.max(1,Math.round(canvas.clientWidth*.65)),h=Math.max(1,Math.round(canvas.clientHeight*.65));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}gl.viewport(0,0,w,h);gl.uniform2f(res,w,h);gl.uniform1f(time,reduce.matches?0:ms*.001);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);if(!reduce.matches)raf=requestAnimationFrame(draw);}function sync(){if(raf)cancelAnimationFrame(raf);raf=0;if(!panel.hidden&&!document.hidden)raf=requestAnimationFrame(draw);}new MutationObserver(sync).observe(panel,{attributes:true,attributeFilter:['hidden']});document.addEventListener('visibilitychange',sync);window.addEventListener('resize',sync);canvas.addEventListener('webglcontextlost',function(e){e.preventDefault();if(raf)cancelAnimationFrame(raf);raf=0;canvas.style.visibility='hidden';});sync();}catch(e){canvas.style.visibility='hidden';}
 });
 </script>
+<style id="onboarding-polish">
+#onboarding .onboarding-guide{margin-top:clamp(20px,5dvh,48px);}
+#onboarding .onboarding-body{justify-content:center;gap:clamp(16px,3dvh,32px);}
+#onboarding .onboarding-item{gap:14px;align-items:center;}
+#onboarding .onboarding-item>span:last-child{white-space:pre-line;font-size:13px;line-height:1.55;}
+#onboarding .onboarding-tap{position:relative;display:grid;place-items:center;width:24px;height:24px;flex-shrink:0;}
+#onboarding .onboarding-tap:before{content:"";width:13px;height:19px;border:1px solid currentColor;border-radius:4px;}
+#onboarding .onboarding-tap span{position:absolute;width:5px;height:5px;border:1px solid currentColor;border-radius:50%;}
+#onboarding .onboarding-title em{font-weight:inherit;font-style:italic;}
+#onboarding .onboarding-vignette{opacity:.35;}
+@media(prefers-reduced-motion:no-preference){#onboarding .onboarding-tap span{animation:ysTap 3s ease-in-out infinite;}@keyframes ysTap{0%,65%,100%{transform:scale(1);opacity:.85}80%{transform:scale(2);opacity:.2}}#onboarding.is-leaving .onboarding-shell{opacity:0;transition:opacity 140ms ease;}}
+</style>
 </head>
 <body>
   <div id="bootSplash" class="boot-splash" role="status" aria-label="YOURSANCTUARY"><img class="boot-mark" src="./assets/sanctuary-mark.svg?v=192" alt="" width="88" height="88" fetchpriority="high"><span class="boot-wordmark">YOURSANCTUARY</span><span class="boot-line" aria-hidden="true"></span></div>
@@ -396,7 +408,7 @@ document.addEventListener('DOMContentLoaded',function(){
               <span id="onboardingSwipe">Свайп или стрелки — переход между видео.</span>
             </li>
             <li class="onboarding-item">
-              <span class="onboarding-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M4.6 9.6h3.1l4.2-3.3v11.4l-4.2-3.3H4.6z" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/><path d="M15.2 9.4a3.9 3.9 0 0 1 0 5.2M17.8 7.1a7.3 7.3 0 0 1 0 9.8" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg></span>
+              <span class="onboarding-icon onboarding-tap" aria-hidden="true"><span></span></span>
               <span id="onboardingSound">Звук — включить или выключить в любой момент.</span>
             </li>
           </ul>
