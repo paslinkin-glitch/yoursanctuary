@@ -315,6 +315,24 @@ html.is-onboarding #entry .entry-brand-mark,html.is-onboarding #entry .landing-w
 @media(min-width:700px){#onboarding{padding-inline:clamp(24px,7vw,100px);}}
 @media(max-height:480px){#onboarding .onboarding-body{gap:12px;padding-block:8px;}#onboarding .onboarding-title{font-size:28px;}#onboarding .onboarding-foot{padding-bottom:0;}}
 </style>
+<style id="onboarding-senior">
+#onboarding .onboarding-shell{max-width:680px;}
+#onboarding .onboarding-top{min-height:44px;}
+#onboarding .onboarding-body{justify-content:flex-start;padding-top:clamp(28px,7dvh,80px);gap:clamp(24px,5dvh,48px);}
+#onboarding .onboarding-title{font-size:clamp(36px,11vw,56px);max-width:14ch;line-height:1.04;}
+#onboarding .onboarding-intro{font-size:15px;line-height:1.55;color:rgba(245,242,235,.9);}
+#onboarding .onboarding-guide{margin-top:auto;}
+#onboarding .onboarding-list{display:flex;flex-direction:column;gap:12px;}
+#onboarding .onboarding-item{padding:0;align-items:center;color:rgba(245,242,235,.85);}
+#onboarding .onboarding-icon{opacity:.9;color:#f5f2eb;}
+#onboarding .onboarding-foot{padding-top:24px;padding-bottom:clamp(12px,7dvh,64px);}
+#onboarding .onboarding-cta{min-height:48px;min-width:148px;justify-content:space-between;}
+#onboarding .onboarding-glow{display:none;}
+#onboarding .onboarding-vignette{opacity:.45;}
+body.is-onboarding-handoff #entry #fateBtn{visibility:hidden;}
+@media(max-height:600px){#onboarding .onboarding-body{padding-top:12px;gap:18px;}#onboarding .onboarding-title{font-size:clamp(28px,8vw,40px);}#onboarding .onboarding-foot{padding-block:14px 0;}}
+@media(prefers-reduced-motion:no-preference){#onboarding:not([hidden]) .onboarding-lead{animation:ysLandingRise 650ms 80ms ease backwards;}#onboarding:not([hidden]) .onboarding-guide{animation:ysLandingRise 550ms 280ms ease backwards;}#onboarding:not([hidden]) .onboarding-foot{animation:ysLandingRise 550ms 450ms ease backwards;}}
+</style>
 </head>
 <body>
   <div id="bootSplash" class="boot-splash" role="status" aria-label="YOURSANCTUARY"><img class="boot-mark" src="./assets/sanctuary-mark.svg?v=192" alt="" width="88" height="88" fetchpriority="high"><span class="boot-wordmark">YOURSANCTUARY</span><span class="boot-line" aria-hidden="true"></span></div>
