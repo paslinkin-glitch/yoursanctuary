@@ -333,6 +333,13 @@ body.is-onboarding-handoff #entry #fateBtn{visibility:hidden;}
 @media(max-height:600px){#onboarding .onboarding-body{padding-top:12px;gap:18px;}#onboarding .onboarding-title{font-size:clamp(28px,8vw,40px);}#onboarding .onboarding-foot{padding-block:14px 0;}}
 @media(prefers-reduced-motion:no-preference){#onboarding:not([hidden]) .onboarding-lead{animation:ysLandingRise 650ms 80ms ease backwards;}#onboarding:not([hidden]) .onboarding-guide{animation:ysLandingRise 550ms 280ms ease backwards;}#onboarding:not([hidden]) .onboarding-foot{animation:ysLandingRise 550ms 450ms ease backwards;}}
 </style>
+<style id="onboarding-light">
+#onboarding .onboarding-atmosphere{background:linear-gradient(165deg,rgba(8,10,10,.12),transparent 55%,rgba(8,10,10,.24));}
+#onboarding .onboarding-cta{transition:transform 180ms ease,background-color 220ms ease;box-shadow:none;}
+#onboarding .onboarding-cta:active{transform:scale(.97);box-shadow:none;}
+@media(prefers-reduced-motion:no-preference){#onboarding:not([hidden]) .onboarding-atmosphere{animation:ysLightShift 12s ease-in-out infinite alternate;}@keyframes ysLightShift{from{opacity:.35}to{opacity:.85}}}
+body.is-onboarding-handoff #entry .entry-menu{visibility:hidden;}
+</style>
 </head>
 <body>
   <div id="bootSplash" class="boot-splash" role="status" aria-label="YOURSANCTUARY"><img class="boot-mark" src="./assets/sanctuary-mark.svg?v=192" alt="" width="88" height="88" fetchpriority="high"><span class="boot-wordmark">YOURSANCTUARY</span><span class="boot-line" aria-hidden="true"></span></div>
