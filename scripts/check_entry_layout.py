@@ -19,9 +19,10 @@ import sys
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-STYLE = os.path.join(ROOT, 'style.css')
-APP = os.path.join(ROOT, 'app.js')
-BACKGROUND = os.path.join(ROOT, 'assets', 'entry-bay.jpg')
+APP_ROOT = os.path.join(ROOT, 'app')
+STYLE = os.path.join(APP_ROOT, 'style.css')
+APP = os.path.join(APP_ROOT, 'app.js')
+BACKGROUND = os.path.join(APP_ROOT, 'assets', 'entry-bay.jpg')
 
 VIEWPORTS = [
     (360, 640, 'small phone'),

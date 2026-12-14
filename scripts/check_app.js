@@ -16,12 +16,17 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.resolve(__dirname, '..');
+const APP = path.join(ROOT, 'app');
 const ONLINE = process.argv.indexOf('--online') !== -1;
 const STORM_REPORT = process.argv.indexOf('--storm-report') !== -1;
 const BACKWARD_REPORT = process.argv.indexOf('--backward-report') !== -1;
 const IN_ACTIONS = process.env.GITHUB_ACTIONS === 'true';
-const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
-const exists = (file) => fs.existsSync(path.join(ROOT, file));
+const sourcePath = (file) => {
+  const appFile = path.join(APP, file);
+  return fs.existsSync(appFile) ? appFile : path.join(ROOT, file);
+};
+const read = (file) => fs.readFileSync(sourcePath(file), 'utf8');
+const exists = (file) => fs.existsSync(path.join(APP, file)) || fs.existsSync(path.join(ROOT, file));
 const SW_SOURCE = read('sw.js');
 const VERSION = (SW_SOURCE.match(/const VERSION = '(\d+)'/) || [])[1] || '48';
 
@@ -707,7 +712,7 @@ check('player: the surplus-slot reaper preserves the independent brand video',
   /if \(node\.id === 'brandVideo'\) continue;/.test(playerSource));
 
 const versionHits = new Set();
-[['index.html', indexHtml], ['landing.html', read('landing.html')], ['sw.js', swSource], ['style.css', styleSource], ['app.js', appSource]].forEach(([file, text]) => {
+[['index.html', indexHtml], ['sw.js', swSource], ['style.css', styleSource], ['app.js', appSource]].forEach(([file, text]) => {
   Array.from(text.matchAll(/\?v=(\d+)/g)).forEach((match) => versionHits.add(match[1]));
 });
 check('version: every ?v= marker is v' + VERSION, versionHits.size === 1 && versionHits.has(VERSION), [...versionHits].join(','));
@@ -723,11 +728,11 @@ SHELL.forEach((entry) => {
 });
 const shellFiles = new Set(SHELL.map((entry) => entry.replace(/^\.\//, '').replace(/\?.*$/, '')));
 const manifest = JSON.parse(read('manifest.json'));
-check('manifest: the app opens fullscreen in portrait with a relative start URL',
+check('manifest: the app opens fullscreen in portrait at the subdomain root',
   manifest.display === 'fullscreen' &&
   Array.isArray(manifest.display_override) && manifest.display_override[0] === 'fullscreen' &&
   manifest.orientation === 'portrait' &&
-  manifest.start_url === './?app=1' && manifest.scope === './');
+  manifest.start_url === '/' && manifest.scope === '/');
 check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
@@ -996,17 +1001,11 @@ check('entry: the bilingual subtitle is wired through I18N',
 check('entry: two scene slots remain separate from the brand video',
   !/function previewFirstFrame/.test(appSource) &&
   (indexHtml.match(/<video\b[^>]*class="player-video"/g) || []).length === 2 && (indexHtml.match(/<video\b[^>]*id="brandVideo"/g) || []).length === 1 && (indexHtml.match(/<video\b/g) || []).length === 3);
-check('landing: the obsolete cover is gone and the page opens on #161715',
-  !/portal-world/.test(read('landing.html')) && !/entry-bay/.test(read('landing.html')) &&
-  /background:#161715/.test(read('landing.html')));
 check('video: the brand loop opens on its own still frame, never on a grey plate',
   /\bposter="https:\/\/s3\.twcstorage\.ru\/digital-sanctuary\/branding\/branding-loop-poster\.webp"/.test(brandVideoTag) &&
   /\.entry \.entry-bg\s*\{[\s\S]*?branding-loop-poster\.webp/.test(styleSource) &&
   /@media\(min-aspect-ratio:1\/1\) \{\s*\.entry \.entry-bg \{ background-size:contain; \}/.test(styleSource) &&
   /\.entry-brand-video\.is-poster/.test(styleSource));
-check('landing: the portal background carries the same still frame',
-  /\bposter="https:\/\/s3\.twcstorage\.ru\/digital-sanctuary\/branding\/branding-loop-poster\.webp"/.test(read('landing.html')) &&
-  /\.portal-page\{background-image:url\('https:\/\/s3\.twcstorage\.ru\/digital-sanctuary\/branding\/branding-loop-poster\.webp'\)/.test(read('landing.html')));
 check('cta: the entrance button is liquid glass with a 12 px blur and a compressed press',
   /\.entry #fateBtn\{[\s\S]*?backdrop-filter:blur\(12px\)/.test(styleSource) &&
   /background:rgba\(255,255,255,\.10\)!important/.test(styleSource) &&
@@ -5467,7 +5466,7 @@ async function auditShellHygiene() {
   p.cleanup();
 
   const deep = createAppHarness({ search: '?app=1' });
-  check('app: the installed start URL (?app=1) opens the ordinary entrance',
+  check('app: the legacy ?app=1 query opens the ordinary entrance',
     deep.state().inside === false && !deep.element('entry').hidden &&
     deep.showCalls.length === 0);
   deep.cleanup();

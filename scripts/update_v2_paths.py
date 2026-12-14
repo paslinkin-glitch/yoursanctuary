@@ -67,7 +67,7 @@ def update_json_catalog(path, sizes):
 
 
 def update_production(sizes):
-    path = ROOT / "videos-unified.js"
+    path = ROOT / "app" / "videos-unified.js"
     text = path.read_text(encoding="utf-8")
     if text.count(OLD_PROD_ROOT) != 1:
         raise SystemExit("Expected exactly one production root")
@@ -125,7 +125,7 @@ def update_check_app():
 
 def bump_version():
     for name in ("index.html", "style.css", "sw.js", "app.js", "diagnostics.js"):
-        path = ROOT / name
+        path = ROOT / "app" / name
         text = path.read_text(encoding="utf-8")
         text = text.replace("?v=" + VERSION_FROM, "?v=" + VERSION_TO)
         text = text.replace("VERSION = '%s'" % VERSION_FROM, "VERSION = '%s'" % VERSION_TO)
@@ -145,8 +145,8 @@ def main():
     require_files(sizes, ["sc-%02d.mp4" % n for n in range(1, 31)])
     require_files(sizes, ["1-%02d.mp4" % n for n in range(1, 21)])
 
-    v1 = update_js_catalog(ROOT / "videos-data.js", "window.VIDEOS_DATA=", sizes)
-    px = update_js_catalog(ROOT / "videos-pexels.js", "window.VIDEOS_PEXELS_DATA=", sizes)
+    v1 = update_js_catalog(ROOT / "app" / "videos-data.js", "window.VIDEOS_DATA=", sizes)
+    px = update_js_catalog(ROOT / "app" / "videos-pexels.js", "window.VIDEOS_PEXELS_DATA=", sizes)
     v1_json = update_json_catalog(ROOT / "videos.json", sizes)
     px_json = update_json_catalog(ROOT / "videos-pexels.json", sizes)
     if json.dumps(v1, sort_keys=True) != json.dumps(v1_json, sort_keys=True):

@@ -35,3 +35,22 @@ _tmp/
 # RuStore release: generated CI reports and local signing material
 rustore-*.json
 *.p12
+
+# Capacitor / Android packaging: never committed, never published to Pages
+node_modules/
+/android-build/
+/android/
+*.apk
+*.aab
+*.jks
+*.keystore
+local.properties
+.gradle/
+/capacitor.config.json
+
+# Release signing material and local trash
+UNUSED.zip
+keystore.properties
+*.jks
+*.p12
+

@@ -19,7 +19,7 @@ jobs:
       - run: npm install playwright
       - run: npx playwright install --with-deps chromium
       - run: |
-          python3 -m http.server 8765 --bind 127.0.0.1 &
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory app &
           curl --retry 5 --retry-connrefused --fail http://127.0.0.1:8765/index.html -o /dev/null
           cat > stress.cjs <<'EOF'
           const {chromium,devices}=require('playwright');

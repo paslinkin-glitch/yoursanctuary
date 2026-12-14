@@ -960,7 +960,7 @@ def write_catalog(entries):
     if [entry["order"] for entry in entries] != list(range(1, 31)):
         raise RuntimeError("catalog is out of the owner's order; refusing to write")
     json_path = ROOT / "videos-pexels.json"
-    js_path = ROOT / "videos-pexels.js"
+    js_path = ROOT / "app" / "videos-pexels.js"
     json_tmp = json_path.with_suffix(".json.tmp")
     js_tmp = js_path.with_suffix(".js.tmp")
     json_tmp.write_text(

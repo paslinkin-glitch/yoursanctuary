@@ -72,7 +72,10 @@ function check(name, condition, detail) {
   return false;
 }
 
-const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
+const read = (file) => {
+  const appFile = path.join(ROOT, 'app', file);
+  return fs.readFileSync(fs.existsSync(appFile) ? appFile : path.join(ROOT, file), 'utf8');
+};
 
 const expectedOf = {};
 for (const archetype of ARCHETYPE_NAMES) {

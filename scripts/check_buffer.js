@@ -15,7 +15,11 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.resolve(__dirname, '..');
-const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
+const APP = path.join(ROOT, 'app');
+const read = (file) => {
+  const appFile = path.join(APP, file);
+  return fs.readFileSync(fs.existsSync(appFile) ? appFile : path.join(ROOT, file), 'utf8');
+};
 
 let passed = 0;
 const failures = [];

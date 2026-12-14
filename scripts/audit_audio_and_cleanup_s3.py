@@ -66,7 +66,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 # --------------------------------------------------------------------------- #
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-AUDIO_JS = os.path.join(REPO_ROOT, "audio.js")
+AUDIO_JS = os.path.join(REPO_ROOT, "app", "audio.js")
 MANIFEST_PATH = os.path.join(REPO_ROOT, "audio-replacements.json")
 AUDIT_REPORT_PATH = os.path.join(REPO_ROOT, "audio-audit-report.json")
 CLEANUP_REPORT_PATH = os.path.join(REPO_ROOT, "cleanup-report.json")

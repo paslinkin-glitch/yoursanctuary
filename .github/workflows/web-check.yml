@@ -18,7 +18,7 @@ jobs:
           node-version: '22'
       - name: Check JavaScript syntax
         run: |
-          for file in *.js scripts/check_app.js scripts/check_buffer.js scripts/check_cellular_video.js; do
+          for file in app/*.js scripts/check_app.js scripts/check_buffer.js scripts/check_cellular_video.js; do
             node --check "$file"
           done
       - name: Run application regression checks

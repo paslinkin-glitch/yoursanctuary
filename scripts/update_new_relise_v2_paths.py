@@ -45,7 +45,7 @@ def rewrite_random_catalog(path, expected_urls):
 
 
 def rewrite_unified():
-    path = ROOT / "videos-unified.js"
+    path = ROOT / "app" / "videos-unified.js"
     text = path.read_text(encoding="utf-8")
     old = "var PROD_ROOT = '" + OLD_ROOT + "';"
     new = "var PROD_ROOT = '" + STORY_ONE_ROOT + "';"
@@ -73,7 +73,7 @@ def rewrite_check_app():
 
 def bump_version():
     for name in ("index.html", "style.css", "sw.js", "app.js", "diagnostics.js"):
-        path = ROOT / name
+        path = ROOT / "app" / name
         text = path.read_text(encoding="utf-8")
         text = text.replace("?v=" + VERSION_FROM, "?v=" + VERSION_TO)
         text = text.replace("VERSION = '%s'" % VERSION_FROM, "VERSION = '%s'" % VERSION_TO)
@@ -83,8 +83,8 @@ def bump_version():
 
 
 def main():
-    rewrite_random_catalog(ROOT / "videos-data.js", 90)
-    rewrite_random_catalog(ROOT / "videos-pexels.js", 90)
+    rewrite_random_catalog(ROOT / "app" / "videos-data.js", 90)
+    rewrite_random_catalog(ROOT / "app" / "videos-pexels.js", 90)
     rewrite_random_catalog(ROOT / "videos.json", 90)
     rewrite_random_catalog(ROOT / "videos-pexels.json", 90)
     rewrite_unified()

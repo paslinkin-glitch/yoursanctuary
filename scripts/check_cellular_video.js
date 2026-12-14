@@ -28,7 +28,11 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
-const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+const appRoot = path.join(root, 'app');
+const read = (file) => {
+  const appFile = path.join(appRoot, file);
+  return fs.readFileSync(fs.existsSync(appFile) ? appFile : path.join(root, file), 'utf8');
+};
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const LINK_BPS = 1.5 * 1000 * 1000;

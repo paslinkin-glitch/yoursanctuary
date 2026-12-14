@@ -1439,7 +1439,7 @@ def catalog_entry(built, position):
 def write_catalog(catalog, built):
     (ROOT / "videos.json").write_text(
         json.dumps(catalog, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    (ROOT / "videos-data.js").write_text(
+    (ROOT / "app" / "videos-data.js").write_text(
         "window.VIDEOS_DATA=" + json.dumps(catalog, ensure_ascii=False,
                                            separators=(",", ":")) + ";\n",
         encoding="utf-8")
