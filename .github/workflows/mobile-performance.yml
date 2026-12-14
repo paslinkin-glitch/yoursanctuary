@@ -1,8 +1,13 @@
 name: Mobile performance A-B
 on:
   push:
-    branches: [ys/prewarm-v111]
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      base_sha:
+        description: "Baseline commit to compare against; empty uses HEAD~1"
+        required: false
+        default: ""
 permissions:
   contents: read
 jobs:
@@ -14,12 +19,15 @@ jobs:
         with:
           fetch-depth: 0
       - name: Serve both revisions
+        env:
+          BASE_SHA: ${{ inputs.base_sha }}
         run: |
-          mkdir -p /tmp/ys-bench/110 /tmp/ys-bench/111
-          git archive f083644b4c5261a5d280f573cb0743ca0e3b8173 | tar -x -C /tmp/ys-bench/110
-          git archive HEAD | tar -x -C /tmp/ys-bench/111
+          base_sha="${BASE_SHA:-HEAD~1}"
+          mkdir -p /tmp/ys-bench/base /tmp/ys-bench/head
+          git archive "$base_sha" app | tar -x -C /tmp/ys-bench/base
+          git archive HEAD app | tar -x -C /tmp/ys-bench/head
           python3 -m http.server 8765 --bind 127.0.0.1 --directory /tmp/ys-bench > /tmp/ys-http.log 2>&1 &
-          curl --retry 5 --retry-connrefused --fail http://127.0.0.1:8765/110/index.html -o /dev/null
+          curl --retry 5 --retry-connrefused --fail http://127.0.0.1:8765/base/app/index.html -o /dev/null
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -33,7 +41,7 @@ jobs:
             const browser = await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']});
             const results = [];
             try {
-              for (const [version,sha] of [['110','f083644b4c5261a5d280f573cb0743ca0e3b8173'],['111','HEAD']]) {
+              for (const [version,dir] of [['base','base'],['head','head']]) {
                 for(let trial=0;trial<3;trial++){
                   const context=await browser.newContext({...devices['Pixel 7'],serviceWorkers:'block'});
                   const page=await context.newPage();
@@ -42,13 +50,13 @@ jobs:
                   await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:100,downloadThroughput:375000,uploadThroughput:93750,connectionType:'cellular4g'});
                   await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
                   await page.addInitScript(()=>{
-                    try{localStorage.setItem('sanctuary_onboarding_seen_v1','1')}catch(_){}
+                    try{localStorage.setItem('sanctuary_onboarding_seen_v2','1')}catch(_){}
                     window.metrics={frames:0,dropped:0,waiting:0,playing:0,longTasks:0,events:[]};
                     new PerformanceObserver(l=>{window.metrics.longTasks+=l.getEntries().length}).observe({entryTypes:['longtask']});
                     for(const type of ['waiting','playing','stalled'])document.addEventListener(type,e=>{if(e.target.tagName==='VIDEO'){window.metrics.events.push({type,t:performance.now(),src:e.target.currentSrc});if(type==='waiting')window.metrics.waiting++;if(type==='playing')window.metrics.playing++;}},true);
                   });
                   try {
-                    await page.goto('http://127.0.0.1:8765/'+version+'/index.html',{waitUntil:'domcontentloaded',timeout:60000});
+                    await page.goto('http://127.0.0.1:8765/'+dir+'/app/index.html',{waitUntil:'domcontentloaded',timeout:60000});
                     console.log(version, trial, await page.title(), page.url());
                     const start=Date.now();
                     await page.locator('#fateBtn').click({timeout:30000});

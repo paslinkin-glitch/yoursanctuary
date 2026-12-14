@@ -370,6 +370,26 @@ const playerSource = read('player.js');
 const masterBuild = read('.github/workflows/build-story-masters.yml');
 const masterAudit = read('.github/workflows/master-audio-audit.yml');
 const sceneSeconds = Number((audioSource.match(/var SCENE_SECONDS = (\d+);/) || [])[1]);
+const rootLandingSource = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const landingDirSource = fs.existsSync(path.join(ROOT, 'landing', 'index.html'))
+  ? fs.readFileSync(path.join(ROOT, 'landing', 'index.html'), 'utf8') : '';
+const LIVE_APP_URL = 'https://digital-sanctuary.website.twcstorage.ru/';
+
+check('production shell: raw test mode is off', /const RAW_TEST_MODE = false;/.test(playerSource));
+check('production shell: test HUD markup and code are absent',
+  !/id="testHud"/.test(indexHtml) && !/testHud|TEST_HUD_ARCHETYPES|updateTestHud/i.test(appSource));
+check('production shell: test HUD styles are absent', !/#testHud/.test(styleSource));
+check('seo: the app canonical is the live S3 address',
+  indexHtml.indexOf('<link rel="canonical" href="' + LIVE_APP_URL + '">') !== -1 &&
+  indexHtml.indexOf('app.yoursanctuary.ru') === -1);
+check('seo: the main-domain landing keeps its self-canonical',
+  rootLandingSource.indexOf('<link rel="canonical" href="https://yoursanctuary.ru/">') !== -1);
+check('links: the main-domain sign-in points to the live app',
+  rootLandingSource.indexOf('class="enter" href="' + LIVE_APP_URL + '"') !== -1 &&
+  rootLandingSource.indexOf('app.yoursanctuary.ru') === -1);
+check('links: the landing source sign-in points to the live app',
+  landingDirSource.indexOf('class="enter" href="' + LIVE_APP_URL + '"') !== -1 &&
+  landingDirSource.indexOf('app.yoursanctuary.ru') === -1);
 
 /* The cloud render joins 15 s + 22 s x 5 + 21 s with 1 s acrossfades: the
    first join eats one second, so the seams open every 21 s from 14 s. */

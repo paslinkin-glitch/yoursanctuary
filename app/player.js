@@ -1,8 +1,5 @@
 /* Yoursanctuary — video player module. */
-/* v182 raw test mode: the Fate route is checked without the loop seam and
-   without scene crossfades. The flag is global so audio.js and app.js read
-   the same switch. */
-const RAW_TEST_MODE = true;
+const RAW_TEST_MODE = false;
 window.RAW_TEST_MODE = RAW_TEST_MODE;
 (function () {
   'use strict';

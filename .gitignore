@@ -48,6 +48,9 @@ local.properties
 .gradle/
 /capacitor.config.json
 
+# Local release artifacts (never committed or published)
+/release/
+
 # Release signing material and local trash
 UNUSED.zip
 keystore.properties

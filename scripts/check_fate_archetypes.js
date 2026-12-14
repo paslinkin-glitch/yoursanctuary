@@ -5,7 +5,7 @@
  * node scripts/check_fate_archetypes.js [--online]
  *
  * Static: all 60 published scenes, the four archetype lists, the S3 folder
- * URLs and the raw test HUD. Local: the archetype folders under
+ * URLs and the production shell without the test HUD. Local: the archetype folders under
  * C:\!Deepseek Harness\yoursanctuary-video (override with YS_VIDEO_DIR).
  * Online: every base, -720 and -1080 URL must answer HEAD 200.
  */
@@ -144,14 +144,12 @@ const indexSource = read('index.html');
 const styleSource = read('style.css');
 const playerSource = read('player.js');
 
-check('HUD node exists', /id="testHud"/.test(indexSource));
-check('HUD prints scene and archetype', appSource.indexOf("'SCENE ' + scene + '/' + FATE_TOTAL + ' | '") !== -1);
-check('HUD prints the file name', appSource.indexOf("+ '\\nFILE: ' + testHudFile(clip)") !== -1);
-check('HUD labels the four archetypes', /TEST_HUD_ARCHETYPES\s*=\s*\{/.test(appSource) &&
-  appSource.indexOf("anima_animus: 'ANIMA/ANIMUS'") !== -1);
-check('HUD keeps two lines and the top-right corner', /#testHud\s*\{[^}]*white-space:\s*pre-line/s.test(styleSource) &&
-  /#testHud\s*\{[^}]*text-align:\s*right/s.test(styleSource));
-check('raw mode is the default for the scene test', /const RAW_TEST_MODE = true;/.test(playerSource));
+check('test HUD node is absent from the shell', !/id="testHud"/.test(indexSource));
+check('test HUD code is absent from the shell', !/testHud|TEST_HUD_ARCHETYPES|updateTestHud/i.test(appSource));
+check('test HUD styles are absent from the shell', !/#testHud/.test(styleSource));
+check('raw test mode is off in production', /const RAW_TEST_MODE = false;/.test(playerSource));
+check('archetype metadata is still present for every scene',
+  UNIFIED.every((clip) => ARCHETYPE_NAMES.indexOf(clip.archetype) !== -1));
 
 /* Local folders: 46 stories and archive scenes exist on the PC; the fourteen
    archive masters are remote-only, so only files that were present may move. */

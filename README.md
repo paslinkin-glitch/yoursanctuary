@@ -4,7 +4,7 @@
 
 | Каталог | Назначение |
 | --- | --- |
-| `app/` | PWA-приложение для поддомена `app.yoursanctuary.ru` |
+| `app/` | PWA-приложение; целевой поддомен `app.yoursanctuary.ru`, сейчас работает на S3 |
 | `landing/` | Лёгкий лендинг для основного домена `yoursanctuary.ru` |
 | `scripts/`, `video_pipeline.py`, `.github/workflows/` | Обслуживание, сборка и CI/CD; на хостинг не загружаются |
 
@@ -22,7 +22,8 @@
 
 ## Размещение на Timeweb
 
-- Содержимое `app/` загружается в корень сайта `app.yoursanctuary.ru`.
+- Содержимое `app/` загружается в корень сайта; пока поддомен не поднят, рабочий
+  адрес приложения — `https://digital-sanctuary.website.twcstorage.ru/`.
 - Содержимое `landing/` загружается в корень сайта `yoursanctuary.ru`.
 - Файлы и каталоги из корня репозитория (`scripts/`, `video_pipeline.py`,
   `.github/`, каталоги сборки, `*.json`-каталоги) на хостинг не загружаются.
@@ -31,11 +32,16 @@
   `robots.txt`, `sitemap.xml`, `.well-known/`). Это fallback; после перевода
   домена на Timeweb корневые копии можно удалить, а `landing/` загрузить в
   корень сайта.
-- Кнопка в корневой копии ведёт на технический S3-адрес
-  `https://digital-sanctuary.website.twcstorage.ru/`, пока CDN не настроен;
-  `landing/index.html` сохраняет будущую ссылку на `app.yoursanctuary.ru`.
+- Публикация GitHub Pages ограничена лендингом: `_config.yml` исключает `app/`,
+  `landing/`, `scripts/`, `docs/`, `marketing/`, `README.md`, `.gitignore`,
+  `video_pipeline.py` и другие служебные файлы. `CNAME` и `.well-known/`
+  остаются доступными.
+- Кнопка «Войти» в корневой копии и в `landing/index.html` ведёт на рабочий
+  S3-адрес `https://digital-sanctuary.website.twcstorage.ru/`; целевой
+  поддомен `app.yoursanctuary.ru` подключится после настройки CDN.
 - В корне лежит временный `sw.js`-kill-switch: он удаляет старый service worker
-  основного домена и сам отключается. Это не часть приложения, на Timeweb он не
+  основного домена и сам отключается. Из публикации GitHub Pages он исключён;
+  старый worker снимается встроенным скриптом лендинга. На Timeweb он не
   загружается.
 
 `app/manifest.json` открывает приложение с корня поддомена (`start_url: "/"`,

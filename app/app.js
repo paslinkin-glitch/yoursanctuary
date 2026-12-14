@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v195). */
+/* Yoursanctuary — application shell (v196). */
 (function () {
   'use strict';
 
@@ -743,39 +743,6 @@
         ticks[i].classList.toggle('is-active', i === active);
       }
     }
-  }
-
-  function testHudFile(clip) {
-    var url = String((clip && (clip.url || clip.url720 || clip.url1080)) || '');
-    if (!url) return '—';
-    var clean = url.split('?')[0].split('#')[0];
-    var name = clean.slice(clean.lastIndexOf('/') + 1);
-    return name.replace(/-(?:720|1080)\.mp4$/i, '.mp4') || '—';
-  }
-
-  var TEST_HUD_ARCHETYPES = {
-    persona: 'PERSONA',
-    shadow: 'SHADOW',
-    anima_animus: 'ANIMA/ANIMUS',
-    self: 'SELF'
-  };
-
-  function testHudArchetype(clip) {
-    var key = String((clip && clip.archetype) || '');
-    return TEST_HUD_ARCHETYPES[key] || key.replace(/_/g, ' ').toUpperCase();
-  }
-
-  function updateTestHud(index, clip) {
-    if (!el.testHud) return;
-    var visible = rawFateMode() && state.inside && !state.finaleOpen;
-    el.testHud.classList.toggle('is-visible', visible);
-    if (!visible) {
-      el.testHud.textContent = '';
-      return;
-    }
-    var scene = clamp((Number(index) || 0) + 1, 1, FATE_TOTAL);
-    el.testHud.textContent = 'SCENE ' + scene + '/' + FATE_TOTAL + ' | ' + testHudArchetype(clip)
-      + '\nFILE: ' + testHudFile(clip);
   }
 
   function handheldDevice() {
@@ -1695,7 +1662,6 @@
     if (el.stage) el.stage.classList.remove('is-story-active');
 
     updateStageHud(index, clip);
-    updateTestHud(index, clip);
     updateStageAudio(clip);
 
     if (state.route === 'fate' && index === FATE_SECOND && state.fate.whisperPending && !state.fate.whisperShown) {
@@ -3465,7 +3431,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=195', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=196', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -3522,7 +3488,6 @@
     el.stageArchetype = byId('stageArchetype');
     el.stageSceneMeta = byId('stageSceneMeta');
     el.stageProgress = byId('stageProgress');
-    el.testHud = byId('testHud');
     el.stageAudioBtn = byId('stageAudioBtn');
     el.stageAudioLabel = byId('stageAudioLabel');
     el.stageHoldHint = byId('stageHoldHint');

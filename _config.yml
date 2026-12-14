@@ -1,0 +1,36 @@
+title: YOURSANCTUARY
+
+# GitHub Pages serves only the main-domain landing while DNS points here.
+# The app, tooling, docs and local-only service files stay in the repository.
+include:
+  - .well-known
+
+exclude:
+  - .github
+  - .gitignore
+  - .env
+  - .env.*
+  - timeweb.env
+  - app
+  - landing
+  - scripts
+  - docs
+  - marketing
+  - reports
+  - video-out
+  - android-build
+  - _backup_YS-LOCAL-SYNC-V25_20261206-042816
+  - _tmp
+  - __pycache__
+  - .tools
+  - README.md
+  - AGENTS.md
+  - concept.md
+  - config.json
+  - requirements.txt
+  - sources.json
+  - videos.json
+  - videos-pexels.json
+  - video_catalog.md
+  - video_pipeline.py
+  - sw.js
