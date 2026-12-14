@@ -476,7 +476,8 @@ check('stars: the route climbs through dark, abyss, rise, light and hope',
   /repeat\('stars_light', 3\)/.test(audioSource) &&
   /repeat\('hope', 3\)/.test(audioSource));
 check('audio: smoothstep envelopes have sixteen segments',
-  /function easeGain/.test(audioSource) && /i <= 16/.test(audioSource) &&
+  /function easeGain/.test(audioSource) && /var ENVELOPE_STEPS = 16;/.test(audioSource) &&
+  /i <= ENVELOPE_STEPS/.test(audioSource) && /i \/ ENVELOPE_STEPS/.test(audioSource) &&
   /easeGain\(t\)/.test(audioSource) && /function smoothGain/.test(audioSource));
 check('stars: route switching resets the audio engine before a new session',
   /setRoute: setRoute/.test(audioSource) && /function setRoute\(route, options\)/.test(audioSource) &&
@@ -617,7 +618,19 @@ check('audio: the one corrective seek waits 500 ms and a new swipe cancels it',
   /var SYNC_SETTLE_MS = 500;/.test(audioSource) && /function planSeek/.test(audioSource) &&
   /if \(token !== swipeSeq\) return;/.test(audioSource) &&
   /var SEEK_FADE = 0\.4;/.test(audioSource) &&
-  /rampParam\(record\.gain\.gain, 0, SEEK_FADE\)/.test(audioSource));
+  /rampParam\(record\.gain\.gain, 0, SEEK_FADE\)/.test(audioSource) &&
+  /SEEK_FADE \* 1000 \+ SEEK_LEAD_MS/.test(audioSource));
+check('audio: every gain ramp starts from the real envelope, never AudioParam.value',
+  /function envelopeValue/.test(audioSource) &&
+  /var current = envelopeValue\(param, at\);/.test(audioSource) &&
+  /param\.setValueAtTime\(current, at\);/.test(audioSource) &&
+  /saveEnvelope\(param, \{ from: current, to: value, start: at, end: at \+ span \}\);/.test(audioSource) &&
+  !/var current = Number\(param\.value\)/.test(audioSource));
+check('audio: a route hard stop fades every voice before it pauses',
+  /var HARD_STOP_FADE = 0\.12;/.test(audioSource) &&
+  /if \(record\.gain\) rampParam\(record\.gain\.gain, 0, HARD_STOP_FADE\);/.test(audioSource) &&
+  /scheduleVoicePause\(record, HARD_STOP_FADE\);/.test(audioSource) &&
+  !/record\.gain\.gain\.value = 0;[\s\S]{0,80}record\.el\.pause\(\)/.test(audioSource));
 check('audio: play() is handled as a promise and a blocked gesture is retried from the next tap',
   /function playFailure/.test(audioSource) && /name === 'NotAllowedError'/.test(audioSource) &&
   /gestureNeeded = true/.test(audioSource) && /Promise\.resolve\(attempt\)\.then/.test(audioSource));
@@ -681,9 +694,17 @@ check('player: the outgoing frame stays on screen under the incoming ramp',
   /outgoingUntil = duration > 0 \? Date\.now\(\) \+ duration : 0;/.test(playerSource) &&
   /\.player-video\.is-outgoing\s*\{[^}]*opacity:\s*1/.test(styleSource) &&
   /transition:\s*opacity var\(--fade-ms,\s*320ms\) linear/.test(styleSource));
-check('player mobile: the crossfade is capped at 120 ms',
-  /var MOBILE_FADE_MS = 120;/.test(playerSource) &&
+check('player mobile: the crossfade is capped at 100 ms',
+  /var MOBILE_FADE_MS = 100;/.test(playerSource) &&
   /if \(isMobileDevice\(\)\) duration = Math\.min\(duration, MOBILE_FADE_MS\);/.test(playerSource));
+check('player mobile: swipes inside 300 ms hard-cut and keep the spare quiet',
+  /var FAST_TEMPO_MS = 300;/.test(playerSource) &&
+  /var FAST_TEMPO_QUIET_MS = 600;/.test(playerSource) &&
+  /function noteRequestTempo/.test(playerSource) &&
+  /request\.fadeMs = 0;/.test(playerSource) &&
+  /if \(rapidTempo\) return false;/.test(playerSource) &&
+  /if \(stormActive \|\| rapidTempo\) \{/.test(playerSource) &&
+  /if \(duration > 0\) schedulePause\(outgoing, duration \+ 20\);[\s\S]{0,80}else releaseOutgoing\(outgoing\);/.test(playerSource));
 check('player mobile: the released slot pauses without a new load or src',
   /if \(!backgroundLoadAllowed\(\)\) \{[\s\S]{0,260}video\.pause\(\);[\s\S]{0,140}video\.preload = 'none';[\s\S]{0,80}return;/.test(playerSource) &&
   !/if \(!backgroundLoadAllowed\(\)\) \{[\s\S]{0,260}releaseSlot\(video\)/.test(playerSource));
@@ -2350,6 +2371,54 @@ async function auditMobilePrewarm() {
   check('mobile prewarm: a step back still warms the next catalogue frame, not the previous one',
     backWarm && back.player.stats().warm === b2.id, sourceOf(backSpare));
   back.cleanup();
+
+  /* Two swipes inside 300 ms keep a single decoder: the second handoff has no
+     crossfade and the departing slot is paused at the handoff itself. */
+  const burst = createPlaybackHarness({ mobile: true });
+  const t0 = sceneClip('tempo-0');
+  const t1 = sceneClip('tempo-1');
+  const t2 = sceneClip('tempo-2');
+  [t0, t1, t2].forEach((clip) => burst.ok(clip.url720, 8));
+  burst.player.show(t0, t1);
+  await waitFor(burst, () => burst.current() &&
+    sourceOf(burst.current()) === t0.url720 && !burst.current().paused, 4000);
+  const burstFirst = burst.current();
+  burst.player.show(t1, t2);
+  await waitFor(burst, () => burst.current() &&
+    sourceOf(burst.current()) === t1.url720 && !burst.current().paused, 4000);
+  check('mobile tempo: a swipe inside 300 ms hard-cuts with no crossfade',
+    burst.current() !== burstFirst &&
+    burst.current().style.values['--fade-ms'] === '0ms' &&
+    burstFirst.paused === true && !burstFirst.classList.contains('is-outgoing'),
+    String(burst.current().style.values['--fade-ms']) + ' / paused=' + String(burstFirst.paused));
+  check('mobile tempo: the burst is marked as rapid and the spare stays out of it',
+    burst.player.stats().rapid === true &&
+    sourceOf(burst.inactive()) !== t2.url720,
+    'rapid=' + String(burst.player.stats().rapid) + ' spare=' + sourceOf(burst.inactive()));
+  burst.cleanup();
+
+  /* A deliberate swipe after the quiet window keeps the short 100 ms ramp. */
+  const settledAgain = createPlaybackHarness({ mobile: true });
+  const q0 = sceneClip('tempo-quiet-0');
+  const q1 = sceneClip('tempo-quiet-1');
+  const q2 = sceneClip('tempo-quiet-2');
+  [q0, q1, q2].forEach((clip) => settledAgain.ok(clip.url720, 8));
+  settledAgain.player.show(q0, q1);
+  await waitFor(settledAgain, () => settledAgain.current() &&
+    sourceOf(settledAgain.current()) === q0.url720 && !settledAgain.current().paused, 4000);
+  await settledAgain.wait(400);
+  settledAgain.player.show(q1, q2);
+  await waitFor(settledAgain, () => settledAgain.current() &&
+    sourceOf(settledAgain.current()) === q1.url720 && !settledAgain.current().paused, 4000);
+  const quietOutgoing = settledAgain.inactive();
+  check('mobile tempo: a settled swipe keeps the 100 ms crossfade',
+    settledAgain.current().style.values['--fade-ms'] === '100ms' &&
+    (quietOutgoing.classList.contains('is-outgoing') || quietOutgoing.paused),
+    String(settledAgain.current().style.values['--fade-ms']) + ' / ' + String(quietOutgoing.paused));
+  await settledAgain.wait(180);
+  check('mobile tempo: the 100 ms outgoing slot is released after the ramp',
+    quietOutgoing.paused === true && !quietOutgoing.classList.contains('is-outgoing'));
+  settledAgain.cleanup();
 }
 
 /* ------------------------------------- swipe backward latency (runtime) */
@@ -3696,11 +3765,11 @@ function makeAudioHarness(options) {
     value,
     events: [],
     setValueAtTime(next) {
-      this.value = next;
+      if (!opts.intrinsic) this.value = next;
       this.events.push({ type: 'set', value: next, at: context ? context.currentTime : 0 });
     },
     linearRampToValueAtTime(next, at) {
-      this.value = next;
+      if (!opts.intrinsic) this.value = next;
       this.events.push({ type: 'linear', value: next, at: Number(at) || 0 });
     },
     exponentialRampToValueAtTime(next, at) {
@@ -4135,7 +4204,12 @@ async function auditFateStream() {
   /* Sixty swipes through every archetype and every frame: the music keeps its
      take and no ambience bed may start while the flag is off. */
   const ambienceMisses = [];
+  const musicBeforeSwipes = music(h);
+  const musicLoadsBefore = musicBeforeSwipes.reduce((total, item) => total + item.loadCalls, 0);
+  const musicPlaysBefore = musicBeforeSwipes.reduce((total, item) => total + item.playCalls, 0);
+  const masterEventsBefore = h.master().gain.events.length;
   for (let scene = 2; scene <= UNIFIED.length; scene += 1) {
+    h.audio.unlock();
     h.audio.play(scene, UNIFIED[scene - 1].archetype);
     await h.wait(900);
     if (h.audio.ambience() !== '') {
@@ -4146,6 +4220,14 @@ async function auditFateStream() {
     h.audio.current() === first && firstEl.playCalls === 1 && firstEl.paused === false &&
     music(h).length === 2,
     h.audio.current() + ' / ' + String(firstEl.playCalls));
+  check('fate stream: sixty swipes create no audio element, no load and no new play',
+    music(h).length === musicBeforeSwipes.length &&
+    music(h).reduce((total, item) => total + item.loadCalls, 0) === musicLoadsBefore &&
+    music(h).reduce((total, item) => total + item.playCalls, 0) === musicPlaysBefore,
+    music(h).map((item) => keyOf(item) + ':' + item.loadCalls + '/' + item.playCalls).join(' '));
+  check('fate stream: a swipe with the same archetype schedules no master gain change',
+    h.master().gain.events.length === masterEventsBefore,
+    String(h.master().gain.events.length - masterEventsBefore));
   check('fate ambience: no field recording starts while the flag is off',
     ambienceMisses.length === 0 && h.audios.filter((item) => item.src.indexOf('/amb/') !== -1).length === 0,
     ambienceMisses.slice(0, 6).join(' ') + ' / ' + String(h.audios.filter((item) => item.src.indexOf('/amb/') !== -1).length));
@@ -4226,10 +4308,16 @@ async function auditFateStream() {
   visit.audio.setRoute('fate');
   visit.audio.play(1, 'persona');
   await visit.wait(40);
+  const visitKey = visit.audio.current();
   visit.audio.setRoute('journey');
-  check('fate exit: leaving the route fades the whole stream',
+  const visitOld = visit.findMusic(visitKey);
+  check('fate exit: the route change starts a fade instead of pausing at once',
+    visitOld.length === 1 && visitOld[0].paused === false,
+    visitOld.map((item) => item.src.split('/').pop() + ':' + item.paused).join(' '));
+  await visit.wait(320);
+  check('fate exit: leaving the route fades the whole stream before pausing it',
     visit.audio.current() === '' &&
-    visit.audios.filter((item) => item.src.indexOf('/music/') !== -1).every((item) => item.paused),
+    visitOld.every((item) => item.paused),
     visit.audio.current());
   visit.audio.setRoute('fate');
   visit.audio.play(1, 'persona');
@@ -4475,7 +4563,7 @@ async function auditAudioEngine() {
   await paused.wait(40);
   const abyssTake = paused.findMusic('journey_master')[0];
   paused.audio.setPaused(true);
-  await paused.wait(400);
+  await paused.wait(520);
   check('audio pause: pausing silences the bed', abyssTake.paused === true);
   paused.audio.setPaused(false);
   await paused.wait(50);
@@ -4490,7 +4578,7 @@ async function auditAudioEngine() {
   tab.audio.play(14);
   await tab.wait(40);
   tab.setHidden(true);
-  await tab.wait(400);
+  await tab.wait(520);
   check('audio tab: a hidden tab pauses the bed',
     tab.audios.every((item) => item.paused) && tab.audio.snapshot().playing === false);
   tab.setHidden(false);
@@ -4504,9 +4592,14 @@ async function auditAudioEngine() {
   route.audio.play(1);
   await route.wait(40);
   route.audio.setRoute('stars');
-  check('audio route: a new route stops the previous bed and forgets its scene',
-    route.audios.every((item) => item.paused) && route.audio.current() === '' &&
-    route.audio.route() === 'stars');
+  const routeOld = route.audios.filter((item) => item.src.indexOf('/music/') !== -1);
+  check('audio route: a new route starts a fade rather than cutting the old bed',
+    routeOld.length > 0 && routeOld.every((item) => !item.paused) &&
+    route.audio.current() === '' && route.audio.route() === 'stars',
+    routeOld.map((item) => item.src.split('/').pop() + ':' + item.paused).join(' '));
+  await route.wait(320);
+  check('audio route: the previous bed is paused once its fade is over',
+    routeOld.every((item) => item.paused));
   route.audio.play(1);
   await route.wait(40);
   check('audio route: the stars route opens on its own master',
@@ -4623,6 +4716,49 @@ async function auditAudioEngine() {
     rush.audio.current() === 'journey_master',
     rushed[0].currentTime + ' / ' + String(rushed[0].paused));
   rush.audio.stop(0.1);
+
+  /* Chrome returns the intrinsic value from AudioParam.value even while the
+     envelope is sounding (a gain created at 0 still reads 0 after ramps). A
+     swipe must re-anchor the master at the level the automation is really at,
+     or the next ramp drops the bed to nearly silence. */
+  const intrinsic = makeAudioHarness({ intrinsic: true });
+  intrinsic.audio.unlock();
+  intrinsic.audio.play(1);
+  await intrinsic.wait(800);
+  const intrinsicMaster = intrinsic.master();
+  const stepMark = intrinsicMaster.gain.events.length;
+  intrinsic.audio.play(2);
+  const swipeStep = intrinsicMaster.gain.events.slice(stepMark);
+  check('audio gain: a swipe leaves the already sounding master envelope untouched',
+    swipeStep.length === 0, JSON.stringify(swipeStep.slice(0, 3)));
+  const holdMark = intrinsicMaster.gain.events.length;
+  intrinsic.audio.setHold(true);
+  const holdStep = intrinsicMaster.gain.events.slice(holdMark);
+  const anchor = holdStep.filter((event) => event.type === 'set')[0];
+  const swing = holdStep.filter((event) => event.type === 'linear');
+  check('audio gain: a duck starts from the real sounding level, not the intrinsic 0',
+    Boolean(anchor) && anchor.value > 0.5 && swing.length >= 16 &&
+    swing.every((event) => event.value > 0.2),
+    JSON.stringify({
+      anchor: anchor ? anchor.value : null,
+      lowest: swing.length ? Math.min.apply(null, swing.map((event) => event.value)) : null
+    }));
+  intrinsic.audio.setHold(false);
+  intrinsic.audio.stop(0.1);
+
+  const fade = makeAudioHarness();
+  fade.audio.unlock();
+  fade.audio.play(1);
+  await fade.wait(800);
+  const fadeTake = fade.findMusic('journey_master')[0];
+  fade.audio.setPaused(true);
+  await fade.wait(200);
+  check('audio fade: the voice is not paused while its 300 ms fade is still running',
+    fadeTake.paused === false);
+  await fade.wait(320);
+  check('audio fade: the voice pauses only after the fade reached silence',
+    fadeTake.paused === true);
+  fade.audio.stop(0.1);
 }
 
 /* -------------------------------------------------------------------- online */

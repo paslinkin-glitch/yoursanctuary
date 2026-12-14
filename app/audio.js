@@ -27,6 +27,7 @@
   var HOLD_RAMP = 0.3;
   var PAUSE_FADE = 0.3;
   var RESUME_FADE = 0.9;
+  var HARD_STOP_FADE = 0.12;
   /* One second is the designed scene-block handover for the legacy Fate loops:
      a new theme enters while the old one leaves. A real archetype change gets a
      longer 3.5 s dissolve so one psychological state flows into the next. The
@@ -71,6 +72,7 @@
   var SYNC_SETTLE_MS = 500;
   var SYNC_COOLDOWN_MS = 2500;
   var SEEK_FADE = 0.4;
+  var SEEK_LEAD_MS = 140;
   var SYNC_OFFSET_LIMIT = 8;
 
   /* Audio is the lower-priority stream: the master starts when its frame is
@@ -586,11 +588,66 @@
 
   function easeGain(t) { return t * t * (3 - 2 * t); }
 
+  var ENVELOPE_STEPS = 16;
+  var envelopes = typeof WeakMap === 'function' ? new WeakMap() : null;
+
+  function envelopeOf(param) {
+    if (!param) return null;
+    if (envelopes) return envelopes.get(param) || null;
+    return param.__ysEnvelope || null;
+  }
+
+  function saveEnvelope(param, state) {
+    if (!param) return;
+    if (envelopes) envelopes.set(param, state);
+    else {
+      try { param.__ysEnvelope = state; } catch (_) {}
+    }
+  }
+
+  function envelopeValue(param, at) {
+    var state = envelopeOf(param);
+    if (!state) return Number(param.value) || 0;
+    if (state.end <= state.start) return state.to;
+    if (at <= state.start) return state.from;
+    if (at >= state.end) return state.to;
+    var position = ((at - state.start) / (state.end - state.start)) * ENVELOPE_STEPS;
+    var index = Math.floor(position);
+    if (index >= ENVELOPE_STEPS) return state.to;
+    var local = position - index;
+    var low = state.from + (state.to - state.from) * easeGain(index / ENVELOPE_STEPS);
+    var high = state.from + (state.to - state.from) * easeGain((index + 1) / ENVELOPE_STEPS);
+    return low + (high - low) * local;
+  }
+
+  function rememberParam(param, value) {
+    saveEnvelope(param, { from: value, to: value, start: 0, end: 0 });
+  }
+
+  function setParam(param, value) {
+    if (!param) return;
+    try { param.value = value; } catch (_) {}
+    rememberParam(param, value);
+  }
+
+  function holdParam(param) {
+    if (!param || !ctx) return;
+    var at = ctx.currentTime;
+    var value = envelopeValue(param, at);
+    try {
+      if (typeof param.cancelScheduledValues === 'function') param.cancelScheduledValues(at);
+    } catch (_) {}
+    try {
+      if (typeof param.setValueAtTime === 'function') param.setValueAtTime(value, at);
+    } catch (_) {}
+    rememberParam(param, value);
+  }
+
   /* Piecewise smoothstep keeps every envelope click-free and lets two
      complementary voices cross without a hard edge. */
   function smoothGain(param, from, to, start, seconds) {
-    for (var i = 1; i <= 16; i += 1) {
-      var t = i / 16;
+    for (var i = 1; i <= ENVELOPE_STEPS; i += 1) {
+      var t = i / ENVELOPE_STEPS;
       param.linearRampToValueAtTime(from + (to - from) * easeGain(t), start + seconds * t);
     }
   }
@@ -598,18 +655,22 @@
   function rampParam(param, value, seconds) {
     if (!param || !ctx) return;
     var at = ctx.currentTime;
-    var current = Number(param.value) || 0;
+    var state = envelopeOf(param);
+    if (state && Math.abs(value - state.to) < 0.0001) return;
+    if (!state && Math.abs(value - (Number(param.value) || 0)) < 0.0001) return;
+    var current = envelopeValue(param, at);
     var span = Math.max(0.02, Number(seconds) || 0.02);
     try {
-      if (typeof param.cancelAndHoldAtTime === 'function') {
-        param.cancelAndHoldAtTime(at);
-      } else {
+      if (typeof param.cancelScheduledValues === 'function') {
         param.cancelScheduledValues(at);
-        param.setValueAtTime(current, at);
+      } else if (typeof param.cancelAndHoldAtTime === 'function') {
+        param.cancelAndHoldAtTime(at);
       }
+      if (typeof param.setValueAtTime === 'function') param.setValueAtTime(current, at);
       smoothGain(param, current, value, at, span);
+      saveEnvelope(param, { from: current, to: value, start: at, end: at + span });
     } catch (_) {
-      try { param.value = value; } catch (__) {}
+      try { setParam(param, value); } catch (__) {}
     }
   }
 
@@ -950,7 +1011,7 @@
         seekCooldown = now() + SYNC_COOLDOWN_MS / 1000;
         if (record.live && record.gain) rampParam(record.gain.gain, voiceTarget(record), SEEK_FADE);
       }, SEEK_FADE * 1000 + 40));
-    }, SEEK_FADE * 1000 + 40));
+    }, SEEK_FADE * 1000 + SEEK_LEAD_MS));
   }
 
   /* A hold slows the picture to 0.45×, so the score is deliberately allowed to
@@ -1100,7 +1161,7 @@
       if (record.stream) {
         try { record.el.preload = 'metadata'; } catch (_) {}
       }
-    }, Math.max(0, Number(seconds) || 0) * 1000 + 90);
+    }, Math.max(0, Number(seconds) || 0) * 1000 + 120);
   }
 
   function startVoice(record, fade) {
@@ -1473,7 +1534,7 @@
     eachVoice(function (record) {
       if (record.live || record.failed) return;
       if (record.key !== musicKey && ambKeys.indexOf(record.key) === -1) return;
-      if (record.gain && (Number(record.gain.gain.value) || 0) > 0.001) return;
+      if (record.gain && envelopeValue(record.gain.gain, ctx ? ctx.currentTime : 0) > 0.001) return;
       startVoice(record, RESUME_FADE);
     });
   }
@@ -1500,27 +1561,17 @@
     videoRef.base = null;
     videoRef.last = 0;
     videoRef.extra = 0;
-    if (master && ctx) rampParam(master.gain, 0, 0.08);
-    if (ambBus && ctx) {
-      try {
-        ambBus.gain.cancelScheduledValues(ctx.currentTime);
-        ambBus.gain.value = ENABLE_AMBIENCE ? AMB_BUS : 0;
-      } catch (_) {}
-    }
+    if (master && ctx) rampParam(master.gain, 0, HARD_STOP_FADE);
+    if (ambBus && ctx) rampParam(ambBus.gain, ENABLE_AMBIENCE ? AMB_BUS : 0, HARD_STOP_FADE);
     eachVoice(function (record) {
       record.live = false;
       record.starting = false;
       record.pendingScene = 0;
-      window.clearTimeout(record.timer);
-      record.timer = 0;
       window.clearTimeout(record.healthy);
       record.healthy = 0;
       record.retries = 0;
-      if (record.gain) {
-        try { record.gain.gain.cancelScheduledValues(ctx ? ctx.currentTime : 0); } catch (_) {}
-        try { record.gain.gain.value = 0; } catch (_) {}
-      }
-      try { record.el.pause(); } catch (_) {}
+      if (record.gain) rampParam(record.gain.gain, 0, HARD_STOP_FADE);
+      scheduleVoicePause(record, HARD_STOP_FADE);
     });
   }
 
@@ -1729,11 +1780,7 @@
       window.clearTimeout(record.healthy);
       record.healthy = 0;
       record.retries = 0;
-      if (record.gain && ctx) {
-        var p = record.gain.gain;
-        if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(ctx.currentTime);
-        else { var v = p.value; p.cancelScheduledValues(ctx.currentTime); p.setValueAtTime(v, ctx.currentTime); }
-      }
+      if (record.gain) holdParam(record.gain.gain);
       record.live = false;
       record.starting = false;
       record.pendingScene = 0;
@@ -1745,11 +1792,11 @@
     masterTimer = window.setTimeout(function () {
       masterTimer = 0;
       if (!stopped || !master) return;
-      try { master.gain.value = 0; } catch (_) {}
+      setParam(master.gain, 0);
       eachVoice(function (record) {
         try { record.el.pause(); } catch (_) {}
         try { record.el.currentTime = 0; record.el.playbackRate = 1; } catch (_) {}
-        if (record.gain) record.gain.gain.value = 0;
+        if (record.gain) setParam(record.gain.gain, 0);
       });
     }, fade * 1000 + 120);
     fireChange();
@@ -1810,6 +1857,11 @@
       var scene = pendingScene;
       pendingScene = 0;
       play(scene);
+      return true;
+    }
+    var sounding = musicVoices[musicKey];
+    if (sounding && sounding.live && sounding.el && !sounding.el.paused) {
+      startSync();
       return true;
     }
     if (activeScene) play(activeScene);

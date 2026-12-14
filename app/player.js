@@ -8,7 +8,9 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
      request is prepared in the spare slot and takes the screen in one cut. */
 
   var FADE_MS = 450;
-  var MOBILE_FADE_MS = 120;
+  var MOBILE_FADE_MS = 100;
+  var FAST_TEMPO_MS = 300;
+  var FAST_TEMPO_QUIET_MS = 600;
   var MOBILE_PREWARM_QUIET_MS = 500;
   var MOBILE_PREWARM_EDGE_S = 2;
   var FRAME_SETTLE_MS = 900;
@@ -103,6 +105,9 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
   var fastLink = false;
   var frameAskedAt = 0;
   var lastShowAt = 0;
+  var lastRequestAt = 0;
+  var rapidTempo = false;
+  var rapidTempoTimer = 0;
   var loads = 0;
   var cuts = 0;
   var lastStartAt = 0;
@@ -905,7 +910,8 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
       if (outgoing.style) outgoing.style.setProperty('--fade-ms', duration + 'ms');
       outgoing.classList.remove('is-current');
       outgoing.classList.add('is-outgoing');
-      schedulePause(outgoing, duration > 0 ? duration + 20 : 0);
+      if (duration > 0) schedulePause(outgoing, duration + 20);
+      else releaseOutgoing(outgoing);
     } else {
       outgoingUntil = 0;
     }
@@ -1198,7 +1204,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
       warmWanted = false;
       return;
     }
-    if (stormActive) {
+    if (stormActive || rapidTempo) {
       /* One warm after the burst, not five warms inside it. */
       warmWanted = true;
       return;
@@ -1253,6 +1259,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
       /* A phone warms one light frame only while the visible one is settled:
          playing, comfortably inside its clip, outside the ramp and out of the
          500 ms after a swipe. A fast swipe cancels the timer before this runs. */
+      if (rapidTempo) return false;
       if (Date.now() - lastShowAt < MOBILE_PREWARM_QUIET_MS) return false;
       if (outgoingUntil > Date.now()) return false;
       if (!current.classList.contains('is-current')) return false;
@@ -1771,6 +1778,30 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     else if (current && current.classList.contains('is-outgoing')) releaseOutgoing(current);
   }
 
+  function noteRequestTempo(now) {
+    var previous = lastRequestAt;
+    lastRequestAt = now;
+    if (!isMobileDevice() || !previous || now - previous >= FAST_TEMPO_MS) return false;
+    rapidTempo = true;
+    window.clearTimeout(rapidTempoTimer);
+    rapidTempoTimer = window.setTimeout(exitRapidTempo, FAST_TEMPO_QUIET_MS);
+    return true;
+  }
+
+  function exitRapidTempo() {
+    rapidTempoTimer = 0;
+    rapidTempo = false;
+    if (!warmWanted || stormActive) return;
+    warmWanted = false;
+    schedulePrewarm(nextClip);
+  }
+
+  function clearRapidTempo() {
+    window.clearTimeout(rapidTempoTimer);
+    rapidTempoTimer = 0;
+    rapidTempo = false;
+  }
+
   /* Admission gate. A frame that is already on screen never waits; a first
      request never waits; anything that would start a second decoder while the
      previous one is still settling is held and coalesced to the latest intent. */
@@ -1792,6 +1823,15 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     };
     var now = Date.now();
     noteShowRequest(now);
+    var newFrame = !currentClip || currentClip.id !== clip.id;
+    var quick = !request.retry && newFrame && noteRequestTempo(now);
+    if (quick) {
+      request.fadeMs = 0;
+      window.clearTimeout(warmTimer);
+      warmTimer = 0;
+      warmWanted = false;
+      warmClip = null;
+    }
 
     if (request.retry) return applyShow(clip, following, request);
     if (currentSrc === src && current.getAttribute('src') === src && !needsRefresh(current, clip)) {
@@ -1834,8 +1874,14 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
       lastShowAt = Date.now();
       if (next && next !== current && Date.now() >= outgoingUntil &&
         next.getAttribute('src') && next.getAttribute('src') !== src) {
-        releaseSlot(next);
-        nextSrc = '';
+        if (!backgroundLoadAllowed()) {
+          nextSrc = '';
+          try { next.pause(); } catch (_) {}
+          try { next.preload = 'none'; } catch (_) {}
+        } else {
+          releaseSlot(next);
+          nextSrc = '';
+        }
       }
       prepare(current);
       play(current);
@@ -1920,6 +1966,8 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     resetTransition();
     discardDeferred();
     clearStorm();
+    clearRapidTempo();
+    lastRequestAt = 0;
     currentClip = null;
     nextClip = null;
     previousClip = null;
@@ -2028,7 +2076,8 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
       resets: resets,
       direction: travel,
       warm: warmClip ? warmClip.id : null,
-      intent: Boolean(intentClip)
+      intent: Boolean(intentClip),
+      rapid: rapidTempo
     };
   }
 
