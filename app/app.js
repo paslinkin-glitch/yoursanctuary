@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v196). */
+/* Yoursanctuary — application shell (v197). */
 (function () {
   'use strict';
 
@@ -774,13 +774,9 @@
     var high = clip.url1080 || clip.url720 || clip.url || '';
     var low = clip.url720 || high;
     var info = networkInfo();
-    if (info.saveData) return low;
+    if (info.saveData || handheldDevice()) return low;
     if (info.type === 'cellular') return low;
     if (info.type === 'wifi' || info.type === 'ethernet') return high;
-    /* The radio speed a phone reports is not evidence: iOS has no API and
-       Android overstates 4G. Anything short of an explicit Wi-Fi signal is
-       the light tier, and no downlink figure can promote it. */
-    if (handheldDevice()) return low;
     if (/^(slow-2g|2g|3g)$/.test(info.effectiveType)) return low;
     return high;
   }
@@ -3431,7 +3427,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=196', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=197', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

@@ -8,6 +8,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
      request is prepared in the spare slot and takes the screen in one cut. */
 
   var FADE_MS = 450;
+  var MOBILE_FADE_MS = 200;
   var FRAME_SETTLE_MS = 900;
   var FRAME_POLL_MS = 40;
   var READY_TIMEOUT_MS = 550;
@@ -209,14 +210,13 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
   }
 
   function constrainedLink() {
+    /* Phones and tablets stay on the light tier: the handset decoder and its
+       memory are the bottleneck long before the radio is. */
+    if (isMobileDevice()) return true;
     var info = connectionInfo();
     if (info.saveData) return true;
     if (info.type === 'cellular') return true;
     if (info.type === 'wifi' || info.type === 'ethernet') return false;
-    /* A phone cannot describe its radio: iOS hides the API and Android only
-       reports a nominal class. The reported downlink is never trusted, so a
-       handheld without a positive Wi-Fi signal stays on the light tier. */
-    if (isMobileDevice()) return true;
     return /^(slow-2g|2g|3g)$/.test(info.effectiveType);
   }
 
@@ -893,6 +893,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     target.loop = false;
     var duration = reducedMotion() ? 0 : Math.max(0, Number(fade) || 0);
     if (rawFate) duration = 0;
+    if (isMobileDevice()) duration = Math.min(duration, MOBILE_FADE_MS);
     activeFade = duration;
     cuts += 1;
     lastTransitionMs = lastStartAt ? Math.max(0, Date.now() - lastStartAt) : 0;
@@ -938,10 +939,11 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     video.classList.remove('is-outgoing');
     video.classList.remove('is-sealed');
     if (!backgroundLoadAllowed()) {
-      /* pause() keeps a preload='auto' element pulling the rest of the file.
-         A phone radio gets that bandwidth back the moment the cut is over. */
+      /* The cancelled frame leaves the screen by pause, not by a teardown:
+         no new load, no removed src, no second decoder. */
       if (video === next) nextSrc = '';
-      releaseSlot(video);
+      try { video.pause(); } catch (_) {}
+      try { video.preload = 'none'; } catch (_) {}
       return;
     }
     if (video === next && nextSrc && video.getAttribute('src') === nextSrc) return;

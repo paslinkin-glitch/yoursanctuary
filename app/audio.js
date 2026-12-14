@@ -81,6 +81,7 @@
      power, so every bed is trimmed by 1/sqrt(count); the combined ambience
      stays exactly AMB_OFFSET_DB under the music instead of climbing 3 dB. */
   var MAX_AMB_VOICES = 2;
+  var MOBILE_AMB_VOICES = 1;
 
   /* Master safety: a fast compressor catches transients, then a soft ceiling
      curve caps the signal at -1 dBFS before it reaches the destination. */
@@ -195,6 +196,18 @@
     self: ['stars_rise', 'stars_light', 'hope']
   };
 
+  /* The older V1/Pexels tags are kept only as a fallback input vocabulary;
+     the four folder names are the canonical keys for score and ambience. */
+  var LEGACY_ARCHETYPES = {
+    shadow: 'shadow',
+    trickster: 'anima_animus',
+    trickster_abyss: 'anima_animus',
+    tricksterabyss: 'anima_animus',
+    calm: 'self',
+    path: 'persona',
+    animaanimus: 'anima_animus'
+  };
+
   /* A bare key is one bed; "a+b" layers the two beds the block asks for. */
   var JOURNEY_AMB = [0,
     /* 1-2   entrance      */ 'wind', 'wind',
@@ -257,6 +270,8 @@
   var masterTimer = 0;
   var musicRequest = 0;
   var ambienceTimer = 0;
+  var ambSwapTimer = 0;
+  var ambSwapToken = 0;
   var lastMusicScene = 0;
 
   /* The archetype bookkeeping stays as the documented Fate vocabulary; the
@@ -336,6 +351,16 @@
     return typeof document !== 'undefined' && document.hidden === true;
   }
 
+  function isHandheld() {
+    try {
+      var ua = navigator.userAgent || '';
+      if (/iphone|ipod|ipad|android|windows phone/i.test(ua)) return true;
+      return navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+    } catch (_) {
+      return false;
+    }
+  }
+
   function clamp(value, min, max) {
     return Math.min(max, Math.max(min, value));
   }
@@ -347,8 +372,10 @@
   }
 
   function fateArchetypeKey(value) {
-    var key = String(value || '').toLowerCase();
-    return has(FATE_ARCHETYPE_MUSIC, key) ? key : '';
+    var key = String(value || '').trim().toLowerCase().replace(/[^a-z_]/g, '');
+    if (has(FATE_ARCHETYPE_MUSIC, key)) return key;
+    var legacy = LEGACY_ARCHETYPES[key];
+    return legacy && has(FATE_ARCHETYPE_MUSIC, legacy) ? legacy : '';
   }
 
   function fateMusicFor(archetype) {
@@ -516,7 +543,7 @@
       var key = String(parts[i] || '').trim();
       if (key && AMB[key] && keys.indexOf(key) === -1) keys.push(key);
     }
-    return keys.slice(0, MAX_AMB_VOICES);
+    return keys.slice(0, isHandheld() ? MOBILE_AMB_VOICES : MAX_AMB_VOICES);
   }
 
   function sameAmb(list) {
@@ -1294,6 +1321,12 @@
     return true;
   }
 
+  function clearAmbSwap() {
+    window.clearTimeout(ambSwapTimer);
+    ambSwapTimer = 0;
+    ambSwapToken += 1;
+  }
+
   function setAmbience(spec) {
     if (!ctx) return false;
     if (rawFateSilence()) return false;
@@ -1301,6 +1334,7 @@
     if (!next.length) return false;
     if (sameAmb(next)) {
       ambKeys = next;
+      if (ambSwapTimer) return true;
       for (var n = 0; n < next.length; n += 1) {
         var held = ambVoices[next[n]];
         if (held && !held.failed && (!held.live || held.el.paused)) startVoice(held, RESUME_FADE);
@@ -1310,6 +1344,32 @@
     var previous = ambKeys.slice();
     ambKeys = next;
     rampParam(ambBus.gain, AMB_BUS * ambTrim(next.length), AMB_IN);
+    if (isHandheld()) {
+      window.clearTimeout(ambSwapTimer);
+      var token = ++ambSwapToken;
+      var leaving = false;
+      var p;
+      for (p = 0; p < previous.length; p += 1) {
+        if (next.indexOf(previous[p]) === -1) {
+          fadeVoice(ambVoices[previous[p]], AMB_OUT);
+          leaving = true;
+        }
+      }
+      for (var m = 0; m < next.length; m += 1) voiceFor('amb', next[m]);
+      function startMobileAmbience() {
+        ambSwapTimer = 0;
+        if (token !== ambSwapToken) return;
+        if (!ctx || stopped || muted || uiPaused || hidden() || hiddenPause || rawFateSilence()) return;
+        for (var k = 0; k < ambKeys.length; k += 1) {
+          var voice = ambVoices[ambKeys[k]];
+          if (voice && !voice.failed && !voice.live) startVoice(voice, AMB_IN);
+        }
+      }
+      if (leaving) ambSwapTimer = window.setTimeout(startMobileAmbience, Math.round(AMB_OUT * 1000) + 150);
+      else startMobileAmbience();
+      fireChange();
+      return true;
+    }
     for (var i = 0; i < next.length; i += 1) {
       if (previous.indexOf(next[i]) !== -1) continue;
       var record = voiceFor('amb', next[i]);
@@ -1317,8 +1377,8 @@
     }
     /* A bed that also belongs to the new block keeps running; only the beds
        that really leave are faded, so "wind" becomes "wind+rain" seamlessly. */
-    for (var p = 0; p < previous.length; p += 1) {
-      if (next.indexOf(previous[p]) === -1) fadeVoice(ambVoices[previous[p]], AMB_OUT);
+    for (var p2 = 0; p2 < previous.length; p2 += 1) {
+      if (next.indexOf(previous[p2]) === -1) fadeVoice(ambVoices[previous[p2]], AMB_OUT);
     }
     fireChange();
     return true;
@@ -1349,6 +1409,7 @@
   }
 
   function stopAmbience(seconds) {
+    clearAmbSwap();
     var fade = seconds || AMB_OUT;
     for (var i = 0; i < ambKeys.length; i += 1) {
       var record = ambVoices[ambKeys[i]];
@@ -1361,6 +1422,7 @@
   /* Raw test mode closes the ambience bus for Fate outright: no bed is started
      and any bed still leaving a previous route is faded into silence. */
   function muteRawAmbience() {
+    clearAmbSwap();
     window.clearTimeout(ambienceTimer);
     var changed = ambKeys.length > 0;
     for (var i = 0; i < ambKeys.length; i += 1) {
@@ -1413,6 +1475,7 @@
     stopSync();
     cancelSeek(false);
     lastMusicScene = 0;
+    clearAmbSwap();
     window.clearTimeout(ambienceTimer);
     window.clearTimeout(masterTimer);
     stopped = true;
@@ -1597,6 +1660,7 @@
     swipeSeq += 1;
     stopSync();
     cancelSeek(false);
+    clearAmbSwap();
     window.clearTimeout(ambienceTimer);
     /* Muting forgets the frame on purpose: the app brings the bed back with an
        explicit play() on the next frame after unmute, never by itself. */
@@ -1633,6 +1697,7 @@
     swipeSeq += 1;
     stopSync();
     cancelSeek(false);
+    clearAmbSwap();
     window.clearTimeout(ambienceTimer);
     lastMusicScene = 0;
     pendingScene = 0;
@@ -1689,6 +1754,7 @@
       stopSync();
       lastMusicScene = 0;
       syncOffset = 0;
+      clearAmbSwap();
       window.clearTimeout(ambienceTimer);
       if (!keepFade) hardStop();
     }

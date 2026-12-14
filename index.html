@@ -257,6 +257,8 @@
   <script>
     (function () {
       try {
+        var host = String(location.hostname || '').toLowerCase();
+        if (/^app\./i.test(host) || /(^|\.)twcstorage\.ru$/i.test(host)) return;
         if ('serviceWorker' in navigator) {
           navigator.serviceWorker.getRegistrations().then(function (registrations) {
             registrations.forEach(function (registration) { registration.unregister(); });

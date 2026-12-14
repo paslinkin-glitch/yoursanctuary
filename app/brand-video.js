@@ -22,8 +22,13 @@
     try { video.pause(); } catch (_) {}
   }
 
+  function entryVisible() {
+    var entry = document.getElementById('entry');
+    return !document.hidden && !document.body.classList.contains('is-inside') && (!entry || !entry.hidden);
+  }
+
   function attempt() {
-    if (failed || document.hidden || (motion && motion.matches)) return;
+    if (failed || !entryVisible() || (motion && motion.matches)) return;
     video.muted = true;
     video.defaultPlaybackRate = 0.75;
     video.playbackRate = 0.75;
@@ -73,9 +78,7 @@
       showPoster();
       return;
     }
-    var entry = document.getElementById('entry');
-    var visible = !document.hidden && !document.body.classList.contains('is-inside') && (!entry || !entry.hidden);
-    if (!visible) {
+    if (!entryVisible()) {
       pause();
       return;
     }

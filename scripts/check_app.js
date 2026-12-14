@@ -307,6 +307,15 @@ check('unified: 9 persona, 17 shadow, 21 anima_animus, 13 self',
   archetypeCounts.persona === 9 && archetypeCounts.shadow === 17 &&
   archetypeCounts.anima_animus === 21 && archetypeCounts.self === 13,
   JSON.stringify(archetypeCounts));
+const ARCHETYPE_KEYS = ['persona', 'shadow', 'anima_animus', 'self'];
+check('catalogues: V1 and Pexels use the four canonical archetype names',
+  [V1, PX].every((list) => list.every((clip) => ARCHETYPE_KEYS.indexOf(clip.archetype) !== -1)),
+  [...V1, ...PX].filter((clip) => ARCHETYPE_KEYS.indexOf(clip.archetype) === -1)
+    .map((clip) => clip.id + ':' + clip.archetype).join(','));
+const unifiedArchetypeBySource = new Map(UNIFIED.map((clip) => [clip.sourceId, clip.archetype]));
+check('catalogues: shared scenes match the unified archetype',
+  [...V1, ...PX].filter((clip) => unifiedArchetypeBySource.has(clip.id))
+    .every((clip) => clip.archetype === unifiedArchetypeBySource.get(clip.id)));
 
 /* YS-002: the whole published order against an independent reference. The
  * catalogue comes from the sourceId prefix, never from clip.id, which is only
@@ -390,6 +399,11 @@ check('links: the main-domain sign-in points to the live app',
 check('links: the landing source sign-in points to the live app',
   landingDirSource.indexOf('class="enter" href="' + LIVE_APP_URL + '"') !== -1 &&
   landingDirSource.indexOf('app.yoursanctuary.ru') === -1);
+const cleanupGuard = (source) =>
+  source.indexOf(String.raw`var host = String(location.hostname || '').toLowerCase();`) !== -1 &&
+  source.indexOf(String.raw`if (/^app\./i.test(host) || /(^|\.)twcstorage\.ru$/i.test(host)) return;`) !== -1;
+check('landing: the retired shell cleanup never runs on the PWA origins',
+  cleanupGuard(rootLandingSource) && cleanupGuard(landingDirSource));
 
 /* The cloud render joins 15 s + 22 s x 5 + 21 s with 1 s acrossfades: the
    first join eats one second, so the seams open every 21 s from 14 s. */
@@ -525,6 +539,14 @@ check('audio: the ambience can layer the two beds the designer asked for',
   /var MAX_AMB_VOICES = 2;/.test(audioSource) &&
   /split\('\+'\)/.test(audioSource) && /function ambList/.test(audioSource) &&
   /function ambTrim/.test(audioSource));
+check('audio: a phone gets one ambience voice at a time',
+  /var MOBILE_AMB_VOICES = 1;/.test(audioSource) &&
+  /isHandheld\(\) \? MOBILE_AMB_VOICES : MAX_AMB_VOICES/.test(audioSource) &&
+  /function startMobileAmbience/.test(audioSource));
+check('audio: legacy archetype labels map to the four folder names',
+  /var LEGACY_ARCHETYPES = \{/.test(audioSource) &&
+  /trickster: 'anima_animus'/.test(audioSource) &&
+  /calm: 'self'/.test(audioSource) && /path: 'persona'/.test(audioSource));
 check('audio: a limiter and a -1 dB ceiling protect the master from clipping',
   /var CEILING_DB = -1;/.test(audioSource) &&
   /var CEILING = Math\.pow\(10, CEILING_DB \/ 20\);/.test(audioSource) &&
@@ -649,6 +671,15 @@ check('player: the outgoing frame stays on screen under the incoming ramp',
   /outgoingUntil = duration > 0 \? Date\.now\(\) \+ duration : 0;/.test(playerSource) &&
   /\.player-video\.is-outgoing\s*\{[^}]*opacity:\s*1/.test(styleSource) &&
   /transition:\s*opacity var\(--fade-ms,\s*320ms\) linear/.test(styleSource));
+check('player mobile: the crossfade is capped at 200 ms',
+  /var MOBILE_FADE_MS = 200;/.test(playerSource) &&
+  /if \(isMobileDevice\(\)\) duration = Math\.min\(duration, MOBILE_FADE_MS\);/.test(playerSource));
+check('player mobile: the released slot pauses without a new load or src',
+  /if \(!backgroundLoadAllowed\(\)\) \{[\s\S]{0,260}video\.pause\(\);[\s\S]{0,140}video\.preload = 'none';[\s\S]{0,80}return;/.test(playerSource) &&
+  !/if \(!backgroundLoadAllowed\(\)\) \{[\s\S]{0,260}releaseSlot\(video\)/.test(playerSource));
+check('player mobile: the light tier also refuses background prewarm',
+  /function constrainedLink\(\) \{[\s\S]{0,220}if \(isMobileDevice\(\)\) return true;/.test(playerSource) &&
+  /function backgroundLoadAllowed\(\) \{[\s\S]{0,80}return !constrainedLink\(\);/.test(playerSource));
 check('player: reusing a slot inside the ramp seals the visible frame first',
   /function sealCurrent/.test(playerSource) &&
   /incoming !== current && incoming\.classList\.contains\('is-outgoing'\)/.test(playerSource) &&
@@ -728,6 +759,10 @@ check('brand: the entrance loop falls back to the static poster on a media error
   /addEventListener\('error'/.test(brandControllerSource) && /is-poster/.test(brandControllerSource) &&
   /\.catch\(/.test(brandControllerSource) && !/removeAttribute\('src'\)/.test(brandControllerSource) &&
   !/\.load\(\)/.test(brandControllerSource) && /\.entry-brand-video\.is-poster/.test(styleSource));
+check('brand: a touch inside the session never restarts the entrance video',
+  /function entryVisible\(\)/.test(brandControllerSource) &&
+  /if \(failed \|\| !entryVisible\(\)/.test(brandControllerSource) &&
+  /if \(!entryVisible\(\)\) \{/.test(brandControllerSource));
 check('player: the surplus-slot reaper preserves the independent brand video',
   /if \(node\.id === 'brandVideo'\) continue;/.test(playerSource));
 
@@ -1092,7 +1127,7 @@ function auditQualitySelection() {
   check('quality: a cellular desktop is pinned to 720 as well', pick({
     connection: { type: 'cellular', effectiveType: '4g', downlink: 100, rtt: 10 }
   }) === CLIP.url720);
-  check('quality: a modern Wi-Fi phone gets 1080', pick({ mobile: true, connection: { type: 'wifi' } }) === CLIP.url1080);
+  check('quality: even a Wi-Fi phone stays on 720', pick({ mobile: true, connection: { type: 'wifi' } }) === CLIP.url720);
   check('quality: a tablet with unknown network gets 720', pick({
     userAgent: 'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'
   }) === CLIP.url720);
@@ -1152,6 +1187,8 @@ function auditAppQualitySelection() {
     return url;
   };
   check('app quality: explicit Wi-Fi picks 1080', pick({ connection: { type: 'wifi' } }) === CLIP.url1080);
+  check('app quality: a Wi-Fi phone still stays on 720',
+    pick({ userAgent: PHONE, connection: { type: 'wifi' } }) === CLIP.url720);
   check('app quality: explicit cellular picks 720',
     pick({ userAgent: PHONE, connection: { type: 'cellular' } }) === CLIP.url720);
   check('app quality: Data Saver wins over Wi-Fi', pick({
