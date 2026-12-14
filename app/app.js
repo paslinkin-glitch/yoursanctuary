@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v199). */
+/* Yoursanctuary — application shell (v200). */
 (function () {
   'use strict';
 
@@ -71,6 +71,11 @@
   var state = {
     lang: 'ru',
     gift: false,
+    installIntent: false,
+    installPrompt: null,
+    installManual: false,
+    installDismissed: false,
+    installUsed: false,
     route: 'journey',
     lastAction: 'journey',
     locked: false,
@@ -175,6 +180,10 @@
       onboardingSocial: 'Social',
       onboardingTelegram: 'Telegram — YOURSANCTUARY, new tab',
       onboardingInstagram: 'Instagram — YOURSANCTUARY, new tab',
+      installButton: 'Install the app',
+      installIos: 'Share → Add to Home Screen',
+      installManual: 'Browser menu → Install app',
+      installDismiss: 'Dismiss',
       choiceTitle: 'Choose your path',
       choiceGroup: 'Choose a story',
       choiceJourneyMeta: '2 min 20 s · from light to storm',
@@ -278,6 +287,10 @@
       onboardingSocial: 'Соцсети',
       onboardingTelegram: 'Telegram — YOURSANCTUARY, новая вкладка',
       onboardingInstagram: 'Instagram — YOURSANCTUARY, новая вкладка',
+      installButton: 'Установить приложение',
+      installIos: 'Поделиться → На экран «Домой»',
+      installManual: 'Меню браузера → Установить приложение',
+      installDismiss: 'Скрыть',
       choiceTitle: 'Выбери свой путь',
       choiceGroup: 'Выберите историю',
       choiceJourneyMeta: '2 мин 20 с · от света к буре',
@@ -654,6 +667,7 @@
     var clip = state.session && state.session.clips[state.index];
     updateStageHud(state.index, clip || null);
     renderEntryFooter();
+    renderInstallBanner();
     if (state.finaleOpen && state.route === 'fate' && el.fateFinalePhrase) {
       state.fate.response = fateResponse(state.fate.kind);
       el.fateFinalePhrase.textContent = state.fate.response;
@@ -3427,7 +3441,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=199', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=200', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -3521,6 +3535,10 @@
     el.onboardingTelegram = byId('onboardingTelegram');
     el.onboardingInstagram = byId('onboardingInstagram');
     el.onboardingContinue = byId('onboardingContinue');
+    el.installBanner = byId('installBanner');
+    el.installButton = byId('pwaInstallBtn');
+    el.installText = byId('installBannerText');
+    el.installClose = byId('pwaInstallClose');
   }
 
   function readGift() {
@@ -3532,8 +3550,95 @@
     }
   }
 
+  function readInstallIntent() {
+    try {
+      return new URLSearchParams(window.location.search).get('install') === '1';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function isIosDevice() {
+    var agent = navigator.userAgent || '';
+    return /iPad|iPhone|iPod/i.test(agent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+
+  function renderInstallBanner() {
+    if (!el.installBanner) return;
+    var pack = I18N[state.lang] || I18N.en;
+    var promptEvent = state.installPrompt;
+    var ios = isIosDevice();
+    var visible = !isPwaMode() && !state.installDismissed && !state.installUsed &&
+      (Boolean(promptEvent) || state.installIntent || ios);
+    el.installBanner.hidden = !visible;
+    if (!visible) return;
+    el.installBanner.setAttribute('aria-label', pack.installButton || 'Install the app');
+    if (el.installButton) {
+      var showButton = Boolean(promptEvent) || (!ios && state.installIntent);
+      el.installButton.hidden = !showButton;
+      el.installButton.disabled = false;
+      el.installButton.textContent = pack.installButton || 'Install the app';
+      el.installButton.setAttribute('aria-label', pack.installButton || 'Install the app');
+    }
+    if (el.installText) {
+      var showHint = !promptEvent && (ios || state.installManual);
+      el.installText.hidden = !showHint;
+      if (showHint) {
+        el.installText.textContent = ios
+          ? (pack.installIos || 'Share → Add to Home Screen')
+          : (pack.installManual || 'Browser menu → Install app');
+      }
+    }
+    if (el.installClose) el.installClose.setAttribute('aria-label', pack.installDismiss || 'Dismiss');
+  }
+
+  function handleInstallClick(event) {
+    if (event) {
+      if (event.preventDefault) event.preventDefault();
+      if (event.stopPropagation) event.stopPropagation();
+    }
+    if (!state.installPrompt) {
+      state.installManual = true;
+      renderInstallBanner();
+      return;
+    }
+    var promptEvent = state.installPrompt;
+    state.installPrompt = null;
+    state.installUsed = true;
+    state.installManual = false;
+    try {
+      var result = promptEvent.prompt();
+      if (result && typeof result.catch === 'function') result.catch(noop);
+    } catch (_) {}
+    if (promptEvent.userChoice && typeof promptEvent.userChoice.then === 'function') {
+      promptEvent.userChoice.then(function (choice) {
+        if (choice && choice.outcome === 'accepted') state.installDismissed = true;
+        renderInstallBanner();
+      }).catch(noop);
+    }
+    renderInstallBanner();
+  }
+
+  function dismissInstall(event) {
+    if (event) {
+      if (event.preventDefault) event.preventDefault();
+      if (event.stopPropagation) event.stopPropagation();
+    }
+    state.installDismissed = true;
+    renderInstallBanner();
+  }
+
+  function bindInstall() {
+    if (!el.installBanner) return;
+    on(el.installButton, 'click', handleInstallClick);
+    on(el.installClose, 'click', dismissInstall);
+    renderInstallBanner();
+  }
+
   function boot() {
     cacheElements();
+    state.installIntent = readInstallIntent();
     if (isPwaMode()) document.body.classList.add('is-pwa');
     state.gift = readGift();
     state.muted = storageGet(MUTE_KEY) === '1';
@@ -3567,6 +3672,7 @@
       };
     }
     bindEntry();
+    bindInstall();
     bindGestures();
     bindCompass();
     bindOnboarding();
@@ -3612,6 +3718,20 @@
     }
     track('boot', { lang: state.lang, gift: state.gift, locked: state.locked });
   }
+
+  window.addEventListener('beforeinstallprompt', function (event) {
+    if (!event) return;
+    if (event.preventDefault) event.preventDefault();
+    state.installPrompt = event;
+    state.installUsed = false;
+    state.installManual = false;
+    renderInstallBanner();
+  });
+  window.addEventListener('appinstalled', function () {
+    state.installPrompt = null;
+    state.installDismissed = true;
+    renderInstallBanner();
+  });
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', boot);

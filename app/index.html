@@ -70,15 +70,15 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
   
   
-  <link rel="manifest" href="./manifest.json?v=199">
+  <link rel="manifest" href="./manifest.json?v=200">
   <link rel="preconnect" href="https://s3.twcstorage.ru" crossorigin>
   <link rel="dns-prefetch" href="https://s3.twcstorage.ru">
   <link rel="preload" as="video" href="https://s3.twcstorage.ru/digital-sanctuary/branding/branding-loop-v156.mp4" type="video/mp4" fetchpriority="high">
   
   
   <style>.boot-splash{position:fixed;inset:0;z-index:10000;display:grid;place-content:center;justify-items:center;background:#161715;color:#f1ede3}.boot-splash.is-ready{opacity:0;visibility:hidden;pointer-events:none}</style>
-  <link rel="stylesheet" href="./style.css?v=199">
-<link rel="icon" type="image/svg+xml" href="./assets/brand-icon.svg?v=199"><link rel="icon" type="image/png" sizes="48x48" href="./favicon-48.png?v=199"><style id="landing-v2">
+  <link rel="stylesheet" href="./style.css?v=200">
+<link rel="icon" type="image/svg+xml" href="./assets/brand-icon.svg?v=200"><link rel="icon" type="image/png" sizes="48x48" href="./favicon-48.png?v=200"><style id="landing-v2">
 #entry .entry-brand-mark{left:max(24px,env(safe-area-inset-left,0px));}
 #entry .landing-wordmark{position:absolute;z-index:5;left:calc(max(24px,env(safe-area-inset-left,0px)) + 34px);top:calc(24px + env(safe-area-inset-top,0px));height:25px;display:flex;align-items:center;font:300 11px/1 "Helvetica Neue",Arial,sans-serif;letter-spacing:.14em;color:#f5f2eb;text-shadow:0 1px 5px #0008;pointer-events:none;}
 body.is-pwa #entry .landing-wordmark{display:none;}
@@ -204,7 +204,7 @@ document.addEventListener('DOMContentLoaded',function(){
 </script>
 </head>
 <body>
-  <div id="bootSplash" class="boot-splash" role="status" aria-label="YOURSANCTUARY"><img class="boot-mark" src="./assets/sanctuary-mark.svg?v=199" alt="" width="88" height="88" fetchpriority="high"><span class="boot-wordmark">YOURSANCTUARY</span><span class="boot-line" aria-hidden="true"></span></div>
+  <div id="bootSplash" class="boot-splash" role="status" aria-label="YOURSANCTUARY"><img class="boot-mark" src="./assets/sanctuary-mark.svg?v=200" alt="" width="88" height="88" fetchpriority="high"><span class="boot-wordmark">YOURSANCTUARY</span><span class="boot-line" aria-hidden="true"></span></div>
   <noscript><style>#bootSplash{display:none}</style></noscript>
   <main class="onboarding" id="onboarding" hidden aria-labelledby="onboardingTitle" aria-describedby="onboardingIntro">
     <div class="onboarding-atmosphere" aria-hidden="true">
@@ -215,7 +215,7 @@ document.addEventListener('DOMContentLoaded',function(){
     <div class="onboarding-shell">
       <header class="onboarding-top">
         <span class="onboarding-brand">
-          <img class="onboarding-mark" src="./assets/sanctuary-mark.svg?v=199" alt="" width="17" height="19">
+          <img class="onboarding-mark" src="./assets/sanctuary-mark.svg?v=200" alt="" width="17" height="19">
           <span class="onboarding-brand-line" aria-hidden="true"></span>
           <span class="onboarding-eyebrow" id="onboardingEyebrow">Перед началом</span>
         </span>
@@ -354,7 +354,7 @@ document.addEventListener('DOMContentLoaded',function(){
     <div class="entry-bg" aria-hidden="true"><video id="brandVideo" class="entry-brand-video" autoplay muted loop playsinline preload="auto" fetchpriority="high" poster="https://s3.twcstorage.ru/digital-sanctuary/branding/branding-loop-poster.webp" src="https://s3.twcstorage.ru/digital-sanctuary/branding/branding-loop-v156.mp4" aria-hidden="true"></video></div>
     <div class="entry-veil" aria-hidden="true"></div>
 
-    <img class="entry-brand-mark" src="./assets/sanctuary-mark.svg?v=199" alt="YOURSANCTUARY"><span class="landing-wordmark" aria-hidden="true">YOURSANCTUARY</span><details class="portal-menu entry-menu" id="entryMenu"><summary aria-label="Меню"><span></span><span></span></summary><nav><div class="entry-lang" id="lang" role="group" aria-label="Language">
+    <img class="entry-brand-mark" src="./assets/sanctuary-mark.svg?v=200" alt="YOURSANCTUARY"><span class="landing-wordmark" aria-hidden="true">YOURSANCTUARY</span><details class="portal-menu entry-menu" id="entryMenu"><summary aria-label="Меню"><span></span><span></span></summary><nav><div class="entry-lang" id="lang" role="group" aria-label="Language">
       <button class="entry-lang-btn" type="button" data-lang="en" aria-pressed="false">EN</button>
       <span class="entry-lang-sep" aria-hidden="true">/</span>
       <button class="entry-lang-btn is-active" type="button" data-lang="ru" aria-pressed="true">RU</button>
@@ -394,6 +394,15 @@ document.addEventListener('DOMContentLoaded',function(){
     </div>
 
     <p class="entry-swipe-hint" id="swipeHint" aria-hidden="true"><span class="entry-swipe-arrow" aria-hidden="true"></span><span id="swipeHintText">Свайпните</span></p>
+
+    <aside class="pwa-install" id="installBanner" aria-label="Установить приложение" hidden>
+      <div class="pwa-install-copy">
+        <span class="pwa-install-brand">YOURSANCTUARY</span>
+        <p class="pwa-install-text" id="installBannerText" hidden></p>
+      </div>
+      <button class="pwa-install-btn" id="pwaInstallBtn" type="button" aria-label="Установить приложение">Установить приложение</button>
+      <button class="pwa-install-close" id="pwaInstallClose" type="button" aria-label="Скрыть">×</button>
+    </aside>
 
     <div class="entry-lock" id="entryLock" hidden>
       <p class="entry-lock-kicker" id="entryLockKicker">Пространство отдыхает</p>
@@ -438,13 +447,13 @@ document.addEventListener('DOMContentLoaded',function(){
     </div>
   </section>
 
-  <script src="./videos-data.js?v=199" defer></script>
-  <script src="./videos-pexels.js?v=199" defer></script>
-  <script src="./videos-unified.js?v=199" defer></script>
-  <script src="./player.js?v=199" defer></script>
-  <script src="./buffer.js?v=199" defer></script>
-  <script src="./audio.js?v=199" defer></script>
-  <script src="./app.js?v=199" defer></script>
-  <script src="./diagnostics.js?v=199" defer></script>
-  <script src="./brand-video.js?v=199" defer></script></body>
+  <script src="./videos-data.js?v=200" defer></script>
+  <script src="./videos-pexels.js?v=200" defer></script>
+  <script src="./videos-unified.js?v=200" defer></script>
+  <script src="./player.js?v=200" defer></script>
+  <script src="./buffer.js?v=200" defer></script>
+  <script src="./audio.js?v=200" defer></script>
+  <script src="./app.js?v=200" defer></script>
+  <script src="./diagnostics.js?v=200" defer></script>
+  <script src="./brand-video.js?v=200" defer></script></body>
 </html>

@@ -393,15 +393,17 @@ check('seo: the app canonical is the live S3 address',
   indexHtml.indexOf('app.yoursanctuary.ru') === -1);
 check('seo: the main-domain landing keeps its self-canonical',
   rootLandingSource.indexOf('<link rel="canonical" href="https://yoursanctuary.ru/">') !== -1);
-check('links: the main-domain sign-in points to the live app',
-  rootLandingSource.indexOf('class="enter" href="' + LIVE_APP_URL + '"') !== -1 &&
+check('links: the main-domain install button opens the app install entry',
+  rootLandingSource.indexOf('id="install-pwa"') !== -1 &&
+  rootLandingSource.indexOf('data-href="' + LIVE_APP_URL + '?install=1"') !== -1 &&
   rootLandingSource.indexOf('app.yoursanctuary.ru') === -1);
-check('links: the landing source sign-in points to the live app',
-  landingDirSource.indexOf('class="enter" href="' + LIVE_APP_URL + '"') !== -1 &&
+check('links: the landing source install button opens the app install entry',
+  landingDirSource.indexOf('id="install-pwa"') !== -1 &&
+  landingDirSource.indexOf('data-href="' + LIVE_APP_URL + '?install=1"') !== -1 &&
   landingDirSource.indexOf('app.yoursanctuary.ru') === -1);
 const cleanupGuard = (source) =>
-  source.indexOf(String.raw`var host = String(location.hostname || '').toLowerCase();`) !== -1 &&
-  source.indexOf(String.raw`if (/^app\./i.test(host) || /(^|\.)twcstorage\.ru$/i.test(host)) return;`) !== -1;
+  source.indexOf(String.raw`if (!/^(www\.)?yoursanctuary\.ru$/i.test(host)) return;`) !== -1 &&
+  source.indexOf(String.raw`if (key.indexOf('sanctuary-shell-') === 0) caches.delete(key);`) !== -1;
 check('landing: the retired shell cleanup never runs on the PWA origins',
   cleanupGuard(rootLandingSource) && cleanupGuard(landingDirSource));
 
@@ -1115,6 +1117,21 @@ check('pwa: standalone hides the brand chrome and keeps one breathing hint',
   /body\.is-pwa #entryActions\{display:none!important\}/.test(styleSource) &&
   /id="swipeHint"/.test(indexHtml) && /is-hint-gone/.test(appSource) &&
   /isPwaMode/.test(appSource));
+check('install: the app captures beforeinstallprompt and prompts from its own button',
+  /id="installBanner"/.test(indexHtml) && /id="pwaInstallBtn"/.test(indexHtml) &&
+  /beforeinstallprompt/.test(appSource) &&
+  /state\.installPrompt = event;/.test(appSource) &&
+  /promptEvent\.prompt\(\)/.test(appSource) &&
+  /appinstalled/.test(appSource) &&
+  /\.pwa-install\{/.test(styleSource));
+check('install: the banner speaks both languages and supports the install link',
+  /installButton: 'Install the app'/.test(appSource) &&
+  /installButton: 'Установить приложение'/.test(appSource) &&
+  /installIos: 'Share → Add to Home Screen'/.test(appSource) &&
+  /installIos: 'Поделиться → На экран «Домой»'/.test(appSource) &&
+  /get\('install'\) === '1'/.test(appSource) &&
+  /state\.installIntent = readInstallIntent\(\)/.test(appSource) &&
+  /bindInstall\(\);/.test(appSource));
 check('fate: captions are never rendered on the random route',
   /if \(state\.route === 'fate'\) return '';/.test(appSource) &&
   /\.stage\.is-fate-route \.stage-caption-row/.test(styleSource));
@@ -3190,6 +3207,14 @@ function createAppHarness(options) {
     back() {
       dispatchWindow('popstate');
     },
+    fireWindow(type, extra) {
+      const event = extra || {};
+      event.type = type;
+      if (!event.preventDefault) event.preventDefault = function () { event.defaultPrevented = true; };
+      if (!event.stopPropagation) event.stopPropagation = function () {};
+      (windowListeners[type] || []).slice().forEach((handler) => handler(event));
+      return event;
+    },
     key(key, target) {
       (documentListeners.keydown || []).slice().forEach((handler) => handler({
         key: key,
@@ -3671,6 +3696,86 @@ async function auditEntrance() {
   check('pwa: Continue starts fate after the screen',
     pwaFresh.state().inside === true && pwaFresh.state().route === 'fate');
   pwaFresh.cleanup();
+}
+
+async function auditInstallBanner() {
+  const quick = createAppHarness({ search: '?install=1' });
+  check('install: ?install=1 opens the banner immediately',
+    quick.element('installBanner').hidden === false &&
+    quick.element('pwaInstallBtn').hidden === false &&
+    quick.element('installBannerText').hidden === true &&
+    quick.state().inside === false &&
+    quick.element('entry').hidden === false);
+  quick.element('fateBtn').fire('click');
+  await quick.wait(10);
+  check('install: the banner does not block the entrance action', quick.state().inside === true);
+  quick.cleanup();
+
+  const manual = createAppHarness({ search: '?install=1' });
+  manual.element('pwaInstallBtn').fire('click');
+  check('install: without a native prompt the browser-menu instruction appears',
+    manual.element('installBannerText').hidden === false &&
+    manual.element('installBannerText').textContent.indexOf('Меню браузера') !== -1 &&
+    manual.state().inside === false);
+  manual.cleanup();
+
+  const native = createAppHarness();
+  check('install: an ordinary visit without a prompt keeps the banner hidden',
+    native.element('installBanner').hidden === true);
+  const nativePrompt = {
+    promptCalls: 0,
+    userChoice: Promise.resolve({ outcome: 'dismissed' }),
+    prompt() { this.promptCalls += 1; return Promise.resolve(); }
+  };
+  const fired = native.fireWindow('beforeinstallprompt', nativePrompt);
+  check('install: beforeinstallprompt is prevented and stored',
+    fired.defaultPrevented === true && native.state().installPrompt === nativePrompt);
+  check('install: the native prompt reveals the install button',
+    native.element('installBanner').hidden === false &&
+    native.element('pwaInstallBtn').hidden === false &&
+    native.element('pwaInstallBtn').textContent === 'Установить приложение');
+  native.element('pwaInstallBtn').fire('click');
+  check('install: the button calls the saved prompt exactly once',
+    nativePrompt.promptCalls === 1 && native.state().installPrompt === null);
+  check('install: the offer closes after the native prompt is used',
+    native.element('installBanner').hidden === true);
+  native.cleanup();
+
+  const english = createAppHarness({ search: '?install=1' });
+  english.app().applyLanguage('en', false);
+  check('install: the English pack updates the installed-app CTA',
+    english.element('pwaInstallBtn').textContent === 'Install the app');
+  english.cleanup();
+
+  const ios = createAppHarness({
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 Version/17.5 Mobile/15E148 Safari/604.1',
+    platform: 'iPhone',
+    maxTouchPoints: 5,
+    storage: { 'sanctuary.lang': 'ru' }
+  });
+  check('install: iOS Safari gets the Share instruction instead of a dead button',
+    ios.element('installBanner').hidden === false &&
+    ios.element('pwaInstallBtn').hidden === true &&
+    ios.element('installBannerText').hidden === false &&
+    ios.element('installBannerText').textContent.indexOf('Поделиться') !== -1 &&
+    ios.element('installBannerText').textContent.indexOf('Домой') !== -1);
+  ios.element('pwaInstallClose').fire('click');
+  check('install: the iOS instruction is dismissible',
+    ios.element('installBanner').hidden === true &&
+    ios.state().installDismissed === true);
+  ios.cleanup();
+
+  const installed = createAppHarness({ search: '?install=1', standalone: true });
+  check('install: an installed PWA never offers itself',
+    installed.element('installBanner').hidden === true);
+  installed.cleanup();
+
+  const done = createAppHarness({ search: '?install=1' });
+  done.fireWindow('appinstalled');
+  check('install: appinstalled closes the offer',
+    done.element('installBanner').hidden === true &&
+    done.state().installDismissed === true);
+  done.cleanup();
 }
 
 /* ------------------------------------------- first frame continuity (player) */
@@ -6420,6 +6525,7 @@ function auditUmami() {
   await auditMistAudioDecoupling();
   await auditEpisodeRouteAtAppLevel();
   await auditEntrance();
+  await auditInstallBanner();
   await auditFirstFrameContinuity();
   await auditPauseError();
   await auditProductionWalk();
