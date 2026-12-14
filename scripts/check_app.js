@@ -391,20 +391,32 @@ check('production shell: test HUD styles are absent', !/#testHud/.test(styleSour
 check('seo: the app canonical is the live S3 address',
   indexHtml.indexOf('<link rel="canonical" href="' + LIVE_APP_URL + '">') !== -1 &&
   indexHtml.indexOf('app.yoursanctuary.ru') === -1);
+check('seo: parameterized install and app entries are noindex',
+  /params\.get\('install'\) !== '1'/.test(indexHtml) &&
+  /params\.get\('app'\) !== '1'/.test(indexHtml) &&
+  /'noindex, follow'/.test(indexHtml));
 check('seo: the main-domain landing keeps its self-canonical',
   rootLandingSource.indexOf('<link rel="canonical" href="https://yoursanctuary.ru/">') !== -1);
-check('links: the main-domain landing offers install and direct browser entries',
-  rootLandingSource.indexOf('id="install-pwa"') !== -1 &&
-  rootLandingSource.indexOf('data-href="' + LIVE_APP_URL + '?install=1"') !== -1 &&
-  rootLandingSource.indexOf('id="open-browser"') !== -1 &&
-  rootLandingSource.indexOf('data-href="' + LIVE_APP_URL + '?app=1"') !== -1 &&
-  rootLandingSource.indexOf('app.yoursanctuary.ru') === -1);
-check('links: the landing source offers install and direct browser entries',
-  landingDirSource.indexOf('id="install-pwa"') !== -1 &&
-  landingDirSource.indexOf('data-href="' + LIVE_APP_URL + '?install=1"') !== -1 &&
-  landingDirSource.indexOf('id="open-browser"') !== -1 &&
-  landingDirSource.indexOf('data-href="' + LIVE_APP_URL + '?app=1"') !== -1 &&
-  landingDirSource.indexOf('app.yoursanctuary.ru') === -1);
+const visibleLandingCtas = (source) => Array.from(source.matchAll(/<button\b[^>]*>/g), (match) => match[0])
+  .filter((tag) => /class="[^"]*\binstall\b[^"]*"/.test(tag))
+  .filter((tag) => tag.indexOf('style="display:none"') === -1);
+const landingCtaCheck = (source) =>
+  visibleLandingCtas(source).length === 2 &&
+  source.indexOf('id="watch-now"') !== -1 &&
+  source.indexOf('data-href="' + LIVE_APP_URL + '?app=1"') !== -1 &&
+  source.indexOf('id="install-pwa"') !== -1 &&
+  source.indexOf('data-href="' + LIVE_APP_URL + '?install=1"') !== -1 &&
+  source.indexOf('Смотреть сейчас') !== -1 &&
+  source.indexOf('Установить приложение') !== -1 &&
+  source.indexOf('id="open-browser"') === -1 &&
+  source.indexOf('Открыть в браузере') === -1 &&
+  source.indexOf('Смотреть в браузере') === -1 &&
+  source.indexOf('id="install-rustore"') !== -1 &&
+  /id="install-rustore"[^>]*style="display:none"/.test(source) &&
+  source.indexOf('Remove style="display:none" below to bring it back.') !== -1 &&
+  source.indexOf('app.yoursanctuary.ru') === -1;
+check('links: the main-domain landing offers exactly two CTAs, watch and install', landingCtaCheck(rootLandingSource));
+check('links: the landing source offers exactly two CTAs, watch and install', landingCtaCheck(landingDirSource));
 const cleanupGuard = (source) =>
   source.indexOf(String.raw`if (!/^(www\.)?yoursanctuary\.ru$/i.test(host)) return;`) !== -1 &&
   source.indexOf(String.raw`if (key.indexOf('sanctuary-shell-') === 0) caches.delete(key);`) !== -1;
@@ -836,11 +848,11 @@ SHELL.forEach((entry) => {
 });
 const shellFiles = new Set(SHELL.map((entry) => entry.replace(/^\.\//, '').replace(/\?.*$/, '')));
 const manifest = JSON.parse(read('manifest.json'));
-check('manifest: the app opens fullscreen in portrait at the subdomain root',
+check('manifest: the app opens fullscreen in portrait and installs straight into the feed',
   manifest.display === 'fullscreen' &&
   Array.isArray(manifest.display_override) && manifest.display_override[0] === 'fullscreen' &&
   manifest.orientation === 'portrait' &&
-  manifest.start_url === '/' && manifest.scope === '/');
+  manifest.start_url === './?app=1' && manifest.scope === '/');
 check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
@@ -1138,8 +1150,10 @@ check('install: the banner and the sheet speak both languages and support the in
   /installIos: 'Поделиться → На экран «Домой»'/.test(appSource) &&
   /installPrimary: 'Install'/.test(appSource) &&
   /installPrimary: 'Установить'/.test(appSource) &&
-  /installContinue: 'Continue in browser'/.test(appSource) &&
-  /installContinue: 'Продолжить в браузере'/.test(appSource) &&
+  /installContinue: 'Continue without installing'/.test(appSource) &&
+  /installContinue: 'Продолжить без установки'/.test(appSource) &&
+  /installLater: 'Later'/.test(appSource) &&
+  /installLater: 'Позже'/.test(appSource) &&
   /get\('install'\) === '1'/.test(appSource) &&
   /get\('app'\) === '1'/.test(appSource) &&
   /state\.installIntent = readInstallIntent\(\)/.test(appSource) &&
@@ -1149,7 +1163,21 @@ check('install: ?install=1 and ?app=1 are separate entries and the installed app
   /function readInstallIntent\(\)/.test(appSource) &&
   /function readAppMode\(\)/.test(appSource) &&
   /var direct = state\.installIntent \|\| state\.installAppMode \|\| isPwaMode\(\);/.test(appSource) &&
-  /state\.installIntent && !isPwaMode\(\)/.test(appSource));
+  /function showInstallSheet\(\) \{[\s\S]*?if \(isPwaMode\(\)\) \{/.test(appSource) &&
+  /if \(state\.installIntent\) showInstallSheet\(\);/.test(appSource) &&
+  /if \(isPwaMode\(\)\) \{[\s\S]*?goToAppUrl\(\);/.test(appSource));
+check('install: the system prompt hides the custom sheet and its dismissal returns to the feed',
+  /state\.installPromptPending = true;[\s\S]*?renderInstallSheet\(\);[\s\S]*?promptEvent\.prompt\(\)/.test(appSource) &&
+  /outcome === 'dismissed'/.test(appSource) &&
+  /function finishInstall\(outcome\)/.test(appSource) &&
+  /state\.installIntent = false;[\s\S]*?goToAppUrl\(\);[\s\S]*?closeInstallSheet\(\);/.test(appSource) &&
+  /state\.installSheetInert = true;/.test(appSource) &&
+  /if \(state\.installSheetInert\) \{/.test(appSource));
+const renderInstallBannerBody = (appSource.match(/function renderInstallBanner\(\) \{([\s\S]*?)\n  \}/) || [''])[0];
+check('install: the thin banner only appears for a real deferred prompt and never applies inert',
+  /Boolean\(promptEvent\)/.test(renderInstallBannerBody) &&
+  !/\.inert\s*=/.test(renderInstallBannerBody) &&
+  !/Boolean\(promptEvent\) \|\| ios/.test(appSource));
 check('install: the sheet carries a title, primary, browser continuation and a close cross',
   /id="installSheetLayer"/.test(indexHtml) && /id="installSheetTitle"/.test(indexHtml) &&
   /id="installSheetPrimary"/.test(indexHtml) && /id="installSheetContinue"/.test(indexHtml) &&
@@ -1157,7 +1185,8 @@ check('install: the sheet carries a title, primary, browser continuation and a c
   /install-sheet-note/.test(indexHtml) &&
   /function renderInstallSheet\(\)/.test(appSource) &&
   /function continueInBrowser\(event\)/.test(appSource) &&
-  /replaceState\([^\n]*'\?app=1'/.test(appSource) &&
+  /function goToAppUrl\(\)/.test(appSource) &&
+  /params\.set\('app', '1'\)/.test(appSource) &&
   /\.install-sheet\{/.test(styleSource));
 check('install: the sheet uses the poster plate and never preloads the heavy brand WebM',
   /body\.is-install-screen \.stage\{background-image:url\([^)]*branding-loop-poster\.webp/.test(styleSource) &&
@@ -3721,36 +3750,65 @@ async function auditInstallBanner() {
     quick.element('stage').inert === true);
   check('install: without a native prompt the sheet shows the browser-menu instruction',
     quick.element('installSheetNote').textContent.indexOf('Меню браузера') !== -1 &&
-    quick.element('installSheetContinue').textContent === 'Продолжить в браузере');
+    quick.element('installSheetContinue').textContent === 'Продолжить без установки');
   quick.cleanup();
 
   const native = createAppHarness({ search: '?install=1' });
+  let resolveNativeChoice;
+  const nativeChoice = new Promise((resolve) => { resolveNativeChoice = resolve; });
   const nativePrompt = {
     promptCalls: 0,
-    userChoice: Promise.resolve({ outcome: 'dismissed' }),
-    prompt() { this.promptCalls += 1; return Promise.resolve(); }
+    hiddenAtPrompt: null,
+    userChoice: nativeChoice,
+    prompt() {
+      this.promptCalls += 1;
+      this.hiddenAtPrompt = native.element('installSheetLayer').hidden;
+      return Promise.resolve();
+    }
   };
   const fired = native.fireWindow('beforeinstallprompt', nativePrompt);
   check('install: beforeinstallprompt is prevented and stored',
     fired.defaultPrevented === true && native.state().installPrompt === nativePrompt);
-  check('install: the sheet exposes the native install action when the prompt is available',
+  check('install: the sheet exposes the native action and the Later label when a prompt is available',
     native.element('installSheetPrimary').hidden === false &&
     native.element('installSheetPrimary').textContent === 'Установить' &&
     native.element('installSheetNote').hidden === true &&
+    native.element('installSheetContinue').textContent === 'Позже' &&
     native.element('installBanner').hidden === true);
   native.element('installSheetPrimary').fire('click');
   check('install: the sheet install action calls the saved prompt exactly once',
     nativePrompt.promptCalls === 1 && native.state().installPrompt === null);
+  check('install: the custom sheet is hidden while the system prompt is open',
+    nativePrompt.hiddenAtPrompt === true &&
+    native.element('installSheetLayer').hidden === true &&
+    native.element('installSheetNote').hidden === true);
+  resolveNativeChoice({ outcome: 'dismissed' });
   await native.wait(10);
-  check('install: after the prompt the sheet explains the browser fallback',
-    native.element('installSheetLayer').hidden === false &&
-    native.element('installSheetPrimary').hidden === true &&
-    native.element('installSheetNote').hidden === false);
+  check('install: a dismissed system prompt closes the sheet, clears inert and moves to ?app=1',
+    native.element('installSheetLayer').hidden === true &&
+    native.state().installSheetOpen === false &&
+    native.element('stage').inert === false &&
+    native.history.replaces.length === 1 &&
+    native.history.replaces[0] === '?app=1' &&
+    native.state().installAppMode === true &&
+    native.state().installIntent === false &&
+    native.state().installDismissed === true &&
+    native.state().inside === true &&
+    native.element('installBanner').hidden === true);
+  const repeatPrompt = {
+    promptCalls: 0,
+    userChoice: Promise.resolve({ outcome: 'dismissed' }),
+    prompt() { this.promptCalls += 1; return Promise.resolve(); }
+  };
+  native.fireWindow('beforeinstallprompt', repeatPrompt);
+  check('install: after a dismissed prompt the install offer never comes back',
+    native.element('installSheetLayer').hidden === true &&
+    native.element('installBanner').hidden === true);
   native.cleanup();
 
   const continueBrowser = createAppHarness({ search: '?install=1' });
   continueBrowser.element('installSheetContinue').fire('click');
-  check('install: Continue in browser closes the sheet and replaces the URL with ?app=1',
+  check('install: Continue without installing closes the sheet and replaces the URL with ?app=1',
     continueBrowser.state().installSheetOpen === false &&
     continueBrowser.element('installSheetLayer').hidden === true &&
     continueBrowser.history.replaces.length === 1 &&
@@ -3768,8 +3826,17 @@ async function auditInstallBanner() {
   check('install: the English pack updates the sheet copy',
     english.element('installSheetTitle').textContent === 'Install the app' &&
     english.element('installSheetPrimary').textContent === 'Install' &&
-    english.element('installSheetContinue').textContent === 'Continue in browser' &&
+    english.element('installSheetContinue').textContent === 'Continue without installing' &&
     english.element('installSheetNote').textContent.indexOf('Browser menu') !== -1);
+  const englishPrompt = {
+    promptCalls: 0,
+    userChoice: Promise.resolve({ outcome: 'dismissed' }),
+    prompt() { this.promptCalls += 1; return Promise.resolve(); }
+  };
+  english.fireWindow('beforeinstallprompt', englishPrompt);
+  check('install: the English prompt uses the Later label and hides the manual hint',
+    english.element('installSheetContinue').textContent === 'Later' &&
+    english.element('installSheetNote').hidden === true);
   english.cleanup();
 
   const ios = createAppHarness({
@@ -3787,16 +3854,24 @@ async function auditInstallBanner() {
     ios.element('installSheetNote').textContent.indexOf('Домой') !== -1 &&
     ios.state().inside === true);
   ios.element('installSheetClose').fire('click');
-  check('install: the iOS sheet is dismissible',
+  check('install: the iOS sheet is dismissible and its close lands on ?app=1',
     ios.element('installSheetLayer').hidden === true &&
-    ios.state().installDismissed === true);
+    ios.state().installDismissed === true &&
+    ios.history.replaces.length === 1 &&
+    ios.history.replaces[0] === '?app=1' &&
+    ios.state().installAppMode === true &&
+    ios.element('stage').inert === false);
   ios.cleanup();
 
   const installed = createAppHarness({ search: '?install=1', standalone: true });
-  check('install: an installed PWA opens directly and never offers itself',
+  check('install: an installed PWA opens directly, never offers itself and moves to ?app=1',
     installed.state().inside === true && installed.element('entry').hidden === true &&
     installed.element('installSheetLayer').hidden === true &&
-    installed.element('installBanner').hidden === true);
+    installed.element('installBanner').hidden === true &&
+    installed.history.replaces.length === 1 &&
+    installed.history.replaces[0] === '?app=1' &&
+    installed.state().installAppMode === true &&
+    installed.state().installIntent === false);
   installed.cleanup();
 
   const appMode = createAppHarness({ search: '?app=1' });
@@ -3834,7 +3909,9 @@ async function auditInstallBanner() {
   check('install: the main-app banner appears with a real prompt and no entrance CTA',
     ordinary.state().inside === true && ordinary.element('entry').hidden === true &&
     ordinary.element('installBanner').hidden === false &&
-    ordinary.element('pwaInstallBtn').hidden === false);
+    ordinary.element('pwaInstallBtn').hidden === false &&
+    ordinary.element('installBannerText').hidden === true &&
+    ordinary.element('stage').inert === false);
   ordinary.element('pwaInstallBtn').fire('click');
   check('install: the main-app banner calls the saved prompt once',
     ordinaryPrompt.promptCalls === 1 && ordinary.state().installPrompt === null);
@@ -3842,12 +3919,27 @@ async function auditInstallBanner() {
     ordinary.element('installBanner').hidden === true);
   ordinary.cleanup();
 
+  const noPromptOrdinary = createAppHarness();
+  noPromptOrdinary.element('fateBtn').fire('click');
+  noPromptOrdinary.player.onReady(noPromptOrdinary.state().session.clips[0]);
+  await noPromptOrdinary.wait(820);
+  check('install: an ordinary visit without a deferred prompt never shows a blocking banner',
+    noPromptOrdinary.state().inside === true &&
+    noPromptOrdinary.element('installBanner').hidden === true &&
+    noPromptOrdinary.element('installSheetLayer').hidden === true &&
+    noPromptOrdinary.element('stage').inert === false);
+  noPromptOrdinary.cleanup();
+
   const done = createAppHarness({ search: '?install=1' });
   done.fireWindow('appinstalled');
-  check('install: appinstalled closes the sheet and leaves the app open',
+  check('install: appinstalled closes the sheet, clears inert and moves to ?app=1',
     done.element('installSheetLayer').hidden === true &&
     done.state().installSheetOpen === false && done.state().inside === true &&
-    done.state().installDismissed === true);
+    done.state().installDismissed === true &&
+    done.element('stage').inert === false &&
+    done.history.replaces.length === 1 &&
+    done.history.replaces[0] === '?app=1' &&
+    done.state().installAppMode === true);
   done.cleanup();
 }
 

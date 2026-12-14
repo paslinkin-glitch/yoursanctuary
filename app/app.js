@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v201). */
+/* Yoursanctuary — application shell (v202). */
 (function () {
   'use strict';
 
@@ -78,6 +78,8 @@
     installDismissed: false,
     installUsed: false,
     installSheetOpen: false,
+    installSheetInert: false,
+    installPromptPending: false,
     stageHintTimer: 0,
     route: 'journey',
     lastAction: 'journey',
@@ -185,7 +187,8 @@
       onboardingInstagram: 'Instagram — YOURSANCTUARY, new tab',
       installButton: 'Install the app',
       installPrimary: 'Install',
-      installContinue: 'Continue in browser',
+      installContinue: 'Continue without installing',
+      installLater: 'Later',
       installClose: 'Close',
       installIos: 'Share → Add to Home Screen',
       installManual: 'Browser menu → Install app',
@@ -297,7 +300,8 @@
       onboardingInstagram: 'Instagram — YOURSANCTUARY, новая вкладка',
       installButton: 'Установить приложение',
       installPrimary: 'Установить',
-      installContinue: 'Продолжить в браузере',
+      installContinue: 'Продолжить без установки',
+      installLater: 'Позже',
       installClose: 'Закрыть',
       installIos: 'Поделиться → На экран «Домой»',
       installManual: 'Меню браузера → Установить приложение',
@@ -3514,7 +3518,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=201', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=202', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -3663,9 +3667,25 @@
       : (pack.installManual || 'Browser menu → Install app');
   }
 
+  function goToAppUrl() {
+    try {
+      var params = new URLSearchParams(window.location.search);
+      if (params.get('app') !== '1' || params.get('install') !== null) {
+        params.delete('install');
+        params.set('app', '1');
+        var next = '?' + params.toString();
+        if (window.history && typeof window.history.replaceState === 'function') {
+          window.history.replaceState(window.history.state || null, '', next);
+        }
+      }
+    } catch (_) {}
+    state.installAppMode = true;
+    state.installIntent = false;
+  }
+
   function renderInstallSheet() {
     if (!el.installSheetLayer) return;
-    var open = Boolean(state.installSheetOpen);
+    var open = Boolean(state.installSheetOpen) && !state.installPromptPending;
     el.installSheetLayer.hidden = !open;
     if (!open) return;
     var pack = I18N[state.lang] || I18N.en;
@@ -3679,7 +3699,9 @@
       el.installSheetPrimary.setAttribute('aria-label', pack.installPrimary || 'Install');
     }
     if (el.installSheetContinue) {
-      el.installSheetContinue.textContent = pack.installContinue || 'Continue in browser';
+      el.installSheetContinue.textContent = promptEvent
+        ? (pack.installLater || 'Later')
+        : (pack.installContinue || 'Continue without installing');
     }
     if (el.installSheetNote) {
       var showNote = !promptEvent;
@@ -3689,14 +3711,20 @@
   }
 
   function showInstallSheet() {
-    if (!state.installIntent || state.installDismissed || isPwaMode()) return false;
+    if (!state.installIntent || state.installDismissed) return false;
+    if (isPwaMode()) {
+      goToAppUrl();
+      renderInstallBanner();
+      return false;
+    }
     hideStageHint();
     state.installSheetOpen = true;
+    state.installSheetInert = true;
     if (el.stage) el.stage.inert = true;
     document.body.classList.add('is-install-screen');
     renderInstallSheet();
     window.setTimeout(function () {
-      if (!state.installSheetOpen) return;
+      if (!state.installSheetOpen || state.installPromptPending) return;
       var target = state.installPrompt ? el.installSheetPrimary : el.installSheetContinue;
       if (target && typeof target.focus === 'function') {
         try { target.focus({ preventScroll: true }); } catch (_) {}
@@ -3709,8 +3737,12 @@
   function closeInstallSheet() {
     var wasOpen = state.installSheetOpen;
     state.installSheetOpen = false;
+    state.installPromptPending = false;
     document.body.classList.remove('is-install-screen');
-    if (wasOpen && el.stage && state.inside) el.stage.inert = false;
+    if (state.installSheetInert) {
+      state.installSheetInert = false;
+      if (el.stage) el.stage.inert = false;
+    }
     renderInstallSheet();
     if (wasOpen && el.stage && state.inside && typeof el.stage.focus === 'function') {
       try { el.stage.focus({ preventScroll: true }); } catch (_) {}
@@ -3722,11 +3754,11 @@
     if (!el.installBanner) return;
     var pack = I18N[state.lang] || I18N.en;
     var promptEvent = state.installPrompt;
-    var ios = isIosDevice();
     var visible = state.inside && !state.entryPending && !state.finaleOpen &&
       !isPwaMode() && !state.installIntent && !state.installAppMode &&
-      !state.installSheetOpen && !state.installDismissed && !state.installUsed &&
-      (Boolean(promptEvent) || ios);
+      !state.installSheetOpen && !state.installPromptPending &&
+      !state.installDismissed && !state.installUsed &&
+      Boolean(promptEvent);
     el.installBanner.hidden = !visible;
     if (!visible) return;
     el.installBanner.setAttribute('aria-label', pack.installButton || 'Install the app');
@@ -3758,19 +3790,44 @@
     state.installPrompt = null;
     state.installUsed = true;
     state.installManual = false;
+    state.installPromptPending = true;
+    renderInstallSheet();
+    renderInstallBanner();
     try {
       var result = promptEvent.prompt();
       if (result && typeof result.catch === 'function') result.catch(noop);
-    } catch (_) {}
+    } catch (_) {
+      state.installPromptPending = false;
+      renderInstallSheet();
+      renderInstallBanner();
+      return false;
+    }
     if (promptEvent.userChoice && typeof promptEvent.userChoice.then === 'function') {
-      promptEvent.userChoice.then(function () {
+      promptEvent.userChoice.then(function (choice) {
+        var outcome = choice && choice.outcome;
+        if (outcome === 'dismissed' || outcome === 'accepted') finishInstall(outcome);
+        else finishInstall('dismissed');
+      }).catch(function () {
+        state.installPromptPending = false;
         renderInstallSheet();
         renderInstallBanner();
-      }).catch(noop);
+      });
+    } else {
+      finishInstall('dismissed');
     }
-    renderInstallSheet();
-    renderInstallBanner();
     return true;
+  }
+
+  function finishInstall(outcome) {
+    state.installPromptPending = false;
+    state.installPrompt = null;
+    state.installUsed = true;
+    state.installDismissed = true;
+    state.installIntent = false;
+    goToAppUrl();
+    closeInstallSheet();
+    renderInstallBanner();
+    track('install_prompt_outcome', { outcome: outcome || 'dismissed' });
   }
 
   function dismissBanner(event) {
@@ -3782,13 +3839,21 @@
     renderInstallBanner();
   }
 
+  function leaveInstallFlow() {
+    state.installDismissed = true;
+    state.installPrompt = null;
+    state.installPromptPending = false;
+    goToAppUrl();
+    closeInstallSheet();
+    renderInstallBanner();
+  }
+
   function dismissSheet(event) {
     if (event) {
       if (event.preventDefault) event.preventDefault();
       if (event.stopPropagation) event.stopPropagation();
     }
-    state.installDismissed = true;
-    closeInstallSheet();
+    leaveInstallFlow();
   }
 
   function continueInBrowser(event) {
@@ -3796,17 +3861,7 @@
       if (event.preventDefault) event.preventDefault();
       if (event.stopPropagation) event.stopPropagation();
     }
-    state.installIntent = false;
-    state.installAppMode = true;
-    state.installDismissed = true;
-    state.installPrompt = null;
-    try {
-      if (window.history && typeof window.history.replaceState === 'function') {
-        window.history.replaceState(window.history.state || null, '', '?app=1');
-      }
-    } catch (_) {}
-    closeInstallSheet();
-    renderInstallBanner();
+    leaveInstallFlow();
     track('install_continue_browser', {});
   }
 
@@ -3845,7 +3900,10 @@
     cacheElements();
     state.installIntent = readInstallIntent();
     state.installAppMode = readAppMode();
-    if (isPwaMode()) document.body.classList.add('is-pwa');
+    if (isPwaMode()) {
+      document.body.classList.add('is-pwa');
+      goToAppUrl();
+    }
     state.gift = readGift();
     state.muted = storageGet(MUTE_KEY) === '1';
     storageRemove(LEGACY_LOCK_KEY);
@@ -3923,7 +3981,7 @@
       }
       bootIntoApp();
     }
-    if (state.installIntent && !isPwaMode()) showInstallSheet();
+    if (state.installIntent) showInstallSheet();
 
     var splash = byId('bootSplash');
     if (splash) {
@@ -3949,6 +4007,8 @@
     state.installUsed = true;
     state.installIntent = false;
     state.installDismissed = true;
+    state.installPromptPending = false;
+    goToAppUrl();
     closeInstallSheet();
     renderInstallSheet();
     renderInstallBanner();
