@@ -117,7 +117,7 @@ async function run() {
       brand = await evaluate(`(() => {
         const video = document.getElementById('brandVideo');
         if (!video) return { missing:true, videos:document.querySelectorAll('video').length };
-        return { autoplay:video.autoplay, muted:video.muted, loop:video.loop,
+        return { autoplay:video.autoplay, preload:video.preload, muted:video.muted, loop:video.loop,
           playsInline:video.playsInline, poster:video.getAttribute('poster'),
           isPoster:video.classList.contains('is-poster'), networkState:video.networkState };
       })()`);
@@ -125,7 +125,7 @@ async function run() {
       if (brand.isPoster) break;
       await delay(100);
     }
-    assert(brand.autoplay && brand.muted && brand.loop && brand.playsInline, 'Brand video is missing a PWA playback attribute: ' + JSON.stringify(brand));
+    assert(!brand.autoplay && brand.preload === 'none' && brand.muted && brand.loop && brand.playsInline, 'Brand video must stay lazy and muted: ' + JSON.stringify(brand));
     assert(brand.poster && brand.isPoster, 'Brand video did not fall back to the static poster: ' + JSON.stringify(brand));
     console.log('MOBILE_SHELL_PASS', width, height, JSON.stringify(result));
   }

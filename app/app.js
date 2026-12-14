@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v200). */
+/* Yoursanctuary — application shell (v201). */
 (function () {
   'use strict';
 
@@ -72,10 +72,13 @@
     lang: 'ru',
     gift: false,
     installIntent: false,
+    installAppMode: false,
     installPrompt: null,
     installManual: false,
     installDismissed: false,
     installUsed: false,
+    installSheetOpen: false,
+    stageHintTimer: 0,
     route: 'journey',
     lastAction: 'journey',
     locked: false,
@@ -181,9 +184,14 @@
       onboardingTelegram: 'Telegram — YOURSANCTUARY, new tab',
       onboardingInstagram: 'Instagram — YOURSANCTUARY, new tab',
       installButton: 'Install the app',
+      installPrimary: 'Install',
+      installContinue: 'Continue in browser',
+      installClose: 'Close',
       installIos: 'Share → Add to Home Screen',
       installManual: 'Browser menu → Install app',
       installDismiss: 'Dismiss',
+      stageHintSwipe: 'Swipe up or down',
+      stageHintTap: 'Tap for menu',
       choiceTitle: 'Choose your path',
       choiceGroup: 'Choose a story',
       choiceJourneyMeta: '2 min 20 s · from light to storm',
@@ -288,9 +296,14 @@
       onboardingTelegram: 'Telegram — YOURSANCTUARY, новая вкладка',
       onboardingInstagram: 'Instagram — YOURSANCTUARY, новая вкладка',
       installButton: 'Установить приложение',
+      installPrimary: 'Установить',
+      installContinue: 'Продолжить в браузере',
+      installClose: 'Закрыть',
       installIos: 'Поделиться → На экран «Домой»',
       installManual: 'Меню браузера → Установить приложение',
       installDismiss: 'Скрыть',
+      stageHintSwipe: 'Листайте вверх/вниз',
+      stageHintTap: 'Коснитесь — меню',
       choiceTitle: 'Выбери свой путь',
       choiceGroup: 'Выберите историю',
       choiceJourneyMeta: '2 мин 20 с · от света к буре',
@@ -531,7 +544,7 @@
       if (window.matchMedia('(display-mode: standalone)').matches) return true;
       if (navigator.standalone === true) return true;
       if (window.matchMedia('(display-mode: fullscreen)').matches && !document.fullscreenElement) return true;
-      return new URLSearchParams(window.location.search).has('app');
+      return false;
     } catch (_) {
       return false;
     }
@@ -667,7 +680,9 @@
     var clip = state.session && state.session.clips[state.index];
     updateStageHud(state.index, clip || null);
     renderEntryFooter();
+    renderStageHintCopy();
     renderInstallBanner();
+    renderInstallSheet();
     if (state.finaleOpen && state.route === 'fate' && el.fateFinalePhrase) {
       state.fate.response = fateResponse(state.fate.kind);
       el.fateFinalePhrase.textContent = state.fate.response;
@@ -690,6 +705,34 @@
     var visible = Boolean(state.gift);
     el.onboardingGift.hidden = !visible;
     if (visible) el.onboardingGift.textContent = t('giftLine');
+  }
+
+  function renderStageHintCopy() {
+    var pack = I18N[state.lang] || I18N.en;
+    if (el.stageHintSwipe) el.stageHintSwipe.textContent = pack.stageHintSwipe || I18N.en.stageHintSwipe;
+    if (el.stageHintTap) el.stageHintTap.textContent = pack.stageHintTap || I18N.en.stageHintTap;
+    if (el.stageHintGift) {
+      el.stageHintGift.hidden = !state.gift;
+      if (state.gift) el.stageHintGift.textContent = pack.giftLine || I18N.en.giftLine;
+    }
+  }
+
+  function showStageHint() {
+    if (!el.stageHint || !state.inside || !state.frameReady || state.finaleOpen) return;
+    if (state.installSheetOpen) return;
+    renderStageHintCopy();
+    el.stageHint.hidden = false;
+    window.clearTimeout(state.stageHintTimer);
+    state.stageHintTimer = window.setTimeout(function () {
+      state.stageHintTimer = 0;
+      hideStageHint();
+    }, 3600);
+  }
+
+  function hideStageHint() {
+    window.clearTimeout(state.stageHintTimer);
+    state.stageHintTimer = 0;
+    if (el.stageHint) el.stageHint.hidden = true;
   }
 
   /* --------------------------------------------------------------- session */
@@ -1352,6 +1395,7 @@
     state.stars.ended = false;
     state.stars.startedAt = nowMs();
     clearFrameTimers();
+    hideStageHint();
     window.clearTimeout(state.entryTimer);
     state.entryTimer = 0;
     state.session = { route: name, clips: clips };
@@ -1434,6 +1478,8 @@
       if (state.inside) el.entry.hidden = true;
       document.body.classList.remove('is-onboarding-handoff');
       updateEntryControlVisibility();
+      renderInstallBanner();
+      showStageHint();
     }, reduce ? 0 : ENTRY_DISSOLVE_MS + 25);
     startPendingAudio(currentClip());
   }
@@ -1478,9 +1524,12 @@
     if (!state.inside) return;
     state.frameReady = true;
     updateCaption(clip, state.index);
+    var hadEntry = state.entryPending;
     revealEntryOnFirstFrame();
     startPendingAudio(clip);
     settleOnboardingHandoff();
+    if (!hadEntry) showStageHint();
+    renderInstallBanner();
   }
 
 
@@ -1495,6 +1544,7 @@
     }
     if (state.storyActive) return;
     clearFrameTimers();
+    hideStageHint();
     state.audioPending = null;
     track('frame_error', { index: state.index + 1, scene: clip && clip.id });
     if (state.entryPending) {
@@ -1505,6 +1555,7 @@
       document.body.classList.remove('is-inside');
       window.SanctuaryPlayer.reset();
       if (window.SanctuaryAudio) window.SanctuaryAudio.stop(0.15);
+      if (el.entry) el.entry.inert = false;
       updateEntryControlVisibility();
       renderEntryNote();
       startPresence();
@@ -2023,7 +2074,7 @@
       }
       if (state.inside) return;
       if (dy < ENTRY_SWIPE && Math.abs(dy) > Math.abs(dx) && dt < 900) {
-        if (!gateOnboarding('fate')) enter('fate');
+        enter(readOnboardingRoute() || 'fate');
       }
     }, { passive: true });
 
@@ -2040,12 +2091,13 @@
       var dt = nowMs() - state.pointer.at;
       state.pointer = null;
       if (dy < ENTRY_SWIPE && dt < 900) {
-        if (!gateOnboarding('fate')) enter('fate');
+        enter(readOnboardingRoute() || 'fate');
       }
     });
 
     on(el.stage, 'touchstart', function (event) {
       state.lastStageTouch = nowMs();
+      hideStageHint();
       if (!state.inside || state.finaleOpen || state.storyActive) return;
       if (!event.touches || event.touches.length !== 1) {
         state.pointer = null;
@@ -2123,6 +2175,7 @@
     on(el.stage, 'mousedown', function (event) {
       if (nowMs() - state.lastStageTouch < 750) return;
       if (!state.inside || state.finaleOpen || state.storyActive) return;
+      hideStageHint();
       state.pointer = { x: event.clientX, y: event.clientY, at: nowMs(), moved: false };
       beginHold();
     });
@@ -2166,6 +2219,7 @@
 
     on(el.stage, 'wheel', function (event) {
       if (!state.inside || state.finaleOpen || state.paused || state.storyActive) return;
+      hideStageHint();
       var delta = event.deltaY;
       var time = nowMs();
       if (time - state.lastWheel < 700) return;
@@ -2285,6 +2339,14 @@
     });
 
     on(document, 'keydown', function (event) {
+      if (state.installSheetOpen) {
+        if (event.key === 'Escape') {
+          if (event.preventDefault) event.preventDefault();
+          state.installDismissed = true;
+          closeInstallSheet();
+        }
+        return;
+      }
       if (state.onboardingOpen) {
         if (event.key === 'Escape') {
           if (event.preventDefault) event.preventDefault();
@@ -2314,10 +2376,17 @@
       }
       if (event.key === 'Enter' && !state.inside && el.entry && !el.entry.hidden) {
         var enterTag = event.target && event.target.tagName ? String(event.target.tagName).toUpperCase() : '';
-        if (enterTag !== 'BUTTON' && !gateOnboarding('fate')) enter('fate');
+        var enterRoute = readOnboardingRoute() || 'fate';
+        if (enterTag !== 'BUTTON' && (enterRoute !== 'fate' || !state.locked)) enter(enterRoute);
       }
-      if (event.key === 'ArrowDown' && state.inside && !state.finaleOpen && !state.paused && !state.errorOpen) nextFrame();
-      if (event.key === 'ArrowUp' && state.inside && !state.finaleOpen && !state.paused && !state.errorOpen) previousFrame();
+      if (event.key === 'ArrowDown' && state.inside && !state.finaleOpen && !state.paused && !state.errorOpen) {
+        hideStageHint();
+        nextFrame();
+      }
+      if (event.key === 'ArrowUp' && state.inside && !state.finaleOpen && !state.paused && !state.errorOpen) {
+        hideStageHint();
+        previousFrame();
+      }
       if (state.inside && !state.finaleOpen && !state.errorOpen && !state.storyActive) {
         if (event.key === 'm' || event.key === 'M') toggleMute();
         if (event.key === ' ' || event.key === 'p' || event.key === 'P') {
@@ -2486,6 +2555,7 @@
 
   function endSession(silent) {
     if (!state.session || state.finaleOpen) return;
+    hideStageHint();
     endHold(false);
     state.pointer = null;
     var dwell = state.dwell.slice();
@@ -2616,6 +2686,7 @@
 
   function openFinale() {
     if (!el.finale) return;
+    hideStageHint();
     clearFinaleSequence();
     freezeFinalFrame();
     stopPresence();
@@ -2763,6 +2834,7 @@
     clearFinaleSequence();
     clearStarsEnter();
     stopStarsStay();
+    hideStageHint();
     state.entryPending = false;
     state.entryError = false;
     state.session = null;
@@ -2834,6 +2906,7 @@
     endHold(false);
     state.pointer = null;
     clearFrameTimers();
+    hideStageHint();
     hideSceneError();
     state.inside = false;
     state.finaleOpen = false;
@@ -3036,11 +3109,10 @@
       if (event.preventDefault) event.preventDefault();
     }
     if (state.inside) return;
-    if (gateOnboarding('journey')) return;
     if (el.iosSheet) el.iosSheet.hidden = true;
     window.SanctuaryAudio.unlock();
     requestFullscreen();
-    enter('journey');
+    enter(readOnboardingRoute() || 'journey');
   }
 
   function enterFromFate(event) {
@@ -3049,15 +3121,15 @@
       if (event.preventDefault) event.preventDefault();
     }
     if (state.inside) return;
-    if (state.locked) {
+    var target = readOnboardingRoute() || 'fate';
+    if (target === 'fate' && state.locked) {
       renderFateLock();
       return;
     }
-    if (gateOnboarding('fate')) return;
     if (el.iosSheet) el.iosSheet.hidden = true;
     window.SanctuaryAudio.unlock();
     requestFullscreen();
-    enter('fate');
+    enter(target);
   }
 
   function enterFromStars(event) {
@@ -3066,11 +3138,10 @@
       if (event.preventDefault) event.preventDefault();
     }
     if (state.inside) return;
-    if (gateOnboarding('stars')) return;
     if (el.iosSheet) el.iosSheet.hidden = true;
     window.SanctuaryAudio.unlock();
     requestFullscreen();
-    enter('stars');
+    enter(readOnboardingRoute() || 'stars');
   }
 
   function bindCompass() {
@@ -3103,7 +3174,10 @@
       state.route = state.session && state.session.route ? state.session.route : 'journey';
       renderEntryNote();
       renderFateLock();
-      if (el.entry) el.entry.hidden = false;
+      if (el.entry) {
+        el.entry.hidden = false;
+        el.entry.inert = false;
+      }
       updateEntryControlVisibility();
       focusEntry();
       return false;
@@ -3155,8 +3229,7 @@
   }
 
   function gateOnboarding(route) {
-    if (onboardingSeen()) return false;
-    return openOnboarding(route);
+    return false;
   }
 
   /* The handoff keeps the graphite plate on screen after Continue: the copy
@@ -3441,7 +3514,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=200', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=201', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -3535,10 +3608,21 @@
     el.onboardingTelegram = byId('onboardingTelegram');
     el.onboardingInstagram = byId('onboardingInstagram');
     el.onboardingContinue = byId('onboardingContinue');
+    el.stageHint = byId('stageHint');
+    el.stageHintSwipe = byId('stageHintSwipe');
+    el.stageHintTap = byId('stageHintTap');
+    el.stageHintGift = byId('stageHintGift');
     el.installBanner = byId('installBanner');
     el.installButton = byId('pwaInstallBtn');
     el.installText = byId('installBannerText');
     el.installClose = byId('pwaInstallClose');
+    el.installSheetLayer = byId('installSheetLayer');
+    el.installSheetBackdrop = byId('installSheetBackdrop');
+    el.installSheetTitle = byId('installSheetTitle');
+    el.installSheetNote = byId('installSheetNote');
+    el.installSheetPrimary = byId('installSheetPrimary');
+    el.installSheetContinue = byId('installSheetContinue');
+    el.installSheetClose = byId('installSheetClose');
   }
 
   function readGift() {
@@ -3558,10 +3642,80 @@
     }
   }
 
+  function readAppMode() {
+    try {
+      return new URLSearchParams(window.location.search).get('app') === '1';
+    } catch (_) {
+      return false;
+    }
+  }
+
   function isIosDevice() {
     var agent = navigator.userAgent || '';
     return /iPad|iPhone|iPod/i.test(agent) ||
       (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+
+  function installInstruction() {
+    var pack = I18N[state.lang] || I18N.en;
+    return isIosDevice()
+      ? (pack.installIos || 'Share → Add to Home Screen')
+      : (pack.installManual || 'Browser menu → Install app');
+  }
+
+  function renderInstallSheet() {
+    if (!el.installSheetLayer) return;
+    var open = Boolean(state.installSheetOpen);
+    el.installSheetLayer.hidden = !open;
+    if (!open) return;
+    var pack = I18N[state.lang] || I18N.en;
+    var promptEvent = state.installPrompt;
+    if (el.installSheetTitle) el.installSheetTitle.textContent = pack.installButton || 'Install the app';
+    if (el.installSheetClose) el.installSheetClose.setAttribute('aria-label', pack.installClose || 'Close');
+    if (el.installSheetPrimary) {
+      el.installSheetPrimary.hidden = !promptEvent;
+      el.installSheetPrimary.disabled = !promptEvent;
+      el.installSheetPrimary.textContent = pack.installPrimary || 'Install';
+      el.installSheetPrimary.setAttribute('aria-label', pack.installPrimary || 'Install');
+    }
+    if (el.installSheetContinue) {
+      el.installSheetContinue.textContent = pack.installContinue || 'Continue in browser';
+    }
+    if (el.installSheetNote) {
+      var showNote = !promptEvent;
+      el.installSheetNote.hidden = !showNote;
+      if (showNote) el.installSheetNote.textContent = installInstruction();
+    }
+  }
+
+  function showInstallSheet() {
+    if (!state.installIntent || state.installDismissed || isPwaMode()) return false;
+    hideStageHint();
+    state.installSheetOpen = true;
+    if (el.stage) el.stage.inert = true;
+    document.body.classList.add('is-install-screen');
+    renderInstallSheet();
+    window.setTimeout(function () {
+      if (!state.installSheetOpen) return;
+      var target = state.installPrompt ? el.installSheetPrimary : el.installSheetContinue;
+      if (target && typeof target.focus === 'function') {
+        try { target.focus({ preventScroll: true }); } catch (_) {}
+      }
+    }, 30);
+    track('install_sheet_show', { prompt: Boolean(state.installPrompt) });
+    return true;
+  }
+
+  function closeInstallSheet() {
+    var wasOpen = state.installSheetOpen;
+    state.installSheetOpen = false;
+    document.body.classList.remove('is-install-screen');
+    if (wasOpen && el.stage && state.inside) el.stage.inert = false;
+    renderInstallSheet();
+    if (wasOpen && el.stage && state.inside && typeof el.stage.focus === 'function') {
+      try { el.stage.focus({ preventScroll: true }); } catch (_) {}
+    }
+    if (wasOpen) showStageHint();
   }
 
   function renderInstallBanner() {
@@ -3569,39 +3723,36 @@
     var pack = I18N[state.lang] || I18N.en;
     var promptEvent = state.installPrompt;
     var ios = isIosDevice();
-    var visible = !isPwaMode() && !state.installDismissed && !state.installUsed &&
-      (Boolean(promptEvent) || state.installIntent || ios);
+    var visible = state.inside && !state.entryPending && !state.finaleOpen &&
+      !isPwaMode() && !state.installIntent && !state.installAppMode &&
+      !state.installSheetOpen && !state.installDismissed && !state.installUsed &&
+      (Boolean(promptEvent) || ios);
     el.installBanner.hidden = !visible;
     if (!visible) return;
     el.installBanner.setAttribute('aria-label', pack.installButton || 'Install the app');
     if (el.installButton) {
-      var showButton = Boolean(promptEvent) || (!ios && state.installIntent);
-      el.installButton.hidden = !showButton;
+      el.installButton.hidden = !promptEvent;
       el.installButton.disabled = false;
       el.installButton.textContent = pack.installButton || 'Install the app';
       el.installButton.setAttribute('aria-label', pack.installButton || 'Install the app');
     }
     if (el.installText) {
-      var showHint = !promptEvent && (ios || state.installManual);
+      var showHint = !promptEvent;
       el.installText.hidden = !showHint;
-      if (showHint) {
-        el.installText.textContent = ios
-          ? (pack.installIos || 'Share → Add to Home Screen')
-          : (pack.installManual || 'Browser menu → Install app');
-      }
+      if (showHint) el.installText.textContent = installInstruction();
     }
     if (el.installClose) el.installClose.setAttribute('aria-label', pack.installDismiss || 'Dismiss');
   }
 
-  function handleInstallClick(event) {
+  function promptInstall(event) {
     if (event) {
       if (event.preventDefault) event.preventDefault();
       if (event.stopPropagation) event.stopPropagation();
     }
     if (!state.installPrompt) {
-      state.installManual = true;
+      renderInstallSheet();
       renderInstallBanner();
-      return;
+      return false;
     }
     var promptEvent = state.installPrompt;
     state.installPrompt = null;
@@ -3612,15 +3763,17 @@
       if (result && typeof result.catch === 'function') result.catch(noop);
     } catch (_) {}
     if (promptEvent.userChoice && typeof promptEvent.userChoice.then === 'function') {
-      promptEvent.userChoice.then(function (choice) {
-        if (choice && choice.outcome === 'accepted') state.installDismissed = true;
+      promptEvent.userChoice.then(function () {
+        renderInstallSheet();
         renderInstallBanner();
       }).catch(noop);
     }
+    renderInstallSheet();
     renderInstallBanner();
+    return true;
   }
 
-  function dismissInstall(event) {
+  function dismissBanner(event) {
     if (event) {
       if (event.preventDefault) event.preventDefault();
       if (event.stopPropagation) event.stopPropagation();
@@ -3629,16 +3782,69 @@
     renderInstallBanner();
   }
 
-  function bindInstall() {
-    if (!el.installBanner) return;
-    on(el.installButton, 'click', handleInstallClick);
-    on(el.installClose, 'click', dismissInstall);
+  function dismissSheet(event) {
+    if (event) {
+      if (event.preventDefault) event.preventDefault();
+      if (event.stopPropagation) event.stopPropagation();
+    }
+    state.installDismissed = true;
+    closeInstallSheet();
+  }
+
+  function continueInBrowser(event) {
+    if (event) {
+      if (event.preventDefault) event.preventDefault();
+      if (event.stopPropagation) event.stopPropagation();
+    }
+    state.installIntent = false;
+    state.installAppMode = true;
+    state.installDismissed = true;
+    state.installPrompt = null;
+    try {
+      if (window.history && typeof window.history.replaceState === 'function') {
+        window.history.replaceState(window.history.state || null, '', '?app=1');
+      }
+    } catch (_) {}
+    closeInstallSheet();
     renderInstallBanner();
+    track('install_continue_browser', {});
+  }
+
+  function bindInstall() {
+    on(el.installButton, 'click', promptInstall);
+    on(el.installClose, 'click', dismissBanner);
+    on(el.installSheetPrimary, 'click', promptInstall);
+    on(el.installSheetContinue, 'click', continueInBrowser);
+    on(el.installSheetClose, 'click', dismissSheet);
+    on(el.installSheetBackdrop, 'click', dismissSheet);
+    renderInstallSheet();
+    renderInstallBanner();
+  }
+
+  function bootRoute() {
+    return readOnboardingRoute() || 'fate';
+  }
+
+  function bootIntoApp() {
+    if (state.inside) return true;
+    var route = bootRoute();
+    if (route === 'fate' && state.locked) {
+      if (el.entry) {
+        el.entry.hidden = false;
+        el.entry.inert = false;
+        el.entry.classList.remove('is-leaving');
+      }
+      lockEntry();
+      renderFateLock();
+      return false;
+    }
+    return enter(route);
   }
 
   function boot() {
     cacheElements();
     state.installIntent = readInstallIntent();
+    state.installAppMode = readAppMode();
     if (isPwaMode()) document.body.classList.add('is-pwa');
     state.gift = readGift();
     state.muted = storageGet(MUTE_KEY) === '1';
@@ -3709,6 +3915,16 @@
       if (el.entryHead) el.entryHead.hidden = false;
     }
 
+    var direct = state.installIntent || state.installAppMode || isPwaMode();
+    if (direct && !state.locked) {
+      if (el.entry) {
+        el.entry.hidden = true;
+        el.entry.inert = true;
+      }
+      bootIntoApp();
+    }
+    if (state.installIntent && !isPwaMode()) showInstallSheet();
+
     var splash = byId('bootSplash');
     if (splash) {
       var finishSplash = function () { splash.classList.add('is-ready'); };
@@ -3725,12 +3941,19 @@
     state.installPrompt = event;
     state.installUsed = false;
     state.installManual = false;
+    renderInstallSheet();
     renderInstallBanner();
   });
   window.addEventListener('appinstalled', function () {
     state.installPrompt = null;
+    state.installUsed = true;
+    state.installIntent = false;
     state.installDismissed = true;
+    closeInstallSheet();
+    renderInstallSheet();
     renderInstallBanner();
+    if (!state.inside && !state.locked) bootIntoApp();
+    else showStageHint();
   });
 
   if (document.readyState === 'loading') {

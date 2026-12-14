@@ -70,15 +70,12 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
   
   
-  <link rel="manifest" href="./manifest.json?v=200">
+  <link rel="manifest" href="./manifest.json?v=201">
   <link rel="preconnect" href="https://s3.twcstorage.ru" crossorigin>
   <link rel="dns-prefetch" href="https://s3.twcstorage.ru">
-  <link rel="preload" as="video" href="https://s3.twcstorage.ru/digital-sanctuary/branding/branding-loop-v156.mp4" type="video/mp4" fetchpriority="high">
-  
-  
   <style>.boot-splash{position:fixed;inset:0;z-index:10000;display:grid;place-content:center;justify-items:center;background:#161715;color:#f1ede3}.boot-splash.is-ready{opacity:0;visibility:hidden;pointer-events:none}</style>
-  <link rel="stylesheet" href="./style.css?v=200">
-<link rel="icon" type="image/svg+xml" href="./assets/brand-icon.svg?v=200"><link rel="icon" type="image/png" sizes="48x48" href="./favicon-48.png?v=200"><style id="landing-v2">
+  <link rel="stylesheet" href="./style.css?v=201">
+<link rel="icon" type="image/svg+xml" href="./assets/brand-icon.svg?v=201"><link rel="icon" type="image/png" sizes="48x48" href="./favicon-48.png?v=201"><style id="landing-v2">
 #entry .entry-brand-mark{left:max(24px,env(safe-area-inset-left,0px));}
 #entry .landing-wordmark{position:absolute;z-index:5;left:calc(max(24px,env(safe-area-inset-left,0px)) + 34px);top:calc(24px + env(safe-area-inset-top,0px));height:25px;display:flex;align-items:center;font:300 11px/1 "Helvetica Neue",Arial,sans-serif;letter-spacing:.14em;color:#f5f2eb;text-shadow:0 1px 5px #0008;pointer-events:none;}
 body.is-pwa #entry .landing-wordmark{display:none;}
@@ -190,21 +187,9 @@ new MutationObserver(format).observe(el,{childList:true,characterData:true,subtr
 });
 });
 </script>
-<script>
-document.addEventListener('DOMContentLoaded',function(){
- const host=document.querySelector('#onboarding .onboarding-atmosphere'), panel=document.getElementById('onboarding');
- if(!host||!panel)return;
- const canvas=document.createElement('canvas');canvas.className='threshold-canvas';host.prepend(canvas);
- const gl=canvas.getContext('webgl',{alpha:false,antialias:false,preserveDrawingBuffer:false});if(!gl)return;
- const vertex='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
- const fragment='precision mediump float;uniform vec2 res;uniform float t;void main(){vec2 uv=gl_FragCoord.xy/res;vec2 p=(uv-vec2(.78,.68))*vec2(res.x/res.y,1.);float light=exp(-3.8*dot(p,p));float haze=0.5+0.5*sin(uv.x*3.+uv.y*4.+sin(t*.12)*.6);float depth=smoothstep(0.,1.,uv.y);vec3 c=mix(vec3(.035,.045,.043),vec3(.20,.24,.21),light*(.65+.25*haze));c+=vec3(.11,.095,.07)*light*depth;gl_FragColor=vec4(c,1.);}';
- function shader(type,src){const a=gl.createShader(type);gl.shaderSource(a,src);gl.compileShader(a);if(!gl.getShaderParameter(a,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(a));return a;}
- try{const prog=gl.createProgram();gl.attachShader(prog,shader(gl.VERTEX_SHADER,vertex));gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,fragment));gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))return;gl.useProgram(prog);const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);const p=gl.getAttribLocation(prog,'p');gl.enableVertexAttribArray(p);gl.vertexAttribPointer(p,2,gl.FLOAT,false,0,0);const res=gl.getUniformLocation(prog,'res'),time=gl.getUniformLocation(prog,'t');let raf=0;const reduce=matchMedia('(prefers-reduced-motion: reduce)');function draw(ms){raf=0;if(panel.hidden||document.hidden)return;const w=Math.max(1,Math.round(canvas.clientWidth*.65)),h=Math.max(1,Math.round(canvas.clientHeight*.65));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}gl.viewport(0,0,w,h);gl.uniform2f(res,w,h);gl.uniform1f(time,reduce.matches?0:ms*.001);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);if(!reduce.matches)raf=requestAnimationFrame(draw);}function sync(){if(raf)cancelAnimationFrame(raf);raf=0;if(!panel.hidden&&!document.hidden)raf=requestAnimationFrame(draw);}new MutationObserver(sync).observe(panel,{attributes:true,attributeFilter:['hidden']});document.addEventListener('visibilitychange',sync);window.addEventListener('resize',sync);canvas.addEventListener('webglcontextlost',function(e){e.preventDefault();if(raf)cancelAnimationFrame(raf);raf=0;canvas.style.visibility='hidden';});sync();}catch(e){canvas.style.visibility='hidden';}
-});
-</script>
 </head>
 <body>
-  <div id="bootSplash" class="boot-splash" role="status" aria-label="YOURSANCTUARY"><img class="boot-mark" src="./assets/sanctuary-mark.svg?v=200" alt="" width="88" height="88" fetchpriority="high"><span class="boot-wordmark">YOURSANCTUARY</span><span class="boot-line" aria-hidden="true"></span></div>
+  <div id="bootSplash" class="boot-splash" role="status" aria-label="YOURSANCTUARY"><img class="boot-mark" src="./assets/sanctuary-mark.svg?v=201" alt="" width="88" height="88" fetchpriority="high"><span class="boot-wordmark">YOURSANCTUARY</span><span class="boot-line" aria-hidden="true"></span></div>
   <noscript><style>#bootSplash{display:none}</style></noscript>
   <main class="onboarding" id="onboarding" hidden aria-labelledby="onboardingTitle" aria-describedby="onboardingIntro">
     <div class="onboarding-atmosphere" aria-hidden="true">
@@ -215,7 +200,7 @@ document.addEventListener('DOMContentLoaded',function(){
     <div class="onboarding-shell">
       <header class="onboarding-top">
         <span class="onboarding-brand">
-          <img class="onboarding-mark" src="./assets/sanctuary-mark.svg?v=200" alt="" width="17" height="19">
+          <img class="onboarding-mark" src="./assets/sanctuary-mark.svg?v=201" alt="" width="17" height="19">
           <span class="onboarding-brand-line" aria-hidden="true"></span>
           <span class="onboarding-eyebrow" id="onboardingEyebrow">Перед началом</span>
         </span>
@@ -309,6 +294,10 @@ document.addEventListener('DOMContentLoaded',function(){
         </div>
       </div>
     </div>
+    <div class="stage-hint" id="stageHint" role="status" aria-live="polite" hidden>
+      <p class="stage-hint-gift" id="stageHintGift" hidden></p>
+      <p class="stage-hint-line"><span id="stageHintSwipe">Листайте вверх/вниз</span><span class="stage-hint-sep" aria-hidden="true">·</span><span id="stageHintTap">Коснитесь — меню</span></p>
+    </div>
     <button class="stage-exit route-exit" id="exitBtn" type="button" aria-label="Exit the session">×</button>
     <section id="storyChoice" class="story-choice" hidden aria-label="Choose a story">
       <div class="choice-panel" id="choicePanel" tabindex="-1">
@@ -351,10 +340,10 @@ document.addEventListener('DOMContentLoaded',function(){
   </main>
 
   <section class="entry" id="entry" aria-label="Entrance to Yoursanctuary">
-    <div class="entry-bg" aria-hidden="true"><video id="brandVideo" class="entry-brand-video" autoplay muted loop playsinline preload="auto" fetchpriority="high" poster="https://s3.twcstorage.ru/digital-sanctuary/branding/branding-loop-poster.webp" src="https://s3.twcstorage.ru/digital-sanctuary/branding/branding-loop-v156.mp4" aria-hidden="true"></video></div>
+    <div class="entry-bg" aria-hidden="true"><video id="brandVideo" class="entry-brand-video" muted loop playsinline preload="none" poster="https://s3.twcstorage.ru/digital-sanctuary/branding/branding-loop-poster.webp" src="https://s3.twcstorage.ru/digital-sanctuary/branding/branding-loop-v156.mp4" aria-hidden="true"></video></div>
     <div class="entry-veil" aria-hidden="true"></div>
 
-    <img class="entry-brand-mark" src="./assets/sanctuary-mark.svg?v=200" alt="YOURSANCTUARY"><span class="landing-wordmark" aria-hidden="true">YOURSANCTUARY</span><details class="portal-menu entry-menu" id="entryMenu"><summary aria-label="Меню"><span></span><span></span></summary><nav><div class="entry-lang" id="lang" role="group" aria-label="Language">
+    <img class="entry-brand-mark" src="./assets/sanctuary-mark.svg?v=201" alt="YOURSANCTUARY"><span class="landing-wordmark" aria-hidden="true">YOURSANCTUARY</span><details class="portal-menu entry-menu" id="entryMenu"><summary aria-label="Меню"><span></span><span></span></summary><nav><div class="entry-lang" id="lang" role="group" aria-label="Language">
       <button class="entry-lang-btn" type="button" data-lang="en" aria-pressed="false">EN</button>
       <span class="entry-lang-sep" aria-hidden="true">/</span>
       <button class="entry-lang-btn is-active" type="button" data-lang="ru" aria-pressed="true">RU</button>
@@ -395,15 +384,6 @@ document.addEventListener('DOMContentLoaded',function(){
 
     <p class="entry-swipe-hint" id="swipeHint" aria-hidden="true"><span class="entry-swipe-arrow" aria-hidden="true"></span><span id="swipeHintText">Свайпните</span></p>
 
-    <aside class="pwa-install" id="installBanner" aria-label="Установить приложение" hidden>
-      <div class="pwa-install-copy">
-        <span class="pwa-install-brand">YOURSANCTUARY</span>
-        <p class="pwa-install-text" id="installBannerText" hidden></p>
-      </div>
-      <button class="pwa-install-btn" id="pwaInstallBtn" type="button" aria-label="Установить приложение">Установить приложение</button>
-      <button class="pwa-install-close" id="pwaInstallClose" type="button" aria-label="Скрыть">×</button>
-    </aside>
-
     <div class="entry-lock" id="entryLock" hidden>
       <p class="entry-lock-kicker" id="entryLockKicker">Пространство отдыхает</p>
       <p class="entry-lock-time" id="entryLockTime">2:00:00</p>
@@ -412,6 +392,28 @@ document.addEventListener('DOMContentLoaded',function(){
 
     <p class="entry-footer" id="entryFooter" hidden aria-hidden="true"></p>
   </section>
+
+  <aside class="pwa-install" id="installBanner" aria-label="Установить приложение" hidden>
+    <div class="pwa-install-copy">
+      <span class="pwa-install-brand">YOURSANCTUARY</span>
+      <p class="pwa-install-text" id="installBannerText" hidden></p>
+    </div>
+    <button class="pwa-install-btn" id="pwaInstallBtn" type="button" aria-label="Установить приложение">Установить приложение</button>
+    <button class="pwa-install-close" id="pwaInstallClose" type="button" aria-label="Скрыть">×</button>
+  </aside>
+
+  <div class="install-sheet-layer" id="installSheetLayer" hidden>
+    <div class="install-sheet-backdrop" id="installSheetBackdrop" aria-hidden="true"></div>
+    <section class="install-sheet" id="installSheet" role="dialog" aria-modal="true" aria-labelledby="installSheetTitle" aria-describedby="installSheetNote">
+      <div class="install-sheet-head">
+        <h2 class="install-sheet-title" id="installSheetTitle">Установить приложение</h2>
+        <button class="install-sheet-close" id="installSheetClose" type="button" aria-label="Закрыть">×</button>
+      </div>
+      <p class="install-sheet-note" id="installSheetNote" hidden></p>
+      <button class="install-sheet-primary" id="installSheetPrimary" type="button" aria-label="Установить">Установить</button>
+      <button class="install-sheet-secondary" id="installSheetContinue" type="button">Продолжить в браузере</button>
+    </section>
+  </div>
 
   <section class="finale" id="finale" aria-label="The session is complete" hidden>
     <div class="finale-curtain" id="finaleCurtain" aria-hidden="true"></div>
@@ -447,13 +449,13 @@ document.addEventListener('DOMContentLoaded',function(){
     </div>
   </section>
 
-  <script src="./videos-data.js?v=200" defer></script>
-  <script src="./videos-pexels.js?v=200" defer></script>
-  <script src="./videos-unified.js?v=200" defer></script>
-  <script src="./player.js?v=200" defer></script>
-  <script src="./buffer.js?v=200" defer></script>
-  <script src="./audio.js?v=200" defer></script>
-  <script src="./app.js?v=200" defer></script>
-  <script src="./diagnostics.js?v=200" defer></script>
-  <script src="./brand-video.js?v=200" defer></script></body>
+  <script src="./videos-data.js?v=201" defer></script>
+  <script src="./videos-pexels.js?v=201" defer></script>
+  <script src="./videos-unified.js?v=201" defer></script>
+  <script src="./player.js?v=201" defer></script>
+  <script src="./buffer.js?v=201" defer></script>
+  <script src="./audio.js?v=201" defer></script>
+  <script src="./app.js?v=201" defer></script>
+  <script src="./diagnostics.js?v=201" defer></script>
+  <script src="./brand-video.js?v=201" defer></script></body>
 </html>
