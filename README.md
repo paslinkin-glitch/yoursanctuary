@@ -31,6 +31,12 @@
   `robots.txt`, `sitemap.xml`, `.well-known/`). Это fallback; после перевода
   домена на Timeweb корневые копии можно удалить, а `landing/` загрузить в
   корень сайта.
+- Кнопка в корневой копии ведёт на технический S3-адрес
+  `https://digital-sanctuary.website.twcstorage.ru/`, пока CDN не настроен;
+  `landing/index.html` сохраняет будущую ссылку на `app.yoursanctuary.ru`.
+- В корне лежит временный `sw.js`-kill-switch: он удаляет старый service worker
+  основного домена и сам отключается. Это не часть приложения, на Timeweb он не
+  загружается.
 
 `app/manifest.json` открывает приложение с корня поддомена (`start_url: "/"`,
 `scope: "/"`), а service worker хранит оболочку по относительным адресам и не

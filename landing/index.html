@@ -254,6 +254,24 @@
       }
     }
   </style>
+  <script>
+    (function () {
+      try {
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.getRegistrations().then(function (registrations) {
+            registrations.forEach(function (registration) { registration.unregister(); });
+          }).catch(function () {});
+        }
+        if ('caches' in window) {
+          caches.keys().then(function (keys) {
+            keys.forEach(function (key) {
+              if (key.indexOf('sanctuary-shell-') === 0) caches.delete(key);
+            });
+          }).catch(function () {});
+        }
+      } catch (_) {}
+    })();
+  </script>
   <!-- Yandex Metrika: basic traffic only -->
   <script>
     (function(m,e,t,r,i,k,a){
