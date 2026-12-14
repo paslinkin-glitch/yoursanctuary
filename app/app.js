@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v197). */
+/* Yoursanctuary — application shell (v198). */
 (function () {
   'use strict';
 
@@ -3427,7 +3427,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=197', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=198', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

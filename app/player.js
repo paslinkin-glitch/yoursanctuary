@@ -8,7 +8,9 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
      request is prepared in the spare slot and takes the screen in one cut. */
 
   var FADE_MS = 450;
-  var MOBILE_FADE_MS = 200;
+  var MOBILE_FADE_MS = 120;
+  var MOBILE_PREWARM_QUIET_MS = 500;
+  var MOBILE_PREWARM_EDGE_S = 2;
   var FRAME_SETTLE_MS = 900;
   var FRAME_POLL_MS = 40;
   var READY_TIMEOUT_MS = 550;
@@ -1191,7 +1193,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
       warmWanted = false;
       return;
     }
-    if (!backgroundLoadAllowed()) {
+    if (!backgroundLoadAllowed() && !isMobileDevice()) {
       /* The next frame is fetched by show(), in the swipe, and nowhere else. */
       warmWanted = false;
       return;
@@ -1213,11 +1215,18 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
         warmTimer = window.setTimeout(attempt, PREWARM_RETRY_MS);
         return;
       }
+      if (isMobileDevice()) {
+        /* The handset gets one light spare, never a hi-res upgrade. */
+        prewarm(clip);
+        return;
+      }
       noteLinkSpeed();
       if (startHiResUpgrade(currentClip)) return;
       prewarm(clip);
     }
-    warmTimer = window.setTimeout(attempt, PREWARM_QUIET_MS);
+    warmTimer = window.setTimeout(attempt, isMobileDevice()
+      ? Math.max(PREWARM_QUIET_MS, MOBILE_PREWARM_QUIET_MS)
+      : PREWARM_QUIET_MS);
   }
 
   /* The spare follows the viewer, not the catalogue. After a step forward it
@@ -1225,18 +1234,35 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
      the one on screen, so the next step back is a cut instead of a reload.
      The two neighbours are never needed at once, and only one spare exists. */
   function warmTargetFor(forward) {
+    /* A handset only ever warms the frame ahead in the catalogue: the previous
+       frame is never parked in the spare. */
+    if (isMobileDevice()) return forward || null;
     if (travel !== 'back') return forward || null;
     if (previousClip && previousClip.id !== (forward && forward.id)) return previousClip;
     return forward || null;
   }
 
   function canPrewarm() {
-    if (!backgroundLoadAllowed()) return false;
     if (!current || !next || next === current || pending) return false;
     /* The spare is still part of the picture during a ramp: it cannot take a
        new download until its edge has left the screen. */
     if (next.classList.contains('is-outgoing') || next.classList.contains('is-current')) return false;
     if (loopInFlight || stallTimer || stallRescue || stallPending || hiResPending || hiResSwap) return false;
+    if (document.hidden || manualPaused || frozen || isSuspended()) return false;
+    if (isMobileDevice()) {
+      /* A phone warms one light frame only while the visible one is settled:
+         playing, comfortably inside its clip, outside the ramp and out of the
+         500 ms after a swipe. A fast swipe cancels the timer before this runs. */
+      if (Date.now() - lastShowAt < MOBILE_PREWARM_QUIET_MS) return false;
+      if (outgoingUntil > Date.now()) return false;
+      if (!current.classList.contains('is-current')) return false;
+      if (current.paused || current.ended || current.readyState < 2) return false;
+      var total = Number(current.duration);
+      if (!isFinite(total) || total <= 0) return false;
+      if ((Number(current.currentTime) || 0) >= total - MOBILE_PREWARM_EDGE_S) return false;
+      return true;
+    }
+    if (!backgroundLoadAllowed()) return false;
     if (current.readyState < 3) return false;
     if (current.readyState < 4 && bufferedAhead(current) < PREWARM_AHEAD_S) return false;
     return true;

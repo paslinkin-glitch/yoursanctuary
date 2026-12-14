@@ -519,8 +519,18 @@ const ambOffset = Number((audioSource.match(/var AMB_OFFSET_DB = (\d+);/) || [])
 check('audio: the ambience bus is computed 18 dB under the music',
   ambOffset === 18 &&
   /var AMB_BUS = Math\.pow\(10, -AMB_OFFSET_DB \/ 20\);/.test(audioSource) &&
-  /ambBus\.gain\.value = AMB_BUS;/.test(audioSource),
+  /var ENABLE_AMBIENCE = false;/.test(audioSource) &&
+  /ambBus\.gain\.value = ENABLE_AMBIENCE \? AMB_BUS : 0;/.test(audioSource),
   String(ambOffset));
+check('audio: ambience is parked while its code stays ready for a later release',
+  /var ENABLE_AMBIENCE = false;/.test(audioSource) &&
+  /function ambBusLevel\(\) \{\s*return ENABLE_AMBIENCE && !rawFateSilence\(\) \? AMB_BUS : 0;/.test(audioSource) &&
+  /if \(layer !== 'music' && !ENABLE_AMBIENCE\) return null;/.test(audioSource) &&
+  /function setAmbience\(spec\) \{[\s\S]{0,80}if \(!ENABLE_AMBIENCE\) return false;/.test(audioSource) &&
+  /function scheduleAmbience\([\s\S]{0,80}if \(!ENABLE_AMBIENCE\) return;/.test(audioSource) &&
+  /ambienceGain: function \(\) \{ return ENABLE_AMBIENCE && !rawFateSilence\(\) \? MUSIC_GAIN \* AMB_BUS : 0; \}/.test(audioSource) &&
+  /if \(ENABLE_AMBIENCE\) \{\s*if \(rawFateSilence\(\)\) muteRawAmbience\(\);\s*else scheduleAmbience\(number, AMB_DELAY_MS, 0\);/.test(audioSource) &&
+  /ambienceEnabled: ENABLE_AMBIENCE/.test(audioSource));
 check('audio: the ambience offset clears the music by 16-20 dB on the phone',
   isFinite(ambOffset) && ambOffset >= 16 && ambOffset <= 20, String(ambOffset));
 const musicGain = Number((audioSource.match(/var MUSIC_GAIN = ([\d.]+);/) || [])[1]);
@@ -671,15 +681,29 @@ check('player: the outgoing frame stays on screen under the incoming ramp',
   /outgoingUntil = duration > 0 \? Date\.now\(\) \+ duration : 0;/.test(playerSource) &&
   /\.player-video\.is-outgoing\s*\{[^}]*opacity:\s*1/.test(styleSource) &&
   /transition:\s*opacity var\(--fade-ms,\s*320ms\) linear/.test(styleSource));
-check('player mobile: the crossfade is capped at 200 ms',
-  /var MOBILE_FADE_MS = 200;/.test(playerSource) &&
+check('player mobile: the crossfade is capped at 120 ms',
+  /var MOBILE_FADE_MS = 120;/.test(playerSource) &&
   /if \(isMobileDevice\(\)\) duration = Math\.min\(duration, MOBILE_FADE_MS\);/.test(playerSource));
 check('player mobile: the released slot pauses without a new load or src',
   /if \(!backgroundLoadAllowed\(\)\) \{[\s\S]{0,260}video\.pause\(\);[\s\S]{0,140}video\.preload = 'none';[\s\S]{0,80}return;/.test(playerSource) &&
   !/if \(!backgroundLoadAllowed\(\)\) \{[\s\S]{0,260}releaseSlot\(video\)/.test(playerSource));
-check('player mobile: the light tier also refuses background prewarm',
+check('player mobile: hi-res, audio warm and drag hints stay off the light tier',
   /function constrainedLink\(\) \{[\s\S]{0,220}if \(isMobileDevice\(\)\) return true;/.test(playerSource) &&
-  /function backgroundLoadAllowed\(\) \{[\s\S]{0,80}return !constrainedLink\(\);/.test(playerSource));
+  /function backgroundLoadAllowed\(\) \{[\s\S]{0,80}return !constrainedLink\(\);/.test(playerSource) &&
+  /function hiResAllowed\(clip\) \{[\s\S]{0,140}return false;/.test(playerSource) &&
+  /function canWarmAudio\(\) \{[\s\S]{0,260}return false;/.test(playerSource) &&
+  /function intend\(clip\) \{[\s\S]{0,160}if \(!backgroundLoadAllowed\(\)\) return false;/.test(playerSource));
+check('player mobile: only the next frame is warmed after a settled cut',
+  /var MOBILE_PREWARM_QUIET_MS = 500;/.test(playerSource) &&
+  /var MOBILE_PREWARM_EDGE_S = 2;/.test(playerSource) &&
+  /function warmTargetFor\(forward\) \{[\s\S]{0,140}if \(isMobileDevice\(\)\) return forward \|\| null;/.test(playerSource) &&
+  /function canPrewarm\(\) \{[\s\S]{0,800}if \(isMobileDevice\(\)\) \{[\s\S]{0,700}Date\.now\(\) - lastShowAt < MOBILE_PREWARM_QUIET_MS/.test(playerSource) &&
+  /outgoingUntil > Date\.now\(\)/.test(playerSource) &&
+  /current\.paused \|\| current\.ended \|\| current\.readyState < 2/.test(playerSource) &&
+  /total - MOBILE_PREWARM_EDGE_S/.test(playerSource) &&
+  /if \(!backgroundLoadAllowed\(\) && !isMobileDevice\(\)\)/.test(playerSource) &&
+  /if \(isMobileDevice\(\)\) \{[\s\S]{0,180}prewarm\(clip\);\s*return;/.test(playerSource) &&
+  /isMobileDevice\(\)\s*\?\s*Math\.max\(PREWARM_QUIET_MS, MOBILE_PREWARM_QUIET_MS\)\s*:\s*PREWARM_QUIET_MS/.test(playerSource));
 check('player: reusing a slot inside the ramp seals the visible frame first',
   /function sealCurrent/.test(playerSource) &&
   /incoming !== current && incoming\.classList\.contains\('is-outgoing'\)/.test(playerSource) &&
@@ -1511,9 +1535,11 @@ function createPlaybackHarness(options) {
   };
 
   const navigator = {
-    userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36',
-    platform: 'Linux x86_64',
-    maxTouchPoints: 0,
+    userAgent: opts.userAgent || (opts.mobile
+      ? 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36'
+      : 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36'),
+    platform: opts.platform || (opts.mobile ? 'Linux armv8l' : 'Linux x86_64'),
+    maxTouchPoints: opts.maxTouchPoints === undefined ? (opts.mobile ? 5 : 0) : opts.maxTouchPoints,
     hardwareConcurrency: 8,
     deviceMemory: 8,
     connection: opts.connection || { effectiveType: '4g', downlink: 10, rtt: 50 }
@@ -2215,6 +2241,115 @@ async function auditSwipeStorm() {
     visible.classList.contains('is-current') && budget.player.stats().kills === 1,
     visible ? String(visible.getAttribute('src')) : 'none');
   budget.cleanup();
+}
+
+/* ------------------------------------- mobile prewarm (runtime) */
+
+async function auditMobilePrewarm() {
+  const waitFor = async (h, predicate, timeout) => {
+    const deadline = Date.now() + (timeout || 6000);
+    while (Date.now() < deadline) {
+      if (predicate()) return true;
+      await h.wait(10);
+    }
+    return Boolean(predicate());
+  };
+  const sourceOf = (video) => (video ? video.getAttribute('src') : 'none');
+
+  /* A settled phone frame may warm one light spare, and only the catalogue
+     frame ahead. The quiet window is measured before the first load starts. */
+  const settled = createPlaybackHarness({ mobile: true });
+  const s0 = sceneClip('mobile-0');
+  const s1 = sceneClip('mobile-1');
+  settled.ok(s0.url720, 8);
+  settled.ok(s1.url720, 8);
+  settled.player.show(s0, s1);
+  await waitFor(settled, () => settled.current() &&
+    sourceOf(settled.current()) === s0.url720 && !settled.current().paused, 4000);
+  const settledSpare = settled.inactive();
+  await settled.wait(220);
+  check('mobile prewarm: a settled frame keeps the spare quiet for the first 500 ms',
+    sourceOf(settledSpare) !== s1.url720, sourceOf(settledSpare));
+  const settledWarm = await waitFor(settled, () =>
+    sourceOf(settledSpare) === s1.url720 && settledSpare.readyState >= 2, 3000);
+  check('mobile prewarm: after the quiet window the spare holds the next frame in 720p',
+    settledWarm && settledSpare.readyState >= 2 &&
+    settled.player.pickUrl(s1) === s1.url720 &&
+    Object.values(settled.videos).every((video) => sourceOf(video) !== s1.url1080),
+    sourceOf(settledSpare) + ' ready=' + String(settledSpare.readyState));
+  settled.cleanup();
+
+  /* The visible slot must really be playing and comfortably inside the clip. */
+  const guarded = createPlaybackHarness({ mobile: true });
+  const g0 = sceneClip('mobile-guard-0');
+  const g1 = sceneClip('mobile-guard-1');
+  guarded.ok(g0.url720, 8);
+  guarded.ok(g1.url720, 8);
+  guarded.player.show(g0, g1);
+  await waitFor(guarded, () => guarded.current() &&
+    sourceOf(guarded.current()) === g0.url720 && !guarded.current().paused, 4000);
+  const guardedCurrent = guarded.current();
+  const guardedSpare = guarded.inactive();
+  guardedCurrent.paused = true;
+  await guarded.wait(800);
+  const pausedSpare = sourceOf(guardedSpare);
+  guardedCurrent.paused = false;
+  guardedCurrent.currentTime = guardedCurrent.duration - 1;
+  await guarded.wait(800);
+  const edgeSpare = sourceOf(guardedSpare);
+  check('mobile prewarm: a paused or ending frame never starts the spare download',
+    pausedSpare !== g1.url720 && edgeSpare !== g1.url720,
+    pausedSpare + ' / ' + edgeSpare);
+  guardedCurrent.currentTime = 0;
+  const guardedWarm = await waitFor(guarded, () =>
+    sourceOf(guardedSpare) === g1.url720 && guardedSpare.readyState >= 2, 3000);
+  check('mobile prewarm: the spare starts once the frame is playing inside its buffer window',
+    guardedWarm, sourceOf(guardedSpare));
+  guarded.cleanup();
+
+  /* A swipe inside the quiet window clears the timer; the new frame is the
+     only target afterwards and the abandoned neighbour is never fetched. */
+  const rushed = createPlaybackHarness({ mobile: true });
+  const r0 = sceneClip('mobile-rush-0');
+  const r1 = sceneClip('mobile-rush-1');
+  const r2 = sceneClip('mobile-rush-2');
+  const r3 = sceneClip('mobile-rush-3');
+  [r0, r1, r2, r3].forEach((clip) => rushed.ok(clip.url720, 8));
+  rushed.player.show(r0, r1);
+  await waitFor(rushed, () => rushed.current() &&
+    sourceOf(rushed.current()) === r0.url720 && !rushed.current().paused, 4000);
+  await rushed.wait(180);
+  rushed.player.show(r2, r3);
+  await waitFor(rushed, () => rushed.current() &&
+    sourceOf(rushed.current()) === r2.url720 && !rushed.current().paused, 4000);
+  const rushedSpare = rushed.inactive();
+  const rushedWarm = await waitFor(rushed, () =>
+    sourceOf(rushedSpare) === r3.url720 && rushedSpare.readyState >= 2, 3000);
+  check('mobile prewarm: a fast swipe cancels the old timer and never fetches the skipped frame',
+    rushedWarm && rushed.player.stats().warm === r3.id &&
+    Object.values(rushed.videos).every((video) => sourceOf(video) !== r1.url720),
+    sourceOf(rushedSpare) + ' warm=' + String(rushed.player.stats().warm));
+  rushed.cleanup();
+
+  /* After a step back the phone still warms the catalogue frame ahead, never
+     the frame it just left. */
+  const back = createPlaybackHarness({ mobile: true });
+  const b0 = sceneClip('mobile-back-0');
+  const b1 = sceneClip('mobile-back-1');
+  const b2 = sceneClip('mobile-back-2');
+  [b0, b1, b2].forEach((clip) => back.ok(clip.url720, 8));
+  back.player.show(b0, b1);
+  await waitFor(back, () => back.current() &&
+    sourceOf(back.current()) === b0.url720 && !back.current().paused, 4000);
+  back.player.show(b1, b2, { backward: true, previous: b0 });
+  await waitFor(back, () => back.current() &&
+    sourceOf(back.current()) === b1.url720 && !back.current().paused, 4000);
+  const backSpare = back.inactive();
+  const backWarm = await waitFor(back, () =>
+    sourceOf(backSpare) === b2.url720 && backSpare.readyState >= 2, 3000);
+  check('mobile prewarm: a step back still warms the next catalogue frame, not the previous one',
+    backWarm && back.player.stats().warm === b2.id, sourceOf(backSpare));
+  back.cleanup();
 }
 
 /* ------------------------------------- swipe backward latency (runtime) */
@@ -3898,30 +4033,30 @@ async function auditRouteTables() {
     h.audio.unlock();
     h.audio.setRoute(route);
     const musicMisses = [];
-    const ambMisses = [];
+    const ambienceMisses = [];
     for (let scene = 1; scene <= table.frames; scene += 1) {
       h.audio.play(scene);
       await h.wait(900);
       if (h.audio.current() !== table.music[scene]) {
         musicMisses.push(scene + ':' + h.audio.current() + '!=' + table.music[scene]);
       }
-      if (h.audio.ambience() !== table.amb[scene]) {
-        ambMisses.push(scene + ':' + h.audio.ambience() + '!=' + table.amb[scene]);
+      if (h.audio.ambience() !== '') {
+        ambienceMisses.push(scene + ':' + h.audio.ambience());
       }
     }
     const musicThemes = new Set(table.music.slice(1));
-    const ambBeds = new Set();
-    table.amb.slice(1).forEach((spec) => String(spec).split('+').forEach((key) => ambBeds.add(key)));
     check('music map: the ' + route + ' route plays the approved score on every frame',
       musicMisses.length === 0, musicMisses.slice(0, 6).join(' '));
-    check('ambience map: the ' + route + ' route plays the approved bed on every frame',
-      ambMisses.length === 0, ambMisses.slice(0, 6).join(' '));
+    check('ambience off: the ' + route + ' route starts no field recording on any frame',
+      ambienceMisses.length === 0, ambienceMisses.slice(0, 6).join(' '));
     check('music map: the ' + route + ' route runs on ' + musicThemes.size + ' streams',
       h.audios.filter((item) => item.src.indexOf('/music/') !== -1).length === musicThemes.size,
       String(h.audios.filter((item) => item.src.indexOf('/music/') !== -1).length));
-    check('ambience map: the ' + route + ' route runs on ' + ambBeds.size + ' field recordings',
-      h.audios.filter((item) => item.src.indexOf('/amb/') !== -1).length === ambBeds.size,
+    check('ambience off: the ' + route + ' route fetches no audio-v2/amb file',
+      h.audios.filter((item) => item.src.indexOf('/amb/') !== -1).length === 0,
       String(h.audios.filter((item) => item.src.indexOf('/amb/') !== -1).length));
+    check('ambience off: the ' + route + ' route keeps the ambience bus at silence',
+      h.bus('amb').gain.value === 0, String(h.bus('amb').gain.value));
     const episodes = {};
     let previous = '';
     table.music.slice(1).forEach((key) => {
@@ -3933,26 +4068,9 @@ async function auditRouteTables() {
       const key = item.src.split('/').pop().replace('.m4a', '');
       musicCalls[key] = item.playCalls;
     });
-    const bedEpisodes = {};
-    let previousBeds = [];
-    table.amb.slice(1).forEach((spec) => {
-      const beds = String(spec).split('+');
-      beds.forEach((key) => {
-        if (previousBeds.indexOf(key) === -1) bedEpisodes[key] = (bedEpisodes[key] || 0) + 1;
-      });
-      previousBeds = beds;
-    });
-    const ambCalls = {};
-    h.audios.filter((item) => item.src.indexOf('/amb/') !== -1).forEach((item) => {
-      const key = item.src.split('/').pop().replace('.m4a', '');
-      ambCalls[key] = item.playCalls;
-    });
     check('music map: every ' + route + ' stream starts exactly once per episode',
       Object.keys(episodes).every((key) => musicCalls[key] === episodes[key]),
       JSON.stringify(musicCalls) + ' vs ' + JSON.stringify(episodes));
-    check('ambience map: every ' + route + ' bed starts exactly once per episode',
-      Object.keys(bedEpisodes).every((key) => ambCalls[key] === bedEpisodes[key]),
-      JSON.stringify(ambCalls) + ' vs ' + JSON.stringify(bedEpisodes));
     if (table.master) {
       const masters = h.audios.filter((item) => item.src.indexOf('/music/') !== -1);
       check('story master: the ' + route + ' route runs on one continuous take',
@@ -3965,8 +4083,6 @@ async function auditRouteTables() {
       check('story master: the ' + table.master + ' take is the 140 s twenty-frame master',
         masters.length === 1 && masters[0].duration === 140, String(masters[0] && masters[0].duration));
     }
-    check('ambience map: the ' + route + ' beds keep their native loop',
-      h.audios.filter((item) => item.src.indexOf('/amb/') !== -1).every((item) => item.loop === true));
     h.audio.stop(0.1);
   }
 
@@ -4017,21 +4133,22 @@ async function auditFateStream() {
     music(h).map((item) => keyOf(item) + ':' + item.preload).join(' '));
 
   /* Sixty swipes through every archetype and every frame: the music keeps its
-     take while the ambience still follows the published frame. */
-  const ambMisses = [];
+     take and no ambience bed may start while the flag is off. */
+  const ambienceMisses = [];
   for (let scene = 2; scene <= UNIFIED.length; scene += 1) {
     h.audio.play(scene, UNIFIED[scene - 1].archetype);
     await h.wait(900);
-    if (h.audio.ambience() !== FATE_AMB_TABLE[scene]) {
-      ambMisses.push(scene + ':' + h.audio.ambience() + '!=' + FATE_AMB_TABLE[scene]);
+    if (h.audio.ambience() !== '') {
+      ambienceMisses.push(scene + ':' + h.audio.ambience());
     }
   }
   check('fate stream: sixty swipes over four archetypes never restart or change the take',
     h.audio.current() === first && firstEl.playCalls === 1 && firstEl.paused === false &&
     music(h).length === 2,
     h.audio.current() + ' / ' + String(firstEl.playCalls));
-  check('fate ambience: the published bed still follows the frame',
-    ambMisses.length === 0, ambMisses.slice(0, 6).join(' '));
+  check('fate ambience: no field recording starts while the flag is off',
+    ambienceMisses.length === 0 && h.audios.filter((item) => item.src.indexOf('/amb/') !== -1).length === 0,
+    ambienceMisses.slice(0, 6).join(' ') + ' / ' + String(h.audios.filter((item) => item.src.indexOf('/amb/') !== -1).length));
 
   /* A real ending: the next random take dissolves in over 3.5 s. */
   const fadeFrom = h.eventsFor(first, 'music').length;
@@ -4146,16 +4263,17 @@ async function auditAudioEngine() {
     String(h.findMusic('journey_master')[0].currentTime));
 
   await h.wait(900);
-  check('audio engine: the opening wind is fetched from audio-v2/amb and loops',
-    h.findAmb('wind').length === 1 &&
-    h.findAmb('wind')[0].src.indexOf('audio-v2/amb/wind.m4a') !== -1 &&
-    h.findAmb('wind')[0].loop === true && h.findAmb('wind')[0].paused === false &&
-    h.audio.ambience() === 'wind',
-    h.findAmb('wind').length ? h.findAmb('wind')[0].src : 'none');
-  check('audio engine: the ambience bus is exactly 18 dB under the music',
+  check('audio engine: ambience off fetches no audio-v2/amb recording',
+    h.findAmb('wind').length === 0 && h.audio.ambience() === '' &&
+    h.audios.every((item) => item.src.indexOf('/amb/') === -1),
+    h.audios.map((item) => item.src).join(' '));
+  check('audio engine: the ambience bus is held at silence',
     h.audio.snapshot().offsetDb === 18 &&
-    Math.abs(h.audio.snapshot().ambienceLevel / h.audio.snapshot().level - 0.1259) < 0.002,
-    String(h.audio.snapshot().ambienceLevel / h.audio.snapshot().level));
+    h.bus('amb').gain.value === 0 &&
+    h.audio.snapshot().ambienceLevel === 0 &&
+    h.audio.ambienceGain() === 0 &&
+    h.audio.snapshot().ambienceEnabled === false,
+    h.bus('amb').gain.value + ' / ' + h.audio.snapshot().ambienceLevel);
 
   const shaper = h.shapers[0];
   let ceilingValue = 0;
@@ -4183,15 +4301,17 @@ async function auditAudioEngine() {
     journey.playCalls === 2 && journey.paused === false,
     String(journey.playCalls));
   await h.wait(900);
-  check('audio engine: the ambience changes on the new frame without a second element',
-    h.findAmb('wind').length === 1 && h.audio.ambience() === 'wind');
+  check('audio engine: a new frame never creates an ambience element',
+    h.audios.every((item) => item.src.indexOf('/amb/') === -1) &&
+    h.audio.ambience() === '' && h.bus('amb').gain.value === 0);
 
   h.audio.play(6);
   await h.wait(900);
-  check('audio engine: two layered beds are power-trimmed under the music',
-    h.audio.ambience() === 'wind+rain' &&
-    h.findAmb('wind').length === 1 && h.findAmb('rain').length === 1 &&
-    Math.abs(h.bus('amb').gain.value - Math.pow(10, -18 / 20) * Math.SQRT1_2) < 0.002,
+  check('audio engine: layered beds stay declared but never sound',
+    h.audio.ambience() === '' &&
+    h.findAmb('wind').length === 0 && h.findAmb('rain').length === 0 &&
+    h.bus('amb').gain.value === 0 &&
+    /function ambList/.test(audioSource) && /function ambTrim/.test(audioSource),
     h.audio.ambience() + ' ' + String(h.bus('amb').gain.value));
   check('audio engine: the story master keeps playing across the episode seams',
     h.findMusic('journey_master').length === 1 && journey.paused === false &&
@@ -4305,18 +4425,24 @@ async function auditAudioEngine() {
   check('audio engine: the master lands on silence', h.master().gain.value < 0.001,
     String(h.master().gain.value));
 
-  /* The ambience waits for the picture and yields while it buffers. */
+  /* The ambience timer never arms while the flag is off, whether the picture
+     is still buffering or already safe. */
   const priority = makeAudioHarness();
   priority.audio.unlock();
   priority.setVideoBuffering(true);
   priority.audio.play(1);
   await priority.wait(900);
-  check('audio priority: the ambience waits while the video is still buffering',
-    priority.audio.ambience() === '', priority.audio.ambience());
+  check('audio priority: no ambience starts while the video is still buffering',
+    priority.audio.ambience() === '' &&
+    priority.audios.every((item) => item.src.indexOf('/amb/') === -1),
+    priority.audio.ambience());
   priority.setVideoBuffering(false);
   await priority.wait(800);
-  check('audio priority: the ambience enters once the picture is safe',
-    priority.audio.ambience() === 'wind', priority.audio.ambience());
+  check('audio priority: no ambience enters once the picture is safe either',
+    priority.audio.ambience() === '' &&
+    priority.audios.every((item) => item.src.indexOf('/amb/') === -1) &&
+    priority.bus('amb').gain.value === 0,
+    priority.audio.ambience());
   const warmBefore = priority.audios.length;
   priority.audio.warm(8);
   check('audio priority: warming a story master starts no second download',
@@ -4389,8 +4515,10 @@ async function auditAudioEngine() {
     route.findMusic('stars_master')[0].loop === false,
     route.audio.current());
   await route.wait(900);
-  check('audio route: the stars opening bed is the night alone',
-    route.audio.ambience() === 'night', route.audio.ambience());
+  check('audio route: the stars route also starts no bed while the flag is off',
+    route.audio.ambience() === '' &&
+    route.audios.every((item) => item.src.indexOf('/amb/') === -1),
+    route.audio.ambience());
   route.audio.stop(0.1);
 
   /* Fate is a stream of single takes: a swipe never touches the music, and the
@@ -6144,6 +6272,7 @@ function auditUmami() {
   auditCanvasAvailability();
   await auditPlaybackResilience();
   await auditSwipeStorm();
+  await auditMobilePrewarm();
   await auditBackwardSwipe();
   await auditStallRecovery();
   await auditStallPause();

@@ -18,6 +18,9 @@
   var MUSIC_GAIN = 0.55;
   var AMB_OFFSET_DB = 18;
   var AMB_BUS = Math.pow(10, -AMB_OFFSET_DB / 20);
+  /* Ambience is parked for the mobile release: the score is the whole bed.
+     The registry, tables and voice code stay here for a later return. */
+  var ENABLE_AMBIENCE = false;
 
   var HOLD_LEVEL = 0.45;
   var MASTER_RAMP = 0.6;
@@ -298,7 +301,7 @@
   }
 
   function ambBusLevel() {
-    return rawFateSilence() ? 0 : AMB_BUS;
+    return ENABLE_AMBIENCE && !rawFateSilence() ? AMB_BUS : 0;
   }
 
   /* Hybrid sync state. The scene clock is the fallback mapped through the clip
@@ -330,12 +333,13 @@
     isUnlocked: function () { return unlocked; },
     current: function () { return musicKey; },
     ambience: function () { return ambKeys.join('+'); },
+    ambienceEnabled: function () { return ENABLE_AMBIENCE; },
     scene: function () { return activeScene; },
     format: function () { return FORMAT; },
     position: position,
     sync: syncState,
     gain: function () { return MUSIC_GAIN; },
-    ambienceGain: function () { return rawFateSilence() ? 0 : MUSIC_GAIN * AMB_BUS; },
+    ambienceGain: function () { return ENABLE_AMBIENCE && !rawFateSilence() ? MUSIC_GAIN * AMB_BUS : 0; },
     limiter: function () { return CEILING_DB; },
     gainOffset: function () { return AMB_OFFSET_DB; },
     snapshot: snapshot,
@@ -638,7 +642,7 @@
     musicBus.gain.value = 1;
     musicBus.__bus = 'music';
     ambBus = ctx.createGain();
-    ambBus.gain.value = AMB_BUS;
+    ambBus.gain.value = ENABLE_AMBIENCE ? AMB_BUS : 0;
     ambBus.__bus = 'amb';
     var musicRumble = ctx.createBiquadFilter();
     musicRumble.type = 'highpass';
@@ -696,7 +700,9 @@
   }
 
   function busGainFor(layer) {
-    return layer === 'music' ? 1 : AMB_BUS * ambTrim(ambKeys.length);
+    if (layer === 'music') return 1;
+    if (!ENABLE_AMBIENCE) return 0;
+    return AMB_BUS * ambTrim(ambKeys.length);
   }
 
   function voiceTarget(record) {
@@ -985,6 +991,7 @@
 
   function voiceFor(layer, key) {
     if (!ctx || !key) return null;
+    if (layer !== 'music' && !ENABLE_AMBIENCE) return null;
     var store = layer === 'music' ? musicVoices : ambVoices;
     if (store[key]) return store[key];
     var spec = (layer === 'music' ? MUSIC : AMB)[key];
@@ -1329,6 +1336,7 @@
 
   function setAmbience(spec) {
     if (!ctx) return false;
+    if (!ENABLE_AMBIENCE) return false;
     if (rawFateSilence()) return false;
     var next = ambList(spec);
     if (!next.length) return false;
@@ -1387,6 +1395,7 @@
   /* The ambience waits for the frame: 800 ms after the music starts, and again
      while the video is still buffering, because the picture owns the bandwidth. */
   function scheduleAmbience(scene, delay, attempts) {
+    if (!ENABLE_AMBIENCE) return;
     if (rawFateSilence()) return;
     window.clearTimeout(ambienceTimer);
     ambienceTimer = window.setTimeout(function () {
@@ -1436,7 +1445,7 @@
 
   function restoreAmbienceBus() {
     if (!ambBus || !ctx) return;
-    rampParam(ambBus.gain, AMB_BUS, AMB_IN);
+    rampParam(ambBus.gain, ENABLE_AMBIENCE ? AMB_BUS : 0, AMB_IN);
   }
 
   function eachVoice(fn) {
@@ -1495,7 +1504,7 @@
     if (ambBus && ctx) {
       try {
         ambBus.gain.cancelScheduledValues(ctx.currentTime);
-        ambBus.gain.value = AMB_BUS;
+        ambBus.gain.value = ENABLE_AMBIENCE ? AMB_BUS : 0;
       } catch (_) {}
     }
     eachVoice(function (record) {
@@ -1566,8 +1575,10 @@
        on its own ending (onVoiceEnded) or on a failure. */
     setMusic(key, MUSIC_IN);
     startSync();
-    if (rawFateSilence()) muteRawAmbience();
-    else scheduleAmbience(number, AMB_DELAY_MS, 0);
+    if (ENABLE_AMBIENCE) {
+      if (rawFateSilence()) muteRawAmbience();
+      else scheduleAmbience(number, AMB_DELAY_MS, 0);
+    }
     return true;
   }
 
@@ -1770,7 +1781,7 @@
       fateMusicKey = '';
       fateArchetypeRuns = { persona: 0, shadow: 0, anima_animus: 0, self: 0 };
     }
-    if (rawFateSilence()) muteRawAmbience();
+    if (!ENABLE_AMBIENCE || rawFateSilence()) muteRawAmbience();
     else if (wasRawSilent) restoreAmbienceBus();
     fireChange();
     return true;
@@ -1862,7 +1873,8 @@
       offset: Math.round(position() * 1000) / 1000,
       format: FORMAT,
       level: Math.round(MUSIC_GAIN * 1000) / 1000,
-      ambienceLevel: rawFateSilence() ? 0 : (Math.round(MUSIC_GAIN * AMB_BUS * 10000) / 10000),
+      ambienceEnabled: ENABLE_AMBIENCE,
+      ambienceLevel: ENABLE_AMBIENCE && !rawFateSilence() ? (Math.round(MUSIC_GAIN * AMB_BUS * 10000) / 10000) : 0,
       offsetDb: AMB_OFFSET_DB,
       ceilingDb: CEILING_DB,
       depth: depth,
