@@ -26,6 +26,11 @@
 - Содержимое `landing/` загружается в корень сайта `yoursanctuary.ru`.
 - Файлы и каталоги из корня репозитория (`scripts/`, `video_pipeline.py`,
   `.github/`, каталоги сборки, `*.json`-каталоги) на хостинг не загружаются.
+- Пока DNS основного домена указывает на GitHub Pages, в корне лежит временная
+  копия `landing/` (`index.html`, `privacy.html`, `og-preview.png`,
+  `robots.txt`, `sitemap.xml`, `.well-known/`). Это fallback; после перевода
+  домена на Timeweb корневые копии можно удалить, а `landing/` загрузить в
+  корень сайта.
 
 `app/manifest.json` открывает приложение с корня поддомена (`start_url: "/"`,
 `scope: "/"`), а service worker хранит оболочку по относительным адресам и не

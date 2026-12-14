@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070709">
+  <meta name="color-scheme" content="dark">
+  <meta name="robots" content="index, follow">
+  <meta name="description" content="Кинематографические образы и звук. Пространство, где можно остановиться и побыть собой.">
+  <title>Можно просто быть — YOURSANCTUARY</title>
+  <link rel="canonical" href="https://yoursanctuary.ru/">
+  <meta property="og:site_name" content="YOURSANCTUARY">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:title" content="Можно просто быть">
+  <meta property="og:description" content="Кинематографические образы и звук. Пространство, где можно остановиться и побыть собой.">
+  <meta property="og:url" content="https://yoursanctuary.ru/">
+  <meta property="og:image" content="https://yoursanctuary.ru/og-preview.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Можно просто быть">
+  <meta name="twitter:description" content="Кинематографические образы и звук. Пространство, где можно остановиться и побыть собой.">
+  <meta name="twitter:image" content="https://yoursanctuary.ru/og-preview.png">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23070709'/%3E%3Ccircle cx='16' cy='16' r='7.2' fill='none' stroke='%23D6C7B2' stroke-width='1.1'/%3E%3Ccircle cx='16' cy='8.8' r='1.2' fill='%23C9A96E'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --void: #070709;
+      --silk: #F5F5F0;
+      --champagne: #D6C7B2;
+      --gold: #C9A96E;
+      --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+      --sans: "Helvetica Neue", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { background: var(--void); }
+
+    body {
+      margin: 0;
+      min-height: 100svh;
+      background: var(--void);
+      color: var(--silk);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
+    }
+
+    .scene {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(90% 70% at 86% 84%, rgba(201, 169, 110, 0.20), transparent 62%),
+        radial-gradient(58% 46% at 76% 64%, rgba(214, 199, 178, 0.10), transparent 72%),
+        radial-gradient(80% 70% at 4% 0%, rgba(102, 114, 128, 0.13), transparent 62%),
+        linear-gradient(180deg, #08080a 0%, var(--void) 54%, #0a0908 100%);
+    }
+
+    .scene::before {
+      content: "";
+      position: absolute;
+      right: -18vw;
+      bottom: -34vh;
+      width: 92vw;
+      height: 92vw;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(201, 169, 110, 0.24), rgba(201, 169, 110, 0.07) 34%, transparent 68%);
+    }
+
+    .scene::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(180deg, rgba(7, 7, 9, 0.26), transparent 24%, transparent 70%, rgba(7, 7, 9, 0.72)),
+        radial-gradient(120% 90% at 50% 50%, transparent 48%, rgba(7, 7, 9, 0.62) 100%);
+    }
+
+    .grain {
+      position: absolute;
+      inset: 0;
+      opacity: 0.055;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.78' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
+      background-size: 180px 180px;
+    }
+
+    .page {
+      position: relative;
+      z-index: 1;
+      min-height: 100svh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding:
+        max(26px, env(safe-area-inset-top, 0px))
+        max(24px, env(safe-area-inset-right, 0px))
+        max(22px, env(safe-area-inset-bottom, 0px))
+        max(24px, env(safe-area-inset-left, 0px));
+    }
+
+    .brand {
+      margin: 0;
+      font-size: 11px;
+      line-height: 1;
+      letter-spacing: 0.34em;
+      color: rgba(245, 245, 240, 0.72);
+      text-transform: uppercase;
+    }
+
+    .hero {
+      padding: 12vh 0 10vh;
+      max-width: 980px;
+    }
+
+    .hero::before {
+      content: "";
+      display: block;
+      width: 48px;
+      height: 1px;
+      margin-bottom: 30px;
+      background: rgba(214, 199, 178, 0.56);
+    }
+
+    h1 {
+      margin: 0 0 26px;
+      font-family: var(--serif);
+      font-size: clamp(44px, 10.5vw, 118px);
+      font-weight: 400;
+      line-height: 0.98;
+      letter-spacing: -0.038em;
+      color: var(--silk);
+      text-wrap: balance;
+    }
+
+    h1 em {
+      font-style: italic;
+      font-weight: 400;
+      color: var(--champagne);
+    }
+
+    .lede {
+      margin: 0 0 40px;
+      max-width: 42ch;
+      font-size: clamp(15px, 1.35vw, 18px);
+      line-height: 1.68;
+      color: rgba(245, 245, 240, 0.64);
+      text-wrap: pretty;
+    }
+
+    .enter {
+      display: inline-flex;
+      align-items: center;
+      gap: 22px;
+      min-height: 54px;
+      padding: 0 26px;
+      border: 0;
+      border-radius: 999px;
+      background: var(--silk);
+      color: #141416;
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1;
+      letter-spacing: 0.015em;
+      text-decoration: none;
+      transition: background-color 240ms ease, transform 240ms ease;
+    }
+
+    .enter::after {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-top: 1.5px solid currentColor;
+      border-right: 1.5px solid currentColor;
+      transform: rotate(45deg);
+      transition: transform 240ms ease;
+    }
+
+    .enter:hover { background: var(--champagne); }
+    .enter:hover::after { transform: translateX(4px) rotate(45deg); }
+    .enter:active { transform: translateY(1px); }
+
+    .enter:focus-visible,
+    .foot a:focus-visible {
+      outline: 2px solid var(--silk);
+      outline-offset: 4px;
+    }
+
+    .foot {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 22px;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      line-height: 1.5;
+      letter-spacing: 0.04em;
+      color: rgba(245, 245, 240, 0.42);
+    }
+
+    .foot a {
+      color: inherit;
+      text-decoration: none;
+      border-bottom: 1px solid rgba(245, 245, 240, 0.18);
+      padding-bottom: 2px;
+    }
+
+    .foot a:hover {
+      color: rgba(245, 245, 240, 0.78);
+      border-bottom-color: rgba(214, 199, 178, 0.5);
+    }
+
+    @media (min-width: 760px) {
+      .page { padding-left: clamp(32px, 7vw, 104px); padding-right: clamp(32px, 7vw, 104px); }
+      .hero { padding-bottom: 12vh; }
+    }
+
+    @media (max-height: 620px) {
+      .hero { padding: 7vh 0 6vh; }
+      .lede { margin-bottom: 28px; }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .brand,
+      .hero::before,
+      h1,
+      .lede,
+      .enter {
+        animation: rise 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      .hero::before { animation-delay: 90ms; }
+      h1 { animation-delay: 140ms; }
+      .lede { animation-delay: 240ms; }
+      .enter { animation-delay: 360ms; }
+      .foot { animation: fade 900ms ease 520ms both; }
+
+      @keyframes rise {
+        from { opacity: 0; transform: translateY(14px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+
+      @keyframes fade {
+        from { opacity: 0; }
+        to { opacity: 1; }
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+  <!-- Yandex Metrika: basic traffic only -->
+  <script>
+    (function(m,e,t,r,i,k,a){
+      if (!/^(www\.)?yoursanctuary\.ru$/i.test(location.hostname) ||
+          navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl === true) return;
+      m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
+      m[i].l=1*new Date();
+      k=e.createElement(t);a=e.getElementsByTagName(t)[0];k.async=1;k.src=r;k.fetchPriority='low';a.parentNode.insertBefore(k,a);
+    })(window,document,'script','https://mc.yandex.ru/metrika/tag.js','ym');
+    if (typeof window.ym === 'function') window.ym(115057699,'init',{webvisor:false,clickmap:false,trackLinks:false,accurateTrackBounce:false});
+  </script>
+  <!-- Google Analytics 4: basic traffic -->
+  <script>
+    (function () {
+      if (!/^(www\.)?yoursanctuary\.ru$/i.test(location.hostname) ||
+          navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl === true) return;
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
+      window.gtag('js', new Date());
+      window.gtag('config', 'G-D7QDP5G6DG', {allow_google_signals:false, allow_ad_personalization_signals:false});
+      var script = document.createElement('script');
+      script.async = true;
+      script.fetchPriority = 'low';
+      script.src = 'https://www.googletagmanager.com/gtag/js?id=G-D7QDP5G6DG';
+      document.head.appendChild(script);
+    })();
+  </script>
+</head>
+<body>
+  <div class="scene" aria-hidden="true"><span class="grain"></span></div>
+
+  <main class="page">
+    <p class="brand">YOURSANCTUARY</p>
+
+    <section class="hero" aria-labelledby="title">
+      <h1 id="title">Можно <em>просто</em><br>быть</h1>
+      <p class="lede">Кинематографические образы и звук для тех минут, когда хочется остановиться и побыть собой.</p>
+      <a class="enter" href="https://app.yoursanctuary.ru">Войти</a>
+    </section>
+
+    <footer class="foot">
+      <span>YOURSANCTUARY</span>
+      <a href="./privacy.html">Политика конфиденциальности</a>
+    </footer>
+  </main>
+</body>
+</html>
