@@ -142,20 +142,35 @@ m.addEventListener('change',update);document.addEventListener('visibilitychange'
     } catch (_) { return false; }
   }
   if (!canFullscreen()) return;
+  var launchKey = 'sanctuary.launch.seen';
+  function hasLaunched() {
+    try { return window.localStorage.getItem(launchKey) === '1'; } catch (_) { return false; }
+  }
+  function rememberLaunch() {
+    try { window.localStorage.setItem(launchKey, '1'); } catch (_) {}
+  }
+  function appUrl(suppressHint) {
+    if (!suppressHint) return link.href;
+    try {
+      var url = new URL(link.href, window.location.href);
+      url.searchParams.set('hint', '0');
+      return url.href;
+    } catch (_) {
+      return link.href + (link.href.indexOf('?') === -1 ? '?' : '&') + 'hint=0';
+    }
+  }
   var leaving = false;
-  function leave() {
+  function leave(suppressHint) {
     if (leaving) return;
     leaving = true;
-    window.location.href = link.href;
-  }
-  function onFullscreenChange() {
-    if (document.fullscreenElement || document.webkitFullscreenElement) return;
-    leave();
+    window.location.href = appUrl(Boolean(suppressHint));
   }
   link.addEventListener('click', function (event) {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (!canFullscreen()) return;
     event.preventDefault();
+    var seenBefore = hasLaunched();
+    rememberLaunch();
     var frame = document.createElement('iframe');
     frame.id = 'sanctuary-app';
     frame.title = 'YOURSANCTUARY';
@@ -164,15 +179,23 @@ m.addEventListener('change',update);document.addEventListener('visibilitychange'
     frame.setAttribute('allow', 'fullscreen; autoplay');
     frame.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;border:0;background:#09090b;z-index:2147483647';
     document.body.appendChild(frame);
+    var loaded = false;
+    frame.addEventListener('load', function () { loaded = true; });
     var scene = document.getElementById('scene-video');
     if (scene && scene.pause) scene.pause();
+    function onFullscreenChange() {
+      if (document.fullscreenElement || document.webkitFullscreenElement) return;
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+      document.removeEventListener('webkitfullscreenchange', onFullscreenChange);
+      leave(seenBefore || loaded);
+    }
     document.addEventListener('fullscreenchange', onFullscreenChange);
     document.addEventListener('webkitfullscreenchange', onFullscreenChange);
     function fail() {
       document.removeEventListener('fullscreenchange', onFullscreenChange);
       document.removeEventListener('webkitfullscreenchange', onFullscreenChange);
       if (frame.parentNode) frame.parentNode.removeChild(frame);
-      leave();
+      leave(seenBefore);
     }
     var result = null;
     try {
@@ -181,10 +204,10 @@ m.addEventListener('change',update);document.addEventListener('visibilitychange'
     } catch (_) { result = null; }
     if (result && typeof result.then === 'function') {
       result.then(function () {
-        frame.src = link.href;
+        frame.src = appUrl(seenBefore);
       }).catch(fail);
     } else {
-      frame.src = link.href;
+      frame.src = appUrl(seenBefore);
       window.setTimeout(function () {
         if (!(document.fullscreenElement || document.webkitFullscreenElement)) fail();
       }, 800);

@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v205). */
+/* Yoursanctuary — application shell (v206). */
 (function () {
   'use strict';
 
@@ -11,6 +11,7 @@
   var SEO_TITLE_EN = 'YOURSANCTUARY — a space for emotional rest';
   var SEO_DESC_EN = 'Atmospheric journeys through nature, music and cinematic imagery. A moment away from the everyday.';
   var MUTE_KEY = 'sanctuary.muted';
+  var STAGE_HINT_KEY = 'sanctuary.hint.seen';
   var HOLD_DELAY_MS = 250;
   var SWIPE_MIN = 42;
   var SWIPE_INTENT_MIN = 22;
@@ -637,8 +638,19 @@
     }
   }
 
+  function stageHintSeen() {
+    return storageGet(STAGE_HINT_KEY) === '1';
+  }
+
+  function markStageHintSeen() {
+    storageSet(STAGE_HINT_KEY, '1');
+  }
+
   function showStageHint() {
     if (!el.stageHint || !state.inside || !state.frameReady || state.finaleOpen) return;
+    if (state.index !== 0) return;
+    if (stageHintSeen()) return;
+    markStageHintSeen();
     renderStageHintCopy();
     el.stageHint.hidden = false;
     window.clearTimeout(state.stageHintTimer);
@@ -3211,7 +3223,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=205', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=206', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -3304,6 +3316,14 @@
     }
   }
 
+  function readHintSuppressed() {
+    try {
+      return new URLSearchParams(window.location.search).get('hint') === '0';
+    } catch (_) {
+      return false;
+    }
+  }
+
   function bootRoute() {
     return readRouteParam() || 'fate';
   }
@@ -3329,6 +3349,7 @@
     if (isPwaMode()) document.body.classList.add('is-pwa');
     state.gift = readGift();
     state.muted = storageGet(MUTE_KEY) === '1';
+    if (readHintSuppressed()) markStageHintSeen();
     storageRemove(LEGACY_LOCK_KEY);
     if (state.gift) {
       storageRemove(LOCK_KEY);

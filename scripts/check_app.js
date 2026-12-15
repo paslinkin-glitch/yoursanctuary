@@ -434,7 +434,10 @@ const landingFullscreenCheck = (source) =>
   source.indexOf("frame.id = 'sanctuary-app'") !== -1 &&
   source.indexOf("frame.requestFullscreen()") !== -1 &&
   source.indexOf("document.fullscreenElement || document.webkitFullscreenElement") !== -1 &&
-  source.indexOf("window.location.href = link.href") !== -1 &&
+  source.indexOf("window.location.href = appUrl(Boolean(suppressHint))") !== -1 &&
+  source.indexOf("var launchKey = 'sanctuary.launch.seen'") !== -1 &&
+  source.indexOf("url.searchParams.set('hint', '0')") !== -1 &&
+  source.indexOf("frame.src = appUrl(seenBefore)") !== -1 &&
   source.indexOf("getElementById('install-rustore')") === -1 &&
   source.indexOf("querySelector('#install-rustore')") === -1;
 check('links: the watch CTA can enter fullscreen from the landing on touch screens',
@@ -888,14 +891,14 @@ check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
 const diagnosticsSource = read('diagnostics.js');
-check('version: shell, manifest and diagnostics are synchronized at v205',
-  VERSION === '205' &&
-  /sanctuary-shell-v205/.test(swSource) &&
-  /PANEL_VERSION = '205'/.test(diagnosticsSource) &&
-  /application shell \(v205\)/.test(appSource) &&
-  manifest.icons.every((icon) => /\?v=205$/.test(icon.src)) &&
+check('version: shell, manifest and diagnostics are synchronized at v206',
+  VERSION === '206' &&
+  /sanctuary-shell-v206/.test(swSource) &&
+  /PANEL_VERSION = '206'/.test(diagnosticsSource) &&
+  /application shell \(v206\)/.test(appSource) &&
+  manifest.icons.every((icon) => /\?v=206$/.test(icon.src)) &&
   !/\.\/manifest\.json\?v=/.test(indexHtml) &&
-  !/\?v=(?:202|203|204)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
+  !/\?v=(?:202|203|204|205)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json'].forEach((file) => {
   check('shell covers ' + file, shellFiles.has(file));
 });
@@ -1199,13 +1202,23 @@ check('pwa: the service worker remains caching only',
   !/beforeinstallprompt|appinstalled|Notification|pushManager/.test(swSource) &&
   /addEventListener\('fetch'/.test(swSource) &&
   /caches\.open/.test(swSource));
+const showStageHintBody = (appSource.match(/function showStageHint\(\) \{([\s\S]*?)\n  \}/) || [''])[0];
 check('hint: the first frame shows the swipe hint and the menu stays on screen',
   /id="stageHint"/.test(indexHtml) && /id="stageHintSwipe"/.test(indexHtml) &&
   !/id="stageHintTap"/.test(indexHtml) && !/stageHintTap/.test(appSource) &&
   /function showStageHint\(\)/.test(appSource) &&
-  /3600/.test((appSource.match(/function showStageHint\(\) \{([\s\S]*?)\n  \}/) || [''])[0]) &&
+  /3600/.test(showStageHintBody) &&
   /hideStageHint\(\);/.test(appSource) &&
   /\.stage-hint\{/.test(styleSource));
+check('hint: only the first video of the first visit can show the swipe hint',
+  /var STAGE_HINT_KEY = 'sanctuary\.hint\.seen';/.test(appSource) &&
+  /function stageHintSeen\(\)/.test(appSource) &&
+  /function markStageHintSeen\(\)/.test(appSource) &&
+  /if \(state\.index !== 0\) return;/.test(showStageHintBody) &&
+  /if \(stageHintSeen\(\)\) return;/.test(showStageHintBody) &&
+  /markStageHintSeen\(\);/.test(showStageHintBody) &&
+  /function readHintSuppressed\(\)/.test(appSource) &&
+  /if \(readHintSuppressed\(\)\) markStageHintSeen\(\);/.test(appSource));
 check('fate: captions are never rendered on the random route',
   /if \(state\.route === 'fate'\) return '';/.test(appSource) &&
   /\.stage\.is-fate-route \.stage-caption-row/.test(styleSource));
@@ -3494,6 +3507,8 @@ async function auditEntrance() {
     h.audioCalls.length === 1 && h.audioCalls[0] === 1 && state.frameReady === true);
   check('hint: the first frame shows the light swipe and tap hint',
     h.element('stageHint').hidden === false);
+  check('hint: the first-frame hint is recorded as seen',
+    h.storage.get('sanctuary.hint.seen') === '1');
   check('menu: the controls start with no idle collapse timer', state.controlsTimer === 0);
   h.key('Tab');
   check('menu: keyboard focus keeps the menu visible without a collapse timer',
@@ -3511,9 +3526,33 @@ async function auditEntrance() {
   fireSwipe(h, 700, 480);
   check('gesture: a swipe advances immediately to the next scene',
     state.index === 1 && h.lastShow().clip === state.session.clips[1]);
+  h.player.onReady(state.session.clips[1]);
+  check('hint: later videos never show the first-entry hint',
+    h.element('stageHint').hidden === true && state.index === 1);
   await h.wait(3700);
   check('hint: the first-frame hint leaves by itself', h.element('stageHint').hidden === true);
   h.cleanup();
+
+  const returningHint = createAppHarness({ storage: { 'sanctuary.hint.seen': '1' } });
+  returningHint.player.onReady(returningHint.state().session.clips[0]);
+  check('hint: a returning visitor never sees the first-entry hint',
+    returningHint.element('stageHint').hidden === true);
+  returningHint.cleanup();
+
+  const skippedFirst = createAppHarness({ manualEntryReady: true });
+  skippedFirst.app().showFrame(1);
+  skippedFirst.player.onReady(skippedFirst.state().session.clips[1]);
+  check('hint: a later video never inherits the first-frame hint',
+    skippedFirst.state().index === 1 && skippedFirst.element('stageHint').hidden === true &&
+    !skippedFirst.storage.has('sanctuary.hint.seen'));
+  skippedFirst.cleanup();
+
+  const launchSeen = createAppHarness({ search: '?app=1&hint=0' });
+  launchSeen.player.onReady(launchSeen.state().session.clips[0]);
+  check('hint: the landing handoff suppresses the first-entry hint on later visits',
+    launchSeen.element('stageHint').hidden === true &&
+    launchSeen.storage.get('sanctuary.hint.seen') === '1');
+  launchSeen.cleanup();
 
   const appMode = createAppHarness({ fresh: true, search: '?app=1' });
   check('direct entry: ?app=1 opens the feed without onboarding, sheet or banner',

@@ -360,12 +360,41 @@ async function run() {
   assert.equal(fullscreenFrame.href, landingOrigin + '/',
     'Watch CTA left the landing instead of entering its fullscreen frame: ' + fullscreenFrame.href);
   assert(fullscreenFrame.frame, 'Watch CTA did not create the app iframe');
-  assert(fullscreenFrame.src.indexOf(origin + '/?app=1') === 0,
-    'App iframe did not receive the app URL: ' + fullscreenFrame.src);
+  assert.equal(fullscreenFrame.src, origin + '/?app=1',
+    'First visit iframe did not receive the app URL: ' + fullscreenFrame.src);
   assert(fullscreenFrame.requests.indexOf('IFRAME#sanctuary-app') !== -1,
     'Fullscreen was not requested for the app iframe: ' + JSON.stringify(fullscreenFrame.requests));
+  assert.equal(await evaluate('window.localStorage.getItem("sanctuary.launch.seen")'), '1',
+    'The landing did not remember the first launch');
   await evaluate('(() => { const frame = document.getElementById("sanctuary-app"); if (frame) frame.remove(); })()');
   console.log('LANDING_FULLSCREEN_PASS', JSON.stringify(fullscreenFrame));
+
+  await delay(150);
+  await evaluate('window.__frameFsRequests = []');
+  const returningBox = await evaluate(`(() => {
+    const rect = document.getElementById('watch-now').getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  })()`);
+  await tap(Math.round(returningBox.x), Math.round(returningBox.y));
+  await delay(700);
+  const returningFrame = await evaluate(`(() => {
+    const frame = document.getElementById('sanctuary-app');
+    return {
+      href: location.href,
+      frame: !!frame,
+      src: frame ? frame.src : '',
+      requests: window.__frameFsRequests || []
+    };
+  })()`);
+  assert.equal(returningFrame.href, landingOrigin + '/',
+    'Returning watch click left the landing: ' + returningFrame.href);
+  assert(returningFrame.frame, 'Returning watch click did not create the app iframe');
+  assert.equal(returningFrame.src, origin + '/?app=1&hint=0',
+    'Returning visit did not suppress the first-frame hint: ' + returningFrame.src);
+  assert(returningFrame.requests.indexOf('IFRAME#sanctuary-app') !== -1,
+    'Returning click did not request fullscreen for the app iframe');
+  await evaluate('(() => { const frame = document.getElementById("sanctuary-app"); if (frame) frame.remove(); })()');
+  console.log('LANDING_RETURN_PASS', JSON.stringify(returningFrame));
   console.log('LANDING_SHELL_PASS', JSON.stringify(landing));
 
   assert.deepEqual(errors, [], 'Uncaught browser exceptions');
