@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v202). */
+/* Yoursanctuary — application shell (v204). */
 (function () {
   'use strict';
 
@@ -6,7 +6,6 @@
   var LOCK_KEY = 'sanctuary.fate.door.until';
   var LEGACY_LOCK_KEY = 'sanctuary.door.until';
   var LANG_KEY = 'sanctuary.lang';
-  var ONBOARDING_KEY = 'sanctuary_onboarding_seen_v2';
   var SEO_TITLE_RU = 'YOURSANCTUARY — пространство для эмоционального отдыха';
   var SEO_DESC_RU = 'Атмосферные путешествия через природу, музыку и кинематографические образы. Возможность отвлечься от повседневности.';
   var SEO_TITLE_EN = 'YOURSANCTUARY — a space for emotional rest';
@@ -17,8 +16,6 @@
   var SWIPE_INTENT_MIN = 22;
   var ENTRY_SWIPE = -45;
   var ENTRY_DISSOLVE_MS = 760;
-  var ONBOARDING_DISSOLVE_MS = 560;
-  var ONBOARDING_HANDOFF_MAX_MS = 12000;
   var CONTROLS_IDLE_MS = 3000;
   var PRESENCE_MIN = 940;
   var PRESENCE_MAX = 1780;
@@ -71,15 +68,7 @@
   var state = {
     lang: 'ru',
     gift: false,
-    installIntent: false,
-    installAppMode: false,
-    installPrompt: null,
-    installManual: false,
-    installDismissed: false,
-    installUsed: false,
-    installSheetOpen: false,
-    installSheetInert: false,
-    installPromptPending: false,
+    fullscreenAsked: false,
     stageHintTimer: 0,
     route: 'journey',
     lastAction: 'journey',
@@ -125,12 +114,6 @@
     entryTimer: 0,
     controlsTimer: 0,
     entryPending: false,
-    onboardingOpen: false,
-    onboardingRoute: 'fate',
-    onboardingTimer: 0,
-    onboardingHandoff: false,
-    onboardingHandoffTimer: 0,
-    onboardingSeenThisSession: false,
     prickTimer: 0,
     prickClassTimer: 0,
     swUpdatePending: false,
@@ -173,28 +156,7 @@
       fateAction: 'Open your sanctuary',
       starsAction: 'To the stars',
       entryGroup: 'Choose a route',
-      onboardingTitle: 'You can simply be',
-      onboardingIntro: 'Cinematic imagery and sound — a space for mindfulness, grounding and rest.',
-      onboardingEyebrow: 'YOURSANCTUARY',
-      onboardingAbout: 'About the project',
-      onboardingClose: 'Back to the entrance',
-      onboardingGuide: 'How to use',
-      onboardingSwipe: 'Swipe up or down to change videos.',
-      onboardingSound: 'Tap the screen for sound and pause controls.',
-      onboardingContinue: 'Immerse yourself',
-      onboardingSocial: 'Social',
-      onboardingTelegram: 'Telegram — YOURSANCTUARY, new tab',
-      onboardingInstagram: 'Instagram — YOURSANCTUARY, new tab',
-      installButton: 'Install the app',
-      installPrimary: 'Install',
-      installContinue: 'Continue without installing',
-      installLater: 'Later',
-      installClose: 'Close',
-      installIos: 'Share → Add to Home Screen',
-      installManual: 'Browser menu → Install app',
-      installDismiss: 'Dismiss',
       stageHintSwipe: 'Swipe up or down',
-      stageHintTap: 'Tap for menu',
       choiceTitle: 'Choose your path',
       choiceGroup: 'Choose a story',
       choiceJourneyMeta: '2 min 20 s · from light to storm',
@@ -286,28 +248,7 @@
       fateAction: 'Открыть пространство',
       starsAction: 'К звёздам',
       entryGroup: 'Выберите маршрут',
-      onboardingTitle: 'Можно просто быть',
-      onboardingIntro: 'Кинематографические образы и звук — пространство для осознанности, заземления и отдыха.',
-      onboardingEyebrow: 'YOURSANCTUARY',
-      onboardingAbout: 'О проекте',
-      onboardingClose: 'Вернуться на главную',
-      onboardingGuide: 'Как пользоваться',
-      onboardingSwipe: 'Листайте вверх или вниз — меняйте видео.',
-      onboardingSound: 'Коснитесь экрана — меню звука и паузы.',
-      onboardingContinue: 'Погрузиться',
-      onboardingSocial: 'Соцсети',
-      onboardingTelegram: 'Telegram — YOURSANCTUARY, новая вкладка',
-      onboardingInstagram: 'Instagram — YOURSANCTUARY, новая вкладка',
-      installButton: 'Установить приложение',
-      installPrimary: 'Установить',
-      installContinue: 'Продолжить без установки',
-      installLater: 'Позже',
-      installClose: 'Закрыть',
-      installIos: 'Поделиться → На экран «Домой»',
-      installManual: 'Меню браузера → Установить приложение',
-      installDismiss: 'Скрыть',
       stageHintSwipe: 'Листайте вверх/вниз',
-      stageHintTap: 'Коснитесь — меню',
       choiceTitle: 'Выбери свой путь',
       choiceGroup: 'Выберите историю',
       choiceJourneyMeta: '2 мин 20 с · от света к буре',
@@ -643,19 +584,6 @@
     if (el.fateLabel) el.fateLabel.textContent = pack.fateAction || 'Leave it to fate';
     if (el.starsLabel) el.starsLabel.textContent = pack.starsAction || 'To the stars';
     if (el.entryCompass) el.entryCompass.setAttribute('aria-label', pack.journeyAction || pack.enterLabel);
-    if (el.onboardingTitle) el.onboardingTitle.textContent = pack.onboardingTitle || I18N.en.onboardingTitle;
-    if (el.onboardingIntro) el.onboardingIntro.textContent = pack.onboardingIntro || I18N.en.onboardingIntro;
-    if (el.onboardingEyebrow) el.onboardingEyebrow.textContent = pack.onboardingEyebrow || I18N.en.onboardingEyebrow;
-    if (el.onboardingClose) el.onboardingClose.setAttribute('aria-label', pack.onboardingClose || I18N.en.onboardingClose);
-    if (el.onboardingAbout) el.onboardingAbout.textContent = pack.onboardingAbout || I18N.en.onboardingAbout;
-    if (el.onboardingGuideLabel) el.onboardingGuideLabel.textContent = pack.onboardingGuide || I18N.en.onboardingGuide;
-    if (el.onboardingSwipe) el.onboardingSwipe.textContent = pack.onboardingSwipe || I18N.en.onboardingSwipe;
-    if (el.onboardingSound) el.onboardingSound.textContent = pack.onboardingSound || I18N.en.onboardingSound;
-    if (el.onboardingContinue) el.onboardingContinue.textContent = pack.onboardingContinue || I18N.en.onboardingContinue;
-    if (el.onboardingSocial) el.onboardingSocial.setAttribute('aria-label', pack.onboardingSocial || I18N.en.onboardingSocial);
-    if (el.onboardingTelegram) el.onboardingTelegram.setAttribute('aria-label', pack.onboardingTelegram || I18N.en.onboardingTelegram);
-    if (el.onboardingInstagram) el.onboardingInstagram.setAttribute('aria-label', pack.onboardingInstagram || I18N.en.onboardingInstagram);
-    renderOnboardingGift();
     if (el.fateBtn) el.fateBtn.setAttribute('aria-label', pack.fateAction || 'Leave it to fate');
     if (el.starsBtn) el.starsBtn.setAttribute('aria-label', pack.starsAction || 'To the stars');
     if (el.iosSheetStep) el.iosSheetStep.textContent = pack.iosFullscreenHint;
@@ -673,7 +601,6 @@
     applyPausedState();
     if (el.restartBtn) el.restartBtn.textContent = state.lang === 'ru' ? 'Вернуться' : 'Return';
     renderFinaleCopy();
-    if (el.exitBtn) el.exitBtn.setAttribute('aria-label', pack.exitAria);
     if (el.sceneErrorText) el.sceneErrorText.textContent = pack.sceneError;
     if (el.sceneRetryBtn) el.sceneRetryBtn.textContent = pack.retry;
     if (el.sceneSkipBtn) el.sceneSkipBtn.textContent = pack.skip;
@@ -685,8 +612,6 @@
     updateStageHud(state.index, clip || null);
     renderEntryFooter();
     renderStageHintCopy();
-    renderInstallBanner();
-    renderInstallSheet();
     if (state.finaleOpen && state.route === 'fate' && el.fateFinalePhrase) {
       state.fate.response = fateResponse(state.fate.kind);
       el.fateFinalePhrase.textContent = state.fate.response;
@@ -704,17 +629,9 @@
     el.entryNote.textContent = text;
   }
 
-  function renderOnboardingGift() {
-    if (!el.onboardingGift) return;
-    var visible = Boolean(state.gift);
-    el.onboardingGift.hidden = !visible;
-    if (visible) el.onboardingGift.textContent = t('giftLine');
-  }
-
   function renderStageHintCopy() {
     var pack = I18N[state.lang] || I18N.en;
     if (el.stageHintSwipe) el.stageHintSwipe.textContent = pack.stageHintSwipe || I18N.en.stageHintSwipe;
-    if (el.stageHintTap) el.stageHintTap.textContent = pack.stageHintTap || I18N.en.stageHintTap;
     if (el.stageHintGift) {
       el.stageHintGift.hidden = !state.gift;
       if (state.gift) el.stageHintGift.textContent = pack.giftLine || I18N.en.giftLine;
@@ -723,7 +640,6 @@
 
   function showStageHint() {
     if (!el.stageHint || !state.inside || !state.frameReady || state.finaleOpen) return;
-    if (state.installSheetOpen) return;
     renderStageHintCopy();
     el.stageHint.hidden = false;
     window.clearTimeout(state.stageHintTimer);
@@ -1077,14 +993,7 @@
   function setControls(visible) {
     clearControlsTimer();
     if (!el.stage) return;
-    el.stage.classList.toggle('is-controls-visible', visible);
-    if (!visible || state.paused) return;
-    state.controlsTimer = window.setTimeout(function () {
-      state.controlsTimer = 0;
-      if (!state.paused && !(el.stage.matches && el.stage.matches(':has(button:focus-visible)'))) {
-        el.stage.classList.remove('is-controls-visible');
-      }
-    }, CONTROLS_IDLE_MS);
+    el.stage.classList.toggle('is-controls-visible', visible !== false);
   }
 
   function clearFrameTimers() {
@@ -1188,7 +1097,7 @@
 
   function maybeReloadForUpdate() {
     if (!state.swUpdatePending || state.swReloading) return;
-    if (state.inside || state.finaleOpen || state.onboardingOpen || document.hidden) return;
+    if (state.inside || state.finaleOpen || document.hidden) return;
     state.swUpdatePending = false;
     state.swReloading = true;
     window.location.reload();
@@ -1480,9 +1389,7 @@
     state.entryTimer = window.setTimeout(function () {
       state.entryTimer = 0;
       if (state.inside) el.entry.hidden = true;
-      document.body.classList.remove('is-onboarding-handoff');
       updateEntryControlVisibility();
-      renderInstallBanner();
       showStageHint();
     }, reduce ? 0 : ENTRY_DISSOLVE_MS + 25);
     startPendingAudio(currentClip());
@@ -1531,9 +1438,7 @@
     var hadEntry = state.entryPending;
     revealEntryOnFirstFrame();
     startPendingAudio(clip);
-    settleOnboardingHandoff();
     if (!hadEntry) showStageHint();
-    renderInstallBanner();
   }
 
 
@@ -1565,7 +1470,6 @@
       startPresence();
       focusEntry();
       dropHistory();
-      abortOnboardingHandoff('frame_error');
       return;
     }
     showSceneError(clip);
@@ -2078,7 +1982,7 @@
       }
       if (state.inside) return;
       if (dy < ENTRY_SWIPE && Math.abs(dy) > Math.abs(dx) && dt < 900) {
-        enter(readOnboardingRoute() || 'fate');
+        enter(readRouteParam() || 'fate');
       }
     }, { passive: true });
 
@@ -2095,7 +1999,7 @@
       var dt = nowMs() - state.pointer.at;
       state.pointer = null;
       if (dy < ENTRY_SWIPE && dt < 900) {
-        enter(readOnboardingRoute() || 'fate');
+        enter(readRouteParam() || 'fate');
       }
     });
 
@@ -2173,6 +2077,7 @@
       if (start.intent) dropSwipeIntent();
       if (!start.moved && Math.abs(dx) <= SWIPE_MIN && Math.abs(dy) <= SWIPE_MIN) {
         if (PROD_ROUTE) setControls(state.paused || !el.stage.classList.contains('is-controls-visible'));
+        requestFullscreenOnTap();
       }
     }, { passive: true });
 
@@ -2218,6 +2123,7 @@
       if (start.intent) dropSwipeIntent();
       if (!start.moved && Math.abs(dx) <= SWIPE_MIN && Math.abs(dy) <= SWIPE_MIN) {
         if (PROD_ROUTE) setControls(state.paused || !el.stage.classList.contains('is-controls-visible'));
+        requestFullscreenOnTap();
       }
     });
 
@@ -2262,19 +2168,6 @@
     on(el.finaleStayBtn, 'click', stayWithStars);
     on(el.fateReturnBtn, 'click', returnToEntry);
     on(el.fateSaveBtn, 'click', downloadFateCard);
-
-    if (el.exitBtn) {
-      on(el.exitBtn, 'touchstart', function (event) {
-        if (event.stopPropagation) event.stopPropagation();
-      }, { passive: true });
-      on(el.exitBtn, 'mousedown', function (event) {
-        if (event.stopPropagation) event.stopPropagation();
-      });
-      on(el.exitBtn, 'click', function (event) {
-        if (event.stopPropagation) event.stopPropagation();
-        abortSession('exit');
-      });
-    }
 
     if (el.sceneRetryBtn) {
       on(el.sceneRetryBtn, 'touchstart', function (event) {
@@ -2343,30 +2236,6 @@
     });
 
     on(document, 'keydown', function (event) {
-      if (state.installSheetOpen) {
-        if (event.key === 'Escape') {
-          if (event.preventDefault) event.preventDefault();
-          state.installDismissed = true;
-          closeInstallSheet();
-        }
-        return;
-      }
-      if (state.onboardingOpen) {
-        if (event.key === 'Escape') {
-          if (event.preventDefault) event.preventDefault();
-          closeOnboarding();
-          return;
-        }
-        if (event.key === 'Enter') {
-          var onboardingTarget = event.target;
-          var onboardingTag = onboardingTarget && onboardingTarget.tagName ? String(onboardingTarget.tagName).toUpperCase() : '';
-          if (onboardingTag !== 'BUTTON' && onboardingTag !== 'A') {
-            if (event.preventDefault) event.preventDefault();
-            finishOnboarding();
-          }
-        }
-        return;
-      }
       if (event.key === 'Tab' && state.inside && !state.entryPending && !state.errorOpen && el.stage) {
         setControls(true);
       }
@@ -2380,7 +2249,7 @@
       }
       if (event.key === 'Enter' && !state.inside && el.entry && !el.entry.hidden) {
         var enterTag = event.target && event.target.tagName ? String(event.target.tagName).toUpperCase() : '';
-        var enterRoute = readOnboardingRoute() || 'fate';
+        var enterRoute = readRouteParam() || 'fate';
         if (enterTag !== 'BUTTON' && (enterRoute !== 'fate' || !state.locked)) enter(enterRoute);
       }
       if (event.key === 'ArrowDown' && state.inside && !state.finaleOpen && !state.paused && !state.errorOpen) {
@@ -2858,7 +2727,6 @@
       el.entry.classList.remove('is-leaving');
     }
     document.body.classList.remove('is-hint-gone');
-    document.body.classList.remove('is-onboarding-handoff');
     if (el.entryHead) el.entryHead.hidden = false;
     if (el.entryLock) el.entryLock.hidden = true;
     if (el.stage) el.stage.classList.remove('is-controls-visible', 'is-error', 'is-zero-ui', 'is-fate-route');
@@ -2944,11 +2812,6 @@
       el.entry.classList.remove('is-leaving');
     }
     document.body.classList.remove('is-hint-gone');
-    document.body.classList.remove('is-onboarding-handoff');
-    if (state.onboardingHandoff) {
-      endOnboardingHandoff();
-      hideOnboarding(null, { duration: ONBOARDING_DISSOLVE_MS + 20 });
-    }
     if (el.entryHead) el.entryHead.hidden = false;
     if (el.entryLock) el.entryLock.hidden = true;
     if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding', 'is-story-active', 'is-prick', 'is-controls-visible', 'is-error', 'is-zero-ui', 'is-fate-route');
@@ -3061,6 +2924,12 @@
     if (!askFullscreen(root, fallback)) fallback();
   }
 
+  function requestFullscreenOnTap() {
+    if (state.fullscreenAsked) return;
+    state.fullscreenAsked = true;
+    requestFullscreen();
+  }
+
   function renderEntryLabel() {
     var pack = I18N[state.lang] || I18N.en;
     if (el.entryCompass) el.entryCompass.setAttribute('aria-label', pack.journeyAction || pack.enterLabel);
@@ -3116,7 +2985,7 @@
     if (el.iosSheet) el.iosSheet.hidden = true;
     window.SanctuaryAudio.unlock();
     requestFullscreen();
-    enter(readOnboardingRoute() || 'journey');
+    enter(readRouteParam() || 'journey');
   }
 
   function enterFromFate(event) {
@@ -3125,7 +2994,7 @@
       if (event.preventDefault) event.preventDefault();
     }
     if (state.inside) return;
-    var target = readOnboardingRoute() || 'fate';
+    var target = readRouteParam() || 'fate';
     if (target === 'fate' && state.locked) {
       renderFateLock();
       return;
@@ -3145,7 +3014,7 @@
     if (el.iosSheet) el.iosSheet.hidden = true;
     window.SanctuaryAudio.unlock();
     requestFullscreen();
-    enter(readOnboardingRoute() || 'stars');
+    enter(readRouteParam() || 'stars');
   }
 
   function bindCompass() {
@@ -3191,196 +3060,13 @@
     return true;
   }
 
-  function onboardingSeen() {
-    return state.onboardingSeenThisSession === true || storageGet(ONBOARDING_KEY) === '1';
-  }
-
-  function readOnboardingRoute() {
+  function readRouteParam() {
     try {
       var value = new URLSearchParams(window.location.search).get('route');
       return value === 'fate' || value === 'stars' || value === 'journey' ? value : '';
     } catch (_) {
       return '';
     }
-  }
-
-  function openOnboarding(route, options) {
-    var node = el.onboarding;
-    if (!node || state.inside) return false;
-    var target = readOnboardingRoute() || routeName(route || 'fate');
-    var forced = Boolean(options && options.forced);
-    window.clearTimeout(state.onboardingTimer);
-    state.onboardingTimer = 0;
-    endOnboardingHandoff();
-    state.onboardingOpen = true;
-    state.onboardingRoute = target;
-    node.hidden = false;
-    node.scrollTop = 0;
-    node.classList.remove('is-leaving', 'is-handoff');
-    node.removeAttribute('aria-busy');
-    document.body.classList.remove('is-onboarding-handoff');
-    document.documentElement.classList.add('is-onboarding');
-    if (el.entry) el.entry.inert = true;
-    if (el.stage) el.stage.inert = true;
-    if (el.onboardingTitle && typeof el.onboardingTitle.focus === 'function') {
-      window.setTimeout(function () {
-        if (!state.onboardingOpen) return;
-        try { el.onboardingTitle.focus({ preventScroll: true }); } catch (_) {}
-      }, 40);
-    }
-    track('onboarding_show', { route: target, forced: forced });
-    return true;
-  }
-
-  function gateOnboarding(route) {
-    return false;
-  }
-
-  /* The handoff keeps the graphite plate on screen after Continue: the copy
-     leaves at once, the first scene loads underneath, and only the player's
-     own onReady (a really presented frame) releases the plate. */
-  function endOnboardingHandoff() {
-    state.onboardingHandoff = false;
-    window.clearTimeout(state.onboardingHandoffTimer);
-    state.onboardingHandoffTimer = 0;
-  }
-
-  function markOnboardingHandoff() {
-    state.onboardingHandoff = true;
-    window.clearTimeout(state.onboardingHandoffTimer);
-    state.onboardingHandoffTimer = window.setTimeout(function () {
-      state.onboardingHandoffTimer = 0;
-      if (!state.onboardingHandoff) return;
-      abortOnboardingHandoff('timeout');
-    }, ONBOARDING_HANDOFF_MAX_MS);
-    document.body.classList.add('is-onboarding-handoff');
-    if (el.onboarding) {
-      el.onboarding.classList.add('is-handoff');
-      el.onboarding.setAttribute('aria-busy', 'true');
-    }
-  }
-
-  function settleOnboardingHandoff() {
-    if (!state.onboardingHandoff) return;
-    endOnboardingHandoff();
-    if (el.stage) el.stage.inert = true;
-    hideOnboarding(function () {
-      if (el.stage) {
-        el.stage.inert = false;
-        try { el.stage.focus({ preventScroll: true }); } catch (_) {}
-      }
-      if (!state.entryTimer) document.body.classList.remove('is-onboarding-handoff');
-      updateEntryControlVisibility();
-    }, { duration: ONBOARDING_DISSOLVE_MS + 20 });
-    track('onboarding_handoff', { settled: true });
-  }
-
-  function abortOnboardingHandoff(reason) {
-    if (!state.onboardingHandoff) return;
-    endOnboardingHandoff();
-    if (state.inside) abortSession(reason || 'onboarding_handoff');
-    document.documentElement.classList.remove('is-onboarding');
-    document.body.classList.remove('is-onboarding-handoff');
-    if (el.entry) el.entry.inert = false;
-    if (el.stage) el.stage.inert = true;
-    hideOnboarding(function () {
-      focusEntry();
-    }, { duration: ONBOARDING_DISSOLVE_MS + 20 });
-    track('onboarding_handoff', { settled: false, reason: String(reason || 'abort') });
-  }
-
-  function hideOnboarding(done, options) {
-    var node = el.onboarding;
-    var duration = options && isFinite(options.duration) ? Number(options.duration) : 300;
-    window.clearTimeout(state.onboardingTimer);
-    state.onboardingTimer = 0;
-    if (!node) {
-      document.documentElement.classList.remove('is-onboarding');
-      if (done) done();
-      return;
-    }
-    var finish = function () {
-      state.onboardingTimer = 0;
-      node.classList.remove('is-leaving', 'is-handoff');
-      node.removeAttribute('aria-busy');
-      node.hidden = true;
-      document.documentElement.classList.remove('is-onboarding');
-      if (done) done();
-    };
-    if (prefersReducedMotion()) {
-      finish();
-      return;
-    }
-    node.classList.add('is-leaving');
-    state.onboardingTimer = window.setTimeout(finish, duration);
-  }
-
-  function closeOnboarding(event) {
-    if (event) {
-      if (event.preventDefault) event.preventDefault();
-      if (event.stopPropagation) event.stopPropagation();
-    }
-    if (!state.onboardingOpen) return;
-    state.onboardingOpen = false;
-    hideOnboarding(function () {
-      if (el.entry) el.entry.inert = false;
-      if (el.stage) el.stage.inert = true;
-      focusEntry();
-    });
-    track('onboarding_close', { route: state.onboardingRoute });
-  }
-
-  function finishOnboarding(event) {
-    if (!state.onboardingOpen || state.onboardingHandoff) return;
-    if (event) {
-      if (event.preventDefault) event.preventDefault();
-      if (event.stopPropagation) event.stopPropagation();
-    }
-    state.onboardingOpen = false;
-    state.onboardingSeenThisSession = true;
-    storageSet(ONBOARDING_KEY, '1');
-    var route = state.onboardingRoute || 'fate';
-    markOnboardingHandoff();
-    window.SanctuaryAudio.unlock();
-    requestFullscreen();
-    var started = enter(route);
-    if (started === false) {
-      /* The session never started: put the screen back exactly as it was. */
-      endOnboardingHandoff();
-      state.onboardingOpen = true;
-      document.documentElement.classList.add('is-onboarding');
-      document.body.classList.remove('is-onboarding-handoff');
-      if (el.onboarding) {
-        el.onboarding.classList.remove('is-handoff');
-        el.onboarding.removeAttribute('aria-busy');
-      }
-      if (el.entry) el.entry.inert = true;
-      if (el.stage) el.stage.inert = true;
-      if (el.onboardingContinue && typeof el.onboardingContinue.focus === 'function') {
-        try { el.onboardingContinue.focus({ preventScroll: true }); } catch (_) {}
-      }
-      track('onboarding_continue', { started: false, route: route });
-      return;
-    }
-    track('onboarding_continue', { started: true, route: route });
-  }
-
-  function bindOnboarding() {
-    if (!el.onboarding) return false;
-    on(el.onboardingContinue, 'click', finishOnboarding);
-    if (el.onboardingClose) on(el.onboardingClose, 'click', closeOnboarding);
-    if (el.onboardingAbout) {
-      on(el.onboardingAbout, 'click', function (event) {
-        if (event) {
-          if (event.preventDefault) event.preventDefault();
-          if (event.stopPropagation) event.stopPropagation();
-        }
-        var menu = byId('entryMenu');
-        if (menu) menu.open = false;
-        if (!state.onboardingOpen) openOnboarding(readOnboardingRoute() || 'fate', { forced: true });
-      });
-    }
-    return true;
   }
 
   function bindEntry() {
@@ -3501,7 +3187,7 @@
         navigator.serviceWorker.addEventListener('controllerchange', function () {
           if (!hadController || state.swReloading) return;
           hadController = false;
-          if (state.inside || state.finaleOpen || state.onboardingOpen || document.hidden) {
+          if (state.inside || state.finaleOpen || document.hidden) {
             state.swUpdatePending = true;
             return;
           }
@@ -3518,7 +3204,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=202', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=204', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -3546,7 +3232,7 @@
     el.swipeHintText = byId('swipeHintText');
     el.iosSheet = byId('iosSheet');
     el.iosSheetStep = byId('iosSheetStep');
-    el.entryCompass = byId('installBtn');
+    el.entryCompass = byId('journeyBtn');
     el.entryActions = byId('entryActions');
     el.journeyLabel = byId('journeyLabel');
     el.fateBtn = byId('fateBtn');
@@ -3579,7 +3265,6 @@
     el.stageAudioLabel = byId('stageAudioLabel');
     el.stageHoldHint = byId('stageHoldHint');
     el.stageReticle = byId('stageReticle');
-    el.exitBtn = byId('exitBtn');
     el.sceneError = byId('sceneError');
     el.sceneErrorText = byId('sceneErrorText');
     el.sceneRetryBtn = byId('sceneRetryBtn');
@@ -3598,35 +3283,9 @@
     el.lockTime = byId('entryLockTime');
     el.lockKicker = byId('entryLockKicker');
     el.lockHint = byId('entryLockHint');
-    el.onboarding = byId('onboarding');
-    el.onboardingTitle = byId('onboardingTitle');
-    el.onboardingEyebrow = byId('onboardingEyebrow');
-    el.onboardingClose = byId('onboardingClose');
-    el.onboardingAbout = byId('onboardingAbout');
-    el.onboardingIntro = byId('onboardingIntro');
-    el.onboardingGift = byId('onboardingGift');
-    el.onboardingGuideLabel = byId('onboardingGuideLabel');
-    el.onboardingSwipe = byId('onboardingSwipe');
-    el.onboardingSound = byId('onboardingSound');
-    el.onboardingSocial = byId('onboardingSocial');
-    el.onboardingTelegram = byId('onboardingTelegram');
-    el.onboardingInstagram = byId('onboardingInstagram');
-    el.onboardingContinue = byId('onboardingContinue');
     el.stageHint = byId('stageHint');
     el.stageHintSwipe = byId('stageHintSwipe');
-    el.stageHintTap = byId('stageHintTap');
     el.stageHintGift = byId('stageHintGift');
-    el.installBanner = byId('installBanner');
-    el.installButton = byId('pwaInstallBtn');
-    el.installText = byId('installBannerText');
-    el.installClose = byId('pwaInstallClose');
-    el.installSheetLayer = byId('installSheetLayer');
-    el.installSheetBackdrop = byId('installSheetBackdrop');
-    el.installSheetTitle = byId('installSheetTitle');
-    el.installSheetNote = byId('installSheetNote');
-    el.installSheetPrimary = byId('installSheetPrimary');
-    el.installSheetContinue = byId('installSheetContinue');
-    el.installSheetClose = byId('installSheetClose');
   }
 
   function readGift() {
@@ -3638,246 +3297,8 @@
     }
   }
 
-  function readInstallIntent() {
-    try {
-      return new URLSearchParams(window.location.search).get('install') === '1';
-    } catch (_) {
-      return false;
-    }
-  }
-
-  function readAppMode() {
-    try {
-      return new URLSearchParams(window.location.search).get('app') === '1';
-    } catch (_) {
-      return false;
-    }
-  }
-
-  function isIosDevice() {
-    var agent = navigator.userAgent || '';
-    return /iPad|iPhone|iPod/i.test(agent) ||
-      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  }
-
-  function installInstruction() {
-    var pack = I18N[state.lang] || I18N.en;
-    return isIosDevice()
-      ? (pack.installIos || 'Share → Add to Home Screen')
-      : (pack.installManual || 'Browser menu → Install app');
-  }
-
-  function goToAppUrl() {
-    try {
-      var params = new URLSearchParams(window.location.search);
-      if (params.get('app') !== '1' || params.get('install') !== null) {
-        params.delete('install');
-        params.set('app', '1');
-        var next = '?' + params.toString();
-        if (window.history && typeof window.history.replaceState === 'function') {
-          window.history.replaceState(window.history.state || null, '', next);
-        }
-      }
-    } catch (_) {}
-    state.installAppMode = true;
-    state.installIntent = false;
-  }
-
-  function renderInstallSheet() {
-    if (!el.installSheetLayer) return;
-    var open = Boolean(state.installSheetOpen) && !state.installPromptPending;
-    el.installSheetLayer.hidden = !open;
-    if (!open) return;
-    var pack = I18N[state.lang] || I18N.en;
-    var promptEvent = state.installPrompt;
-    if (el.installSheetTitle) el.installSheetTitle.textContent = pack.installButton || 'Install the app';
-    if (el.installSheetClose) el.installSheetClose.setAttribute('aria-label', pack.installClose || 'Close');
-    if (el.installSheetPrimary) {
-      el.installSheetPrimary.hidden = !promptEvent;
-      el.installSheetPrimary.disabled = !promptEvent;
-      el.installSheetPrimary.textContent = pack.installPrimary || 'Install';
-      el.installSheetPrimary.setAttribute('aria-label', pack.installPrimary || 'Install');
-    }
-    if (el.installSheetContinue) {
-      el.installSheetContinue.textContent = promptEvent
-        ? (pack.installLater || 'Later')
-        : (pack.installContinue || 'Continue without installing');
-    }
-    if (el.installSheetNote) {
-      var showNote = !promptEvent;
-      el.installSheetNote.hidden = !showNote;
-      if (showNote) el.installSheetNote.textContent = installInstruction();
-    }
-  }
-
-  function showInstallSheet() {
-    if (!state.installIntent || state.installDismissed) return false;
-    if (isPwaMode()) {
-      goToAppUrl();
-      renderInstallBanner();
-      return false;
-    }
-    hideStageHint();
-    state.installSheetOpen = true;
-    state.installSheetInert = true;
-    if (el.stage) el.stage.inert = true;
-    document.body.classList.add('is-install-screen');
-    renderInstallSheet();
-    window.setTimeout(function () {
-      if (!state.installSheetOpen || state.installPromptPending) return;
-      var target = state.installPrompt ? el.installSheetPrimary : el.installSheetContinue;
-      if (target && typeof target.focus === 'function') {
-        try { target.focus({ preventScroll: true }); } catch (_) {}
-      }
-    }, 30);
-    track('install_sheet_show', { prompt: Boolean(state.installPrompt) });
-    return true;
-  }
-
-  function closeInstallSheet() {
-    var wasOpen = state.installSheetOpen;
-    state.installSheetOpen = false;
-    state.installPromptPending = false;
-    document.body.classList.remove('is-install-screen');
-    if (state.installSheetInert) {
-      state.installSheetInert = false;
-      if (el.stage) el.stage.inert = false;
-    }
-    renderInstallSheet();
-    if (wasOpen && el.stage && state.inside && typeof el.stage.focus === 'function') {
-      try { el.stage.focus({ preventScroll: true }); } catch (_) {}
-    }
-    if (wasOpen) showStageHint();
-  }
-
-  function renderInstallBanner() {
-    if (!el.installBanner) return;
-    var pack = I18N[state.lang] || I18N.en;
-    var promptEvent = state.installPrompt;
-    var visible = state.inside && !state.entryPending && !state.finaleOpen &&
-      !isPwaMode() && !state.installIntent && !state.installAppMode &&
-      !state.installSheetOpen && !state.installPromptPending &&
-      !state.installDismissed && !state.installUsed &&
-      Boolean(promptEvent);
-    el.installBanner.hidden = !visible;
-    if (!visible) return;
-    el.installBanner.setAttribute('aria-label', pack.installButton || 'Install the app');
-    if (el.installButton) {
-      el.installButton.hidden = !promptEvent;
-      el.installButton.disabled = false;
-      el.installButton.textContent = pack.installButton || 'Install the app';
-      el.installButton.setAttribute('aria-label', pack.installButton || 'Install the app');
-    }
-    if (el.installText) {
-      var showHint = !promptEvent;
-      el.installText.hidden = !showHint;
-      if (showHint) el.installText.textContent = installInstruction();
-    }
-    if (el.installClose) el.installClose.setAttribute('aria-label', pack.installDismiss || 'Dismiss');
-  }
-
-  function promptInstall(event) {
-    if (event) {
-      if (event.preventDefault) event.preventDefault();
-      if (event.stopPropagation) event.stopPropagation();
-    }
-    if (!state.installPrompt) {
-      renderInstallSheet();
-      renderInstallBanner();
-      return false;
-    }
-    var promptEvent = state.installPrompt;
-    state.installPrompt = null;
-    state.installUsed = true;
-    state.installManual = false;
-    state.installPromptPending = true;
-    renderInstallSheet();
-    renderInstallBanner();
-    try {
-      var result = promptEvent.prompt();
-      if (result && typeof result.catch === 'function') result.catch(noop);
-    } catch (_) {
-      state.installPromptPending = false;
-      renderInstallSheet();
-      renderInstallBanner();
-      return false;
-    }
-    if (promptEvent.userChoice && typeof promptEvent.userChoice.then === 'function') {
-      promptEvent.userChoice.then(function (choice) {
-        var outcome = choice && choice.outcome;
-        if (outcome === 'dismissed' || outcome === 'accepted') finishInstall(outcome);
-        else finishInstall('dismissed');
-      }).catch(function () {
-        state.installPromptPending = false;
-        renderInstallSheet();
-        renderInstallBanner();
-      });
-    } else {
-      finishInstall('dismissed');
-    }
-    return true;
-  }
-
-  function finishInstall(outcome) {
-    state.installPromptPending = false;
-    state.installPrompt = null;
-    state.installUsed = true;
-    state.installDismissed = true;
-    state.installIntent = false;
-    goToAppUrl();
-    closeInstallSheet();
-    renderInstallBanner();
-    track('install_prompt_outcome', { outcome: outcome || 'dismissed' });
-  }
-
-  function dismissBanner(event) {
-    if (event) {
-      if (event.preventDefault) event.preventDefault();
-      if (event.stopPropagation) event.stopPropagation();
-    }
-    state.installDismissed = true;
-    renderInstallBanner();
-  }
-
-  function leaveInstallFlow() {
-    state.installDismissed = true;
-    state.installPrompt = null;
-    state.installPromptPending = false;
-    goToAppUrl();
-    closeInstallSheet();
-    renderInstallBanner();
-  }
-
-  function dismissSheet(event) {
-    if (event) {
-      if (event.preventDefault) event.preventDefault();
-      if (event.stopPropagation) event.stopPropagation();
-    }
-    leaveInstallFlow();
-  }
-
-  function continueInBrowser(event) {
-    if (event) {
-      if (event.preventDefault) event.preventDefault();
-      if (event.stopPropagation) event.stopPropagation();
-    }
-    leaveInstallFlow();
-    track('install_continue_browser', {});
-  }
-
-  function bindInstall() {
-    on(el.installButton, 'click', promptInstall);
-    on(el.installClose, 'click', dismissBanner);
-    on(el.installSheetPrimary, 'click', promptInstall);
-    on(el.installSheetContinue, 'click', continueInBrowser);
-    on(el.installSheetClose, 'click', dismissSheet);
-    on(el.installSheetBackdrop, 'click', dismissSheet);
-    renderInstallSheet();
-    renderInstallBanner();
-  }
-
   function bootRoute() {
-    return readOnboardingRoute() || 'fate';
+    return readRouteParam() || 'fate';
   }
 
   function bootIntoApp() {
@@ -3898,12 +3319,7 @@
 
   function boot() {
     cacheElements();
-    state.installIntent = readInstallIntent();
-    state.installAppMode = readAppMode();
-    if (isPwaMode()) {
-      document.body.classList.add('is-pwa');
-      goToAppUrl();
-    }
+    if (isPwaMode()) document.body.classList.add('is-pwa');
     state.gift = readGift();
     state.muted = storageGet(MUTE_KEY) === '1';
     storageRemove(LEGACY_LOCK_KEY);
@@ -3936,10 +3352,8 @@
       };
     }
     bindEntry();
-    bindInstall();
     bindGestures();
     bindCompass();
-    bindOnboarding();
     attachAnalytics();
     attachServiceWorker();
 
@@ -3973,15 +3387,11 @@
       if (el.entryHead) el.entryHead.hidden = false;
     }
 
-    var direct = state.installIntent || state.installAppMode || isPwaMode();
-    if (direct && !state.locked) {
-      if (el.entry) {
-        el.entry.hidden = true;
-        el.entry.inert = true;
-      }
-      bootIntoApp();
+    if (el.entry) {
+      el.entry.hidden = true;
+      el.entry.inert = true;
     }
-    if (state.installIntent) showInstallSheet();
+    bootIntoApp();
 
     var splash = byId('bootSplash');
     if (splash) {
@@ -3992,29 +3402,6 @@
     }
     track('boot', { lang: state.lang, gift: state.gift, locked: state.locked });
   }
-
-  window.addEventListener('beforeinstallprompt', function (event) {
-    if (!event) return;
-    if (event.preventDefault) event.preventDefault();
-    state.installPrompt = event;
-    state.installUsed = false;
-    state.installManual = false;
-    renderInstallSheet();
-    renderInstallBanner();
-  });
-  window.addEventListener('appinstalled', function () {
-    state.installPrompt = null;
-    state.installUsed = true;
-    state.installIntent = false;
-    state.installDismissed = true;
-    state.installPromptPending = false;
-    goToAppUrl();
-    closeInstallSheet();
-    renderInstallSheet();
-    renderInstallBanner();
-    if (!state.inside && !state.locked) bootIntoApp();
-    else showStageHint();
-  });
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', boot);

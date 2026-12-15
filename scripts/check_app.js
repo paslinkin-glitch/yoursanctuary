@@ -383,6 +383,7 @@ const rootLandingSource = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
 const landingDirSource = fs.existsSync(path.join(ROOT, 'landing', 'index.html'))
   ? fs.readFileSync(path.join(ROOT, 'landing', 'index.html'), 'utf8') : '';
 const LIVE_APP_URL = 'https://digital-sanctuary.website.twcstorage.ru/';
+const RUSTORE_URL = 'https://www.rustore.ru/catalog/app/ru.yoursanctuary.android';
 
 check('production shell: raw test mode is off', /const RAW_TEST_MODE = false;/.test(playerSource));
 check('production shell: test HUD markup and code are absent',
@@ -391,30 +392,40 @@ check('production shell: test HUD styles are absent', !/#testHud/.test(styleSour
 check('seo: the app canonical is the live S3 address',
   indexHtml.indexOf('<link rel="canonical" href="' + LIVE_APP_URL + '">') !== -1 &&
   indexHtml.indexOf('app.yoursanctuary.ru') === -1);
-check('seo: parameterized install and app entries are noindex',
-  /params\.get\('install'\) !== '1'/.test(indexHtml) &&
+check('seo: the parameterized app entry is noindex and install is not a parameter',
   /params\.get\('app'\) !== '1'/.test(indexHtml) &&
-  /'noindex, follow'/.test(indexHtml));
+  /'noindex, follow'/.test(indexHtml) &&
+  !/params\.get\('install'\)/.test(indexHtml));
 check('seo: the main-domain landing keeps its self-canonical',
   rootLandingSource.indexOf('<link rel="canonical" href="https://yoursanctuary.ru/">') !== -1);
-const visibleLandingCtas = (source) => Array.from(source.matchAll(/<button\b[^>]*>/g), (match) => match[0])
-  .filter((tag) => /class="[^"]*\binstall\b[^"]*"/.test(tag))
-  .filter((tag) => tag.indexOf('style="display:none"') === -1);
-const landingCtaCheck = (source) =>
-  visibleLandingCtas(source).length === 2 &&
-  source.indexOf('id="watch-now"') !== -1 &&
-  source.indexOf('data-href="' + LIVE_APP_URL + '?app=1"') !== -1 &&
-  source.indexOf('id="install-pwa"') !== -1 &&
-  source.indexOf('data-href="' + LIVE_APP_URL + '?install=1"') !== -1 &&
-  source.indexOf('Смотреть сейчас') !== -1 &&
-  source.indexOf('Установить приложение') !== -1 &&
-  source.indexOf('id="open-browser"') === -1 &&
-  source.indexOf('Открыть в браузере') === -1 &&
-  source.indexOf('Смотреть в браузере') === -1 &&
-  source.indexOf('id="install-rustore"') !== -1 &&
-  /id="install-rustore"[^>]*style="display:none"/.test(source) &&
-  source.indexOf('Remove style="display:none" below to bring it back.') !== -1 &&
-  source.indexOf('app.yoursanctuary.ru') === -1;
+const visibleLandingCtas = (source) => Array.from(
+  source.matchAll(/<(?:a|button)\b[^>]*class="[^"]*\binstall\b[^"]*"[^>]*>/g), (match) => match[0]);
+const landingCtaCheck = (source) => {
+  const ctas = visibleLandingCtas(source);
+  const watch = ctas.find((tag) => tag.indexOf('id="watch-now"') !== -1) || '';
+  const store = ctas.find((tag) => tag.indexOf('id="install-rustore"') !== -1) || '';
+  const watchBlock = (source.match(/<a[^>]*id="watch-now"[\s\S]*?<\/a>/) || [''])[0];
+  const storeBlock = (source.match(/<a[^>]*id="install-rustore"[\s\S]*?<\/a>/) || [''])[0];
+  const actions = (source.match(/<div class="actions">([\s\S]*?)<\/div>/) || [])[1] || '';
+  return ctas.length === 2 &&
+    (actions.match(/<(?:a|button)\b/g) || []).length === 2 &&
+    ctas.every((tag) => /^<a\b/.test(tag)) &&
+    watch.indexOf('href="' + LIVE_APP_URL + '?app=1"') !== -1 &&
+    /<strong>Смотреть сейчас<\/strong>/.test(watchBlock) &&
+    store.indexOf('href="' + RUSTORE_URL + '"') !== -1 &&
+    /target="_blank"/.test(store) &&
+    /rel="noopener"/.test(store) &&
+    /<strong>Установить приложение<\/strong>/.test(storeBlock) &&
+    source.indexOf('install-pwa') === -1 &&
+    source.indexOf('data-href=') === -1 &&
+    source.indexOf('Скачать из') === -1 &&
+    source.indexOf('id="open-browser"') === -1 &&
+    source.indexOf('Открыть в браузере') === -1 &&
+    source.indexOf('Смотреть в браузере') === -1 &&
+    source.indexOf('app.yoursanctuary.ru') === -1 &&
+    source.indexOf('<link rel="canonical" href="https://yoursanctuary.ru/">') !== -1 &&
+    /<footer><a href="https:\/\/yoursanctuary\.ru\/privacy\.html">Политика конфиденциальности<\/a><\/footer>/.test(source);
+};
 check('links: the main-domain landing offers exactly two CTAs, watch and install', landingCtaCheck(rootLandingSource));
 check('links: the landing source offers exactly two CTAs, watch and install', landingCtaCheck(landingDirSource));
 const cleanupGuard = (source) =>
@@ -436,8 +447,8 @@ function masterSeams(lengths, fade) {
 }
 
 check('stars: the third text action sits under the two existing actions',
-  /id="installBtn"/.test(indexHtml) && /id="fateBtn"/.test(indexHtml) && /id="starsBtn"/.test(indexHtml) &&
-  indexHtml.indexOf('id="installBtn"') < indexHtml.indexOf('id="fateBtn"') &&
+  /id="journeyBtn"/.test(indexHtml) && /id="fateBtn"/.test(indexHtml) && /id="starsBtn"/.test(indexHtml) &&
+  indexHtml.indexOf('id="journeyBtn"') < indexHtml.indexOf('id="fateBtn"') &&
   indexHtml.indexOf('id="fateBtn"') < indexHtml.indexOf('id="starsBtn"'));
 check('stars: the action and the return label are bilingual',
   /starsAction: 'To the stars'/.test(appSource) && /starsAction: 'К звёздам'/.test(appSource) &&
@@ -512,7 +523,7 @@ check('rain: no active reference survives in the shell',
   !playerSource.includes('nextReady') && !styleSource.includes('.rain-canvas') &&
   !swSource.includes('rain.js'));
 check('shell: the release index is the working app, not the maintenance notice',
-  /id="installBtn"/.test(indexHtml) && /id="playerCurrent"/.test(indexHtml) &&
+  /id="journeyBtn"/.test(indexHtml) && /id="playerCurrent"/.test(indexHtml) &&
   !/technical works/i.test(indexHtml) && !/Технические работы/i.test(indexHtml) &&
   !/class="notice"/.test(indexHtml));
 
@@ -809,9 +820,14 @@ check('app: exiting a session never marks it complete',
 check('app: the system Back and Escape leave the session',
   /window\.history\.pushState/.test(appSource) && /on\(window, 'popstate'/.test(appSource) &&
   /abortSession\('back'\)/.test(appSource) && /abortSession\('escape'\)/.test(appSource));
-check('app: the exit action is reachable and stays available during the fog',
-  /id="exitBtn"/.test(indexHtml) && /abortSession\('exit'\)/.test(appSource) &&
-  /\.stage\.is-story-active \.stage-exit/.test(styleSource));
+check('app: the player menu has no visual close cross',
+  !/id="exitBtn"/.test(indexHtml) && !/stage-exit|route-exit/.test(styleSource) && !/exitBtn/.test(appSource) &&
+  /abortSession\('escape'\)/.test(appSource) && /abortSession\('back'\)/.test(appSource));
+check('player: the full menu is always visible and zero-ui no longer hides it',
+  !/\.stage:not\(\.is-controls-visible\) \.stage-progress/.test(styleSource) &&
+  !/\.stage\.is-zero-ui \.stage-top,/.test(styleSource) &&
+  !/\.stage\.is-zero-ui \.stage-counter \{ display: none/.test(styleSource) &&
+  /\.stage \.stage-progress,\s*\.stage \.stage-bottom-bar \{ opacity:1; visibility:visible; \}/.test(styleSource));
 check('index: two playback slots and one independent brand video', (indexHtml.match(/<video\b[^>]*class="player-video"/g) || []).length === 2 && (indexHtml.match(/<video\b[^>]*id="brandVideo"/g) || []).length === 1 && (indexHtml.match(/<video\b/g) || []).length === 3);
 check('index: both slots are named', indexHtml.indexOf('id="playerCurrent"') !== -1 && indexHtml.indexOf('id="playerNext"') !== -1);
 const brandVideoTag = (indexHtml.match(/<video\b[^>]*id="brandVideo"[^>]*>/) || [''])[0];
@@ -848,7 +864,7 @@ SHELL.forEach((entry) => {
 });
 const shellFiles = new Set(SHELL.map((entry) => entry.replace(/^\.\//, '').replace(/\?.*$/, '')));
 const manifest = JSON.parse(read('manifest.json'));
-check('manifest: the app opens fullscreen in portrait and installs straight into the feed',
+check('manifest: the unlinked identity stays fullscreen portrait starting at the app entry',
   manifest.display === 'fullscreen' &&
   Array.isArray(manifest.display_override) && manifest.display_override[0] === 'fullscreen' &&
   manifest.orientation === 'portrait' &&
@@ -856,6 +872,15 @@ check('manifest: the app opens fullscreen in portrait and installs straight into
 check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
+const diagnosticsSource = read('diagnostics.js');
+check('version: shell, manifest and diagnostics are synchronized at v204',
+  VERSION === '204' &&
+  /sanctuary-shell-v204/.test(swSource) &&
+  /PANEL_VERSION = '204'/.test(diagnosticsSource) &&
+  /application shell \(v204\)/.test(appSource) &&
+  manifest.icons.every((icon) => /\?v=204$/.test(icon.src)) &&
+  !/\.\/manifest\.json\?v=/.test(indexHtml) &&
+  !/\?v=203/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json'].forEach((file) => {
   check('shell covers ' + file, shellFiles.has(file));
 });
@@ -903,42 +928,20 @@ check('finale: Journey has no bridge to Stars',
   !/function enterStarsFromFinale/.test(appSource) &&
   /el\.finaleHope\.hidden = true;/.test(appSource) && /el\.finaleStarsBtn\.hidden = true;/.test(appSource));
 check('entry: only Fate is visible and alternate entrances are inert',
-  /id="installBtn" inert tabindex="-1"/.test(indexHtml) && /id="starsBtn" inert tabindex="-1"/.test(indexHtml) &&
-  /#entryActions #installBtn, #entryActions #starsBtn \{ display: none !important; \}/.test(styleSource));
-check('onboarding: the first-visit screen exists once with a single h1',
-  (indexHtml.match(/id="onboarding"/g) || []).length === 1 &&
-  (indexHtml.match(/<h1\b/g) || []).length === 1 &&
-  /<h1[^>]*id="onboardingTitle"[^>]*>YOURSANCTUARY<\/h1>/.test(indexHtml));
-check('onboarding: the first paint is the entrance; the overlay starts hidden',
-  /<main class="onboarding" id="onboarding" hidden/.test(indexHtml) &&
-  indexHtml.indexOf('sanctuary_onboarding_seen_v1') === -1);
-check('onboarding: the versioned flag is only written after Continue',
-  /var ONBOARDING_KEY = 'sanctuary_onboarding_seen_v2';/.test(appSource) &&
-  /function onboardingSeen\(\)/.test(appSource) &&
-  /function gateOnboarding\(/.test(appSource) &&
-  /function finishOnboarding\(/.test(appSource) &&
-  /storageSet\(ONBOARDING_KEY, '1'\)/.test(appSource) &&
-  !/localStorage\.getItem\('sanctuary_onboarding_seen/.test(indexHtml));
-check('onboarding: entry never opens the screen; About still opens it on demand',
-  /function gateOnboarding\(route\) \{\s*return false;\s*\}/.test(appSource) &&
-  !/gateOnboarding\('fate'\)/.test(appSource) &&
-  /id="onboardingAbout"/.test(indexHtml) &&
-  /forced: true/.test(appSource));
-check('onboarding: both social links are external and safe',
-  /href="https:\/\/t\.me\/yoursanctuary_ru" target="_blank" rel="noopener noreferrer"/.test(indexHtml) &&
-  /href="https:\/\/instagram\.com\/p\.a\.slinkin" target="_blank" rel="noopener noreferrer"/.test(indexHtml));
-check('onboarding: Continue is the last focusable control and keeps a 44 px target',
-  indexHtml.indexOf('id="onboardingContinue"') > indexHtml.indexOf('id="onboardingInstagram"') &&
-  /\.onboarding-link\{[^}]*min-height:44px/.test(styleSource) &&
-  /\.onboarding-cta\{[^}]*min-height:56px/.test(styleSource));
-check('onboarding: the screen respects the safe areas and reduced motion',
-  /#onboarding\{[^}]*env\(safe-area-inset-top,0px\)/.test(styleSource) &&
-  /#onboarding\{[^}]*env\(safe-area-inset-bottom,0px\)/.test(styleSource) &&
-  /@media\(prefers-reduced-motion:reduce\)\{[\s\S]*?\.onboarding-cta:active,\.onboarding-link:active\{transform:none!important;\}/.test(styleSource));
-check('onboarding: the CSS lives in style.css, not in stacked head patches',
-  !/<style id="onboarding-/.test(indexHtml) &&
-  /#onboarding \.onboarding-cta \{/.test(styleSource) &&
-  /#onboarding \.threshold-canvas \{/.test(styleSource));
+  /id="journeyBtn" inert tabindex="-1"/.test(indexHtml) && /id="starsBtn" inert tabindex="-1"/.test(indexHtml) &&
+  /#entryActions #journeyBtn, #entryActions #starsBtn \{ display: none !important; \}/.test(styleSource));
+check('onboarding: removed from markup, scripts and styles',
+  !/onboarding/i.test(indexHtml) && !/onboarding/i.test(appSource) && !/onboarding/i.test(styleSource));
+check('onboarding: no first-run flag, overlay or handlers survive',
+  indexHtml.indexOf('sanctuary_onboarding_seen') === -1 &&
+  !/id="onboarding"/.test(indexHtml) && !/<h1\b/.test(indexHtml) &&
+  !/sanctuary_onboarding_seen/.test(appSource) &&
+  !/gateOnboarding|finishOnboarding|openOnboarding|closeOnboarding/.test(appSource) &&
+  appSource.indexOf('ONBOARDING') === -1);
+check('entry: the app boots straight into the feed without a blocking overlay',
+  /<main class="stage" id="stage" tabindex="-1" aria-label=/.test(indexHtml) &&
+  !/<main class="stage"[^>]*\binert\b/.test(indexHtml) &&
+  /if \(el\.entry\) \{\s*el\.entry\.hidden = true;\s*el\.entry\.inert = true;\s*\}\s*bootIntoApp\(\);/.test(appSource));
 check('finale: Fate uses the same closing timeline',
   /fateClosing 4200ms/.test(styleSource) && /el\.fateFinale\.classList\.add\('is-actions'\)/.test(appSource));
 check('finale: the stars route closes on the stay loop',
@@ -1031,6 +1034,32 @@ check('css: caption uses Cormorant Garamond 500',
   /font-style: normal;/.test(captionBlock) &&
   /font-weight: 500;/.test(captionBlock), captionBlock.slice(0, 80));
 check('css: dynamic viewport floor on the stage', /\.stage \{[\s\S]*?min-height: 100svh/.test(styleSource));
+const stageRule = (styleSource.match(/\n\.stage \{([\s\S]*?)\n\}/) || [])[1] || '';
+const stageVideosRule = (styleSource.match(/\n\.stage-videos \{([\s\S]*?)\n\}/) || [])[1] || '';
+const videoSlotsRule = (styleSource.match(/\n\.video-slots \{([\s\S]*?)\n\}/) || [])[1] || '';
+const playerVideoRule = (styleSource.match(/\n\.player-video \{([\s\S]*?)\n\}/) || [])[1] || '';
+const hudRule = (styleSource.match(/\n\.hud \{([\s\S]*?)\n\}/) || [])[1] || '';
+check('stage: the feed is a fixed full-viewport surface with no scroll',
+  /position: fixed;/.test(stageRule) && /inset: 0;/.test(stageRule) &&
+  /height: 100dvh;/.test(stageRule) && /overflow: hidden;/.test(stageRule));
+check('video: the picture surface is absolute and covers the whole stage',
+  /position: absolute;/.test(stageVideosRule) && /inset: 0;/.test(stageVideosRule) &&
+  /position: absolute;/.test(videoSlotsRule) && /inset: 0;/.test(videoSlotsRule) &&
+  /position: absolute;/.test(playerVideoRule) && /inset: 0;/.test(playerVideoRule) &&
+  /width: 100%;/.test(playerVideoRule) && /height: 100%;/.test(playerVideoRule) &&
+  /object-fit: cover;/.test(playerVideoRule));
+check('video: no padding, margin or safe-area gutter shrinks the first frame',
+  !/padding|margin|safe-area-inset/.test(stageRule + stageVideosRule + videoSlotsRule + playerVideoRule));
+check('menu: the player HUD overlays the video instead of taking layout space',
+  /position: absolute;/.test(hudRule) && /inset: 0;/.test(hudRule) &&
+  /pointer-events: none;/.test(hudRule) && /z-index: 5;/.test(hudRule) &&
+  /\.stage-audio \{[\s\S]*?pointer-events: auto;/.test(styleSource) &&
+  /\.stage-hold-hint \{[\s\S]*?pointer-events: auto;/.test(styleSource));
+check('video: the HUD is the only overlay above the full-bleed picture',
+  /\.stage-videos \{[^}]*z-index: 1;/.test(styleSource) &&
+  /\.video-slots \{[^}]*z-index: 1;/.test(styleSource) &&
+  hudRule.indexOf('z-index: 5;') !== -1);
+
 check('css: bottom inset is additive', /padding-bottom: calc\(env\(safe-area-inset-bottom, 0px\) \+/.test(styleSource));
 
 /* ------------------------------------------------------------ entrance */
@@ -1071,7 +1100,7 @@ check('entry: the portal anchors the three text actions to the lower safe area',
   /bottom: clamp\(44px, 10dvh, 105px\);/.test(portalBlock) && /left: 50%;/.test(portalBlock) &&
   /transform: translateX\(-50%\);/.test(portalBlock));
 check('entry: both actions are plain text buttons without the compass mark',
-  /id="installBtn"/.test(compassHtml) && /id="fateBtn"/.test(indexHtml) &&
+  /id="journeyBtn"/.test(compassHtml) && /id="fateBtn"/.test(indexHtml) &&
   !/compass-ring|compass-needle/.test(indexHtml) &&
   !/aria-pressed/.test(compassHtml) && !/id="enterBtn"/.test(indexHtml) &&
   !/>ENTER</.test(compassHtml) && !/>ВОЙТИ</.test(compassHtml));
@@ -1101,7 +1130,7 @@ check('entry: both actions carry bilingual accessible names',
 check('entry: the journey action requests fullscreen and then enters',
   /on\(el\.entryCompass, 'click', enterFromCompass\)/.test(appSource) &&
   /requestFullscreen\(\);/.test((appSource.match(/function enterFromCompass\(event\) \{([\s\S]*?)\n  \}/) || [])[1] || '') &&
-  /enter\(readOnboardingRoute\(\) \|\| 'journey'\)/.test((appSource.match(/function enterFromCompass\(event\) \{([\s\S]*?)\n  \}/) || [])[1] || ''));
+  /enter\(readRouteParam\(\) \|\| 'journey'\)/.test((appSource.match(/function enterFromCompass\(event\) \{([\s\S]*?)\n  \}/) || [])[1] || ''));
 check('entry: the fate action is blocked before fullscreen while the door rests',
   /state\.locked/.test((appSource.match(/function enterFromFate\(event\) \{([\s\S]*?)\n  \}/) || [])[1] || '') &&
   (appSource.match(/function enterFromFate\(event\) \{([\s\S]*?)\n  \}/) || [''])[1].indexOf('state.locked') <
@@ -1136,65 +1165,28 @@ check('pwa: standalone hides the brand chrome and keeps one breathing hint',
   /body\.is-pwa #entryActions\{display:none!important\}/.test(styleSource) &&
   /id="swipeHint"/.test(indexHtml) && /is-hint-gone/.test(appSource) &&
   /isPwaMode/.test(appSource));
-check('install: the app captures beforeinstallprompt and prompts from its own button',
-  /id="installBanner"/.test(indexHtml) && /id="pwaInstallBtn"/.test(indexHtml) &&
-  /beforeinstallprompt/.test(appSource) &&
-  /state\.installPrompt = event;/.test(appSource) &&
-  /promptEvent\.prompt\(\)/.test(appSource) &&
-  /appinstalled/.test(appSource) &&
-  /\.pwa-install\{/.test(styleSource));
-check('install: the banner and the sheet speak both languages and support the install link',
-  /installButton: 'Install the app'/.test(appSource) &&
-  /installButton: 'Установить приложение'/.test(appSource) &&
-  /installIos: 'Share → Add to Home Screen'/.test(appSource) &&
-  /installIos: 'Поделиться → На экран «Домой»'/.test(appSource) &&
-  /installPrimary: 'Install'/.test(appSource) &&
-  /installPrimary: 'Установить'/.test(appSource) &&
-  /installContinue: 'Continue without installing'/.test(appSource) &&
-  /installContinue: 'Продолжить без установки'/.test(appSource) &&
-  /installLater: 'Later'/.test(appSource) &&
-  /installLater: 'Позже'/.test(appSource) &&
-  /get\('install'\) === '1'/.test(appSource) &&
-  /get\('app'\) === '1'/.test(appSource) &&
-  /state\.installIntent = readInstallIntent\(\)/.test(appSource) &&
-  /state\.installAppMode = readAppMode\(\)/.test(appSource) &&
-  /bindInstall\(\);/.test(appSource));
-check('install: ?install=1 and ?app=1 are separate entries and the installed app skips both',
-  /function readInstallIntent\(\)/.test(appSource) &&
-  /function readAppMode\(\)/.test(appSource) &&
-  /var direct = state\.installIntent \|\| state\.installAppMode \|\| isPwaMode\(\);/.test(appSource) &&
-  /function showInstallSheet\(\) \{[\s\S]*?if \(isPwaMode\(\)\) \{/.test(appSource) &&
-  /if \(state\.installIntent\) showInstallSheet\(\);/.test(appSource) &&
-  /if \(isPwaMode\(\)\) \{[\s\S]*?goToAppUrl\(\);/.test(appSource));
-check('install: the system prompt hides the custom sheet and its dismissal returns to the feed',
-  /state\.installPromptPending = true;[\s\S]*?renderInstallSheet\(\);[\s\S]*?promptEvent\.prompt\(\)/.test(appSource) &&
-  /outcome === 'dismissed'/.test(appSource) &&
-  /function finishInstall\(outcome\)/.test(appSource) &&
-  /state\.installIntent = false;[\s\S]*?goToAppUrl\(\);[\s\S]*?closeInstallSheet\(\);/.test(appSource) &&
-  /state\.installSheetInert = true;/.test(appSource) &&
-  /if \(state\.installSheetInert\) \{/.test(appSource));
-const renderInstallBannerBody = (appSource.match(/function renderInstallBanner\(\) \{([\s\S]*?)\n  \}/) || [''])[0];
-check('install: the thin banner only appears for a real deferred prompt and never applies inert',
-  /Boolean\(promptEvent\)/.test(renderInstallBannerBody) &&
-  !/\.inert\s*=/.test(renderInstallBannerBody) &&
-  !/Boolean\(promptEvent\) \|\| ios/.test(appSource));
-check('install: the sheet carries a title, primary, browser continuation and a close cross',
-  /id="installSheetLayer"/.test(indexHtml) && /id="installSheetTitle"/.test(indexHtml) &&
-  /id="installSheetPrimary"/.test(indexHtml) && /id="installSheetContinue"/.test(indexHtml) &&
-  /id="installSheetClose"/.test(indexHtml) &&
-  /install-sheet-note/.test(indexHtml) &&
-  /function renderInstallSheet\(\)/.test(appSource) &&
-  /function continueInBrowser\(event\)/.test(appSource) &&
-  /function goToAppUrl\(\)/.test(appSource) &&
-  /params\.set\('app', '1'\)/.test(appSource) &&
-  /\.install-sheet\{/.test(styleSource));
-check('install: the sheet uses the poster plate and never preloads the heavy brand WebM',
-  /body\.is-install-screen \.stage\{background-image:url\([^)]*branding-loop-poster\.webp/.test(styleSource) &&
-  !/rel="preload" as="video"/.test(indexHtml) &&
-  /preload="none"/.test(brandVideoTag));
-check('hint: the first frame shows swipe and tap hints and hides them on a timer',
+check('pwa: no manifest is linked and installable meta is gone',
+  !/<link[^>]+rel=["']manifest["']/.test(indexHtml) &&
+  indexHtml.indexOf('manifest.json') === -1 &&
+  !/mobile-web-app-capable|apple-mobile-web-app-capable|apple-mobile-web-app-status-bar-style|apple-mobile-web-app-title|application-name/.test(indexHtml));
+check('pwa: the app never captures or answers an install prompt',
+  !/beforeinstallprompt|appinstalled/.test(appSource) &&
+  !/beforeinstallprompt|appinstalled/.test(swSource) &&
+  !/function (?:readInstallIntent|readAppMode|installInstruction|goToAppUrl|renderInstallSheet|showInstallSheet|closeInstallSheet|renderInstallBanner|promptInstall|finishInstall|dismissBanner|leaveInstallFlow|dismissSheet|continueInBrowser|bindInstall)\b/.test(appSource) &&
+  !/state\.install/.test(appSource) &&
+  !/get\('install'\)/.test(appSource + indexHtml));
+check('pwa: no install sheet, banner or controls remain in the shell',
+  !/id="installBanner"|id="pwaInstallBtn"|id="pwaInstallClose"|id="installSheetLayer"|id="installSheetTitle"|id="installSheetPrimary"|id="installSheetContinue"|id="installSheetClose"|install-sheet/.test(indexHtml) &&
+  !/\.pwa-install|\.install-sheet|is-install-screen/.test(styleSource));
+check('pwa: no install copy or browser-menu instruction survives',
+  !/Browser menu|Меню браузера|Add to Home Screen|На экран «Домой»|Continue without installing|Продолжить без установки|Install the app|Установить приложение/.test(appSource + indexHtml + styleSource));
+check('pwa: the service worker remains caching only',
+  !/beforeinstallprompt|appinstalled|Notification|pushManager/.test(swSource) &&
+  /addEventListener\('fetch'/.test(swSource) &&
+  /caches\.open/.test(swSource));
+check('hint: the first frame shows the swipe hint and the menu stays on screen',
   /id="stageHint"/.test(indexHtml) && /id="stageHintSwipe"/.test(indexHtml) &&
-  /id="stageHintTap"/.test(indexHtml) &&
+  !/id="stageHintTap"/.test(indexHtml) && !/stageHintTap/.test(appSource) &&
   /function showStageHint\(\)/.test(appSource) &&
   /3600/.test((appSource.match(/function showStageHint\(\) \{([\s\S]*?)\n  \}/) || [''])[0]) &&
   /hideStageHint\(\);/.test(appSource) &&
@@ -3028,9 +3020,7 @@ function createAppHarness(options) {
     };
   }
 
-  const storage = new Map(Object.entries(opts.fresh
-    ? Object.assign({}, opts.storage || {})
-    : Object.assign({ 'sanctuary_onboarding_seen_v2': '1' }, opts.storage || {})));
+  const storage = new Map(Object.entries(opts.storage || {}));
   const localStorage = {
     getItem: (key) => (storage.has(key) ? storage.get(key) : null),
     setItem: (key, value) => storage.set(key, String(value)),
@@ -3048,9 +3038,10 @@ function createAppHarness(options) {
   if (opts.connection) navigator.connection = opts.connection;
   if (opts.dnt) navigator.doNotTrack = opts.dnt;
 
+  const harnessSearch = opts.search || '';
   const location = {
-    search: opts.search || '',
-    href: 'https://yoursanctuary.example/' + (opts.search || ''),
+    search: harnessSearch,
+    href: 'https://yoursanctuary.example/' + harnessSearch,
     origin: 'https://yoursanctuary.example',
     pathname: '/',
     hostname: opts.hostname || 'yoursanctuary.example',
@@ -3307,8 +3298,9 @@ function createAppHarness(options) {
       dispatchDocument('visibilitychange');
     },
     async enter() {
-      element('installBtn').fire('click');
       const state = sandbox.__app.state;
+      if (state.inside && state.route !== 'journey') sandbox.__app.abortSession('test-journey');
+      if (!state.inside) element('journeyBtn').fire('click');
       if (!opts.manualEntryReady && state.inside && state.session) player.onReady(state.session.clips[0]);
       await new Promise((resolve) => later(resolve, 30));
     },
@@ -3464,98 +3456,102 @@ async function auditThresholdFog() {
 const waitMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function auditEntrance() {
-  const h = createAppHarness({ manualEntryReady: true });
+  const h = createAppHarness({ fresh: true });
   const state = h.state();
-  check('entrance: the home screen downloads neither route video nor audio',
-    h.showCalls.length === 0 && h.warmCalls.length === 0 && h.audioWarmCalls.length === 0);
-  check('entrance: nothing is heard before the visitor enters',
-    h.audioCalls.length === 0 && h.state().inside === false);
-  check('entrance: the entrance is open and the compass is available',
-    h.element('entryHead').hidden === false && h.element('installBtn').hidden === false);
-
-  await h.enter();
-  check('entrance: a click enters the session on scene 1',
-    state.inside === true && state.index === 0 && state.session.clips.length === 20);
-  check('entrance: the photo stays visible while scene 1 buffers',
-    state.entryPending && !h.element('entry').hidden && !h.element('entry').classList.contains('is-leaving'));
-  check('entrance: a pending route keeps the entrance free of a loading line',
-    h.element('entryNote').textContent === '');
+  check('direct entry: an ordinary visit opens the first video without the entrance',
+    state.inside === true && state.route === 'fate' && state.session &&
+    state.session.clips.length === 60 && h.element('entry').hidden === true &&
+    h.state().entryPending === false && h.document.getElementById('onboarding') === null);
+  check('direct entry: the first frame is requested at once and the stage is not inert',
+    h.showCalls.length === 1 && h.lastShow().clip === state.session.clips[0] &&
+    h.element('stage').inert === false);
+  check('direct entry: no onboarding flag, install UI or install state is present',
+    !h.storage.has('sanctuary_onboarding_seen_v2') &&
+    h.document.getElementById('installBanner') === null &&
+    h.document.getElementById('installSheetLayer') === null &&
+    !('installIntent' in state) && !('installPrompt' in state));
   h.player.onStart(state.session.clips[0]);
-  check('entrance: a start signal alone does not uncover the player or start music',
-    state.entryPending && h.audioCalls.length === 0);
+  check('direct entry: a start signal alone does not start music',
+    h.audioCalls.length === 0 && state.frameReady === false);
   h.player.onReady(state.session.clips[0]);
-  check('entrance: a ready first frame starts the dissolve and the music',
-    !state.entryPending && h.element('entry').classList.contains('is-leaving') && h.audioCalls.length === 1);
-  check('entrance: entering requests the selected route’s first frame',
-    Boolean(h.lastShow()) && h.lastShow().clip === state.session.clips[0]);
-  await h.wait(820);
-  check('entrance: the entrance is gone after the fade', h.element('entry').hidden === true);
-  check('entrance: controls remain hidden when focus moves to the stage',
-    h.element('stage').focused && !h.element('stage').classList.contains('is-controls-visible'));
+  check('direct entry: the presented first frame starts the score once',
+    h.audioCalls.length === 1 && h.audioCalls[0] === 1 && state.frameReady === true);
+  check('hint: the first frame shows the light swipe and tap hint',
+    h.element('stageHint').hidden === false);
+  check('menu: the controls start with no idle collapse timer', state.controlsTimer === 0);
   h.key('Tab');
-  check('entrance: Tab reveals keyboard controls', h.element('stage').classList.contains('is-controls-visible'));
-  h.player.onStart(state.session.clips[0]);
-  check('entrance: the score starts with the first visible frame',
-    h.audioCalls.length === 1 && h.audioCalls[0] === 1, String(h.audioCalls[0]));
-  check('player controls: visible controls schedule idle dismissal', h.state().controlsTimer !== 0);
+  check('menu: keyboard focus keeps the menu visible without a collapse timer',
+    h.element('stage').classList.contains('is-controls-visible') && state.controlsTimer === 0);
   h.element('stageHoldHint').fire('click');
-  check('player controls: pausing keeps controls visible without an idle timer',
-    h.state().paused && h.element('stage').classList.contains('is-controls-visible') && !h.state().controlsTimer);
+  check('menu: pausing keeps the whole menu and schedules no dismissal',
+    state.paused === true && h.element('stage').classList.contains('is-controls-visible') &&
+    state.controlsTimer === 0);
   h.element('stageHoldHint').fire('click');
-  check('player controls: playback resumes the idle timer', !h.state().paused && h.state().controlsTimer !== 0);
+  check('menu: resuming leaves the idle timer off',
+    state.paused === false && state.controlsTimer === 0);
+  fireTap(h, 195, 420);
+  check('gesture: a tap lands on the stage without closing the menu',
+    state.inside === true && state.index === 0);
+  fireSwipe(h, 700, 480);
+  check('gesture: a swipe advances immediately to the next scene',
+    state.index === 1 && h.lastShow().clip === state.session.clips[1]);
+  await h.wait(3700);
+  check('hint: the first-frame hint leaves by itself', h.element('stageHint').hidden === true);
   h.cleanup();
 
-  const delayedPlaying = createAppHarness({ manualEntryReady: true });
-  await delayedPlaying.enter();
+  const appMode = createAppHarness({ fresh: true, search: '?app=1' });
+  check('direct entry: ?app=1 opens the feed without onboarding, sheet or banner',
+    appMode.state().inside === true && appMode.state().route === 'fate' &&
+    appMode.element('entry').hidden === true &&
+    appMode.element('stage').inert === false &&
+    appMode.document.getElementById('installSheetLayer') === null &&
+    appMode.document.getElementById('installBanner') === null &&
+    appMode.showCalls.length === 1 &&
+    appMode.document.getElementById('onboarding') === null);
+  appMode.cleanup();
+
+  const repeat = createAppHarness({ fresh: true, storage: { 'sanctuary.lang': 'ru' } });
+  check('repeat entry: a returning visitor never sees onboarding',
+    repeat.state().inside === true && repeat.element('entry').hidden === true &&
+    repeat.document.getElementById('onboarding') === null &&
+    !repeat.storage.has('sanctuary_onboarding_seen_v2'));
+  repeat.cleanup();
+
+  const delayedPlaying = createAppHarness({ fresh: true, manualEntryReady: true });
   delayedPlaying.player.onReady(delayedPlaying.state().session.clips[0]);
-  check('entrance: the first presented frame starts music even without a playing event',
+  check('direct entry: the first presented frame starts music without a playing event',
     delayedPlaying.audioCalls.length === 1 && delayedPlaying.audioCalls[0] === 1);
   delayedPlaying.cleanup();
 
-  const failedIntro = createAppHarness({ manualEntryReady: true });
-  await failedIntro.enter();
-  failedIntro.player.onError(failedIntro.state().session.clips[0]);
-  check('entrance: a missing first clip keeps the compass available for retry',
-    !failedIntro.state().inside && !failedIntro.element('entry').hidden &&
-    !failedIntro.element('installBtn').disabled && failedIntro.audioCalls.length === 0);
-  failedIntro.cleanup();
+  const failedFrame = createAppHarness({ fresh: true });
+  failedFrame.player.onError(failedFrame.state().session.clips[0]);
+  check('direct entry: a failed first frame opens the scene error, not a black screen',
+    failedFrame.state().inside === true && failedFrame.state().errorOpen === true &&
+    failedFrame.state().entryPending === false &&
+    failedFrame.element('entry').hidden === true &&
+    failedFrame.element('sceneError').hidden === false);
+  failedFrame.cleanup();
 
-  const rapid = createAppHarness({ manualEntryReady: true, asyncHistory: true });
+  const rapid = createAppHarness({ manualEntryReady: true, asyncHistory: true, search: '?route=journey' });
   await rapid.enter();
   rapid.app().abortSession('exit');
   rapid.state().locked = true;
   rapid.state().lockUntil = Date.now() + 10000;
-  rapid.element('installBtn').fire('click');
+  rapid.element('journeyBtn').fire('click');
   await rapid.wait(30);
   const activeSession = rapid.state().session;
-  check('entrance: asynchronous Back cannot cancel a newly opened route',
+  check('entrance fallback: asynchronous Back cannot cancel a newly opened route',
     rapid.state().inside && Boolean(activeSession) && rapid.history.pushes === 2);
   rapid.app().unlockDoor();
   check('fate lock: expiry leaves an active journey and its media running',
     !rapid.state().locked && rapid.state().inside && rapid.state().session === activeSession);
   rapid.cleanup();
 
-  const touch = createAppHarness();
-  const touchEntry = touch.element('entry');
-  touchEntry.fire('touchstart', { touches: [{ clientX: 195, clientY: 700 }] });
-  touchEntry.fire('touchend', { changedTouches: [{ clientX: 195, clientY: 600 }] });
-  await touch.wait(20);
-  check('entrance: a touch swipe leaves the compass entrance in place', touch.state().inside === false);
-  touch.cleanup();
-
-  const mouse = createAppHarness();
-  const mouseEntry = mouse.element('entry');
-  mouseEntry.fire('mousedown', { clientX: 195, clientY: 720 });
-  mouseEntry.fire('mouseup', { clientY: 620 });
-  await mouse.wait(20);
-  check('entrance: a mouse drag leaves the compass entrance in place', mouse.state().inside === false);
-  mouse.cleanup();
-
   const muted = createAppHarness({ storage: { 'sanctuary.muted': '1' } });
-  check('entrance: a saved mute survives the new entrance', muted.state().muted === true);
+  check('direct entry: a saved mute survives the new entry', muted.state().muted === true);
   await muted.enter();
   muted.player.onStart(muted.state().session.clips[0]);
-  check('entrance: a muted visitor enters without the score',
+  check('direct entry: a muted visitor enters without the score',
     muted.state().inside === true && muted.audioCalls.length === 0);
   muted.cleanup();
 
@@ -3564,9 +3560,9 @@ async function auditEntrance() {
     storage: { 'sanctuary.fate.door.until': String(until) },
     fullscreen: true
   });
-  check('door: a resting fate door is visible without closing the entrance',
+  check('door: a resting fate door keeps the entrance visible instead of a blank screen',
     locked.state().locked === true && locked.element('fateLock').hidden === false &&
-    locked.element('entryHead').hidden === false && locked.element('installBtn').hidden === false);
+    locked.element('entry').hidden === false && locked.element('fateBtn').hidden === false);
   check('door: #fateLockTime counts down while the fate door is closed',
     /^\d{2}:\d{2}:\d{2}$/.test(locked.element('fateLockTime').textContent),
     locked.element('fateLockTime').textContent);
@@ -3575,7 +3571,7 @@ async function auditEntrance() {
   check('door: the fate action does nothing while its door is closed',
     locked.state().inside === false && locked.state().locked === true &&
     locked.fullscreen().requests === 0);
-  locked.element('installBtn').fire('click');
+  locked.element('journeyBtn').fire('click');
   await locked.wait(20);
   check('door: the journey action still opens while the fate door rests',
     locked.state().inside === true && locked.fullscreen().requests === 1);
@@ -3594,24 +3590,25 @@ async function auditEntrance() {
     swipe.showCalls.length === 0);
   swipe.cleanup();
 
-  const lang = createAppHarness();
+  const lang = createAppHarness({ fresh: true });
   lang.app().applyLanguage('ru', false);
   check('language: Russian entry copy replaces the English pack',
     lang.element('entryTitle').textContent === 'YOURSANCTUARY' &&
     lang.element('entrySubtitle').textContent === 'Смени мир свайпом');
   check('language: the journey aria-label follows the Russian pack',
-    lang.element('installBtn').getAttribute('aria-label') === 'Отправиться в путешествие');
+    lang.element('journeyBtn').getAttribute('aria-label') === 'Отправиться в путешествие');
   check('language: the fate aria-label follows the Russian pack',
     lang.element('fateBtn').getAttribute('aria-label') === 'Открыть пространство');
   lang.app().applyLanguage('en', false);
   check('language: English returns for every entry control',
     lang.element('entrySubtitle').textContent === 'Change your world with a swipe' &&
-    lang.element('installBtn').getAttribute('aria-label') === 'Begin the journey' &&
+    lang.element('journeyBtn').getAttribute('aria-label') === 'Begin the journey' &&
     lang.element('fateBtn').getAttribute('aria-label') === 'Open your sanctuary');
   lang.cleanup();
 
   const full = createAppHarness({ fullscreen: true });
-  const compass = full.element('installBtn');
+  full.app().abortSession('test-entry');
+  const compass = full.element('journeyBtn');
   compass.fire('click');
   await full.wait(10);
   check('journey action: one press requests fullscreen and enters the session',
@@ -3622,325 +3619,134 @@ async function auditEntrance() {
     compass.getAttribute('aria-pressed') === null);
   full.cleanup();
 
-  const noApi = createAppHarness();
-  noApi.element('installBtn').fire('click');
-  await noApi.wait(10);
-  check('compass: without the Fullscreen API the ordinary entry still runs',
-    noApi.state().inside === true && noApi.showCalls.length === 1);
+  const noApi = createAppHarness({ fresh: true });
+  check('direct entry: without the Fullscreen API the feed still opens',
+    noApi.state().inside === true && noApi.showCalls.length === 1 &&
+    noApi.state().route === 'fate');
   noApi.cleanup();
 
   const standalone = createAppHarness({ standalone: true, fullscreen: true });
-  check('compass: standalone opens the app immediately instead of the entrance',
+  check('pwa: standalone opens the app immediately instead of the entrance',
     standalone.state().inside === true && standalone.element('entry').hidden === true &&
-    standalone.state().onboardingOpen === false);
+    standalone.document.getElementById('onboarding') === null);
   check('pwa: standalone flags the shell and localises the breathing hint',
     standalone.document.body.classList.contains('is-pwa') &&
     standalone.element('swipeHintText').textContent === 'Свайпните');
-  check('compass: standalone enters without asking the Fullscreen API',
+  check('pwa: standalone enters without asking the Fullscreen API',
     standalone.fullscreen().requests === 0 && standalone.state().inside === true);
   standalone.cleanup();
 
-  const fresh = createAppHarness({ fresh: true });
-  check('onboarding: a first visit lands on the entrance without a blocking overlay',
-    fresh.state().onboardingOpen === false &&
-    !fresh.document.documentElement.classList.contains('is-onboarding') &&
-    !fresh.storage.has('sanctuary_onboarding_seen_v2') &&
-    fresh.showCalls.length === 0 &&
-    fresh.element('entry').hidden === false);
-  fresh.element('fateBtn').fire('click');
-  await fresh.wait(10);
-  check('onboarding: the entrance action enters the first scene immediately',
-    fresh.state().onboardingOpen === false &&
-    !fresh.document.documentElement.classList.contains('is-onboarding') &&
-    fresh.state().inside === true && fresh.state().route === 'fate' &&
-    fresh.showCalls.length === 1 &&
-    !fresh.storage.has('sanctuary_onboarding_seen_v2'));
-  fresh.player.onReady(fresh.state().session.clips[0]);
-  await fresh.wait(820);
-  check('entrance: the first presented frame releases the entrance',
-    fresh.element('entry').hidden === true);
-  check('hint: the first frame shows the light swipe and tap hint',
-    fresh.element('stageHint').hidden === false);
-  await fresh.wait(3700);
-  check('hint: the first-frame hint disappears by itself',
-    fresh.element('stageHint').hidden === true);
-  fresh.cleanup();
-
-  const failedFrame = createAppHarness({ fresh: true });
-  failedFrame.element('fateBtn').fire('click');
-  failedFrame.player.onError(failedFrame.state().session.clips[0]);
-  check('entrance: a first frame that never arrives returns to the entrance',
-    failedFrame.state().inside === false && failedFrame.state().entryError === true &&
-    failedFrame.element('entry').hidden === false && failedFrame.element('entry').inert === false &&
-    failedFrame.element('entryNote').textContent.length > 0);
-  failedFrame.cleanup();
-
-  const about = createAppHarness({ fresh: true });
-  about.element('onboardingAbout').fire('click');
-  check('onboarding: About opens the screen without the flag and without locking the entry for good',
-    about.state().onboardingOpen === true &&
-    !about.storage.has('sanctuary_onboarding_seen_v2') &&
-    about.state().inside === false);
-  about.element('onboardingClose').fire('click');
-  await about.wait(340);
-  check('onboarding: closing without Continue never writes the flag',
-    about.state().onboardingOpen === false &&
-    !about.storage.has('sanctuary_onboarding_seen_v2') &&
-    about.element('entry').inert === false &&
-    about.element('onboarding').hidden === true);
-  about.element('fateBtn').fire('click');
-  await about.wait(10);
-  check('onboarding: closing About leaves the entrance action direct',
-    about.state().onboardingOpen === false && about.state().inside === true &&
-    about.state().route === 'fate' && !about.storage.has('sanctuary_onboarding_seen_v2'));
-  about.cleanup();
-
-  const keyboardVisit = createAppHarness({ fresh: true });
-  keyboardVisit.key('Enter');
-  check('onboarding: Enter on the entrance starts the first scene without the screen',
-    keyboardVisit.state().onboardingOpen === false && keyboardVisit.state().inside === true &&
-    keyboardVisit.state().route === 'fate' && keyboardVisit.showCalls.length === 1);
-  keyboardVisit.key('Enter');
-  check('onboarding: a second Enter cannot open a screen over the scene',
-    keyboardVisit.state().onboardingOpen === false &&
-    !keyboardVisit.document.documentElement.classList.contains('is-onboarding'));
-  keyboardVisit.cleanup();
-
   const deepLink = createAppHarness({ fresh: true, search: '?route=stars' });
-  deepLink.element('fateBtn').fire('click');
-  await deepLink.wait(10);
-  check('onboarding: a route in the URL decides the first scene without an onboarding step',
-    deepLink.state().onboardingOpen === false &&
-    deepLink.state().inside === true && deepLink.state().route === 'stars');
+  check('direct entry: a route in the URL decides the first scene without a blocking step',
+    deepLink.state().inside === true && deepLink.state().route === 'stars' &&
+    deepLink.element('entry').hidden === true &&
+    deepLink.document.getElementById('onboarding') === null);
   deepLink.cleanup();
 
   const returning = createAppHarness({ storage: { 'sanctuary_onboarding_seen_v2': '1' } });
-  returning.element('fateBtn').fire('click');
-  await returning.wait(10);
-  check('onboarding: a saved flag sends the entrance action straight into the first scene',
-    returning.state().onboardingOpen === false && returning.state().inside === true &&
-    returning.state().route === 'fate');
+  check('direct entry: an old onboarding flag cannot bring the screen back',
+    returning.state().inside === true && returning.state().route === 'fate' &&
+    returning.element('entry').hidden === true &&
+    returning.document.getElementById('onboarding') === null);
   returning.cleanup();
 
   const pwaSwipe = createAppHarness({ standalone: true });
   check('pwa: standalone opens the fate session without a swipe or onboarding',
     pwaSwipe.state().inside === true && pwaSwipe.state().route === 'fate' &&
-    pwaSwipe.state().onboardingOpen === false);
+    pwaSwipe.document.getElementById('onboarding') === null);
   pwaSwipe.cleanup();
 
   const pwaFresh = createAppHarness({ standalone: true, fresh: true });
   check('pwa: an installed first visit opens the feed directly',
     pwaFresh.state().inside === true && pwaFresh.state().route === 'fate' &&
     pwaFresh.element('entry').hidden === true &&
-    pwaFresh.state().onboardingOpen === false);
+    pwaFresh.document.getElementById('onboarding') === null);
   pwaFresh.cleanup();
 }
-
 async function auditInstallBanner() {
-  const quick = createAppHarness({ search: '?install=1' });
-  check('install: ?install=1 opens the app directly and shows the install sheet',
-    quick.state().inside === true && quick.element('entry').hidden === true &&
-    quick.state().onboardingOpen === false &&
-    quick.element('installSheetLayer').hidden === false &&
-    quick.element('installBanner').hidden === true &&
-    quick.element('installSheetTitle').textContent === 'Установить приложение' &&
-    quick.element('installSheetPrimary').hidden === true &&
-    quick.element('installSheetNote').hidden === false &&
-    quick.element('installSheetContinue').hidden === false &&
-    quick.element('stage').inert === true);
-  check('install: without a native prompt the sheet shows the browser-menu instruction',
-    quick.element('installSheetNote').textContent.indexOf('Меню браузера') !== -1 &&
-    quick.element('installSheetContinue').textContent === 'Продолжить без установки');
-  quick.cleanup();
-
-  const native = createAppHarness({ search: '?install=1' });
-  let resolveNativeChoice;
-  const nativeChoice = new Promise((resolve) => { resolveNativeChoice = resolve; });
-  const nativePrompt = {
-    promptCalls: 0,
-    hiddenAtPrompt: null,
-    userChoice: nativeChoice,
-    prompt() {
-      this.promptCalls += 1;
-      this.hiddenAtPrompt = native.element('installSheetLayer').hidden;
-      return Promise.resolve();
-    }
-  };
-  const fired = native.fireWindow('beforeinstallprompt', nativePrompt);
-  check('install: beforeinstallprompt is prevented and stored',
-    fired.defaultPrevented === true && native.state().installPrompt === nativePrompt);
-  check('install: the sheet exposes the native action and the Later label when a prompt is available',
-    native.element('installSheetPrimary').hidden === false &&
-    native.element('installSheetPrimary').textContent === 'Установить' &&
-    native.element('installSheetNote').hidden === true &&
-    native.element('installSheetContinue').textContent === 'Позже' &&
-    native.element('installBanner').hidden === true);
-  native.element('installSheetPrimary').fire('click');
-  check('install: the sheet install action calls the saved prompt exactly once',
-    nativePrompt.promptCalls === 1 && native.state().installPrompt === null);
-  check('install: the custom sheet is hidden while the system prompt is open',
-    nativePrompt.hiddenAtPrompt === true &&
-    native.element('installSheetLayer').hidden === true &&
-    native.element('installSheetNote').hidden === true);
-  resolveNativeChoice({ outcome: 'dismissed' });
-  await native.wait(10);
-  check('install: a dismissed system prompt closes the sheet, clears inert and moves to ?app=1',
-    native.element('installSheetLayer').hidden === true &&
-    native.state().installSheetOpen === false &&
-    native.element('stage').inert === false &&
-    native.history.replaces.length === 1 &&
-    native.history.replaces[0] === '?app=1' &&
-    native.state().installAppMode === true &&
-    native.state().installIntent === false &&
-    native.state().installDismissed === true &&
-    native.state().inside === true &&
-    native.element('installBanner').hidden === true);
-  const repeatPrompt = {
-    promptCalls: 0,
-    userChoice: Promise.resolve({ outcome: 'dismissed' }),
-    prompt() { this.promptCalls += 1; return Promise.resolve(); }
-  };
-  native.fireWindow('beforeinstallprompt', repeatPrompt);
-  check('install: after a dismissed prompt the install offer never comes back',
-    native.element('installSheetLayer').hidden === true &&
-    native.element('installBanner').hidden === true);
-  native.cleanup();
-
-  const continueBrowser = createAppHarness({ search: '?install=1' });
-  continueBrowser.element('installSheetContinue').fire('click');
-  check('install: Continue without installing closes the sheet and replaces the URL with ?app=1',
-    continueBrowser.state().installSheetOpen === false &&
-    continueBrowser.element('installSheetLayer').hidden === true &&
-    continueBrowser.history.replaces.length === 1 &&
-    continueBrowser.history.replaces[0] === '?app=1' &&
-    continueBrowser.state().installAppMode === true &&
-    continueBrowser.state().inside === true &&
-    continueBrowser.state().onboardingOpen === false &&
-    continueBrowser.element('stage').inert === false);
-  check('install: after Continue no onboarding or install banner is shown',
-    continueBrowser.element('installBanner').hidden === true);
-  continueBrowser.cleanup();
-
-  const english = createAppHarness({ search: '?install=1' });
-  english.app().applyLanguage('en', false);
-  check('install: the English pack updates the sheet copy',
-    english.element('installSheetTitle').textContent === 'Install the app' &&
-    english.element('installSheetPrimary').textContent === 'Install' &&
-    english.element('installSheetContinue').textContent === 'Continue without installing' &&
-    english.element('installSheetNote').textContent.indexOf('Browser menu') !== -1);
-  const englishPrompt = {
-    promptCalls: 0,
-    userChoice: Promise.resolve({ outcome: 'dismissed' }),
-    prompt() { this.promptCalls += 1; return Promise.resolve(); }
-  };
-  english.fireWindow('beforeinstallprompt', englishPrompt);
-  check('install: the English prompt uses the Later label and hides the manual hint',
-    english.element('installSheetContinue').textContent === 'Later' &&
-    english.element('installSheetNote').hidden === true);
-  english.cleanup();
-
-  const ios = createAppHarness({
-    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 Version/17.5 Mobile/15E148 Safari/604.1',
-    platform: 'iPhone',
-    maxTouchPoints: 5,
-    storage: { 'sanctuary.lang': 'ru' },
-    search: '?install=1'
-  });
-  check('install: iOS Safari gets the Share instruction instead of a dead install button',
-    ios.element('installSheetLayer').hidden === false &&
-    ios.element('installSheetPrimary').hidden === true &&
-    ios.element('installSheetNote').hidden === false &&
-    ios.element('installSheetNote').textContent.indexOf('Поделиться') !== -1 &&
-    ios.element('installSheetNote').textContent.indexOf('Домой') !== -1 &&
-    ios.state().inside === true);
-  ios.element('installSheetClose').fire('click');
-  check('install: the iOS sheet is dismissible and its close lands on ?app=1',
-    ios.element('installSheetLayer').hidden === true &&
-    ios.state().installDismissed === true &&
-    ios.history.replaces.length === 1 &&
-    ios.history.replaces[0] === '?app=1' &&
-    ios.state().installAppMode === true &&
-    ios.element('stage').inert === false);
-  ios.cleanup();
-
-  const installed = createAppHarness({ search: '?install=1', standalone: true });
-  check('install: an installed PWA opens directly, never offers itself and moves to ?app=1',
-    installed.state().inside === true && installed.element('entry').hidden === true &&
-    installed.element('installSheetLayer').hidden === true &&
-    installed.element('installBanner').hidden === true &&
-    installed.history.replaces.length === 1 &&
-    installed.history.replaces[0] === '?app=1' &&
-    installed.state().installAppMode === true &&
-    installed.state().installIntent === false);
-  installed.cleanup();
+  const installQuery = createAppHarness({ search: '?install=1' });
+  check('install: ?install=1 opens the ordinary feed and nothing else',
+    installQuery.state().inside === true && installQuery.state().route === 'fate' &&
+    installQuery.element('stage').inert === false &&
+    installQuery.document.getElementById('installSheetLayer') === null &&
+    installQuery.document.getElementById('installBanner') === null &&
+    installQuery.history.replaces.length === 0 &&
+    installQuery.showCalls.length === 1);
+  check('install: the old install state is gone from the booted app',
+    !('installIntent' in installQuery.state()) &&
+    !('installAppMode' in installQuery.state()) &&
+    !('installPrompt' in installQuery.state()) &&
+    !('installSheetOpen' in installQuery.state()));
+  installQuery.cleanup();
 
   const appMode = createAppHarness({ search: '?app=1' });
-  check('app: ?app=1 opens the feed immediately without onboarding, sheet or banner',
-    appMode.state().inside === true && appMode.element('entry').hidden === true &&
-    appMode.state().onboardingOpen === false &&
-    appMode.element('installSheetLayer').hidden === true &&
-    appMode.element('installBanner').hidden === true);
+  check('app: ?app=1 opens the ordinary feed without install UI',
+    appMode.state().inside === true &&
+    appMode.document.getElementById('installSheetLayer') === null &&
+    appMode.document.getElementById('installBanner') === null &&
+    appMode.history.replaces.length === 0);
   const appPrompt = {
     promptCalls: 0,
     userChoice: Promise.resolve({ outcome: 'dismissed' }),
     prompt() { this.promptCalls += 1; return Promise.resolve(); }
   };
-  appMode.fireWindow('beforeinstallprompt', appPrompt);
-  check('app: ?app=1 keeps the in-app install banner suppressed even with a prompt',
-    appMode.element('installBanner').hidden === true);
+  const appFired = appMode.fireWindow('beforeinstallprompt', appPrompt);
+  check('install: a browser install prompt is ignored, not captured or prevented',
+    appFired.defaultPrevented !== true && appPrompt.promptCalls === 0 &&
+    appMode.state().inside === true && appMode.history.replaces.length === 0);
+  appMode.fireWindow('appinstalled');
+  check('install: appinstalled changes nothing in the running feed',
+    appMode.state().inside === true &&
+    appMode.document.getElementById('installBanner') === null &&
+    appMode.document.getElementById('installSheetLayer') === null &&
+    appMode.history.replaces.length === 0);
   appMode.cleanup();
 
   const ordinary = createAppHarness();
-  check('install: an ordinary visit without a prompt keeps every install offer hidden',
-    ordinary.element('installBanner').hidden === true &&
-    ordinary.element('installSheetLayer').hidden === true);
+  check('install: an ordinary visit has no install sheet or banner',
+    ordinary.state().inside === true &&
+    ordinary.document.getElementById('installSheetLayer') === null &&
+    ordinary.document.getElementById('installBanner') === null);
   const ordinaryPrompt = {
     promptCalls: 0,
     userChoice: Promise.resolve({ outcome: 'dismissed' }),
     prompt() { this.promptCalls += 1; return Promise.resolve(); }
   };
   const ordinaryFired = ordinary.fireWindow('beforeinstallprompt', ordinaryPrompt);
-  check('install: the main-app banner stays hidden while the entrance is on screen',
-    ordinaryFired.defaultPrevented === true &&
-    ordinary.element('installBanner').hidden === true);
-  ordinary.element('fateBtn').fire('click');
-  ordinary.player.onReady(ordinary.state().session.clips[0]);
-  await ordinary.wait(820);
-  check('install: the main-app banner appears with a real prompt and no entrance CTA',
-    ordinary.state().inside === true && ordinary.element('entry').hidden === true &&
-    ordinary.element('installBanner').hidden === false &&
-    ordinary.element('pwaInstallBtn').hidden === false &&
-    ordinary.element('installBannerText').hidden === true &&
-    ordinary.element('stage').inert === false);
-  ordinary.element('pwaInstallBtn').fire('click');
-  check('install: the main-app banner calls the saved prompt once',
-    ordinaryPrompt.promptCalls === 1 && ordinary.state().installPrompt === null);
-  check('install: the banner closes after its prompt is used',
-    ordinary.element('installBanner').hidden === true);
+  check('install: an ordinary visit stays untouched by an install prompt',
+    ordinaryFired.defaultPrevented !== true && ordinaryPrompt.promptCalls === 0 &&
+    ordinary.state().inside === true && ordinary.history.replaces.length === 0);
   ordinary.cleanup();
 
-  const noPromptOrdinary = createAppHarness();
-  noPromptOrdinary.element('fateBtn').fire('click');
-  noPromptOrdinary.player.onReady(noPromptOrdinary.state().session.clips[0]);
-  await noPromptOrdinary.wait(820);
-  check('install: an ordinary visit without a deferred prompt never shows a blocking banner',
-    noPromptOrdinary.state().inside === true &&
-    noPromptOrdinary.element('installBanner').hidden === true &&
-    noPromptOrdinary.element('installSheetLayer').hidden === true &&
-    noPromptOrdinary.element('stage').inert === false);
-  noPromptOrdinary.cleanup();
+  const gesture = createAppHarness({ fullscreen: true });
+  check('fullscreen: direct entry leaves the browser chrome until a user gesture',
+    gesture.state().inside === true && gesture.fullscreen().requests === 0);
+  fireTap(gesture, 195, 420);
+  check('fullscreen: the first tap on the video requests fullscreen once',
+    gesture.fullscreen().requests === 1 &&
+    gesture.document.fullscreenElement === gesture.document.documentElement &&
+    gesture.state().inside === true);
+  fireTap(gesture, 195, 480);
+  check('fullscreen: later taps do not repeat the fullscreen request',
+    gesture.fullscreen().requests === 1 && gesture.state().inside === true);
+  gesture.cleanup();
 
-  const done = createAppHarness({ search: '?install=1' });
-  done.fireWindow('appinstalled');
-  check('install: appinstalled closes the sheet, clears inert and moves to ?app=1',
-    done.element('installSheetLayer').hidden === true &&
-    done.state().installSheetOpen === false && done.state().inside === true &&
-    done.state().installDismissed === true &&
-    done.element('stage').inert === false &&
-    done.history.replaces.length === 1 &&
-    done.history.replaces[0] === '?app=1' &&
-    done.state().installAppMode === true);
-  done.cleanup();
+  const noFullscreenApi = createAppHarness();
+  fireTap(noFullscreenApi, 195, 420);
+  check('fullscreen: without the Fullscreen API the first tap still works',
+    noFullscreenApi.state().inside === true &&
+    noFullscreenApi.element('stage').classList.contains('is-controls-visible'));
+  noFullscreenApi.cleanup();
+
+  const iosLike = createAppHarness({
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 Version/17.5 Mobile/15E148 Safari/604.1',
+    platform: 'iPhone',
+    maxTouchPoints: 5
+  });
+  fireTap(iosLike, 195, 420);
+  check('fullscreen: an iPhone tap without the API is not blocked',
+    iosLike.state().inside === true);
+  iosLike.cleanup();
 }
 
 /* ------------------------------------------- first frame continuity (player) */
@@ -5771,14 +5577,14 @@ async function auditFateRoute() {
   await h.wait(20);
   check('fate: returning shows the home with the fate door resting',
     !h.element('entry').hidden && h.state().locked === true &&
-    h.element('fateLock').hidden === false && h.element('installBtn').hidden === false);
+    h.element('fateLock').hidden === false && h.element('journeyBtn').hidden === false);
   check('fate: returning focuses the action that opened the session',
     h.focused().indexOf(h.element('fateBtn')) !== -1);
   h.element('fateBtn').fire('click');
   await h.wait(20);
   check('fate: the resting door blocks a second fate session',
     h.state().inside === false);
-  h.element('installBtn').fire('click');
+  h.element('journeyBtn').fire('click');
   await h.wait(30);
   check('fate: the journey action still opens after a completed fate session',
     h.state().inside === true && h.state().route === 'journey' &&
@@ -5786,35 +5592,33 @@ async function auditFateRoute() {
   h.cleanup();
 
   const failed = createAppHarness({ manualEntryReady: true });
-  failed.element('fateBtn').fire('click');
   await failed.wait(20);
   const failedClip = failed.state().session.clips[0];
   failed.player.onError(failedClip);
   await failed.wait(20);
-  check('fate: a failed first frame leaves the home available for another try',
-    failed.state().inside === false && !failed.element('entry').hidden &&
-    !failed.element('installBtn').disabled && !failed.element('fateBtn').disabled &&
-    failed.audioCalls.length === 0);
+  check('fate: a failed first frame opens the scene error instead of a second home',
+    failed.state().inside === true && failed.state().errorOpen === true &&
+    failed.element('entry').hidden === true &&
+    failed.element('sceneError').hidden === false &&
+    !failed.element('sceneRetryBtn').disabled && failed.audioCalls.length === 0);
   failed.cleanup();
 
   const fogExit = createAppHarness();
-  fogExit.element('fateBtn').fire('click');
   await fogExit.wait(20);
   fogExit.app().showFrame(29);
   await fogExit.wait(20);
   fogExit.player.onReady(fogExit.state().session.clips[29]);
   await fogExit.wait(30);
-  check('fate: the exit action is live while the fog is clearing',
+  check('fate: the session remains closable while the fog is clearing',
     !fogExit.state().storyActive && fogExit.mistState.startCalls === 0);
-  fogExit.element('exitBtn').fire('click');
+  fogExit.key('Escape');
   await fogExit.wait(20);
-  check('fate: exiting during the fog stops the fog, the timers and the session',
+  check('fate: Escape during the fog stops the fog, the timers and the session',
     fogExit.state().inside === false && fogExit.state().storyActive === false &&
     fogExit.mistState.active === false && !fogExit.element('entry').hidden);
   fogExit.cleanup();
 
   const back = createAppHarness();
-  back.element('fateBtn').fire('click');
   await back.wait(20);
   back.back();
   await back.wait(20);
@@ -5831,13 +5635,13 @@ check('fate: the saved card is a four-by-five canvas with a session number',
 }
 
 async function auditExitPaths() {
-  const h = createAppHarness();
+  const h = createAppHarness({ search: '?route=journey' });
   await h.enter();
   const state = h.state();
   check('exit: entry pushes one history entry', h.history.pushes === 1, String(h.history.pushes));
-  h.element('exitBtn').fire('click');
+  h.key('Escape');
   await h.wait(20);
-  check('exit: the exit action closes the session and shows the entrance',
+  check('exit: the safe close action closes the session and shows the entrance',
     state.inside === false && state.finaleOpen === false && !h.element('entry').hidden);
   check('exit: exiting never locks the door or marks completion',
     state.locked === false && state.completed === false &&
@@ -5864,15 +5668,15 @@ async function auditExitPaths() {
     back.state().inside === false && back.state().storyActive === false &&
     back.mistState.active === false && !back.element('entry').hidden);
 
-  const mistExit = createAppHarness();
+  const mistExit = createAppHarness({ search: '?route=journey' });
   await mistExit.enter();
   mistExit.app().showFrame(4);
   await mistExit.wait(10);
   mistExit.player.onReady(mistExit.state().session.clips[4]);
   await mistExit.wait(20);
-  mistExit.element('exitBtn').fire('click');
+  mistExit.key('Escape');
   await mistExit.wait(20);
-  check('exit: the exit action also closes the session during the fog',
+  check('exit: the safe close action also closes the session during the fog',
     mistExit.state().inside === false && mistExit.state().storyActive === false &&
     mistExit.mistState.active === false && !mistExit.element('entry').hidden);
   mistExit.cleanup();
@@ -5925,10 +5729,10 @@ async function auditEntranceRetry() {
     h.state().inside === false && h.state().entryError === true &&
     !h.element('entryNote').hidden &&
     h.element('entryNote').textContent.length > 0 &&
-    !h.element('installBtn').disabled);
+    !h.element('journeyBtn').disabled);
   check('entrance retry: focus moves to the compass on failure',
     h.focused().indexOf(h.element('fateBtn')) !== -1);
-  h.element('installBtn').fire('click');
+  h.element('journeyBtn').fire('click');
   await h.wait(20);
   check('entrance retry: the compass starts another attempt', h.state().inside === true);
   h.cleanup();
@@ -5938,7 +5742,7 @@ async function auditEntranceRetry() {
   still.player.onError(still.state().session.clips[0]);
   await still.wait(10);
   check('entrance retry: the home remains available after the failure',
-    still.state().inside === false && still.element('installBtn').hidden === false);
+    still.state().inside === false && still.element('journeyBtn').hidden === false);
   still.cleanup();
 }
 
@@ -6059,9 +5863,9 @@ async function auditShellHygiene() {
   const deep = createAppHarness({ search: '?app=1' });
   check('app: ?app=1 opens the feed directly without the entrance, onboarding or install UI',
     deep.state().inside === true && deep.element('entry').hidden === true &&
-    deep.state().onboardingOpen === false &&
-    deep.element('installBanner').hidden === true &&
-    deep.element('installSheetLayer').hidden === true &&
+    deep.document.getElementById('onboarding') === null &&
+    deep.document.getElementById('installBanner') === null &&
+    deep.document.getElementById('installSheetLayer') === null &&
     deep.showCalls.length === 1);
   deep.cleanup();
 
@@ -6447,7 +6251,7 @@ async function auditStarsRoute() {
     state.inside === false && state.finaleOpen === false && state.route === 'journey' &&
     h.element('entry').hidden === false && !h.element('stage').classList.contains('is-stars-route'));
 
-  h.element('installBtn').fire('click');
+  h.element('journeyBtn').fire('click');
   check('stars: the journey route still opens after the stars route',
     state.route === 'journey' && state.session && state.session.clips.length === 20);
   h.app().abortSession('after-stars-journey');
@@ -6529,7 +6333,7 @@ async function auditFinaleChoreography() {
 /* ---------------------------------------------- stabilization: swipes/seams */
 
 async function auditStabilization() {
-  const h = createAppHarness({ fullscreen: true });
+  const h = createAppHarness({ fullscreen: true, search: '?route=journey' });
   await h.enter();
   const state = h.state();
   const clips = state.session.clips;
@@ -6618,8 +6422,8 @@ function auditUmami() {
     play(7);
     h.sandbox.umami = { track(name, props) { events.push({ name, props }); } };
     script.onload();
-    check('umami: initial queue includes boot and entry exactly once', count('boot') === 1 &&
-      count('enter') === 1 && count('session_start') === 1 && events[0].name === 'boot');
+    check('umami: initial queue includes boot, entry and session start exactly once', count('boot') === 1 &&
+      count('enter') === 1 && count('session_start') === 1 && count('frame') === 1 && events.length === 4);
     check('umami: frame request alone does not count', !count('first_scene_view'));
     h.player.onReady(clips[0]);
     play(6, { currentTime: 0, paused: false, readyState: 4 });
@@ -6713,7 +6517,7 @@ function auditUmami() {
     const summary = 'FAILED ' + failures.length + ' of ' + total;
     console.log(summary);
     if (IN_ACTIONS) console.log('::notice title=audit summary::' + summary);
-    failures.slice(0, 40).forEach((failure) => {
+    failures.slice(0, 200).forEach((failure) => {
       console.log('  - ' + failure);
       /* Inside Actions the name also becomes an annotation: the run page shows
          it next to the failing step and the checks API exposes it. */
@@ -6722,7 +6526,7 @@ function auditUmami() {
         console.log('::error title=audit check::' + line);
       }
     });
-    if (failures.length > 40) console.log('  … and ' + (failures.length - 40) + ' more');
+    if (failures.length > 200) console.log('  … and ' + (failures.length - 200) + ' more');
     process.exitCode = 1;
   } else {
     const summary = 'OK ' + passed + ' checks' + (ONLINE ? ' (including the online media pass)' : '');

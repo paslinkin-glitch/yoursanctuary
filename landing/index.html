@@ -44,7 +44,7 @@ h1{margin:0;font-weight:400;font-size:clamp(44px,11.2vw,64px);line-height:1.08;l
 h1 span{display:block;color:#e4d9c8}
 .description{font-size:clamp(13px,3.6vw,17px);line-height:1.5;color:#e4e0da;margin:16px 0 23px}
 .actions{display:grid;grid-template-columns:minmax(0,1fr);gap:11px}
-.install{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 9px;min-height:58px;border-radius:10px;border:1px solid #77736f;font:inherit;font-size:15px;line-height:1.24;text-align:left;color:#f7f5f1;background:#131315;cursor:pointer}
+.install{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 9px;min-height:58px;border-radius:10px;border:1px solid #77736f;font:inherit;font-size:15px;line-height:1.24;text-align:left;text-decoration:none;color:#f7f5f1;background:#131315;cursor:pointer}
 .install:disabled{opacity:1;cursor:default}
 .install--store,.install--primary{background:#f2f0e9;color:#09090b;border-color:#f2f0e9}.install--store .official-mark{width:29px;height:29px;object-fit:contain;display:block;flex-shrink:0}
 .install small{display:block;font-size:11px;margin-bottom:2px;font-weight:400}
@@ -118,21 +118,16 @@ if (typeof window.ym === 'function') window.ym(115057699,'init',{webvisor:false,
 <h1>На минуту<span>вне суеты</span></h1>
 <p class="description">Приложение с атмосферной лентой видео и музыки<br>Один свайп — и ты в другом мире</p>
 <div class="actions">
-<!-- RuStore button hidden on the first screen (v202). Remove style="display:none" below to bring it back. -->
-<button class="install install--store" id="install-rustore" type="button" aria-label="Скачать YOURSANCTUARY в RuStore" data-href="https://www.rustore.ru/catalog/app/ru.yoursanctuary.android" style="display:none"><img src="rustore-mark.png" alt="" class="official-mark"><span><small>Скачать из</small><strong>RuStore</strong></span></button>
-<button class="install install--primary" id="watch-now" type="button" aria-label="Смотреть YOURSANCTUARY сейчас" data-href="https://digital-sanctuary.website.twcstorage.ru/?app=1"><span><strong>Смотреть сейчас</strong></span></button>
-<button class="install" id="install-pwa" type="button" aria-label="Установить приложение YOURSANCTUARY" data-href="https://digital-sanctuary.website.twcstorage.ru/?install=1"><span aria-hidden="true" class="phone-icon"></span><span><strong>Установить приложение</strong></span></button>
+<a class="install install--primary" id="watch-now" href="https://digital-sanctuary.website.twcstorage.ru/?app=1" aria-label="Смотреть YOURSANCTUARY сейчас"><span><strong>Смотреть сейчас</strong></span></a>
+<a class="install install--store" id="install-rustore" href="https://www.rustore.ru/catalog/app/ru.yoursanctuary.android" target="_blank" rel="noopener" aria-label="Установить приложение YOURSANCTUARY"><img src="rustore-mark.png" alt="" class="official-mark"><span><strong>Установить приложение</strong></span></a>
 </div>
 </main>
-<footer><a href="./privacy.html">Политика конфиденциальности</a></footer>
+<footer><a href="https://yoursanctuary.ru/privacy.html">Политика конфиденциальности</a></footer>
 </div>
 <script>
 const v=document.querySelector('#scene-video'),m=matchMedia('(prefers-reduced-motion: reduce)');
 function update(){if(m.matches||document.hidden){v.pause()}else{v.play().catch(()=>{})}}
 m.addEventListener('change',update);document.addEventListener('visibilitychange',update);update();
-document.querySelectorAll('.install[data-href]').forEach(function(button){
-  button.addEventListener('click',function(){window.location.href=button.getAttribute('data-href')});
-});
 </script>
 </body>
 <!-- Embedded font licenses (SIL Open Font License 1.1)

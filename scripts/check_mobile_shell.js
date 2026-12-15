@@ -7,21 +7,31 @@ const os = require('node:os');
 const path = require('node:path');
 const http = require('node:http');
 const { spawn } = require('node:child_process');
-const root = path.resolve(__dirname, '..', 'app');
+
+const appRoot = path.resolve(__dirname, '..', 'app');
+const landingRoot = path.resolve(__dirname, '..', 'landing');
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'ys-mobile-'));
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css',
-  '.json': 'application/json', '.woff2': 'font/woff2', '.webp': 'image/webp',
-  '.jpg': 'image/jpeg', '.png': 'image/png', '.ico': 'image/x-icon' };
-const server = http.createServer((req, res) => {
-  const url = new URL(req.url, 'http://localhost');
-  const file = path.resolve(root, '.' + (url.pathname === '/' ? '/index.html' : url.pathname));
-  if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
-    res.writeHead(404).end(); return;
-  }
-  res.setHeader('Content-Type', mime[path.extname(file)] || 'application/octet-stream');
-  fs.createReadStream(file).pipe(res);
-});
+  '.json': 'application/json', '.woff2': 'font/woff2', '.webm': 'video/webm',
+  '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.ico': 'image/x-icon' };
+
+function serve(root) {
+  return http.createServer((req, res) => {
+    const url = new URL(req.url, 'http://localhost');
+    const file = path.resolve(root, '.' + (url.pathname === '/' ? '/index.html' : url.pathname));
+    if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+      res.writeHead(404).end(); return;
+    }
+    res.setHeader('Content-Type', mime[path.extname(file)] || 'application/octet-stream');
+    fs.createReadStream(file).pipe(res);
+  });
+}
+
+const appServer = serve(appRoot);
+const landingServer = serve(landingRoot);
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+const LIVE_APP_URL = 'https://digital-sanctuary.website.twcstorage.ru/';
+const RUSTORE_URL = 'https://www.rustore.ru/catalog/app/ru.yoursanctuary.android';
 let chrome, socket, seq = 0;
 const pending = new Map();
 const errors = [];
@@ -45,9 +55,151 @@ async function evaluate(expression) {
   assert(!result.exceptionDetails, JSON.stringify(result.exceptionDetails));
   return result.result.value;
 }
+async function touch(type, points) {
+  return send('Input.dispatchTouchEvent', { type, touchPoints: points });
+}
+async function tap(x, y) {
+  const point = { x, y, id: 1, radiusX: 1, radiusY: 1, force: 1 };
+  await touch('touchStart', [point]);
+  await delay(25);
+  await touch('touchEnd', []);
+  await delay(160);
+}
+async function swipe(width, fromY, toY) {
+  const x = Math.round(width / 2);
+  const point = y => ({ x, y, id: 1, radiusX: 1, radiusY: 1, force: 1 });
+  await touch('touchStart', [point(fromY)]);
+  await delay(25);
+  await touch('touchMove', [point((fromY + toY) / 2)]);
+  await delay(25);
+  await touch('touchMove', [point(toY)]);
+  await delay(25);
+  await touch('touchEnd', []);
+  await delay(220);
+}
+
+function appSnapshot() {
+  return `(async () => {
+    await document.fonts.ready;
+    const style = (selector) => {
+      const element = document.querySelector(selector);
+      if (!element) return null;
+      const computed = getComputedStyle(element);
+      const rect = element.getBoundingClientRect();
+      return { display: computed.display, visibility: computed.visibility, opacity: computed.opacity,
+        width: rect.width, height: rect.height, position: computed.position,
+        pointerEvents: computed.pointerEvents, zIndex: computed.zIndex, objectFit: computed.objectFit };
+    };
+    const rectOf = (element) => {
+      if (!element) return null;
+      const rect = element.getBoundingClientRect();
+      return { top: rect.top, left: rect.left, right: rect.right, bottom: rect.bottom,
+        width: rect.width, height: rect.height };
+    };
+    const stage = document.getElementById('stage');
+    const video = document.getElementById('playerCurrent');
+    const counter = document.getElementById('stageCounterCurrent');
+    const navigation = performance.getEntriesByType('navigation')[0];
+    return {
+      width: innerWidth, height: innerHeight, scrollWidth: document.documentElement.scrollWidth,
+      scrollHeight: document.documentElement.scrollHeight,
+      bodyScrollHeight: document.body.scrollHeight,
+      readyMs: Math.round(navigation.domContentLoadedEventEnd),
+      player: !!(window.SanctuaryPlayer && window.SanctuaryPlayer.ready),
+      entryHidden: document.getElementById('entry').hidden,
+      bodyInside: document.body.classList.contains('is-inside'),
+      stageInert: stage.inert,
+      onboarding: !!document.getElementById('onboarding'),
+      exitButton: !!document.getElementById('exitBtn'),
+      installUi: !!(document.getElementById('installBanner') || document.getElementById('installSheetLayer')),
+      manifestLink: !!document.querySelector('link[rel="manifest"]'),
+      pwaMeta: !!document.querySelector('meta[name="mobile-web-app-capable"],meta[name="apple-mobile-web-app-capable"]'),
+      controlsVisible: stage.classList.contains('is-controls-visible'),
+      stageClass: stage.className,
+      bodyClass: document.body.className,
+      counter: counter ? counter.textContent : '',
+      stageRect: rectOf(stage),
+      videoRect: rectOf(video),
+      stagePosition: getComputedStyle(stage).position,
+      stageOverflow: getComputedStyle(stage).overflow,
+      videoPosition: getComputedStyle(video).position,
+      videoObjectFit: getComputedStyle(video).objectFit,
+      hud: style('#hud'),
+      audio: style('#stageAudioBtn'),
+      menu: {
+        top: style('.stage-top'),
+        progress: style('.stage-progress'),
+        bottom: style('.stage-bottom-bar'),
+        audio: style('#stageAudioBtn'),
+        hold: style('#stageHoldHint'),
+        counter: style('#stageCounter')
+      }
+    };
+  })()`;
+}
+
+async function openApp(url) {
+  await send('Page.navigate', { url });
+  let ready = false;
+  for (let i = 0; i < 100; i++) {
+    try {
+      ready = await evaluate('document.readyState === "complete" && !!window.SanctuaryPlayer && location.href === ' + JSON.stringify(url));
+    } catch (_) {}
+    if (ready) break;
+    await delay(150);
+  }
+  assert(ready, 'App shell did not initialize: ' + url);
+  // Media bytes are held by Fetch; keep the shell's own error overlay out of
+  // this UI pass so the menu can be judged against a calm stage.
+  await evaluate('(() => { if (window.SanctuaryPlayer) window.SanctuaryPlayer.onError = function () {}; })()');
+  // Let the first-frame entrance animation finish before judging the menu.
+  await delay(1000);
+}
+
+function checkDirectEntry(result, width, label) {
+  assert(result.player, 'Player not initialized');
+  assert(result.scrollWidth <= width + 1, 'Horizontal overflow: ' + JSON.stringify(result));
+  assert(result.entryHidden === true, label + ': the entrance is still visible');
+  assert(result.bodyInside === true, label + ': the feed is not active');
+  assert(result.stageInert === false, label + ': the stage is still inert');
+  assert(result.onboarding === false, label + ': onboarding markup is present');
+  assert(result.exitButton === false, label + ': the close cross is still rendered');
+  assert(result.installUi === false, label + ': an install offer is still in the DOM');
+  assert(result.manifestLink === false, label + ': the manifest is still linked');
+  assert(result.pwaMeta === false, label + ': installable PWA meta is still present');
+  assert(result.scrollHeight <= result.height + 1 && result.bodyScrollHeight <= result.height + 1,
+    label + ': the feed scrolls the page: ' + JSON.stringify({ scrollHeight: result.scrollHeight, height: result.height }));
+  assert(result.stageRect && Math.abs(result.stageRect.top) <= 0.5 && Math.abs(result.stageRect.left) <= 0.5 &&
+    result.stageRect.width >= width - 0.5 && result.stageRect.height >= result.height - 0.5,
+    label + ': the stage is not full viewport: ' + JSON.stringify(result.stageRect));
+  assert(result.videoRect && Math.abs(result.videoRect.top - result.stageRect.top) <= 0.5 &&
+    Math.abs(result.videoRect.left - result.stageRect.left) <= 0.5 &&
+    Math.abs(result.videoRect.width - result.stageRect.width) <= 0.5 &&
+    Math.abs(result.videoRect.height - result.stageRect.height) <= 0.5,
+    label + ': the first video does not fill the viewport: ' + JSON.stringify(result.videoRect));
+  assert(result.stagePosition === 'fixed' && result.stageOverflow === 'hidden',
+    label + ': the stage is not a fixed clipped surface');
+  assert(result.videoPosition === 'absolute' && result.videoObjectFit === 'cover',
+    label + ': the first video is not absolute cover: ' + JSON.stringify({ position: result.videoPosition, fit: result.videoObjectFit }));
+  assert(result.hud.position === 'absolute' && result.hud.pointerEvents === 'none' &&
+    result.hud.visibility === 'visible' && Number(result.hud.opacity) > 0.99,
+    label + ': the menu is not an overlay outside the layout: ' + JSON.stringify(result.hud));
+  assert(result.audio.pointerEvents === 'auto',
+    label + ': menu buttons do not receive taps: ' + JSON.stringify(result.audio));
+  for (const [name, item] of Object.entries(result.menu)) {
+    assert(item, label + ': missing menu item ' + name);
+    assert(item.display !== 'none', label + ': menu item hidden: ' + name + ' ' + JSON.stringify(item));
+    assert(item.visibility === 'visible', label + ': menu item invisible: ' + name + ' ' + JSON.stringify(item));
+    assert(Number(item.opacity) > 0.99, label + ': menu item transparent: ' + name + ' ' + JSON.stringify(item));
+    assert(item.width > 0 && item.height > 0, label + ': menu item has no box: ' + name + ' ' + JSON.stringify(item));
+  }
+}
+
 async function run() {
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  const origin = 'http://127.0.0.1:' + server.address().port;
+  await new Promise(resolve => appServer.listen(0, '127.0.0.1', resolve));
+  await new Promise(resolve => landingServer.listen(0, '127.0.0.1', resolve));
+  const origin = 'http://127.0.0.1:' + appServer.address().port;
+  const landingOrigin = 'http://127.0.0.1:' + landingServer.address().port;
   chrome = spawn(process.env.CHROME_BIN || 'google-chrome', [
     '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--disable-background-networking',
     '--no-first-run', '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'
@@ -78,69 +230,119 @@ async function run() {
       const done = pending.get(msg.id); pending.delete(msg.id); done(msg);
     }
     if (msg.method === 'Runtime.exceptionThrown') errors.push(msg.params.exceptionDetails.text);
+    if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') {
+      const text = (msg.params.args || []).map(arg => arg.value || arg.description || '').join(' ');
+      errors.push('console.error: ' + text);
+    }
   });
   await send('Runtime.enable'); await send('Page.enable'); await send('Network.enable');
-  await send('Network.setBlockedURLs', { urls: ['https://*'] });
+  // Hold the video and audio requests pending instead of failing them: the
+  // shell must show its menu while the first frame is still on the wire.
+  await send('Fetch.enable', { patterns: [
+    { urlPattern: '*.mp4*', requestStage: 'Request' },
+    { urlPattern: '*.m4a*', requestStage: 'Request' },
+    { urlPattern: '*.mp3*', requestStage: 'Request' }
+  ] });
   await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   await send('Emulation.setCPUThrottlingRate', { rate: 4 });
+
   for (const [width, height] of [[320, 640], [390, 844]]) {
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true });
-    await send('Page.navigate', { url: origin });
-    let ready = false;
-    for (let i = 0; i < 80; i++) {
-      try {
-        ready = await evaluate('document.readyState === "complete" && !!window.SanctuaryPlayer && location.origin === ' + JSON.stringify(origin));
-      } catch (_) {}
-      if (ready) break;
-      await delay(150);
-    }
-    assert(ready, 'App shell did not initialize');
-    const result = await evaluate(`(async () => {
-      await document.fonts.ready;
-      const buttons = ['installBtn','fateBtn','starsBtn'].map(id => {
-        const element = document.getElementById(id);
-        const rect = element.getBoundingClientRect();
-        return { id, width:rect.width, height:rect.height, left:rect.left, right:rect.right,
-          label:element.getAttribute('aria-label'), inert:element.inert, display:getComputedStyle(element).display };
-      });
-      const navigation = performance.getEntriesByType('navigation')[0];
-      return { width:innerWidth, scrollWidth:document.documentElement.scrollWidth,
-        buttons, readyMs:Math.round(navigation.domContentLoadedEventEnd), player:window.SanctuaryPlayer.ready };
-    })()`);
-    assert(result.player, 'Player not initialized');
-    assert(result.scrollWidth <= width + 1, 'Horizontal overflow: ' + JSON.stringify(result));
-    const fate = result.buttons.find(button => button.id === 'fateBtn');
-    assert(fate.width > 0 && fate.height > 0 && fate.left >= -1 && fate.right <= width + 1 && fate.label && !fate.inert, 'Fate control outside viewport');
-    assert(result.buttons.filter(button => button.id !== 'fateBtn').every(button => button.inert && button.display === 'none' && button.width === 0), 'Alternate route exposed');
-    let brand = null;
-    for (let i = 0; i < 40; i++) {
-      brand = await evaluate(`(() => {
-        const video = document.getElementById('brandVideo');
-        if (!video) return { missing:true, videos:document.querySelectorAll('video').length };
-        return { autoplay:video.autoplay, preload:video.preload, muted:video.muted, loop:video.loop,
-          playsInline:video.playsInline, poster:video.getAttribute('poster'),
-          isPoster:video.classList.contains('is-poster'), networkState:video.networkState };
-      })()`);
-      if (brand.missing) break;
-      if (brand.isPoster) break;
-      await delay(100);
-    }
-    assert(!brand.autoplay && brand.preload === 'none' && brand.muted && brand.loop && brand.playsInline, 'Brand video must stay lazy and muted: ' + JSON.stringify(brand));
-    assert(brand.poster && brand.isPoster, 'Brand video did not fall back to the static poster: ' + JSON.stringify(brand));
-    console.log('MOBILE_SHELL_PASS', width, height, JSON.stringify(result));
+    await openApp(origin + '/');
+    const first = await evaluate(appSnapshot());
+    checkDirectEntry(first, width, 'ordinary ' + width);
+
+    const beforeTap = await evaluate('document.getElementById("stageCounterCurrent").textContent');
+    await tap(Math.round(width / 2), Math.round(height / 2));
+    const tapped = await evaluate(appSnapshot());
+    assert(tapped.controlsVisible === true && tapped.counter === beforeTap,
+      'tap did not reach the stage menu: ' + JSON.stringify(tapped.controlsVisible));
+
+    const beforeSwipe = tapped.counter;
+    await swipe(width, Math.round(height * 0.62), Math.round(height * 0.36));
+    const swiped = await evaluate(appSnapshot());
+    checkDirectEntry(swiped, width, 'after swipe ' + width);
+    assert(swiped.counter !== beforeSwipe,
+      'swipe did not advance the feed: ' + beforeSwipe + ' -> ' + swiped.counter);
+    console.log('MOBILE_SHELL_PASS', width, height, JSON.stringify(swiped));
+
+    await openApp(origin + '/?app=1');
+    const appMode = await evaluate(appSnapshot());
+    checkDirectEntry(appMode, width, '?app=1 ' + width);
+
+    // A second ordinary load must not restore any first-run screen.
+    await openApp(origin + '/');
+    const repeat = await evaluate(appSnapshot());
+    checkDirectEntry(repeat, width, 'repeat ' + width);
+
+    await openApp(origin + '/?install=1');
+    const installQuery = await evaluate(appSnapshot());
+    checkDirectEntry(installQuery, width, '?install=1 ' + width);
+    assert.equal(await evaluate('location.search'), '?install=1',
+      '?install=1 was rewritten instead of opening the ordinary feed');
   }
+
   const lang = await evaluate(`(() => {
     document.querySelector('[data-lang="ru"]').click();
     return document.querySelector('[data-lang="ru"]').getAttribute('aria-pressed');
   })()`);
   assert.equal(lang, 'true', 'Russian language switch failed');
+
+  await send('Page.navigate', { url: landingOrigin + '/' });
+  let landingReady = false;
+  for (let i = 0; i < 80; i++) {
+    try {
+      landingReady = await evaluate('document.readyState === "complete" && !!document.querySelector(".actions")');
+    } catch (_) {}
+    if (landingReady) break;
+    await delay(150);
+  }
+  assert(landingReady, 'Landing did not initialize');
+  const landing = await evaluate(`(() => {
+    const actions = document.querySelector('.actions');
+    const ctas = Array.from(actions.querySelectorAll('a,button')).map(element => {
+      const rect = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return { tag: element.tagName, id: element.id, text: element.textContent.replace(/\\s+/g, ' ').trim(),
+        href: element.getAttribute('href'), target: element.getAttribute('target'), rel: element.getAttribute('rel'),
+        visible: style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity) > 0.99 &&
+          rect.width > 0 && rect.height > 0 && rect.top >= 0 && rect.bottom <= innerHeight + 1 &&
+          rect.left >= -1 && rect.right <= innerWidth + 1 };
+    });
+    const privacy = Array.from(document.querySelectorAll('footer a')).find(link => /Политика/.test(link.textContent));
+    return {
+      ctas, width: innerWidth, scrollWidth: document.documentElement.scrollWidth,
+      privacy: privacy ? { href: privacy.getAttribute('href'), className: privacy.className,
+        tag: privacy.tagName } : null,
+      canonical: (document.querySelector('link[rel="canonical"]') || {}).href || ''
+    };
+  })()`);
+  assert(landing.scrollWidth <= landing.width + 1, 'Landing horizontal overflow: ' + JSON.stringify(landing));
+  assert.equal(landing.ctas.length, 2, 'Landing must expose exactly two CTAs: ' + JSON.stringify(landing.ctas));
+  const watch = landing.ctas.find(cta => cta.id === 'watch-now');
+  const store = landing.ctas.find(cta => cta.id === 'install-rustore');
+  assert(watch && store, 'Landing CTAs were not found: ' + JSON.stringify(landing.ctas));
+  assert(landing.ctas.every(cta => cta.tag === 'A' && cta.visible), 'Landing CTA is not a visible button-like link');
+  assert.equal(watch.text, 'Смотреть сейчас', 'Watch CTA label changed');
+  assert.equal(watch.href, LIVE_APP_URL + '?app=1', 'Watch CTA target changed');
+  assert.equal(store.text, 'Установить приложение', 'Install CTA label changed');
+  assert.equal(store.href, RUSTORE_URL, 'Install CTA does not lead to RuStore');
+  assert.equal(store.target, '_blank', 'RuStore CTA must open a new tab');
+  assert.equal(store.rel, 'noopener', 'RuStore CTA must use rel=noopener');
+  assert(landing.privacy && landing.privacy.tag === 'A' &&
+    landing.privacy.className.indexOf('install') === -1 &&
+    landing.privacy.href === 'https://yoursanctuary.ru/privacy.html', 'Privacy is not a plain text link');
+  assert.equal(landing.canonical, 'https://yoursanctuary.ru/', 'Landing canonical changed');
+  console.log('LANDING_SHELL_PASS', JSON.stringify(landing));
+
   assert.deepEqual(errors, [], 'Uncaught browser exceptions');
-  console.log('MOBILE_SHELL_OK (emulated viewport, 4x CPU throttle, external media blocked)');
+  console.log('MOBILE_SHELL_OK (emulated viewport, 4x CPU throttle, external requests held)');
 }
 run().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {
   if (socket) socket.close();
   if (chrome) chrome.kill();
-  server.close();
+  appServer.close();
+  landingServer.close();
   await delay(300);
   try { fs.rmSync(profile, { recursive: true, force: true }); } catch (_) {}
 });

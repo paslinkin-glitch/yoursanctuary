@@ -11,7 +11,7 @@
   (function () {
     try {
       var params = new URLSearchParams(location.search);
-      if (params.get('install') !== '1' && params.get('app') !== '1') return;
+      if (params.get('app') !== '1') return;
       var robots = document.querySelector('meta[name="robots"]');
       if (!robots) {
         robots = document.createElement('meta');
@@ -22,11 +22,6 @@
     } catch (_) {}
   })();
   </script>
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Yoursanctuary">
-  <meta name="application-name" content="Yoursanctuary">
   <title>YOURSANCTUARY — пространство для эмоционального отдыха</title>
   <link rel="canonical" href="https://digital-sanctuary.website.twcstorage.ru/">
   <link rel="alternate" hreflang="ru" href="https://digital-sanctuary.website.twcstorage.ru/">
@@ -85,12 +80,11 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
   
   
-  <link rel="manifest" href="./manifest.json?v=202">
   <link rel="preconnect" href="https://s3.twcstorage.ru" crossorigin>
   <link rel="dns-prefetch" href="https://s3.twcstorage.ru">
   <style>.boot-splash{position:fixed;inset:0;z-index:10000;display:grid;place-content:center;justify-items:center;background:#161715;color:#f1ede3}.boot-splash.is-ready{opacity:0;visibility:hidden;pointer-events:none}</style>
-  <link rel="stylesheet" href="./style.css?v=202">
-<link rel="icon" type="image/svg+xml" href="./assets/brand-icon.svg?v=202"><link rel="icon" type="image/png" sizes="48x48" href="./favicon-48.png?v=202"><style id="landing-v2">
+  <link rel="stylesheet" href="./style.css?v=204">
+<link rel="icon" type="image/svg+xml" href="./assets/brand-icon.svg?v=204"><link rel="icon" type="image/png" sizes="48x48" href="./favicon-48.png?v=204"><style id="landing-v2">
 #entry .entry-brand-mark{left:max(24px,env(safe-area-inset-left,0px));}
 #entry .landing-wordmark{position:absolute;z-index:5;left:calc(max(24px,env(safe-area-inset-left,0px)) + 34px);top:calc(24px + env(safe-area-inset-top,0px));height:25px;display:flex;align-items:center;font:300 11px/1 "Helvetica Neue",Arial,sans-serif;letter-spacing:.14em;color:#f5f2eb;text-shadow:0 1px 5px #0008;pointer-events:none;}
 body.is-pwa #entry .landing-wordmark{display:none;}
@@ -204,62 +198,9 @@ new MutationObserver(format).observe(el,{childList:true,characterData:true,subtr
 </script>
 </head>
 <body>
-  <div id="bootSplash" class="boot-splash" role="status" aria-label="YOURSANCTUARY"><img class="boot-mark" src="./assets/sanctuary-mark.svg?v=202" alt="" width="88" height="88" fetchpriority="high"><span class="boot-wordmark">YOURSANCTUARY</span><span class="boot-line" aria-hidden="true"></span></div>
+  <div id="bootSplash" class="boot-splash" role="status" aria-label="YOURSANCTUARY"><img class="boot-mark" src="./assets/sanctuary-mark.svg?v=204" alt="" width="88" height="88" fetchpriority="high"><span class="boot-wordmark">YOURSANCTUARY</span><span class="boot-line" aria-hidden="true"></span></div>
   <noscript><style>#bootSplash{display:none}</style></noscript>
-  <main class="onboarding" id="onboarding" hidden aria-labelledby="onboardingTitle" aria-describedby="onboardingIntro">
-    <div class="onboarding-atmosphere" aria-hidden="true">
-      <span class="onboarding-glow"></span>
-      <span class="onboarding-grain"></span>
-      <span class="onboarding-vignette"></span>
-    </div>
-    <div class="onboarding-shell">
-      <header class="onboarding-top">
-        <span class="onboarding-brand">
-          <img class="onboarding-mark" src="./assets/sanctuary-mark.svg?v=202" alt="" width="17" height="19">
-          <span class="onboarding-brand-line" aria-hidden="true"></span>
-          <span class="onboarding-eyebrow" id="onboardingEyebrow">Перед началом</span>
-        </span>
-        <button class="onboarding-close" id="onboardingClose" type="button" aria-label="Вернуться на главную">
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.6 6.6 17.4 17.4M17.4 6.6 6.6 17.4" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>
-        </button>
-      </header>
-      <div class="onboarding-body">
-        <section class="onboarding-lead">
-          <h1 class="onboarding-title" id="onboardingTitle" tabindex="-1">YOURSANCTUARY</h1>
-          <span class="onboarding-rule" aria-hidden="true"></span>
-          <p class="onboarding-intro" id="onboardingIntro">Место, где можно остановиться. Для тех, кто устал. Здесь можно заземлиться, выдохнуть и вернуться к себе.</p>
-          <p class="onboarding-gift" id="onboardingGift" hidden></p>
-        </section>
-        <section class="onboarding-guide" aria-labelledby="onboardingGuideLabel">
-          <h2 class="onboarding-label" id="onboardingGuideLabel">Как пользоваться</h2>
-          <ul class="onboarding-list">
-            <li class="onboarding-item">
-              <span class="onboarding-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M12 4.8v14.4M8.6 8.2 12 4.8l3.4 3.4M8.6 15.8 12 19.2l3.4-3.4" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-              <span id="onboardingSwipe">Свайп или стрелки — переход между видео.</span>
-            </li>
-            <li class="onboarding-item">
-              <span class="onboarding-icon onboarding-tap" aria-hidden="true"><span></span></span>
-              <span id="onboardingSound">Звук — включить или выключить в любой момент.</span>
-            </li>
-          </ul>
-        </section>
-      </div>
-      <footer class="onboarding-foot">
-        <nav class="onboarding-social" id="onboardingSocial" aria-label="Соцсети">
-          <a class="onboarding-link" id="onboardingTelegram" href="https://t.me/yoursanctuary_ru" target="_blank" rel="noopener noreferrer" aria-label="Telegram — YOURSANCTUARY, новая вкладка">
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.6 4.6 3.9 11.1l5.2 1.8 1.9 4.9 2.6-3 3.6 2.5z" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/><path d="M9.1 12.9 20.6 4.6" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/></svg>
-            <span>Telegram</span>
-          </a>
-          <a class="onboarding-link" id="onboardingInstagram" href="https://instagram.com/p.a.slinkin" target="_blank" rel="noopener noreferrer" aria-label="Instagram — YOURSANCTUARY, новая вкладка">
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4.2" y="4.2" width="15.6" height="15.6" rx="4.6" fill="none" stroke="currentColor" stroke-width="1.1"/><circle cx="12" cy="12" r="3.5" fill="none" stroke="currentColor" stroke-width="1.1"/><circle cx="16.5" cy="7.5" r=".85" fill="currentColor"/></svg>
-            <span>Instagram</span>
-          </a>
-        </nav>
-        <button class="onboarding-cta" id="onboardingContinue" type="button">Продолжить</button>
-      </footer>
-    </div>
-  </main>
-  <main class="stage" id="stage" tabindex="-1" inert aria-label="Yoursanctuary — a quiet vertical space">
+  <main class="stage" id="stage" tabindex="-1" aria-label="Yoursanctuary — a quiet vertical space">
     <div class="stage-videos" aria-hidden="true">
       <div class="video-slots" aria-hidden="true">
         <video id="playerCurrent" class="player-video" muted playsinline webkit-playsinline disablepictureinpicture preload="auto" aria-hidden="true"></video>
@@ -311,9 +252,8 @@ new MutationObserver(format).observe(el,{childList:true,characterData:true,subtr
     </div>
     <div class="stage-hint" id="stageHint" role="status" aria-live="polite" hidden>
       <p class="stage-hint-gift" id="stageHintGift" hidden></p>
-      <p class="stage-hint-line"><span id="stageHintSwipe">Листайте вверх/вниз</span><span class="stage-hint-sep" aria-hidden="true">·</span><span id="stageHintTap">Коснитесь — меню</span></p>
+      <p class="stage-hint-line"><span id="stageHintSwipe">Листайте вверх/вниз</span></p>
     </div>
-    <button class="stage-exit route-exit" id="exitBtn" type="button" aria-label="Exit the session">×</button>
     <section id="storyChoice" class="story-choice" hidden aria-label="Choose a story">
       <div class="choice-panel" id="choicePanel" tabindex="-1">
         <p class="choice-title" id="choiceTitle">Выбери свой путь</p>
@@ -358,11 +298,11 @@ new MutationObserver(format).observe(el,{childList:true,characterData:true,subtr
     <div class="entry-bg" aria-hidden="true"><video id="brandVideo" class="entry-brand-video" muted loop playsinline preload="none" poster="https://s3.twcstorage.ru/digital-sanctuary/branding/branding-loop-poster.webp" src="https://s3.twcstorage.ru/digital-sanctuary/branding/branding-loop-v156.mp4" aria-hidden="true"></video></div>
     <div class="entry-veil" aria-hidden="true"></div>
 
-    <img class="entry-brand-mark" src="./assets/sanctuary-mark.svg?v=202" alt="YOURSANCTUARY"><span class="landing-wordmark" aria-hidden="true">YOURSANCTUARY</span><details class="portal-menu entry-menu" id="entryMenu"><summary aria-label="Меню"><span></span><span></span></summary><nav><div class="entry-lang" id="lang" role="group" aria-label="Language">
+    <img class="entry-brand-mark" src="./assets/sanctuary-mark.svg?v=204" alt="YOURSANCTUARY"><span class="landing-wordmark" aria-hidden="true">YOURSANCTUARY</span><details class="portal-menu entry-menu" id="entryMenu"><summary aria-label="Меню"><span></span><span></span></summary><nav><div class="entry-lang" id="lang" role="group" aria-label="Language">
       <button class="entry-lang-btn" type="button" data-lang="en" aria-pressed="false">EN</button>
       <span class="entry-lang-sep" aria-hidden="true">/</span>
       <button class="entry-lang-btn is-active" type="button" data-lang="ru" aria-pressed="true">RU</button>
-    </div><button type="button" id="onboardingAbout">О проекте</button><a href="https://t.me/yoursanctuary_ru?direct">Обратная связь</a><a href="https://yoursanctuary.ru/privacy.html">Политика конфиденциальности</a></nav></details>
+    </div><a href="https://t.me/yoursanctuary_ru?direct">Обратная связь</a><a href="https://yoursanctuary.ru/privacy.html">Политика конфиденциальности</a></nav></details>
 
     <div class="entry-foot" id="entryHead">
       <div class="entry-head">
@@ -374,7 +314,7 @@ new MutationObserver(format).observe(el,{childList:true,characterData:true,subtr
       
       <div class="entry-portal">
         <div class="entry-actions" id="entryActions" role="group" aria-label="Выберите маршрут">
-          <button class="entry-compass entry-action entry-action-primary" id="installBtn" inert tabindex="-1" type="button" aria-label="Отправиться в путешествие">
+          <button class="entry-compass entry-action entry-action-primary" id="journeyBtn" inert tabindex="-1" type="button" aria-label="Отправиться в путешествие">
             <span class="entry-action-text" id="journeyLabel">Отправиться в путешествие</span>
           </button>
           <button class="entry-fate entry-action entry-action-secondary" id="fateBtn" type="button" aria-label="Открыть пространство">
@@ -407,28 +347,6 @@ new MutationObserver(format).observe(el,{childList:true,characterData:true,subtr
 
     <p class="entry-footer" id="entryFooter" hidden aria-hidden="true"></p>
   </section>
-
-  <aside class="pwa-install" id="installBanner" aria-label="Установить приложение" hidden>
-    <div class="pwa-install-copy">
-      <span class="pwa-install-brand">YOURSANCTUARY</span>
-      <p class="pwa-install-text" id="installBannerText" hidden></p>
-    </div>
-    <button class="pwa-install-btn" id="pwaInstallBtn" type="button" aria-label="Установить приложение">Установить приложение</button>
-    <button class="pwa-install-close" id="pwaInstallClose" type="button" aria-label="Скрыть">×</button>
-  </aside>
-
-  <div class="install-sheet-layer" id="installSheetLayer" hidden>
-    <div class="install-sheet-backdrop" id="installSheetBackdrop" aria-hidden="true"></div>
-    <section class="install-sheet" id="installSheet" role="dialog" aria-modal="true" aria-labelledby="installSheetTitle" aria-describedby="installSheetNote">
-      <div class="install-sheet-head">
-        <h2 class="install-sheet-title" id="installSheetTitle">Установить приложение</h2>
-        <button class="install-sheet-close" id="installSheetClose" type="button" aria-label="Закрыть">×</button>
-      </div>
-      <p class="install-sheet-note" id="installSheetNote" hidden></p>
-      <button class="install-sheet-primary" id="installSheetPrimary" type="button" aria-label="Установить">Установить</button>
-      <button class="install-sheet-secondary" id="installSheetContinue" type="button">Продолжить без установки</button>
-    </section>
-  </div>
 
   <section class="finale" id="finale" aria-label="The session is complete" hidden>
     <div class="finale-curtain" id="finaleCurtain" aria-hidden="true"></div>
@@ -464,13 +382,13 @@ new MutationObserver(format).observe(el,{childList:true,characterData:true,subtr
     </div>
   </section>
 
-  <script src="./videos-data.js?v=202" defer></script>
-  <script src="./videos-pexels.js?v=202" defer></script>
-  <script src="./videos-unified.js?v=202" defer></script>
-  <script src="./player.js?v=202" defer></script>
-  <script src="./buffer.js?v=202" defer></script>
-  <script src="./audio.js?v=202" defer></script>
-  <script src="./app.js?v=202" defer></script>
-  <script src="./diagnostics.js?v=202" defer></script>
-  <script src="./brand-video.js?v=202" defer></script></body>
+  <script src="./videos-data.js?v=204" defer></script>
+  <script src="./videos-pexels.js?v=204" defer></script>
+  <script src="./videos-unified.js?v=204" defer></script>
+  <script src="./player.js?v=204" defer></script>
+  <script src="./buffer.js?v=204" defer></script>
+  <script src="./audio.js?v=204" defer></script>
+  <script src="./app.js?v=204" defer></script>
+  <script src="./diagnostics.js?v=204" defer></script>
+  <script src="./brand-video.js?v=204" defer></script></body>
 </html>
