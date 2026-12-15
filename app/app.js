@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v204). */
+/* Yoursanctuary — application shell (v205). */
 (function () {
   'use strict';
 
@@ -68,7 +68,6 @@
   var state = {
     lang: 'ru',
     gift: false,
-    fullscreenAsked: false,
     stageHintTimer: 0,
     route: 'journey',
     lastAction: 'journey',
@@ -2913,6 +2912,7 @@
   }
 
   function requestFullscreen() {
+    if (isEmbeddedFrame()) return;
     if (isStandalone() && !/Android/i.test(navigator.userAgent || '')) return;
     if (fullscreenElement()) return;
     var root = document.documentElement;
@@ -2924,9 +2924,16 @@
     if (!askFullscreen(root, fallback)) fallback();
   }
 
+  function isEmbeddedFrame() {
+    try {
+      return Boolean(window.top && window.top !== window.self);
+    } catch (_) {
+      return true;
+    }
+  }
+
   function requestFullscreenOnTap() {
-    if (state.fullscreenAsked) return;
-    state.fullscreenAsked = true;
+    if (isEmbeddedFrame()) return;
     requestFullscreen();
   }
 
@@ -3204,7 +3211,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=204', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=205', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

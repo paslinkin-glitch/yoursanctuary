@@ -129,6 +129,69 @@ const v=document.querySelector('#scene-video'),m=matchMedia('(prefers-reduced-mo
 function update(){if(m.matches||document.hidden){v.pause()}else{v.play().catch(()=>{})}}
 m.addEventListener('change',update);document.addEventListener('visibilitychange',update);update();
 </script>
+<script>
+(function () {
+  var link = document.getElementById('watch-now');
+  if (!link) return;
+  var proto = Element.prototype;
+  function canFullscreen() {
+    try {
+      return Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches &&
+        document.fullscreenEnabled !== false &&
+        (typeof proto.requestFullscreen === 'function' || typeof proto.webkitRequestFullscreen === 'function'));
+    } catch (_) { return false; }
+  }
+  if (!canFullscreen()) return;
+  var leaving = false;
+  function leave() {
+    if (leaving) return;
+    leaving = true;
+    window.location.href = link.href;
+  }
+  function onFullscreenChange() {
+    if (document.fullscreenElement || document.webkitFullscreenElement) return;
+    leave();
+  }
+  link.addEventListener('click', function (event) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!canFullscreen()) return;
+    event.preventDefault();
+    var frame = document.createElement('iframe');
+    frame.id = 'sanctuary-app';
+    frame.title = 'YOURSANCTUARY';
+    frame.setAttribute('allowfullscreen', '');
+    frame.setAttribute('webkitallowfullscreen', 'true');
+    frame.setAttribute('allow', 'fullscreen; autoplay');
+    frame.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;border:0;background:#09090b;z-index:2147483647';
+    document.body.appendChild(frame);
+    var scene = document.getElementById('scene-video');
+    if (scene && scene.pause) scene.pause();
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+    function fail() {
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+      document.removeEventListener('webkitfullscreenchange', onFullscreenChange);
+      if (frame.parentNode) frame.parentNode.removeChild(frame);
+      leave();
+    }
+    var result = null;
+    try {
+      if (typeof frame.requestFullscreen === 'function') result = frame.requestFullscreen();
+      else if (typeof frame.webkitRequestFullscreen === 'function') result = frame.webkitRequestFullscreen();
+    } catch (_) { result = null; }
+    if (result && typeof result.then === 'function') {
+      result.then(function () {
+        frame.src = link.href;
+      }).catch(fail);
+    } else {
+      frame.src = link.href;
+      window.setTimeout(function () {
+        if (!(document.fullscreenElement || document.webkitFullscreenElement)) fail();
+      }, 800);
+    }
+  });
+})();
+</script>
 </body>
 <!-- Embedded font licenses (SIL Open Font License 1.1)
 Copyright 2018 The Manrope Project Authors (https://github.com/googlefonts/manrope)

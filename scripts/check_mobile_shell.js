@@ -288,6 +288,13 @@ async function run() {
   })()`);
   assert.equal(lang, 'true', 'Russian language switch failed');
 
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+    window.__frameFsRequests = [];
+    Element.prototype.requestFullscreen = function () {
+      window.__frameFsRequests.push(this.tagName + '#' + (this.id || ''));
+      return Promise.resolve();
+    };
+  })();` });
   await send('Page.navigate', { url: landingOrigin + '/' });
   let landingReady = false;
   for (let i = 0; i < 80; i++) {
@@ -333,6 +340,32 @@ async function run() {
     landing.privacy.className.indexOf('install') === -1 &&
     landing.privacy.href === 'https://yoursanctuary.ru/privacy.html', 'Privacy is not a plain text link');
   assert.equal(landing.canonical, 'https://yoursanctuary.ru/', 'Landing canonical changed');
+
+  await evaluate('document.getElementById("watch-now").href = ' + JSON.stringify(origin + '/?app=1'));
+  const watchBox = await evaluate(`(() => {
+    const rect = document.getElementById('watch-now').getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  })()`);
+  await tap(Math.round(watchBox.x), Math.round(watchBox.y));
+  await delay(800);
+  const fullscreenFrame = await evaluate(`(() => {
+    const frame = document.getElementById('sanctuary-app');
+    return {
+      href: location.href,
+      frame: !!frame,
+      src: frame ? frame.src : '',
+      requests: window.__frameFsRequests || []
+    };
+  })()`);
+  assert.equal(fullscreenFrame.href, landingOrigin + '/',
+    'Watch CTA left the landing instead of entering its fullscreen frame: ' + fullscreenFrame.href);
+  assert(fullscreenFrame.frame, 'Watch CTA did not create the app iframe');
+  assert(fullscreenFrame.src.indexOf(origin + '/?app=1') === 0,
+    'App iframe did not receive the app URL: ' + fullscreenFrame.src);
+  assert(fullscreenFrame.requests.indexOf('IFRAME#sanctuary-app') !== -1,
+    'Fullscreen was not requested for the app iframe: ' + JSON.stringify(fullscreenFrame.requests));
+  await evaluate('(() => { const frame = document.getElementById("sanctuary-app"); if (frame) frame.remove(); })()');
+  console.log('LANDING_FULLSCREEN_PASS', JSON.stringify(fullscreenFrame));
   console.log('LANDING_SHELL_PASS', JSON.stringify(landing));
 
   assert.deepEqual(errors, [], 'Uncaught browser exceptions');

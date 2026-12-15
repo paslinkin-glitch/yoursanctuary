@@ -428,6 +428,21 @@ const landingCtaCheck = (source) => {
 };
 check('links: the main-domain landing offers exactly two CTAs, watch and install', landingCtaCheck(rootLandingSource));
 check('links: the landing source offers exactly two CTAs, watch and install', landingCtaCheck(landingDirSource));
+const landingFullscreenCheck = (source) =>
+  source.indexOf("getElementById('watch-now')") !== -1 &&
+  source.indexOf("createElement('iframe')") !== -1 &&
+  source.indexOf("frame.id = 'sanctuary-app'") !== -1 &&
+  source.indexOf("frame.requestFullscreen()") !== -1 &&
+  source.indexOf("document.fullscreenElement || document.webkitFullscreenElement") !== -1 &&
+  source.indexOf("window.location.href = link.href") !== -1 &&
+  source.indexOf("getElementById('install-rustore')") === -1 &&
+  source.indexOf("querySelector('#install-rustore')") === -1;
+check('links: the watch CTA can enter fullscreen from the landing on touch screens',
+  landingFullscreenCheck(rootLandingSource) && landingFullscreenCheck(landingDirSource));
+check('links: the RuStore CTA has no script interception in either landing copy',
+  !/install-rustore[\s\S]{0,200}(?:addEventListener|onclick)/.test(rootLandingSource) &&
+  !/install-rustore[\s\S]{0,200}(?:addEventListener|onclick)/.test(landingDirSource));
+
 const cleanupGuard = (source) =>
   source.indexOf(String.raw`if (!/^(www\.)?yoursanctuary\.ru$/i.test(host)) return;`) !== -1 &&
   source.indexOf(String.raw`if (key.indexOf('sanctuary-shell-') === 0) caches.delete(key);`) !== -1;
@@ -873,14 +888,14 @@ check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
 const diagnosticsSource = read('diagnostics.js');
-check('version: shell, manifest and diagnostics are synchronized at v204',
-  VERSION === '204' &&
-  /sanctuary-shell-v204/.test(swSource) &&
-  /PANEL_VERSION = '204'/.test(diagnosticsSource) &&
-  /application shell \(v204\)/.test(appSource) &&
-  manifest.icons.every((icon) => /\?v=204$/.test(icon.src)) &&
+check('version: shell, manifest and diagnostics are synchronized at v205',
+  VERSION === '205' &&
+  /sanctuary-shell-v205/.test(swSource) &&
+  /PANEL_VERSION = '205'/.test(diagnosticsSource) &&
+  /application shell \(v205\)/.test(appSource) &&
+  manifest.icons.every((icon) => /\?v=205$/.test(icon.src)) &&
   !/\.\/manifest\.json\?v=/.test(indexHtml) &&
-  !/\?v=203/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
+  !/\?v=(?:202|203|204)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json'].forEach((file) => {
   check('shell covers ' + file, shellFiles.has(file));
 });
@@ -3212,6 +3227,7 @@ function createAppHarness(options) {
     VIDEOS_PROD_02: PROD02,
     VIDEOS_STARS: STARS
   };
+  sandbox.top = opts.embedded ? { parent: true } : sandbox;
   sandbox.window = sandbox;
   sandbox.self = sandbox;
   sandbox.addEventListener = (type, handler) => {
@@ -3737,6 +3753,12 @@ async function auditInstallBanner() {
     noFullscreenApi.state().inside === true &&
     noFullscreenApi.element('stage').classList.contains('is-controls-visible'));
   noFullscreenApi.cleanup();
+
+  const embedded = createAppHarness({ fullscreen: true, embedded: true });
+  fireTap(embedded, 195, 420);
+  check('fullscreen: an app inside the landing iframe leaves fullscreen to its parent',
+    embedded.fullscreen().requests === 0 && embedded.state().inside === true);
+  embedded.cleanup();
 
   const iosLike = createAppHarness({
     userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 Version/17.5 Mobile/15E148 Safari/604.1',
