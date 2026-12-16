@@ -1,0 +1,108 @@
+name: RuStore apply owner-approved cinematic concept A
+on:
+  push:
+    branches: [release/rustore-1.1-1006-prepare]
+    paths: ['.github/workflows/rustore-concept-a-approved-upload.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replace:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: concept-a-final-review
+          path: ${{ runner.temp }}/ys-reviewed
+          run-id: 49802875009
+          github-token: ${{ github.token }}
+      - name: Replace only draft screenshots with checked images
+        env:
+          RUSTORE_KEY_ID: ${{ secrets.RUSTORE_KEY_ID }}
+          RUSTORE_PRIVATE_KEY: ${{ secrets.RUSTORE_PRIVATE_KEY }}
+          RUSTORE_API_BASE: https://public-api.rustore.ru
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib,urllib.request,urllib.error,json,uuid,os,time
+          from scripts.rustore.rustore_api import client_from_env,_unwrap_payload
+          c=client_from_env()
+          base="/public/v2/application/ru.yoursanctuary.android/version/2065033385"
+          post="/public/v1/application/ru.yoursanctuary.android/version/2065033385/image/screenshot/"
+          desired=["ac3829f572403a070346b00822569272e552793732989c2a4a7ab235ca1eab97","caa052528de6abac60a7ca8ff04e846a272455c08f04adda65af36d92fe2c118","17de1fcc3259d7d7c2314c5bff66bae0df4687a33eb4652d0c5c1ed4d2a3788a","b46fb1f8c1738290d03af75fd1b013faf9dbb624e64837893c5101db83ba84d3","b913291ba5f69215b3c929e63485e1f54963daa2cefce9afe2420252ba3d7fac"]
+          original={"5fc0b7ccd7a7519127bfbf1ddb1c11592e28e15c33e3a2cefcda8f24c9479d59","041f519fb77ccf534626ba80e83a11463f9aa4d30d1191da1fa3a6ef39f23776","dd0ba188a8d36c959e60887d1c6e1760e029b185fba49368f2103d17ce41e2aa","a460283d15384c17044ac23c6e8fb376c0e122c986dba6cc50289157c64ac0a9","0cae4cc9d88c6fa6ea1bd8001db90c56e398fa0d8296897f92ee012326232b5a"}
+          def digest(x): return hashlib.sha256(x).hexdigest()
+          new=[(Path(os.environ["RUNNER_TEMP"])/"ys-reviewed"/f"card{i}.jpg").read_bytes() for i in range(5)]
+          assert list(map(digest,new))==desired
+          def get(p,params=None): return _unwrap_payload(c._request_json("GET",p,params=params))
+          def screens(): return get(base+"/image/screenshot",{"size":100,"page":0})["content"]
+          def fetch(url):
+              assert url.startswith("https://")
+              with urllib.request.urlopen(url,timeout=40) as r:
+                  data=r.read(6*1024*1024)
+                  assert len(data)<6*1024*1024
+                  return data
+          def delscreen(x):
+              c._request_json("DELETE",base+"/image/screenshot/"+str(x["id"]))
+              print("SCREEN_DELETE_OK ordinal="+str(x["ordinal"]))
+          def upload(data,orientation,ordinal):
+              b=uuid.uuid4().hex
+              ext,ctype=("png","image/png") if data[:8]==b'\x89PNG\r\n\x1a\n' else ("jpg","image/jpeg")
+              body=(f'--{b}\r\nContent-Disposition: form-data; name="file"; filename="screen.{ext}"\r\nContent-Type: {ctype}\r\n\r\n').encode()+data+f'\r\n--{b}--\r\n'.encode()
+              req=urllib.request.Request(c.base_url+post+orientation+"/"+str(ordinal),data=body,headers={"Public-Token":c.authenticate(),"Content-Type":"multipart/form-data; boundary="+b},method="POST")
+              try:
+                  with urllib.request.urlopen(req,timeout=50) as r: result=json.load(r)
+              except urllib.error.HTTPError as e:
+                  raise RuntimeError(f"SCREEN_UPLOAD_HTTP={e.code}") from None
+              if result.get("code")!="OK": raise RuntimeError("SCREEN_UPLOAD_REJECTED")
+              print(f"SCREEN_UPLOAD_OK {orientation} {ordinal}")
+          d=get(base)
+          assert d["versionId"]==2065033385 and d["versionStatus"]=="DRAFT" and d["publishType"]=="INSTANTLY" and d["appName"]=="Твое пространство"
+          assert digest(fetch(d["iconUrl"]))=="f92b73d34ebaaf6a2630bab85a1964f5903bcf76bb9870a2dc0c25f9bf077de9"
+          old=sorted(screens(),key=lambda x:x["ordinal"])
+          assert all(x["type"]=="SCREENSHOT" for x in old)
+          prior=[(x,fetch(x["fileUrl"])) for x in old]
+          if len(old)==5 and [digest(raw) for x,raw in prior]==desired and all(x["orientation"]=="PORTRAIT" for x in old):
+              print("SCREENSHOTS_ALREADY_MATCH")
+          else:
+              assert len(old)==5 and {digest(raw) for x,raw in prior}==original and all(x["orientation"]=="PORTRAIT" for x in old), "Unexpected current screenshots. Stop without changes."
+              # Preserve backup bytes in runner memory before changing the draft.
+              try:
+                  for x,raw in prior: delscreen(x)
+                  for i,raw in enumerate(new): upload(raw,"PORTRAIT",i)
+                  for i in range(5):
+                      now=sorted(screens(),key=lambda x:x["ordinal"])
+                      if len(now)==5 and all(x["orientation"]=="PORTRAIT" for x in now): break
+                      time.sleep(3)
+                  assert len(now)==5 and [x["ordinal"] for x in now]==[0,1,2,3,4] and all(x["orientation"]=="PORTRAIT" for x in now)
+                  hashes=[digest(fetch(x["fileUrl"])) for x in now]
+                  assert hashes==desired,"Screenshot readback differs"
+              except Exception as err:
+                  print("REPLACE_FAILED="+str(err)[:150])
+                  # Revert only this draft's screenshots; never touch APK or publication.
+                  try:
+                      for x in screens(): delscreen(x)
+                      for x,raw in prior: upload(raw,x["orientation"],x["ordinal"])
+                      restored=screens()
+                      assert {digest(fetch(x["fileUrl"])) for x in restored}==original
+                      print("ROLLBACK_VERIFIED=True")
+                  except Exception as rollback:
+                      print("ROLLBACK_FAILED="+str(rollback)[:150])
+                  raise SystemExit("Screenshot replacement did not verify")
+          final=sorted(screens(),key=lambda x:x["ordinal"])
+          assert len(final)==5 and [digest(fetch(x["fileUrl"])) for x in final]==desired
+          assert all(x["orientation"]=="PORTRAIT" for x in final)
+          d2=get(base)
+          assert all(d.get(k)==d2.get(k) for k in ("appName","shortDescription","fullDescription","whatsNew","versionStatus","publishType"))
+          assert digest(fetch(d2["iconUrl"]))=="f92b73d34ebaaf6a2630bab85a1964f5903bcf76bb9870a2dc0c25f9bf077de9"
+          print("FINAL_SCREEN_COUNT="+str(len(final)))
+          print("FINAL_SCREEN_ORIENTATION=PORTRAIT")
+          print("FINAL_SCREEN_HASHES="+json.dumps(desired))
+          print("FINAL_DRAFT_STATUS="+d2["versionStatus"])
+          print("FINAL_PUBLISH_TYPE="+d2["publishType"])
+          print("FINAL_METADATA_UNCHANGED=True")
+          PY
