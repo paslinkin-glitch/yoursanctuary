@@ -1,0 +1,71 @@
+name: RuStore card audit (read only)
+on:
+  push:
+    branches: ["audit/rustore-card-20261216"]
+    paths: [".github/workflows/rustore-card-audit.yml"]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Audit public listing and aggregate feedback without modifying RuStore
+        env:
+          RUSTORE_KEY_ID: ${{ secrets.RUSTORE_KEY_ID }}
+          RUSTORE_PRIVATE_KEY: ${{ secrets.RUSTORE_PRIVATE_KEY }}
+          RUSTORE_API_BASE: https://public-api.rustore.ru
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from scripts.rustore.rustore_api import client_from_env, RuStoreAPIError, _unwrap_payload
+          package = "ru.yoursanctuary.android"
+          v1 = f"/public/v1/application/{package}"
+          v2 = f"/public/v2/application/{package}"
+          client = client_from_env()
+          client.authenticate()
+          out = {"auth":"ok","package":package}
+          def read(name, fn):
+              try:
+                  out[name] = {"ok": True, "data": fn()}
+              except RuStoreAPIError as e:
+                  out[name] = {"ok": False, "http": e.status, "apiCode": e.code}
+              except Exception as e:
+                  out[name] = {"ok": False, "errorType": type(e).__name__}
+          def get(path, params=None):
+              return _unwrap_payload(client._request_json("GET", path, params=params))
+          def pick(d, keys):
+              return {k: d[k] for k in keys if k in d}
+          apps = client.get_apps()
+          active_app = next(a for a in apps if a.package_name == package)
+          out["app"] = pick(active_app.as_dict(), ["appId","packageName","appName","appStatus","versionCode","versionName"])
+          versions = client.get_versions(package)
+          out["versions"] = [pick(v.as_dict(), ["versionId","versionStatus","versionCode","versionName"]) for v in versions]
+          active = next((v for v in versions if v.is_active), None)
+          if active and active.version_id is not None:
+              version_path = f"{v2}/version/{active.version_id}"
+              def detail():
+                  d = get(version_path)
+                  return pick(d, ["appName","categories","ageLegal","shortDescription","fullDescription","whatsNew","appType","versionId","versionName","versionCode"])
+              def screens():
+                  d = get(version_path + "/image/screenshot", {"size":100,"page":0})
+                  return {"total":d.get("totalElements"),"items":[pick(x,["ordinal","type","orientation"]) for x in d.get("content",[])]}
+              read("metadata", detail)
+              read("screenshots", screens)
+          def ratings():
+              d = get(v1 + "/comment/statistic")
+              return pick(d,["averageUserRating","totalRatings","totalResponses","ratingsNoComments","ratings"])
+          def reviews():
+              d = get(v1 + "/comment", {"page":0,"size":100})
+              published = [x for x in d if x.get("commentStatus") == "PUBLISHED"]
+              themes = {"playback":["тормоз","завис","груз","воспроизв","видео"],"sound":["звук","музык"],"design":["красив","интерфейс","дизайн","атмосфер"],"bugs":["ошиб","вылет","баг"]}
+              return {"fetched":len(d),"published":len(published),"withoutResponse":sum(not x.get("devResponses") for x in published),"stars":{str(n):sum(x.get("appRating")==n for x in published) for n in range(1,6)},"mentionedThemes":{k:sum(any(term in (x.get("commentText") or "").casefold() for term in terms) for x in published) for k,terms in themes.items()}}
+          read("rating", ratings)
+          read("reviews", reviews)
+          print("RUSTORE_AUDIT_JSON="+json.dumps(out, ensure_ascii=False))
+          PY
