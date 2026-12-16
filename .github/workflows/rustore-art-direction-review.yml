@@ -1,0 +1,103 @@
+name: RuStore design exploration - review only
+on:
+  push:
+    branches: [release/rustore-1.1-1006-prepare]
+    paths: ['.github/workflows/rustore-art-direction-review.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: editorial-source-screens
+          path: ${{ runner.temp }}/source
+          run-id: 49794993988
+          github-token: ${{ github.token }}
+      - name: Render two distinct original directions for owner review
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/editorial"
+          cp app/fonts/{cormorant-garamond,manrope}-cyrillic.woff2 "$RUNNER_TEMP/editorial/"
+          cd "$RUNNER_TEMP/editorial"
+          npm install --no-audit --no-fund --save-exact playwright@1.55.1 @fontsource/cormorant-garamond
+          cat > make.cjs <<'JS'
+          const fs=require('fs'), crypto=require('crypto'), path=require('path'), {chromium}=require('playwright');
+          const scenes=[
+            ['06','Смени мир','свайпом','464c49610219c8b4079e77c68d541be7f8f2dc1033b7776bb82865c1a5063a2d'],
+            ['00','Место, где можно','выдохнуть','92ceac3f9163acade04e6ba4943cb3e1ac9c990e5a597916159640a164e71b2e'],
+            ['07','Вне','повседневности','cce05e1469a00251f14b151f48713089243d5ed621d6086adb4e675f94a5fcec']
+          ];
+          const font=(p)=>fs.readFileSync(p).toString('base64');
+          const pic=(n)=>fs.readFileSync(path.join(process.env.RUNNER_TEMP,'source','screen'+n+'.jpg'));
+          const uri=(raw)=>'data:image/jpeg;base64,'+raw.toString('base64');
+          (async()=>{
+            const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
+            const page=await browser.newPage({viewport:{width:1080,height:1920},deviceScaleFactor:1});
+            for(const concept of ['A','B'])for(let i=0;i<scenes.length;i++){
+              const [n,a,b,sha]=scenes[i];const raw=pic(n);
+              if(crypto.createHash('sha256').update(raw).digest('hex')!==sha)throw Error('Source mismatch');
+              const css=`
+              @font-face{font-family:Manrope;src:url(data:font/woff2;base64,${font('manrope-cyrillic.woff2')});font-weight:100 900}
+              @font-face{font-family:Editorial;src:url(data:font/woff2;base64,${font('node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-cyrillic-600-italic.woff2')});font-weight:600;font-style:italic}
+              *{box-sizing:border-box}body{margin:0;width:1080px;height:1920px;overflow:hidden;color:#f5f2e9;background:#21241f}
+              .label{font:650 58px/1.1 Manrope;letter-spacing:-1.8px;white-space:nowrap}
+              .hero{font:italic 600 170px/.92 Editorial;letter-spacing:-3.8px;white-space:nowrap}
+              .title{position:absolute;z-index:3}
+              .A .scene{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+              .A .tone{position:absolute;inset:0;background:linear-gradient(180deg,rgba(12,18,16,.04) 4%,rgba(12,18,16,.37) 12%,rgba(12,18,16,.16) 26%,transparent 43%);pointer-events:none}
+              .A .title{top:${[208,285,210][i]}px;left:${[94,86,76][i]}px}
+              .A .hero{margin-top:4px;margin-left:${[65,25,0][i]}px;font-size:${[190,184,143][i]}px}
+              .A .label{margin-left:${[2,0,18][i]}px}
+              .B{background:${['#e9e5dc','#dcd8c8','#dce2dc'][i]};color:#242821}
+              .B .title{top:73px;left:${[77,88,78][i]}px}
+              .B .hero{font-size:${[196,186,143][i]}px;margin-left:${[42,0,0][i]}px;margin-top:1px;color:${['#263f3e','#514a36','#253f3a'][i]}}
+              .B .label{font-size:63px}
+              .screen{position:absolute;overflow:hidden;background:#1c241f;border-radius:40px;box-shadow:0 48px 85px -12px #171a18a6,0 12px 25px #171a1855,0 0 0 1.5px #ffffff77}
+              .screen img{display:block;width:100%;height:100%;object-fit:contain}
+              .B .front{width:805px;height:1431.11px;top:405px;left:${[185,100,170][i]}px;z-index:2}
+              .B .back{width:615px;height:1093.33px;top:550px;left:45px;transform:rotate(-8deg);opacity:.95;z-index:1;border-radius:34px}
+              `;
+              const markup=concept==='A'
+              ?`<div class="A"><img class="scene" src="${uri(raw)}"><div class="tone"></div><header class="title"><div class="label">${a}</div><div class="hero">${b}</div></header></div>`
+              :`<div class="B"><header class="title"><div class="label">${a}</div><div class="hero">${b}</div></header>${i===0?`<div class="screen back"><img src="${uri(pic('01'))}"></div>`:''}<div class="screen front"><img src="${uri(raw)}"></div></div>`;
+              await page.setContent(`<!doctype html><html lang="ru"><meta charset="utf-8"><style>${css}</style>${markup}<script>document.body.className='${concept}'</script></html>`);
+              await page.evaluate(()=>document.fonts.ready);await page.locator('img').evaluateAll(async xs=>Promise.all(xs.map(x=>x.decode())));
+              const bounds=await page.evaluate(()=>[...document.querySelectorAll('header div')].map(x=>({w:x.getBoundingClientRect().width,r:x.getBoundingClientRect().right,b:x.getBoundingClientRect().bottom})));
+              if(bounds.some(x=>x.r>1035||x.b>(concept==='A'?780:390)))throw Error('Title overflows '+concept+i+' '+JSON.stringify(bounds));
+              await page.screenshot({path:'direction'+concept+i+'.jpg',type:'jpeg',quality:96});
+            }
+            await browser.close()
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+          node make.cjs
+          python3 -m venv "$RUNNER_TEMP/ys-proof-venv"
+          "$RUNNER_TEMP/ys-proof-venv/bin/pip" -q install Pillow==11.3.0
+          "$RUNNER_TEMP/ys-proof-venv/bin/python" - <<'PY'
+          from pathlib import Path
+          from PIL import Image,ImageDraw
+          import io,base64,hashlib
+          for concept in ('A','B'):
+              sheet=Image.new('RGB',(3*360,640),'white')
+              for i in range(3):
+                  p=Path(f"direction{concept}{i}.jpg");raw=p.read_bytes();im=Image.open(p)
+                  assert im.size==(1080,1920) and len(raw)<3*1024*1024
+                  print(f"PROOF {p.name} SHA={hashlib.sha256(raw).hexdigest()} bytes={len(raw)}")
+                  sheet.paste(im.resize((360,640),Image.Resampling.LANCZOS),(i*360,0))
+              b=io.BytesIO();sheet.save(b,'JPEG',quality=83)
+              print('CONTACT_'+concept+'='+base64.b64encode(b.getvalue()).decode())
+              Path('concept'+concept+'.jpg').write_bytes(b.getvalue())
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: art-direction-review-only
+          path: |
+            ${{ runner.temp }}/editorial/direction*.jpg
+            ${{ runner.temp }}/editorial/concept*.jpg
+          retention-days: 2
