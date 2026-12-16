@@ -1,7 +1,7 @@
-/* Yoursanctuary — service worker (sanctuary-shell-v207). */
+/* Yoursanctuary — service worker (sanctuary-shell-v208). */
 'use strict';
 
-const VERSION = '207';
+const VERSION = '208';
 const CACHE = 'sanctuary-shell-v' + VERSION;
 const CACHE_PREFIX = 'sanctuary-shell-';
 const NETWORK_TIMEOUT_MS = 4200;
@@ -9,29 +9,29 @@ const NETWORK_TIMEOUT_MS = 4200;
 /* Every shell file carries the same version marker as index.html. The whole
    list is mandatory: a partial shell must not activate. */
 const SHELL = [
-  './index.html?v=207',
-  './privacy.html?v=207',
-  './style.css?v=207',
-  './app.js?v=207',
-  './diagnostics.js?v=207',
-  './brand-video.js?v=207',
-  './player.js?v=207',
-  './buffer.js?v=207',
-  './audio.js?v=207',
-  './videos-data.js?v=207',
-  './videos-pexels.js?v=207',
-  './videos-unified.js?v=207',
-  './manifest.json?v=207',
-  './assets/sanctuary-mark.svg?v=207',
+  './index.html?v=208',
+  './privacy.html?v=208',
+  './style.css?v=208',
+  './app.js?v=208',
+  './diagnostics.js?v=208',
+  './brand-video.js?v=208',
+  './player.js?v=208',
+  './buffer.js?v=208',
+  './audio.js?v=208',
+  './videos-data.js?v=208',
+  './videos-pexels.js?v=208',
+  './videos-unified.js?v=208',
+  './manifest.json?v=208',
+  './assets/sanctuary-mark.svg?v=208',
   './fonts/cormorant-garamond-cyrillic.woff2',
   './fonts/cormorant-garamond-latin.woff2',
   './fonts/manrope-cyrillic.woff2',
   './fonts/manrope-latin.woff2',
-  './icon-192.png?v=207',
-  './icon-512.png?v=207',
-  './icon-512-maskable.png?v=207',
+  './icon-192.png?v=208',
+  './icon-512.png?v=208',
+  './icon-512-maskable.png?v=208',
   './apple-touch-icon.png',
-  './favicon.ico', './assets/brand-icon.svg?v=207', './favicon-48.png?v=207'
+  './favicon.ico', './assets/brand-icon.svg?v=208', './favicon-48.png?v=208'
 ];
 
 function isCacheable(response) {
@@ -123,7 +123,7 @@ self.addEventListener('fetch', function (event) {
       if (!response.ok) throw new Error('navigation');
       return response;
     }).catch(function() {
-      return matchInCurrentCache('./index.html?v=207', false).then(function(hit) {
+      return matchInCurrentCache('./index.html?v=208', false).then(function(hit) {
         return hit || offlineFallback();
       });
     }));
@@ -181,7 +181,7 @@ function cachedFallback(request) {
   return matchInCurrentCache(request, false).then(function (hit) {
     if (hit) return hit;
     if (request.mode !== 'navigate') return Response.error();
-    return matchInCurrentCache('./index.html?v=207', false).then(function (shell) {
+    return matchInCurrentCache('./index.html?v=208', false).then(function (shell) {
       return shell || offlineFallback();
     });
   });
@@ -221,7 +221,7 @@ function networkFirst(event, request) {
 
 function offlineFallback() {
   const html = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-    '<title>Yoursanctuary</title><style>html,body{height:100%;margin:0;background:#161715;color:#F1EDE3;' +
+    '<title>Твое пространство</title><style>html,body{height:100%;margin:0;background:#161715;color:#F1EDE3;' +
     'font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;display:grid;place-items:center;text-align:center;padding:24px}' +
     'p{max-width:30ch;line-height:1.6;opacity:.72}</style>' +
     '<p>The sanctuary is resting offline.<br>Open it again when the connection returns.</p>';

@@ -887,18 +887,22 @@ check('manifest: the unlinked identity stays fullscreen portrait starting at the
   Array.isArray(manifest.display_override) && manifest.display_override[0] === 'fullscreen' &&
   manifest.orientation === 'portrait' &&
   manifest.start_url === './?app=1' && manifest.scope === '/');
+check('manifest: the project name is «Твое пространство»',
+  manifest.name === 'Твое пространство' && manifest.short_name === 'Твое пространство' &&
+  /<span class="stage-brand">Твое пространство<\/span>/.test(indexHtml) &&
+  /brand: 'Твое пространство'/.test(appSource));
 check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
 const diagnosticsSource = read('diagnostics.js');
-check('version: shell, manifest and diagnostics are synchronized at v207',
-  VERSION === '207' &&
-  /sanctuary-shell-v207/.test(swSource) &&
-  /PANEL_VERSION = '207'/.test(diagnosticsSource) &&
-  /application shell \(v207\)/.test(appSource) &&
-  manifest.icons.every((icon) => /\?v=207$/.test(icon.src)) &&
+check('version: shell, manifest and diagnostics are synchronized at v208',
+  VERSION === '208' &&
+  /sanctuary-shell-v208/.test(swSource) &&
+  /PANEL_VERSION = '208'/.test(diagnosticsSource) &&
+  /application shell \(v208\)/.test(appSource) &&
+  manifest.icons.every((icon) => /\?v=208$/.test(icon.src)) &&
   !/\.\/manifest\.json\?v=/.test(indexHtml) &&
-  !/\?v=(?:202|203|204|205|206)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
+  !/\?v=(?:202|203|204|205|206|207)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json'].forEach((file) => {
   check('shell covers ' + file, shellFiles.has(file));
 });
@@ -3647,7 +3651,7 @@ async function auditEntrance() {
   const lang = createAppHarness({ fresh: true });
   lang.app().applyLanguage('ru', false);
   check('language: Russian entry copy replaces the English pack',
-    lang.element('entryTitle').textContent === 'YOURSANCTUARY' &&
+    lang.element('entryTitle').textContent === 'Твое пространство' &&
     lang.element('entrySubtitle').textContent === 'Смени мир свайпом');
   check('language: the journey aria-label follows the Russian pack',
     lang.element('journeyBtn').getAttribute('aria-label') === 'Отправиться в путешествие');

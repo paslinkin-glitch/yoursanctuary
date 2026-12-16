@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v207). */
+/* Yoursanctuary — application shell (v208). */
 (function () {
   'use strict';
 
@@ -6,9 +6,9 @@
   var LOCK_KEY = 'sanctuary.fate.door.until';
   var LEGACY_LOCK_KEY = 'sanctuary.door.until';
   var LANG_KEY = 'sanctuary.lang';
-  var SEO_TITLE_RU = 'YOURSANCTUARY — пространство для эмоционального отдыха';
+  var SEO_TITLE_RU = 'Твое пространство — пространство для эмоционального отдыха';
   var SEO_DESC_RU = 'Атмосферные путешествия через природу, музыку и кинематографические образы. Возможность отвлечься от повседневности.';
-  var SEO_TITLE_EN = 'YOURSANCTUARY — a space for emotional rest';
+  var SEO_TITLE_EN = 'Твое пространство — a space for emotional rest';
   var SEO_DESC_EN = 'Atmospheric journeys through nature, music and cinematic imagery. A moment away from the everyday.';
   var MUTE_KEY = 'sanctuary.muted';
   var STAGE_HINT_KEY = 'sanctuary.hint.seen';
@@ -141,7 +141,7 @@
 
   var I18N = {
     en: {
-      brand: 'YOURSANCTUARY',
+      brand: 'Твое пространство',
       subtitle: 'Change your world with a swipe',
       enter: 'ENTER',
       enterLabel: 'Begin the journey',
@@ -212,7 +212,7 @@
       lockHint: 'It will open by itself. Or swipe right to enter now.'
     },
     ru: {
-      brand: 'YOURSANCTUARY',
+      brand: 'Твое пространство',
       subtitle: 'Смени мир свайпом',
       enter: 'ВОЙТИ',
       enterLabel: 'Отправиться в путешествие',
@@ -2581,7 +2581,7 @@
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
     ctx.font = '500 30px "Cormorant Garamond", Georgia, serif';
-    ctx.fillText('YOURSANCTUARY', width / 2, 126);
+    ctx.fillText('Твое пространство', width / 2, 126);
     ctx.font = '400 17px "Manrope", sans-serif';
     ctx.fillStyle = '#5B5C56';
     ctx.fillText(pack.fateFinaleKicker || 'THE SECOND CIRCLE IS COMPLETE · 60 OF 60', width / 2, 168);
@@ -3180,7 +3180,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=207', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=208', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
