@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v206). */
+/* Yoursanctuary — application shell (v207). */
 (function () {
   'use strict';
 
@@ -17,7 +17,6 @@
   var SWIPE_INTENT_MIN = 22;
   var ENTRY_SWIPE = -45;
   var ENTRY_DISSOLVE_MS = 760;
-  var CONTROLS_IDLE_MS = 3000;
   var PRESENCE_MIN = 940;
   var PRESENCE_MAX = 1780;
   var PRESENCE_DELTAS = [-3, -2, -1, 1, 2, 3, 4];
@@ -31,7 +30,6 @@
   var FINAL_CURTAIN_MS = 3500;
   var FINAL_DARK_MS = FINAL_HOLD_MS + FINAL_CURTAIN_MS;
   var FINAL_ACTIONS_DELAY_MS = 2400;
-  var FINAL_ROUTE_FADE_MS = 900;
   var FINAL_FREEZE_WAIT_MS = 520;
   var FINAL_TAIL_SCENES = 3;
   var TOTAL = 20;
@@ -43,8 +41,6 @@
   var FATE_BOUNDARY = 29;
   var FATE_SECOND = 30;
   var FATE_CIRCLE = 30;
-  var FATE_REPEAT_FADE_MS = 320;
-  var FATE_FADE_MS = 950;
   var FATE_IDLE_MS = 32000;
   var ROUTE_TRANSITIONS = {
     journey: {
@@ -125,7 +121,6 @@
       enterTimer: 0
     },
     fate: {
-      order: [],
       available: true,
       missing: 0,
       maxSeen: 0,
@@ -140,8 +135,7 @@
       seed: 0,
       number: '',
       response: '',
-      kind: 'even',
-      cardTimer: 0
+      kind: 'even'
     }
   };
 
@@ -149,7 +143,6 @@
     en: {
       brand: 'YOURSANCTUARY',
       subtitle: 'Change your world with a swipe',
-      prompt: 'TOUCH TO ENTER THE SANCTUARY',
       enter: 'ENTER',
       enterLabel: 'Begin the journey',
       journeyAction: 'Begin the journey',
@@ -165,7 +158,6 @@
       swipeHint: 'Swipe',
       fateWhisper: 'The first circle is complete. Now the dream sinks deeper.',
       fateFinaleKicker: 'THE SECOND CIRCLE IS COMPLETE · 60 OF 60',
-      fateTitle: 'THE FATE IS COMPLETE',
       fateSave: 'Save the card',
       fateLockKicker: 'The space is resting',
       fateLockHint: 'The door will open by itself. Or swipe right to step in sooner.',
@@ -174,7 +166,6 @@
         quick: '“You moved like wind over water, and the dream still found you.”',
         even: '“Your own quiet rhythm carried you through both circles.”'
       },
-      portalLabel: 'Touch to enter the sanctuary',
       presence: 'IN SILENCE NOW',
       stageAudio: 'AUDIO • NOCTURNE DREAM',
       stageAudioOff: 'AUDIO • SILENCED',
@@ -182,10 +173,6 @@
       unmute: 'Turn on music',
       stageHold: 'HOLD TO PAUSE',
       stagePaused: 'PAUSED • RESUME',
-      fullscreen: 'FULL SCREEN',
-      fullscreenExit: 'EXIT FULL SCREEN',
-      fullscreenAria: 'Enter or leave full screen',
-      iosFullscreenHint: 'In Safari tap “Aa” in the address bar → “Hide Toolbar”',
       scene: 'SCENE',
       act: 'ACT',
       archetypes: {
@@ -203,12 +190,6 @@
         climb: 'CLIMB',
         snow: 'SNOW'
       },
-      finaleCycle: 'ACT I COMPLETED · 20 OF 20',
-      finaleTitle: 'THE JOURNEY IS COMPLETE',
-      finaleArchive: 'ARCHIVE NO.',
-      finaleCardCycle: 'ACT I · SCENE 20',
-      finaleCardTitle: 'NIAGARA',
-      finaleCompleted: 'COMPLETED',
       finaleHope: 'Beyond the last dark ridge, the stars are already waiting.',
       finaleStayAction: 'Stay a little longer',
       finaleStayAria: 'Stay on the last frame with the music',
@@ -222,26 +203,17 @@
       gift: 'Give silence',
       restart: 'Enter again',
       giftLine: 'Someone passed you 3 minutes of silence.',
-      giftNote: 'The door is open. The gift is already yours.',
-      openNow: 'The door is open.',
-      entryLoading: 'Opening the first scene…',
       entryError: 'The first scene did not load. Choose a route to try again.',
       sceneError: 'The connection to this world has broken…',
       retry: 'Return',
       skip: 'Go on',
       exit: 'Exit',
-      exitAria: 'Exit the session',
-      cardOpen: 'Open the session card',
-      save: 'Save the card',
       lockKicker: 'The space is resting',
-      lockHint: 'It will open by itself. Or swipe right to enter now.',
-      giftShare: 'Three minutes of silence, from Yoursanctuary.',
-      feedbackPrompt: 'If the stillness resonated — share a few words on Telegram'
+      lockHint: 'It will open by itself. Or swipe right to enter now.'
     },
     ru: {
       brand: 'YOURSANCTUARY',
       subtitle: 'Смени мир свайпом',
-      prompt: 'КОСНИТЕСЬ, ЧТОБЫ ВОЙТИ',
       enter: 'ВОЙТИ',
       enterLabel: 'Отправиться в путешествие',
       journeyAction: 'Отправиться в путешествие',
@@ -257,7 +229,6 @@
       swipeHint: 'Свайпните',
       fateWhisper: 'Первый круг завершён. Теперь сон опускается глубже.',
       fateFinaleKicker: 'ВТОРОЙ КРУГ ЗАВЕРШЁН · 60 ИЗ 60',
-      fateTitle: 'СУДЬБА ЗАВЕРШЕНА',
       fateSave: 'Сохранить карточку',
       fateLockKicker: 'Пространство отдыхает',
       fateLockHint: 'Дверь откроется сама. Или свайпните вправо, если захочется войти раньше.',
@@ -266,7 +237,6 @@
         quick: '«Ты шёл как ветер над водой, и сон всё равно нашёл тебя.»',
         even: '«Твой ровный тихий ритм провёл тебя через оба круга.»'
       },
-      portalLabel: 'Коснитесь, чтобы войти в пространство',
       presence: 'СЕЙЧАС В ТИШИНЕ',
       stageAudio: 'ЗВУК • СУМЕРЕЧНЫЙ ДРИМ',
       stageAudioOff: 'ЗВУК • ОТКЛЮЧЁН',
@@ -274,10 +244,6 @@
       unmute: 'Включить музыку',
       stageHold: 'УДЕРЖИВАЙТЕ ДЛЯ ПАУЗЫ',
       stagePaused: 'ПАУЗА • ПРОДОЛЖИТЬ',
-      fullscreen: 'ПОЛНЫЙ ЭКРАН',
-      fullscreenExit: 'ВЫЙТИ ИЗ ПОЛНОГО ЭКРАНА',
-      fullscreenAria: 'Открыть или закрыть полноэкранный режим',
-      iosFullscreenHint: 'В Safari нажмите «Aa» в адресной строке → «Скрыть панель инструментов»',
       scene: 'СЦЕНА',
       act: 'АКТ',
       archetypes: {
@@ -295,12 +261,6 @@
         climb: 'ПОДЪЁМ',
         snow: 'СНЕГ'
       },
-      finaleCycle: 'АКТ I ЗАВЕРШЁН · 20 ИЗ 20',
-      finaleTitle: 'ПУТЬ ЗАВЕРШЁН',
-      finaleArchive: 'АРХИВ №',
-      finaleCardCycle: 'АКТ I · СЦЕНА 20',
-      finaleCardTitle: 'НИАГАРА',
-      finaleCompleted: 'ЗАВЕРШЕНО',
       finaleHope: 'За последним тёмным хребтом звёзды уже ждут.',
       finaleStayAction: 'Побыть здесь ещё',
       finaleStayAria: 'Остаться на последнем кадре со звуком',
@@ -314,21 +274,13 @@
       gift: 'Подарить тишину',
       restart: 'Войти снова',
       giftLine: 'Тебе передали 3 минуты тишины.',
-      giftNote: 'Дверь открыта. Подарок уже твой.',
-      openNow: 'Дверь открыта.',
-      entryLoading: 'Открываем первую сцену…',
       entryError: 'Первая сцена не загрузилась. Выберите маршрут, чтобы попробовать снова.',
       sceneError: 'Связь с этим миром прервалась…',
       retry: 'Вернуться',
       skip: 'Идти дальше',
       exit: 'Выход',
-      exitAria: 'Выйти из сессии',
-      cardOpen: 'Открыть карточку сессии',
-      save: 'Сохранить карточку',
       lockKicker: 'Пространство отдыхает',
-      lockHint: 'Оно откроется само. Или свайпните вправо, чтобы войти сейчас.',
-      giftShare: 'Три минуты тишины — от Yoursanctuary.',
-      feedbackPrompt: 'Если тишина отозвалась — оставьте пару слов в Telegram'
+      lockHint: 'Оно откроется само. Или свайпните вправо, чтобы войти сейчас.'
     }
   };
 
@@ -410,8 +362,6 @@
     { ru: 'Темнота больше не пугала', en: 'Darkness was no longer frightening' },
     { ru: 'Мы тоже часть бесконечности', en: 'We too belong to infinity' }
   ];
-
-  var FATE_CAPTION_POOL = JOURNEY_CAPTIONS.concat(STARS_CAPTIONS);
 
   /* The HUD line names the two layers that are actually playing: the music
      theme and the ambience bed the engine holds 10 dB under it. */
@@ -567,7 +517,8 @@
 
   function renderLanguage() {
     var pack = I18N[state.lang] || I18N.en;
-    var feedback = byId('entryFeedback'); if (feedback) feedback.textContent = state.lang === 'ru' ? 'Обратная связь' : 'Feedback';
+    var feedback = byId('entryFeedback');
+    if (feedback) feedback.textContent = state.lang === 'ru' ? 'Обратная связь' : 'Feedback';
     if (el.lang) {
       Array.prototype.forEach.call(el.lang.querySelectorAll('[data-lang]'), function (node) {
         var active = node.getAttribute('data-lang') === state.lang;
@@ -576,17 +527,19 @@
       });
     }
     if (el.entryTitle) el.entryTitle.textContent = pack.brand;
-    if (document.getElementById('portalTagline')) document.getElementById('portalTagline').textContent = pack.subtitle === 'Смени мир свайпом' ? 'Две минуты за пределами повседневности' : 'Two minutes beyond the everyday';
-    if (el.entrySubtitle) { el.entrySubtitle.textContent = pack.subtitle; if (typeof el.entrySubtitle.replaceChildren === 'function') { var parts = pack.subtitle === I18N.ru.subtitle ? ['У каждого ', 'может быть ', 'другой мир'] : ['Everyone ', 'can have another ', 'world']; var emphasis = document.createElement('em'); emphasis.textContent = parts[2]; el.entrySubtitle.replaceChildren(parts[0], document.createElement('br'), parts[1], emphasis); } }
+    var tagline = document.getElementById('portalTagline');
+    if (tagline) tagline.textContent = pack.subtitle === 'Смени мир свайпом' ? 'Две минуты за пределами повседневности' : 'Two minutes beyond the everyday';
+    if (el.entrySubtitle) {
+      el.entrySubtitle.textContent = pack.subtitle;
+      if (typeof el.entrySubtitle.replaceChildren === 'function') {
+        var parts = pack.subtitle === I18N.ru.subtitle ? ['У каждого ', 'может быть ', 'другой мир'] : ['Everyone ', 'can have another ', 'world'];
+        var emphasis = document.createElement('em');
+        emphasis.textContent = parts[2];
+        el.entrySubtitle.replaceChildren(parts[0], document.createElement('br'), parts[1], emphasis);
+      }
+    }
     if (el.entryActions) el.entryActions.setAttribute('aria-label', pack.entryGroup || 'Choose a route');
     if (el.swipeHintText) el.swipeHintText.textContent = pack.swipeHint || 'Swipe';
-    if (el.journeyLabel) el.journeyLabel.textContent = pack.journeyAction || pack.enterLabel;
-    if (el.fateLabel) el.fateLabel.textContent = pack.fateAction || 'Leave it to fate';
-    if (el.starsLabel) el.starsLabel.textContent = pack.starsAction || 'To the stars';
-    if (el.entryCompass) el.entryCompass.setAttribute('aria-label', pack.journeyAction || pack.enterLabel);
-    if (el.fateBtn) el.fateBtn.setAttribute('aria-label', pack.fateAction || 'Leave it to fate');
-    if (el.starsBtn) el.starsBtn.setAttribute('aria-label', pack.starsAction || 'To the stars');
-    if (el.iosSheetStep) el.iosSheetStep.textContent = pack.iosFullscreenHint;
     if (el.entryNote) renderEntryNote();
     if (el.fateWhisper) el.fateWhisper.textContent = pack.fateWhisper || '';
     if (el.fateLockKicker) el.fateLockKicker.textContent = pack.fateLockKicker || '';
@@ -1752,7 +1705,10 @@
   function selectStory(route) {
     if (!state.storyActive || !state.inside) return;
     var clips = buildSession(route);
-    if (!clips.length) { state.route = 'fate'; return; }
+    if (!clips.length) {
+      state.route = 'fate';
+      return;
+    }
     closeStoryChoice();
     state.session = {route:route, clips:clips};
     startSession(route);
@@ -1820,17 +1776,6 @@
     if (Math.abs(dy) < SWIPE_INTENT_MIN || Math.abs(dy) <= Math.abs(dx)) return;
     state.pointer.intent = dy < 0 ? 1 : -1;
     intendSwipe(state.pointer.intent);
-  }
-
-  function fateCaptionIndex(clip, index) {
-    var frame = typeof index === 'number' ? index : state.index;
-    var key = String((clip && clip.id) || '') + '|' + String(Number(frame) || 0) + '|' + String(state.fate.seed || 0);
-    var hash = 2166136261;
-    for (var i = 0; i < key.length; i += 1) {
-      hash ^= key.charCodeAt(i);
-      hash = Math.imul(hash, 16777619) >>> 0;
-    }
-    return hash % FATE_CAPTION_POOL.length;
   }
 
   function captionForClip(clip, index, lang) {
@@ -1974,7 +1919,10 @@
     on(el.entry, 'touchstart', function (event) {
       if (!state.locked && !document.body.classList.contains('is-pwa')) return;
       if (!event.touches || !event.touches.length) return;
-      if (isSystemBottomTouch(event.touches[0])) { state.pointer = null; return; }
+      if (isSystemBottomTouch(event.touches[0])) {
+        state.pointer = null;
+        return;
+      }
       state.pointer = { x: event.touches[0].clientX, y: event.touches[0].clientY, at: nowMs() };
     }, { passive: true });
 
@@ -2024,7 +1972,11 @@
         return;
       }
       var touch = event.touches[0];
-      if (isSystemBottomTouch(touch)) { state.pointer = null; endHold(false); return; }
+      if (isSystemBottomTouch(touch)) {
+        state.pointer = null;
+        endHold(false);
+        return;
+      }
       state.pointer = { x: touch.clientX, y: touch.clientY, at: nowMs(), moved: false, id: touch.identifier };
       beginHold();
     }, { passive: true });
@@ -2825,7 +2777,10 @@
     document.body.classList.remove('is-hint-gone');
     if (el.entryHead) el.entryHead.hidden = false;
     if (el.entryLock) el.entryLock.hidden = true;
-    if (el.stage) el.stage.classList.remove('is-deep-shadow', 'is-holding', 'is-story-active', 'is-prick', 'is-controls-visible', 'is-error', 'is-zero-ui', 'is-fate-route');
+    if (el.stage) {
+      el.stage.classList.remove('is-deep-shadow', 'is-holding', 'is-story-active', 'is-prick',
+        'is-controls-visible', 'is-error', 'is-zero-ui', 'is-fate-route');
+    }
     applyPausedState();
     updateEntryControlVisibility();
     startPresence();
@@ -2889,7 +2844,6 @@
   function lockEntry() {
     if (!state.locked) return;
     if (el.entryHead) el.entryHead.hidden = false;
-    if (el.iosSheet) el.iosSheet.hidden = true;
     if (el.entryLock) el.entryLock.hidden = true;
     renderFateLock();
     updateLockText();
@@ -2991,17 +2945,12 @@
     renderFateLock();
   }
 
-  function handleFullscreenChange() {
-    if (fullscreenElement() && el.iosSheet) el.iosSheet.hidden = true;
-  }
-
   function enterFromCompass(event) {
     if (event) {
       if (event.stopPropagation) event.stopPropagation();
       if (event.preventDefault) event.preventDefault();
     }
     if (state.inside) return;
-    if (el.iosSheet) el.iosSheet.hidden = true;
     window.SanctuaryAudio.unlock();
     requestFullscreen();
     enter(readRouteParam() || 'journey');
@@ -3018,7 +2967,6 @@
       renderFateLock();
       return;
     }
-    if (el.iosSheet) el.iosSheet.hidden = true;
     window.SanctuaryAudio.unlock();
     requestFullscreen();
     enter(target);
@@ -3030,7 +2978,6 @@
       if (event.preventDefault) event.preventDefault();
     }
     if (state.inside) return;
-    if (el.iosSheet) el.iosSheet.hidden = true;
     window.SanctuaryAudio.unlock();
     requestFullscreen();
     enter(readRouteParam() || 'stars');
@@ -3040,13 +2987,14 @@
     on(byId('chooseJourney'), 'click', function () { selectStory('journey'); });
     on(byId('chooseStars'), 'click', function () { selectStory('stars'); });
     on(byId('continueFlow'), 'click', function () { continueRandom(); });
-    on(byId('choiceExit'), 'click', function () { closeStoryChoice(); abortSession('choice_exit'); });
+    on(byId('choiceExit'), 'click', function () {
+      closeStoryChoice();
+      abortSession('choice_exit');
+    });
     updateEntryControlVisibility();
     on(el.entryCompass, 'click', enterFromCompass);
     on(el.fateBtn, 'click', enterFromFate);
     on(el.starsBtn, 'click', enterFromStars);
-    on(document, 'fullscreenchange', handleFullscreenChange);
-    on(document, 'webkitfullscreenchange', handleFullscreenChange);
   }
 
   function enter(route) {
@@ -3058,7 +3006,6 @@
     }
     state.lastAction = name;
     window.SanctuaryAudio.unlock();
-    if (el.iosSheet) el.iosSheet.hidden = true;
     if (!startSession(name)) {
       // Keep the entrance usable instead of a black screen.
       state.inside = false;
@@ -3136,7 +3083,9 @@
     var queue = pendingAnalytics || [];
     pendingAnalytics = null;
     if (window.umami && typeof window.umami.track === 'function') {
-      queue.forEach(function (item) { sendAnalytics(item[0], item[1]); });
+      queue.forEach(function (item) {
+        sendAnalytics(item[0], item[1]);
+      });
     }
   }
 
@@ -3181,7 +3130,9 @@
     ['timeupdate', 'pause', 'seeking'].forEach(function (type) {
       document.addEventListener(type, samplePlayback, true);
     });
-    document.addEventListener('visibilitychange', function () { playbackSample = null; });
+    document.addEventListener('visibilitychange', function () {
+      playbackSample = null;
+    });
     if (window.umami && typeof window.umami.track === 'function') return flushAnalytics();
     try {
       var script = document.createElement('script');
@@ -3191,9 +3142,15 @@
       script.setAttribute('data-website-id', '98b1238a-4891-4ea4-b7ea-2b054f78a98d');
       script.setAttribute('data-do-not-track', 'true');
       script.onload = flushAnalytics;
-      script.onerror = function () { analyticsEnabled = false; pendingAnalytics = null; };
+      script.onerror = function () {
+        analyticsEnabled = false;
+        pendingAnalytics = null;
+      };
       document.head.appendChild(script);
-    } catch (_) { analyticsEnabled = false; pendingAnalytics = null; }
+    } catch (_) {
+      analyticsEnabled = false;
+      pendingAnalytics = null;
+    }
   }
 
   function attachServiceWorker() {
@@ -3223,7 +3180,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=206', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=207', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -3249,8 +3206,6 @@
     el.entryNote = byId('entryNote');
     el.swipeHint = byId('swipeHint');
     el.swipeHintText = byId('swipeHintText');
-    el.iosSheet = byId('iosSheet');
-    el.iosSheetStep = byId('iosSheetStep');
     el.entryCompass = byId('journeyBtn');
     el.entryActions = byId('entryActions');
     el.journeyLabel = byId('journeyLabel');
@@ -3423,7 +3378,9 @@
 
     var splash = byId('bootSplash');
     if (splash) {
-      var finishSplash = function () { splash.classList.add('is-ready'); };
+      var finishSplash = function () {
+        splash.classList.add('is-ready');
+      };
       if (document.readyState === 'complete') finishSplash();
       else window.addEventListener('load', finishSplash, { once: true });
       window.setTimeout(finishSplash, 2500);

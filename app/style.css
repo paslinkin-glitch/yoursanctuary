@@ -1108,10 +1108,6 @@ body:not(.is-inside) .hud {
   transition: color 200ms ease-out;
 }
 
-.entry-footer.is-db-flash {
-  color: var(--gold);
-}
-
 .entry-footer-count {
   color: inherit;
   display: inline-block;
@@ -1126,10 +1122,6 @@ body:not(.is-inside) .hud {
 @keyframes presencePulse {
   from { opacity: 0.45; }
   to { opacity: 1; }
-}
-
-.entry-footer-count.is-switched {
-  color: var(--gold);
 }
 
 .entry-lock {
@@ -1205,33 +1197,6 @@ body:not(.is-inside) .hud {
   text-wrap: balance;
   transform: translateX(-50%);
   pointer-events: none;
-}
-
-.ios-sheet {
-  position: absolute;
-  top: 55%;
-  left: 50%;
-  width: min(100%, 23rem);
-  max-width: 23rem;
-  margin: 0;
-  padding: 12px;
-  transform: translate(-50%, -50%);
-  border: 1px solid var(--hairline-soft);
-  border-radius: var(--radius-card);
-  background: rgba(22, 23, 21, 0.72);
-  text-align: center;
-  pointer-events: auto;
-}
-
-.ios-sheet-step {
-  margin: 0;
-  color: var(--champagne);
-  font-family: var(--sans);
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 1.4;
-  letter-spacing: 0;
-  text-wrap: balance;
 }
 
 /* ----------------------------------------------------------------- finale */
@@ -1734,8 +1699,7 @@ body.is-stars-finale .finale {
   .player-video,
   .stage-videos,
   .stage-vignette,
-  .stage-progress-tick,
-  .finale-paper-card {
+  .stage-progress-tick {
     transition-duration: 1ms !important;
   }
 
@@ -1753,11 +1717,6 @@ body.is-stars-finale .finale {
 
   .stage.is-deep-shadow .stage-vignette {
     opacity: 0.62;
-  }
-
-  .fs-arrow-hint {
-    opacity: 0.58;
-    transform: none;
   }
 
 }
@@ -2224,16 +2183,15 @@ body.is-stars-finale .finale {
 @media(max-height:600px){.entry .entry-head{top:calc(44px + env(safe-area-inset-top,0px))}.entry .entry-portal{bottom:calc(44px + env(safe-area-inset-bottom,0px))}}
 
 /* v142 minimal portal */
-.portal-top{display:flex;align-items:center;justify-content:space-between;position:relative;z-index:5}
-.portal-top img,.entry-brand-mark{width:32px;height:32px;object-fit:contain}
+.entry-brand-mark{width:32px;height:32px;object-fit:contain}
 .portal-menu{position:relative;z-index:10;color:#fff;font:400 13px Manrope,sans-serif}
 .portal-menu summary{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;width:44px;height:44px;cursor:pointer;list-style:none}
 .portal-menu summary::-webkit-details-marker{display:none}
 .portal-menu summary span{width:20px;height:1px;background:currentColor}
 .portal-menu nav{position:absolute;right:0;top:100%;width:220px;background:#111a1bef;padding:10px 16px;border-radius:4px}
 .portal-menu nav a,.portal-menu nav button{display:flex;align-items:center;min-height:44px;color:#fff;text-decoration:none;font:inherit;background:none;border:0;padding:0}
-.portal-enter,.entry #fateBtn{display:inline-flex;align-items:center;justify-content:center;width:112px;min-height:44px;border:1px solid #ffffff99;border-radius:3px;background:transparent;color:#fff;text-decoration:none;font:500 14px Manrope,sans-serif;animation:portal-appear .7s ease both;transition:opacity .2s,background .2s}
-.portal-enter:active,.entry #fateBtn:active{opacity:.65;background:#ffffff15}
+.entry #fateBtn{display:inline-flex;align-items:center;justify-content:center;width:112px;min-height:44px;border:1px solid #ffffff99;border-radius:3px;background:transparent;color:#fff;text-decoration:none;font:500 14px Manrope,sans-serif;animation:portal-appear .7s ease both;transition:opacity .2s,background .2s}
+.entry #fateBtn:active{opacity:.65;background:#ffffff15}
 @keyframes portal-appear{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
 .entry-brand-mark{position:absolute;left:24px;top:calc(22px + env(safe-area-inset-top,0px));z-index:5}
 .entry-menu{position:absolute;right:24px;top:calc(16px + env(safe-area-inset-top,0px))}
@@ -2246,58 +2204,50 @@ body.is-stars-finale .finale {
 .entry .entry-actions{align-items:flex-start}
 .entry .entry-bg::after{background:linear-gradient(180deg,#080c0d80,transparent 55%)}
 .entry .entry-veil{background:none}
-@media(prefers-reduced-motion:reduce){.portal-enter,.entry #fateBtn{animation:none;transition:none}}
+@media(prefers-reduced-motion:reduce){.entry #fateBtn{animation:none;transition:none}}
 
-.portal-top img,.entry-brand-mark{width:52px;height:58px;object-fit:contain}.entry-brand-mark{top:calc(12px + env(safe-area-inset-top,0px))}.portal-top{min-height:58px}.entry .entry-foot{top:calc(74px + env(safe-area-inset-top,0px) + clamp(20px,5svh,52px))}.boot-mark{width:112px;height:124px;object-fit:contain}
+.entry-brand-mark{width:52px;height:58px;object-fit:contain}.entry-brand-mark{top:calc(12px + env(safe-area-inset-top,0px))}.entry .entry-foot{top:calc(74px + env(safe-area-inset-top,0px) + clamp(20px,5svh,52px))}.boot-mark{width:112px;height:124px;object-fit:contain}
 
 /* v144 — compact balanced portal */
-body.portal-landing .portal-page{padding-inline:16px}
-body.portal-landing .portal-top{min-height:44px}
-.portal-top img,.entry-brand-mark{width:24px;height:27px}
+.entry-brand-mark{width:24px;height:27px}
 .entry-brand-mark{left:16px;top:calc(24px + env(safe-area-inset-top,0px))}
 .entry-menu{right:16px;top:calc(16px + env(safe-area-inset-top,0px))}
-body.portal-landing .portal-copy{margin-top:18px}
 .entry .entry-foot{inset:calc(78px + env(safe-area-inset-top,0px)) 16px auto;height:auto}
-body.portal-landing .portal-copy h1.portal-heading,.entry .entry-subtitle{font-weight:400;margin:0 0 8px;font-size:clamp(30px,8vw,54px);line-height:1.12}
-.portal-heading em,.entry-subtitle em{font-style:oblique 14deg;font-synthesis:style}
-body.portal-landing .portal-copy .portal-tagline,.entry .portal-tagline{font:300 13px/1.5 Manrope,sans-serif;color:#fff;margin:0;text-shadow:0 1px 6px #0009}
-body.portal-landing .portal-enter,.entry #fateBtn{position:fixed;left:16px;bottom:calc(10dvh + env(safe-area-inset-bottom,0px));width:70px;min-width:70px;max-width:70px;height:44px;min-height:44px;padding:0;border:0;background:none;border-radius:2px;font:500 12px Manrope,sans-serif;box-sizing:border-box;isolation:isolate;animation:none;z-index:6;display:inline-flex;align-items:center;justify-content:center}
-body.portal-landing .portal-enter::before,.entry #fateBtn::before{content:"";position:absolute;inset:8px 0;border:1px solid #ffffff80;border-radius:2px;pointer-events:none;animation:portal-border-breathe 4s ease-in-out infinite}
+.entry .entry-subtitle{font-weight:400;margin:0 0 8px;font-size:clamp(30px,8vw,54px);line-height:1.12}
+.entry-subtitle em{font-style:oblique 14deg;font-synthesis:style}
+.entry .portal-tagline{font:300 13px/1.5 Manrope,sans-serif;color:#fff;margin:0;text-shadow:0 1px 6px #0009}
+.entry #fateBtn{position:fixed;left:16px;bottom:calc(10dvh + env(safe-area-inset-bottom,0px));width:70px;min-width:70px;max-width:70px;height:44px;min-height:44px;padding:0;border:0;background:none;border-radius:2px;font:500 12px Manrope,sans-serif;box-sizing:border-box;isolation:isolate;animation:none;z-index:6;display:inline-flex;align-items:center;justify-content:center}
+.entry #fateBtn::before{content:"";position:absolute;inset:8px 0;border:1px solid #ffffff80;border-radius:2px;pointer-events:none;animation:portal-border-breathe 4s ease-in-out infinite}
 @keyframes portal-border-breathe{0%,100%{border-color:#ffffff66}50%{border-color:#fff;box-shadow:0 0 5px #ffffff30}}
 .entry #fateBtn::after{display:none}
-body.portal-landing .portal-enter:active,.entry #fateBtn:active{transform:scale(.97);opacity:.75}
-body.portal-landing .portal-page:after,.entry .entry-bg::after{background:linear-gradient(180deg,#080c0d99,transparent 48%,transparent 72%,#080c0d80)}
-@media(prefers-reduced-motion:reduce){body.portal-landing .portal-enter::before,.entry #fateBtn::before{animation:none}}
+.entry #fateBtn:active{transform:scale(.97);opacity:.75}
+.entry .entry-bg::after{background:linear-gradient(180deg,#080c0d99,transparent 48%,transparent 72%,#080c0d80)}
+@media(prefers-reduced-motion:reduce){.entry #fateBtn::before{animation:none}}
 
 /* v145 portal refinements */
-body.portal-landing .portal-copy{margin-top:34px}
 .entry .entry-foot{top:calc(94px + env(safe-area-inset-top,0px))}
-body.portal-landing .portal-enter,.entry #fateBtn{bottom:calc(13dvh + env(safe-area-inset-bottom,0px))}
-body.portal-landing .portal-enter::before,.entry #fateBtn::before{animation:portal-cta-pulse 2.4s ease-in-out infinite}
+.entry #fateBtn{bottom:calc(13dvh + env(safe-area-inset-bottom,0px))}
+.entry #fateBtn::before{animation:portal-cta-pulse 2.4s ease-in-out infinite}
 @keyframes portal-cta-pulse{0%,100%{border-color:#ffffff80;box-shadow:0 0 0 0 #ffffff00;background:#ffffff05}50%{border-color:#fff;box-shadow:0 0 12px 2px #ffffff65,0 0 0 5px #ffffff15;background:#ffffff20}}
-@media(prefers-reduced-motion:reduce){body.portal-landing .portal-enter::before,.entry #fateBtn::before{animation:none}}
+@media(prefers-reduced-motion:reduce){.entry #fateBtn::before{animation:none}}
 
 /* v149: never show obsolete entry artwork */
 .entry .entry-bg{background-color:#161715!important}
 
 /* v161 — premium entrance: anthracite first paint, liquid glass CTA,
    thinner chrome and a PWA-only breathing hint. */
-.entry .entry-bg,
-body.portal-landing .portal-page{background-color:#161715}
-.entry .entry-subtitle,
-body.portal-landing .portal-copy h1.portal-heading {
+.entry .entry-bg{background-color:#161715}
+.entry .entry-subtitle {
   line-height:1.1!important;
   letter-spacing:-.02em!important;
   text-shadow:0 2px 26px rgba(0,0,0,.58),0 1px 2px rgba(0,0,0,.48)!important;
 }
-.portal-top img,.entry-brand-mark{width:22px;height:25px;opacity:.92;filter:drop-shadow(0 1px 6px rgba(0,0,0,.42))}
+.entry-brand-mark{width:22px;height:25px;opacity:.92;filter:drop-shadow(0 1px 6px rgba(0,0,0,.42))}
 .entry-brand-mark{left:max(16px,env(safe-area-inset-left,0px));top:calc(24px + env(safe-area-inset-top,0px))}
 .entry-menu{right:max(16px,env(safe-area-inset-right,0px));top:calc(16px + env(safe-area-inset-top,0px))}
-body.portal-landing .portal-page{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .portal-menu summary{gap:5.5px}
 .portal-menu summary span{width:21px;height:1.5px;border-radius:999px;background:rgba(245,245,240,.92)}
 
-body.portal-landing .portal-enter,
 .entry #fateBtn{
   width:auto;min-width:112px;max-width:none;height:46px;min-height:46px;padding:0 22px;
   border:1px solid rgba(255,255,255,.28)!important;border-radius:12px!important;
@@ -2309,14 +2259,10 @@ body.portal-landing .portal-enter,
   isolation:isolate;animation:none;
   transition:transform 180ms var(--motion-ease),background-color 220ms ease,box-shadow 220ms ease,opacity 180ms ease;
 }
-body.portal-landing .portal-enter::before,
 .entry #fateBtn::before{display:none!important;animation:none!important}
-body.portal-landing .portal-enter:active,
 .entry #fateBtn:active{transform:scale(.96)!important;opacity:.92;background:rgba(255,255,255,.16)!important}
-body.portal-landing .portal-enter:focus-visible,
 .entry #fateBtn:focus-visible{outline:1px solid rgba(255,255,255,.72);outline-offset:4px}
 @media(hover:hover) and (pointer:fine){
-  body.portal-landing .portal-enter:hover,
   .entry #fateBtn:hover{background:rgba(255,255,255,.14)!important;box-shadow:0 12px 32px rgba(0,0,0,.26),inset 0 1px 0 rgba(255,255,255,.22)}
 }
 
@@ -2334,7 +2280,7 @@ body.is-pwa.is-hint-gone .entry-swipe-hint{display:none!important}
 @keyframes swipe-hint-breathe{0%,100%{opacity:.38}50%{opacity:1}}
 @media(prefers-reduced-motion:reduce){
   .entry-swipe-hint{animation:none!important;opacity:.8}
-  body.portal-landing .portal-enter,.entry #fateBtn{transition:none!important}
+  .entry #fateBtn{transition:none!important}
 }
 
 /* Fate is video and sound only: no captions, no scene line, no whisper. */
@@ -2419,5 +2365,4 @@ body.is-pwa.is-hint-gone .entry-swipe-hint{display:none!important}
 .stage-hint[hidden],.stage-hint-gift[hidden]{display:none!important}
 .stage-hint-gift{max-width:30ch;margin:0 0 3px;font-family:var(--serif);font-style:italic;font-weight:400;font-size:clamp(16px,4.4vw,21px);line-height:1.35;letter-spacing:.01em;text-transform:none;color:#F5F2EB;}
 .stage-hint-line{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 10px;margin:0;}
-.stage-hint-sep{opacity:.45}
 body:not(.is-inside) .stage-hint{display:none!important}
