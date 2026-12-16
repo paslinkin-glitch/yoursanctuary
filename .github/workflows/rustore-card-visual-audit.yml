@@ -1,0 +1,62 @@
+name: RuStore card visual audit
+on:
+  push:
+    branches: [release/rustore-1.1-1006-prepare]
+    paths: ['.github/workflows/rustore-card-visual-audit.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Compare draft artwork to already public artwork
+        env:
+          RUSTORE_KEY_ID: ${{ secrets.RUSTORE_KEY_ID }}
+          RUSTORE_PRIVATE_KEY: ${{ secrets.RUSTORE_PRIVATE_KEY }}
+          RUSTORE_API_BASE: https://public-api.rustore.ru
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os,json,urllib.request,urllib.parse,tempfile,subprocess,base64,hashlib
+          from scripts.rustore.rustore_api import client_from_env,_unwrap_payload
+          c=client_from_env()
+          base="/public/v2/application/ru.yoursanctuary.android/version"
+          def get(p,params=None): return _unwrap_payload(c._request_json("GET",p,params=params))
+          def fetch(url):
+              u=urllib.parse.urlparse(url)
+              if u.scheme!="https" or not u.netloc: raise ValueError("non-HTTPS asset")
+              with urllib.request.urlopen(url,timeout=25) as r:
+                  data=r.read(6*1024*1024)
+                  if len(data)>=6*1024*1024: raise ValueError("asset too large")
+              return data
+          def inspect(label,raw,published):
+              with tempfile.TemporaryDirectory() as td:
+                  source=td+"/source"; dest=td+"/preview.jpg"
+                  open(source,"wb").write(raw)
+                  dims=subprocess.check_output(["identify","-format","%wx%h",source],text=True,stderr=subprocess.DEVNULL)
+                  print(f"IMAGE_INFO {label} {dims} bytes={len(raw)} sha256={hashlib.sha256(raw).hexdigest()}")
+                  if published:
+                      subprocess.run(["convert",source,"-resize","520x390>","-quality","64",dest],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                      print(f"PREVIEW_{label}="+base64.b64encode(open(dest,"rb").read()).decode())
+          draft=get(base+"/2065033385"); active=get(base+"/2065005072")
+          print("DRAFT_META="+json.dumps({k:draft.get(k) for k in ("versionId","versionStatus","appName","shortDescription","fullDescription","whatsNew","publishType","categories","ageLegal")},ensure_ascii=False))
+          if draft.get("versionStatus")!="DRAFT": raise SystemExit("Target not draft")
+          ds=get(base+"/2065033385/image/screenshot",{"size":100,"page":0}); ps=get(base+"/2065005072/image/screenshot",{"size":100,"page":0})
+          print(f"SCREEN_COUNT={ds.get('totalElements')}")
+          dicon=fetch(draft["iconUrl"]); picon=fetch(active["iconUrl"])
+          same=dicon==picon
+          print(f"ICON_SAME_AS_ACTIVE={same}")
+          inspect("ICON",dicon,same)
+          active_media=[]
+          for x in active.get("fileUids",[]):
+              if x.get("type")=="SCREENSHOT" and x.get("fileUrl"):
+                  active_media.append(fetch(x["fileUrl"]))
+          for i,x in enumerate(sorted([x for x in draft.get("fileUids",[]) if x.get("type")=="SCREENSHOT"],key=lambda x:x.get("ordinal",0))):
+              data=fetch(x["fileUrl"]); same=data in active_media
+              print(f"SCREEN_{i}_SAME_AS_ACTIVE={same} orientation={x.get('orientation')}")
+              inspect(f"SCREEN{i}",data,same)
+          PY
