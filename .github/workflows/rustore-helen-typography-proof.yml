@@ -1,0 +1,90 @@
+name: RuStore editorial typography correction
+on:
+  push:
+    branches: [release/rustore-1.1-1006-prepare]
+    paths: ['.github/workflows/rustore-helen-typography-proof.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: editorial-source-screens
+          path: ${{ runner.temp }}/source
+          run-id: 49794993988
+          github-token: ${{ github.token }}
+      - name: Render typography aligned to approved editorial reference
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/editorial"
+          cp app/fonts/{cormorant-garamond,manrope}-cyrillic.woff2 "$RUNNER_TEMP/editorial/"
+          cd "$RUNNER_TEMP/editorial"
+          npm install --no-audit --no-fund --save-exact playwright@1.55.1 @fontsource/cormorant-garamond
+          cat > make.cjs <<'JS'
+          const fs=require('fs'), crypto=require('crypto'), path=require('path'), {chromium}=require('playwright');
+          const scenes=[
+            ['06','Смени мир','свайпом','464c49610219c8b4079e77c68d541be7f8f2dc1033b7776bb82865c1a5063a2d'],
+            ['00','Место, где можно','выдохнуть','92ceac3f9163acade04e6ba4943cb3e1ac9c990e5a597916159640a164e71b2e'],
+            ['01','Атмосферные','путешествия','00e5e9f5f1bf06da7db952c5afb7e171da8fcb7d87a4aba0e94fee690a13f34a'],
+            ['09','и природа','Музыка','f9abb5175da9b6368f7f69c2a10c4e12b7b428a3bfca4e472e4ffe4a225b8ab8'],
+            ['07','Вне','повседневности','cce05e1469a00251f14b151f48713089243d5ed621d6086adb4e675f94a5fcec']
+          ];
+          const font=(p)=>fs.readFileSync(p).toString('base64');
+          (async()=>{
+            const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
+            const page=await browser.newPage({viewport:{width:1080,height:1920},deviceScaleFactor:1});
+            for(let i=0;i<scenes.length;i++){
+              const [n,a,b,sha]=scenes[i];const raw=fs.readFileSync(path.join(process.env.RUNNER_TEMP,'source','screen'+n+'.jpg'));
+              if(crypto.createHash('sha256').update(raw).digest('hex')!==sha)throw Error('Source mismatch');
+              const colors=[['#0a2429','#315e61','#c1e0d3'],['#251e16','#76664b','#eee0b5'],['#15232d','#68808d','#d9e7ed'],['#18251d','#657a57','#d9e6c1'],['#102a2a','#477e7b','#c4e5dc']][i];
+              const sizes=[[68,187],[63,173],[70,159],[70,194],[72,137]][i];
+              const positions=[[68,118,78,247],[68,120,77,130],[68,120,79,95],[252,590,26,96],[70,130,84,75]][i];
+              const data=raw.toString('base64');
+              const html=`<!doctype html><html lang="ru"><meta charset="utf-8"><style>
+              @font-face{font-family:Manrope;src:url(data:font/woff2;base64,${font('manrope-cyrillic.woff2')});font-weight:100 900}
+              @font-face{font-family:Editorial;src:url(data:font/woff2;base64,${font('node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-cyrillic-600-italic.woff2')});font-weight:600;font-style:italic}
+              *{box-sizing:border-box}body{margin:0;width:1080px;height:1920px;background:${colors[0]};color:#fbfaf5;overflow:hidden}
+              .ambient{position:absolute;inset:-120px;background-image:url('data:image/jpeg;base64,${data}');background-size:cover;background-position:center;filter:blur(100px) saturate(.85);opacity:.45;transform:scale(1.1)}
+              .wash{position:absolute;inset:0;background:radial-gradient(ellipse at 80% 72%,${colors[1]}c9 0%,transparent 58%),linear-gradient(180deg,${colors[0]} 0%,${colors[0]}e8 22%,${colors[0]}62 65%,${colors[0]}80 100%)}
+              header{position:absolute;inset:0 auto auto 0;width:1080px;height:384px}
+              .line1{position:absolute;top:${positions[0]}px;left:${positions[1]}px;font:700 ${sizes[0]}px/1.12 Manrope,sans-serif;letter-spacing:-2px;white-space:nowrap;color:#fbfaf5}
+              .line2{position:absolute;top:${positions[2]+(i===3?0:58)}px;left:${positions[3]}px;font:italic 600 ${sizes[1]}px/.98 Editorial,serif;letter-spacing:-3px;white-space:nowrap;color:#fbfaf5}
+              .screen{position:absolute;top:389px;left:122px;width:836px;height:1486.222px;border-radius:49px;box-shadow:0 39px 77px rgba(0,0,0,.63),0 13px 25px rgba(0,0,0,.36),0 0 0 2px rgba(255,255,255,.18);overflow:hidden}
+              .screen img{width:100%;height:100%;display:block;object-fit:contain;border-radius:inherit}
+              </style><div class="ambient"></div><div class="wash"></div><header><div class="line1">${a}</div><div class="line2">${b}</div></header><div class="screen"><img src="data:image/jpeg;base64,${data}"></div></html>`;
+              await page.setContent(html);await page.evaluate(()=>document.fonts.ready);await page.locator('img').evaluate(x=>x.decode());
+              const bounds=await page.evaluate(()=>[...document.querySelectorAll('header div')].map(x=>({w:x.getBoundingClientRect().width,r:x.getBoundingClientRect().right,b:x.getBoundingClientRect().bottom})));
+              if(bounds.some(x=>x.w>920||x.r>1032||x.b>375))throw Error('Title overflows '+i+' '+JSON.stringify(bounds));
+              await page.screenshot({path:'card'+i+'.jpg',type:'jpeg',quality:96});
+            }
+            await browser.close()
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+          node make.cjs
+          python3 -m venv "$RUNNER_TEMP/ys-proof-venv"
+          "$RUNNER_TEMP/ys-proof-venv/bin/pip" -q install Pillow==11.3.0
+          "$RUNNER_TEMP/ys-proof-venv/bin/python" - <<'PY'
+          from pathlib import Path
+          from PIL import Image,ImageDraw
+          import io,base64,hashlib
+          sheet=Image.new('RGB',(5*216,384),'white')
+          for i in range(5):
+              p=Path(f"card{i}.jpg");raw=p.read_bytes();im=Image.open(p)
+              assert im.size==(1080,1920) and len(raw)<3*1024*1024
+              print(f"PROOF {p.name} SHA={hashlib.sha256(raw).hexdigest()} bytes={len(raw)}")
+              sm=im.resize((216,384));sheet.paste(sm,(i*216,0))
+          b=io.BytesIO();sheet.save(b,'JPEG',quality=82)
+          print('CONTACT='+base64.b64encode(b.getvalue()).decode())
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: helen-typography-screens
+          path: ${{ runner.temp }}/editorial/card*.jpg
+          retention-days: 2
