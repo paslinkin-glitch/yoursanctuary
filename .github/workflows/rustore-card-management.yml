@@ -1,0 +1,150 @@
+name: RuStore card management (no APK)
+on:
+  push:
+    branches: [integration/rustore-card-20261216]
+    paths: ['.github/workflows/rustore-card-management.yml']
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [read, smoke, edit-draft]
+        default: read
+      confirm:
+        description: "DRAFT ONLY for smoke or edit-draft"
+        type: string
+      version_id:
+        description: "Existing draft ID for edit-draft"
+        type: string
+      app_name:
+        description: "New name (optional)"
+        type: string
+      short_description:
+        description: "New short description (optional)"
+        type: string
+      full_description:
+        description: "New full description (optional)"
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: rustore-release
+  cancel-in-progress: false
+jobs:
+  card:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Read or edit draft only
+        env:
+          RUSTORE_KEY_ID: ${{ secrets.RUSTORE_KEY_ID }}
+          RUSTORE_PRIVATE_KEY: ${{ secrets.RUSTORE_PRIVATE_KEY }}
+          RUSTORE_API_BASE: https://public-api.rustore.ru
+          MODE: ${{ inputs.mode || 'smoke' }}
+          CONFIRM: ${{ inputs.confirm }}
+          EVENT: ${{ github.event_name }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          DRAFT_ID: ${{ inputs.version_id }}
+          APP_NAME: ${{ inputs.app_name }}
+          SHORT_DESCRIPTION: ${{ inputs.short_description }}
+          FULL_DESCRIPTION: ${{ inputs.full_description }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          from scripts.rustore.rustore_api import client_from_env, _unwrap_payload, RuStoreAPIError
+          package = "ru.yoursanctuary.android"
+          p1 = f"/public/v1/application/{package}/version"
+          p2 = f"/public/v2/application/{package}/version"
+          client = client_from_env()
+          def req(method, path, body=None, params=None):
+              return _unwrap_payload(client._request_json(method, path, body=body, params=params, attempts=1 if method != "GET" else 3))
+          def versions():
+              d = req("GET", p1, params={"filterTestingType":"ALL","page":0,"size":100})
+              items = d["content"]
+              if len(items) >= 100 or d.get("totalPages", 1) > 1:
+                  raise RuntimeError("Version list not exhaustive")
+              return {int(x["versionId"]): x["versionStatus"] for x in items}
+          def detail(vid):
+              return req("GET", f"{p2}/{vid}")
+          def metadata(d):
+              return {k:d.get(k) for k in ("appName","shortDescription","fullDescription")}
+          def check_draft(vid):
+              if versions().get(vid) != "DRAFT":
+                  raise RuntimeError("Target is not a current draft")
+          def main():
+              client.authenticate()
+              print("AUTH=PASS")
+              app = next(a for a in client.get_apps() if a.package_name == package)
+              before = versions()
+              active = [i for i,s in before.items() if s == "ACTIVE"]
+              if len(active) != 1:
+                  raise RuntimeError("Exactly one active version required")
+              vid = active[0]
+              published = metadata(detail(vid))
+              if not all(isinstance(x,str) for x in published.values()):
+                  raise RuntimeError("Missing metadata")
+              print(f"APP=PASS active={vid} version={app.version_name}")
+              screens = req("GET", f"{p2}/{vid}/image/screenshot", params={"size":100,"page":0})
+              print(f"METADATA=PASS SCREENSHOTS=PASS count={screens.get('totalElements')}")
+              mode = os.environ["MODE"]
+              if mode == "read":
+                  return
+              push_test = os.environ["EVENT"] == "push" and os.environ["RUN_ATTEMPT"] == "1" and mode == "smoke"
+              if not push_test and os.environ["CONFIRM"] != "DRAFT ONLY":
+                  raise RuntimeError("Explicit DRAFT ONLY required")
+              if mode == "edit-draft":
+                  draft = int(os.environ["DRAFT_ID"])
+                  check_draft(draft)
+                  update = {k:os.environ[v] for k,v,n in [("appName","APP_NAME",50),("shortDescription","SHORT_DESCRIPTION",80),("fullDescription","FULL_DESCRIPTION",4000)] if os.environ[v] and len(os.environ[v]) <= n}
+                  for v,n in [("APP_NAME",50),("SHORT_DESCRIPTION",80),("FULL_DESCRIPTION",4000)]:
+                      if len(os.environ[v]) > n:
+                          raise RuntimeError("Metadata length limit exceeded")
+                  if not update:
+                      raise RuntimeError("No metadata supplied")
+                  req("PATCH", f"{p2}/{draft}", update)
+                  if any(detail(draft).get(k) != v for k,v in update.items()):
+                      raise RuntimeError("Draft read-back mismatch")
+                  print("DRAFT_EDIT=PASS")
+              elif mode == "smoke":
+                  # POST can replace a pre-existing draft. Fail closed unless only one active version exists.
+                  if before != {vid:"ACTIVE"} or versions() != before:
+                      raise RuntimeError("Existing version/draft detected; no create attempted")
+                  created = None
+                  try:
+                      result = req("POST", p1, {"publishType":"MANUAL", **published})
+                      created = int(result["versionId"] if isinstance(result,dict) else result)
+                      if created in before:
+                          raise RuntimeError("Unexpected draft ID")
+                      print(f"DRAFT_CREATE=PASS id={created}")
+                      check_draft(created)
+                      changes = {"appName":"Твое пространство","shortDescription":"Место, где можно выдохнуть."}
+                      req("PATCH", f"{p2}/{created}", changes)
+                      updated = detail(created)
+                      if any(updated.get(k) != v for k,v in changes.items()):
+                          raise RuntimeError("Draft read-back mismatch")
+                      print("DRAFT_EDIT=PASS")
+                  finally:
+                      if created is not None and created not in before:
+                          check_draft(created)
+                          req("DELETE", f"{p1}/{created}")
+                          if created in versions():
+                              raise RuntimeError("Test draft still exists")
+                          print("DRAFT_CLEANUP=PASS")
+              else:
+                  raise RuntimeError("Unknown mode")
+              if versions().get(vid) != "ACTIVE" or metadata(detail(vid)) != published:
+                  raise RuntimeError("Published metadata changed")
+              print("PUBLISHED_UNCHANGED=PASS APK_UPLOAD=NONE MODERATION=NONE PUBLICATION=NONE")
+          try:
+              main()
+          except RuStoreAPIError as e:
+              print(f"API_FAILURE http={e.status} code={e.code} path={e.path}")
+              raise SystemExit(1)
+          except Exception as e:
+              print(f"CHECK_FAILED {type(e).__name__}")
+              raise SystemExit(1)
+          PY
