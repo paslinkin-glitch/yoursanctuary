@@ -3,7 +3,6 @@
   'use strict';
 
   var MUSIC_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-v2/music/';
-  if (window.__YS_MUSIC_ROOT__) MUSIC_ROOT = window.__YS_MUSIC_ROOT__;
   var AMB_ROOT = 'https://s3.twcstorage.ru/digital-sanctuary/audio-v2/amb/';
   var FORMAT = 'm4a';
 
