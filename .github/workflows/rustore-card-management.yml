@@ -1,16 +1,13 @@
 name: RuStore card management (no APK)
 on:
-  push:
-    branches: [integration/rustore-card-20261216]
-    paths: ['.github/workflows/rustore-card-management.yml']
   workflow_dispatch:
     inputs:
       mode:
         type: choice
-        options: [read, smoke, edit-draft]
+        options: [read, smoke, create-draft, edit-draft]
         default: read
       confirm:
-        description: "DRAFT ONLY for smoke or edit-draft"
+        description: "DRAFT ONLY for any draft write"
         type: string
       version_id:
         description: "Existing draft ID for edit-draft"
@@ -42,10 +39,8 @@ jobs:
           RUSTORE_KEY_ID: ${{ secrets.RUSTORE_KEY_ID }}
           RUSTORE_PRIVATE_KEY: ${{ secrets.RUSTORE_PRIVATE_KEY }}
           RUSTORE_API_BASE: https://public-api.rustore.ru
-          MODE: ${{ inputs.mode || 'smoke' }}
+          MODE: ${{ inputs.mode || 'read' }}
           CONFIRM: ${{ inputs.confirm }}
-          EVENT: ${{ github.event_name }}
-          RUN_ATTEMPT: ${{ github.run_attempt }}
           DRAFT_ID: ${{ inputs.version_id }}
           APP_NAME: ${{ inputs.app_name }}
           SHORT_DESCRIPTION: ${{ inputs.short_description }}
@@ -93,22 +88,31 @@ jobs:
               mode = os.environ["MODE"]
               if mode == "read":
                   return
-              push_test = os.environ["EVENT"] == "push" and os.environ["RUN_ATTEMPT"] == "1" and mode == "smoke"
-              if not push_test and os.environ["CONFIRM"] != "DRAFT ONLY":
+              if os.environ["CONFIRM"] != "DRAFT ONLY":
                   raise RuntimeError("Explicit DRAFT ONLY required")
-              if mode == "edit-draft":
-                  draft = int(os.environ["DRAFT_ID"])
-                  check_draft(draft)
+              if mode in {"edit-draft","create-draft"}:
                   update = {k:os.environ[v] for k,v,n in [("appName","APP_NAME",50),("shortDescription","SHORT_DESCRIPTION",80),("fullDescription","FULL_DESCRIPTION",4000)] if os.environ[v] and len(os.environ[v]) <= n}
                   for v,n in [("APP_NAME",50),("SHORT_DESCRIPTION",80),("FULL_DESCRIPTION",4000)]:
                       if len(os.environ[v]) > n:
                           raise RuntimeError("Metadata length limit exceeded")
                   if not update:
                       raise RuntimeError("No metadata supplied")
+                  if mode == "create-draft":
+                      if before != {vid:"ACTIVE"} or versions() != before:
+                          raise RuntimeError("Existing version/draft detected; no create attempted")
+                      result = req("POST", p1, {"publishType":"MANUAL", **published})
+                      draft = int(result["versionId"] if isinstance(result,dict) else result)
+                      if draft in before:
+                          raise RuntimeError("Unexpected draft ID")
+                      print(f"DRAFT_CREATE=PASS id={draft}")
+                  else:
+                      draft = int(os.environ["DRAFT_ID"])
+                  check_draft(draft)
                   req("PATCH", f"{p2}/{draft}", update)
-                  if any(detail(draft).get(k) != v for k,v in update.items()):
+                  updated = detail(draft)
+                  if any(updated.get(k) != v for k,v in update.items()):
                       raise RuntimeError("Draft read-back mismatch")
-                  print("DRAFT_EDIT=PASS")
+                  print(f"DRAFT_EDIT=PASS id={draft}")
               elif mode == "smoke":
                   # POST can replace a pre-existing draft. Fail closed unless only one active version exists.
                   if before != {vid:"ACTIVE"} or versions() != before:
