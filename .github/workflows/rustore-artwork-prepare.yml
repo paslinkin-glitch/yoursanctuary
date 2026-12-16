@@ -68,7 +68,7 @@ jobs:
       - name: Capture matching release UI without changing application files
         run: |
           set -euo pipefail
-          printf '%s\n' 'e5351f58353288b6b55f2ffaa73e0b8e7be307d094e7415dc15ace88645d67a7  app/index.html' '93e0167f5a5a31122d05739e5ab7be5d929d1a543767aeeab6b1ec0f297ca966  app/app.js' '05182bb8e8ad1b189cd43f0ccc2a1f7b21d7c2adf8a96d46f129cbe23401e98c  app/style.css' | sha256sum -c -
+          printf '%s\n' '6d3d04f89071cf918d0f1c70a3ca8d2d808f03e1850bb8663a296fccc7234e13  app/index.html' 'e9791fb2fdc5978c3efa9013228f4de2ee45ba363598c31d7eaf438ce27b7fd7  app/app.js' 'fce2dd82bdb7381b59dab523b4277ff9695b6d33e6bc77f6a7bb53e96855632e  app/style.css' | sha256sum -c -
           export PREVIEW_DIR="$RUNNER_TEMP/ys-preview"
           mkdir -p "$PREVIEW_DIR"
           python3 -m http.server 8765 --bind 127.0.0.1 --directory app >/tmp/ys-preview-server.log 2>&1 &
