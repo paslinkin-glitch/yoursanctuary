@@ -20,8 +20,11 @@ jobs:
           RUSTORE_API_BASE: https://public-api.rustore.ru
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import os,json,urllib.request,urllib.parse,tempfile,subprocess,base64,hashlib
+          python3 -m venv --system-site-packages "$RUNNER_TEMP/ys-image-venv"
+          "$RUNNER_TEMP/ys-image-venv/bin/python" -m pip install --quiet --disable-pip-version-check 'Pillow==11.3.0'
+          "$RUNNER_TEMP/ys-image-venv/bin/python" - <<'PY'
+          import os,json,urllib.request,urllib.parse,tempfile,subprocess,base64,hashlib,io
+          from PIL import Image
           from scripts.rustore.rustore_api import client_from_env,_unwrap_payload
           c=client_from_env()
           base="/public/v2/application/ru.yoursanctuary.android/version"
@@ -34,14 +37,14 @@ jobs:
                   if len(data)>=6*1024*1024: raise ValueError("asset too large")
               return data
           def inspect(label,raw,published):
-              with tempfile.TemporaryDirectory() as td:
-                  source=td+"/source"; dest=td+"/preview.jpg"
-                  open(source,"wb").write(raw)
-                  dims=subprocess.check_output(["identify","-format","%wx%h",source],text=True,stderr=subprocess.DEVNULL)
-                  print(f"IMAGE_INFO {label} {dims} bytes={len(raw)} sha256={hashlib.sha256(raw).hexdigest()}")
-                  if published:
-                      subprocess.run(["convert",source,"-resize","520x390>","-quality","64",dest],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-                      print(f"PREVIEW_{label}="+base64.b64encode(open(dest,"rb").read()).decode())
+              im=Image.open(io.BytesIO(raw))
+              im.load()
+              print(f"IMAGE_INFO {label} {im.width}x{im.height} bytes={len(raw)} sha256={hashlib.sha256(raw).hexdigest()}")
+              if published:
+                  im.thumbnail((520,390))
+                  buf=io.BytesIO()
+                  im.convert("RGB").save(buf,"JPEG",quality=64)
+                  print(f"PREVIEW_{label}="+base64.b64encode(buf.getvalue()).decode())
           draft=get(base+"/2065033385"); active=get(base+"/2065005072")
           print("DRAFT_META="+json.dumps({k:draft.get(k) for k in ("versionId","versionStatus","appName","shortDescription","fullDescription","whatsNew","publishType","categories","ageLegal")},ensure_ascii=False))
           if draft.get("versionStatus")!="DRAFT": raise SystemExit("Target not draft")
