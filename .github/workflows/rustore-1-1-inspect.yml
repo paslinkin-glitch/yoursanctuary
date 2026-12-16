@@ -1,0 +1,44 @@
+name: RuStore 1.1 inspect uploaded file
+on:
+  push:
+    branches: [release/rustore-1.1-1006-prepare]
+    paths: ['.github/workflows/rustore-1-1-inspect.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Read target without modifying it
+        env:
+          RUSTORE_KEY_ID: ${{ secrets.RUSTORE_KEY_ID }}
+          RUSTORE_PRIVATE_KEY: ${{ secrets.RUSTORE_PRIVATE_KEY }}
+          RUSTORE_API_BASE: https://public-api.rustore.ru
+        run: |
+          python3 - <<'PY'
+          import json
+          from scripts.rustore.rustore_api import client_from_env, _unwrap_payload, RuStoreAPIError
+          c=client_from_env()
+          package="ru.yoursanctuary.android"
+          p1=f"/public/v1/application/{package}/version"
+          p2=f"/public/v2/application/{package}/version"
+          def get(path,params=None): return _unwrap_payload(c._request_json("GET",path,params=params))
+          try:
+              c.authenticate()
+              print("AUTH=PASS")
+              rows=get(p1,{"filterTestingType":"ALL","page":0,"size":100})["content"]
+              print("VERSION_LIST="+json.dumps([{k:x.get(k) for k in ("versionId","versionStatus","versionCode","versionName","publishType","testingType")} for x in rows],ensure_ascii=False))
+              for row in rows:
+                  if row.get("versionStatus") not in ("ACTIVE","DRAFT") and row.get("versionId")!=2065033385: continue
+                  vid=row["versionId"]
+                  d=get(f"{p2}/{vid}")
+                  s=get(f"{p2}/{vid}/image/screenshot",{"size":100,"page":0})
+                  print("DETAIL="+json.dumps({"id":vid,"status":d.get("versionStatus"),"name":d.get("appName"),"short":d.get("shortDescription"),"full":d.get("fullDescription"),"whatsNew":d.get("whatsNew"),"publishType":d.get("publishType"),"testingType":d.get("testingType"),"icon":bool(d.get("iconUid") or d.get("iconUrl")),"screens":s.get("totalElements"),"screenOrientations":[x.get("orientation") for x in s.get("content",[])],"files":[{"type":x.get("type"),"hasUrl":bool(x.get("fileUrl"))} for x in d.get("fileUids",[]) or []],"packages":[{k:x.get(k) for k in ("verCode","verName","size","fileName","isMainApk","servicesType","deviceTypes")} for x in d.get("packages",[]) or []],"permissionCategories":list((d.get("permissions") or {}).keys()),"permissionNames":sorted({x.get("permission","") for v in (d.get("permissions") or {}).values() if isinstance(v,list) for x in v if isinstance(x,dict)}),"partialValue":d.get("partialValue")},ensure_ascii=False))
+          except RuStoreAPIError as e:
+              print(f"API_FAILURE http={e.status} code={e.code} path={e.path}")
+              raise SystemExit(1)
+          PY
