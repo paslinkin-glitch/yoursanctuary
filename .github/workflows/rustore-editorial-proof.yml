@@ -1,0 +1,83 @@
+name: RuStore editorial artwork proof
+on:
+  push:
+    branches: [release/rustore-1.1-1006-prepare]
+    paths: ['.github/workflows/rustore-editorial-proof.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: editorial-source-screens
+          path: ${{ runner.temp }}/source
+          run-id: 49794993988
+          github-token: ${{ github.token }}
+      - name: Render five original editorial store cards
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/editorial"
+          cp app/fonts/{cormorant-garamond,manrope}-cyrillic.woff2 "$RUNNER_TEMP/editorial/"
+          cd "$RUNNER_TEMP/editorial"
+          npm install --no-audit --no-fund --save-exact playwright@1.55.1
+          cat > make.cjs <<'JS'
+          const fs=require('fs'), crypto=require('crypto'), path=require('path'), {chromium}=require('playwright');
+          const scenes=[
+            ['06','Смени мир','свайпом','464c49610219c8b4079e77c68d541be7f8f2dc1033b7776bb82865c1a5063a2d'],
+            ['00','Место, где можно','выдохнуть','92ceac3f9163acade04e6ba4943cb3e1ac9c990e5a597916159640a164e71b2e'],
+            ['01','Атмосферные','путешествия','00e5e9f5f1bf06da7db952c5afb7e171da8fcb7d87a4aba0e94fee690a13f34a'],
+            ['09','Музыка','и природа','f9abb5175da9b6368f7f69c2a10c4e12b7b428a3bfca4e472e4ffe4a225b8ab8'],
+            ['07','Вне','повседневности','cce05e1469a00251f14b151f48713089243d5ed621d6086adb4e675f94a5fcec']
+          ];
+          const font=(p)=>fs.readFileSync(p).toString('base64');
+          (async()=>{
+            const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
+            const page=await browser.newPage({viewport:{width:1080,height:1920},deviceScaleFactor:1});
+            for(let i=0;i<scenes.length;i++){
+              const [n,a,b,sha]=scenes[i];const raw=fs.readFileSync(path.join(process.env.RUNNER_TEMP,'source','screen'+n+'.jpg'));
+              if(crypto.createHash('sha256').update(raw).digest('hex')!==sha)throw Error('Source mismatch');
+              const html=`<!doctype html><html lang="ru"><meta charset="utf-8"><style>
+              @font-face{font-family:Manrope;src:url(data:font/woff2;base64,${font('manrope-cyrillic.woff2')});font-weight:100 900}
+              @font-face{font-family:Cormorant;src:url(data:font/woff2;base64,${font('cormorant-garamond-cyrillic.woff2')});font-weight:300 700}
+              *{box-sizing:border-box}body{margin:0;width:1080px;height:1920px;background:#f1eee7;color:#202821;overflow:hidden}
+              header{position:absolute;top:32px;left:60px;width:960px;height:246px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+              .line1{font:700 67px/1.15 Manrope,sans-serif;letter-spacing:-1.8px;white-space:nowrap}
+              .line2{font:600 115px/.98 Cormorant,serif;letter-spacing:-2px;white-space:nowrap}
+              img{position:absolute;top:292px;left:90px;width:900px;height:1600px;border-radius:34px;display:block;object-fit:contain}
+              </style><header><div class="line1">${a}</div><div class="line2">${b}</div></header><img src="data:image/jpeg;base64,${raw.toString('base64')}"></html>`;
+              await page.setContent(html);await page.evaluate(()=>document.fonts.ready);await page.locator('img').evaluate(x=>x.decode());
+              const widths=await page.evaluate(()=>[...document.querySelectorAll('header div')].map(x=>x.getBoundingClientRect().width));
+              if(widths.some(x=>x>960))throw Error('Title overflows '+i+' '+widths);
+              await page.screenshot({path:'card'+i+'.jpg',type:'jpeg',quality:96});
+            }
+            await browser.close()
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+          node make.cjs
+          python3 -m venv "$RUNNER_TEMP/ys-proof-venv"
+          "$RUNNER_TEMP/ys-proof-venv/bin/pip" -q install Pillow==11.3.0
+          "$RUNNER_TEMP/ys-proof-venv/bin/python" - <<'PY'
+          from pathlib import Path
+          from PIL import Image,ImageDraw
+          import io,base64,hashlib
+          sheet=Image.new('RGB',(5*216,384),'white')
+          for i in range(5):
+              p=Path(f"card{i}.jpg");raw=p.read_bytes();im=Image.open(p)
+              assert im.size==(1080,1920) and len(raw)<3*1024*1024
+              print(f"PROOF {p.name} SHA={hashlib.sha256(raw).hexdigest()} bytes={len(raw)}")
+              sm=im.resize((216,384));sheet.paste(sm,(i*216,0))
+          b=io.BytesIO();sheet.save(b,'JPEG',quality=82)
+          print('CONTACT='+base64.b64encode(b.getvalue()).decode())
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: editorial-final-screens
+          path: ${{ runner.temp }}/editorial/card*.jpg
+          retention-days: 2
