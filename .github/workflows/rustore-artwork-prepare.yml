@@ -82,29 +82,32 @@ jobs:
             await page.goto('http://127.0.0.1:8765/?app=1',{waitUntil:'domcontentloaded'});
             await page.waitForTimeout(8000);
             await page.screenshot({path:'screen0.jpg',type:'jpeg',quality:93});
-            await page.locator('#fateBtn').click({timeout:12000});
-            const playing=async()=>{await page.waitForFunction(()=>[...document.querySelectorAll('video.player-video')].some(v=>v.readyState>=2&&v.videoWidth>0&&!v.paused),{},{timeout:50000});await page.waitForTimeout(2500);};
-            await playing();await page.screenshot({path:'screen1.jpg',type:'jpeg',quality:93});
             const client=await page.context().newCDPSession(page);
             const send=(type,x,y)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]});
-            await send('touchStart',180,520);for(let y=470;y>=120;y-=50){await send('touchMove',180,y);await page.waitForTimeout(40);}await send('touchEnd',180,120);
+            const swipe=async()=>{await send('touchStart',180,520);for(let y=470;y>=120;y-=50){await send('touchMove',180,y);await page.waitForTimeout(25);}await send('touchEnd',180,120);};
+            await swipe();
+            const playing=async()=>{await page.waitForFunction(()=>[...document.querySelectorAll('video.player-video')].some(v=>v.readyState>=2&&v.videoWidth>0&&!v.paused),{},{timeout:50000});await page.waitForTimeout(2500);};
+            await playing();await page.screenshot({path:'screen1.jpg',type:'jpeg',quality:93});
+            await swipe();
             await page.waitForTimeout(5000);await playing();await page.screenshot({path:'screen2.jpg',type:'jpeg',quality:93});
             await browser.close();
           })().catch(e=>{console.error(e.message);process.exit(1);});
           JS
-          node capture.cjs
+          node capture.cjs || echo 'CAPTURE_INCOMPLETE'
           python3 -m venv "$RUNNER_TEMP/ys-previews-venv"
           "$RUNNER_TEMP/ys-previews-venv/bin/pip" -q install Pillow==11.3.0
           "$RUNNER_TEMP/ys-previews-venv/bin/python" - <<'PY'
           from PIL import Image
           import io,base64,hashlib
           from pathlib import Path
-          for p in sorted(Path('.').glob('screen*.jpg')):
+          files=sorted(Path('.').glob('screen*.jpg'))
+          for p in files:
               data=p.read_bytes(); im=Image.open(p)
               assert im.size==(1080,1920)
               print(f"CAPTURE {p.name} {im.size} SHA={hashlib.sha256(data).hexdigest()}")
               im.thumbnail((250,440)); b=io.BytesIO(); im.save(b,'JPEG',quality=65)
               print('PREVIEW_'+p.stem+'='+base64.b64encode(b.getvalue()).decode())
+          assert len(files)==3,'Incomplete screenshot set'
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
