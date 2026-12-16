@@ -1,0 +1,94 @@
+name: RuStore 1.1 preflight and metadata draft
+on:
+  push:
+    branches: [release/rustore-1.1-1006-prepare]
+    paths: ['.github/workflows/rustore-1-1-prepare.yml']
+permissions:
+  contents: read
+concurrency:
+  group: rustore-release
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify configured certificate and prepare unpublished draft
+        env:
+          RUSTORE_KEY_ID: ${{ secrets.RUSTORE_KEY_ID }}
+          RUSTORE_PRIVATE_KEY: ${{ secrets.RUSTORE_PRIVATE_KEY }}
+          RUSTORE_API_BASE: https://public-api.rustore.ru
+          ANDROID_CERT_SHA256: ${{ secrets.ANDROID_CERT_SHA256 }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEYSTORE_TYPE: ${{ secrets.ANDROID_KEYSTORE_TYPE }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, re, tempfile, pathlib, base64, subprocess
+          from scripts.rustore.rustore_api import client_from_env, _unwrap_payload, RuStoreAPIError
+          expected = "7f66cb6e5f6a59112c4d37270fee5f545878cdbc90afeb1da432df689922e608"
+          def norm(s): return re.sub(r"[^0-9a-fA-F]","",s).lower()
+          pin = os.getenv("ANDROID_CERT_SHA256","")
+          if pin:
+              if norm(pin) != expected:
+                  print("CERT_PIN=MISMATCH"); raise SystemExit(1)
+              print("CERT_PIN=MATCH")
+          elif os.getenv("ANDROID_KEYSTORE_BASE64") and os.getenv("ANDROID_KEYSTORE_PASSWORD") and os.getenv("ANDROID_KEY_ALIAS"):
+              with tempfile.TemporaryDirectory() as td:
+                  f=pathlib.Path(td)/"signing.p12"
+                  f.write_bytes(base64.b64decode(os.environ["ANDROID_KEYSTORE_BASE64"]))
+                  f.chmod(0o600)
+                  cmd=["keytool","-list","-v","-keystore",str(f),"-storetype",os.getenv("ANDROID_KEYSTORE_TYPE") or "PKCS12","-alias",os.environ["ANDROID_KEY_ALIAS"],"-storepass:env","ANDROID_KEYSTORE_PASSWORD"]
+                  proc=subprocess.run(cmd,capture_output=True,text=True)
+                  m=re.search(r"SHA256:\s*([0-9A-F:]{95})",proc.stdout)
+                  if proc.returncode or not m:
+                      print("CERT_KEYSTORE=UNVERIFIED")
+                  elif norm(m.group(1))!=expected:
+                      print("CERT_KEYSTORE=MISMATCH"); raise SystemExit(1)
+                  else:
+                      print("CERT_KEYSTORE=MATCH")
+          else:
+              print("CERT_PIN=UNAVAILABLE")
+          package="ru.yoursanctuary.android"
+          p1=f"/public/v1/application/{package}/version"
+          p2=f"/public/v2/application/{package}/version"
+          c=client_from_env()
+          def req(method,path,body=None,params=None):
+              return _unwrap_payload(c._request_json(method,path,body=body,params=params,attempts=1 if method!="GET" else 3))
+          def versions():
+              d=req("GET",p1,params={"filterTestingType":"ALL","page":0,"size":100})
+              if len(d["content"])>=100 or d.get("totalPages",1)>1: raise RuntimeError("Incomplete list")
+              return d["content"]
+          try:
+              c.authenticate()
+              print("AUTH=PASS")
+              active=versions()
+              if len(active)!=1 or active[0]["versionStatus"]!="ACTIVE" or int(active[0]["versionCode"])>=1006:
+                  print("PREFLIGHT=BLOCKED existing draft or version"); raise SystemExit(1)
+              aid=int(active[0]["versionId"])
+              detail=req("GET",f"{p2}/{aid}")
+              print(f"ACTIVE_VERSION={active[0]['versionCode']}")
+              old_screens=req("GET",f"{p2}/{aid}/image/screenshot",params={"size":100,"page":0})
+              print(f"EXISTING_SCREENSHOTS={old_screens.get('totalElements')}")
+              payload={"appName":"Твое пространство","shortDescription":"Место, где можно выдохнуть.","fullDescription":"Переключись с повседневной суеты на красоту природы. Атмосферные пейзажи, музыка и путешествия в другие миры. Не нужно ничего делать, достигать или доказывать. Просто листай, замедляйся и наслаждайся моментом. Смени мир свайпом.","whatsNew":"Обновлены название и оформление приложения.","publishType":"INSTANTLY"}
+              if versions()!=active:
+                  print("PREFLIGHT=BLOCKED versions changed"); raise SystemExit(1)
+              result=req("POST",p1,payload)
+              draft=int(result["versionId"] if isinstance(result,dict) else result)
+              print(f"DRAFT_ID={draft}")
+              d=req("GET",f"{p2}/{draft}")
+              for k in ("appName","shortDescription","fullDescription","whatsNew"):
+                  if d.get(k)!=payload[k]:
+                      print("DRAFT_METADATA=MISMATCH",k); raise SystemExit(1)
+              print("DRAFT_METADATA=PASS")
+              print("APK_UPLOAD=NOT_ATTEMPTED MODERATION=NOT_ATTEMPTED PUBLICATION=NOT_ATTEMPTED")
+          except RuStoreAPIError as e:
+              print(f"API_FAILURE http={e.status} code={e.code} path={e.path}")
+              raise SystemExit(1)
+          PY
