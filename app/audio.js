@@ -9,8 +9,8 @@
   /* The master gain is the whole bed. The music bus sits at unity under it and
      the ambience bus is held 18 dB lower (attenuation magnitude, so the bus
      multiplies by 10^(-18/20) ≈ 0.1259): 0.55 × 0.1259 ≈ 0.0692. Both source
-     families are normalised to -16 LUFS and the story masters to -17 LUFS, so
-     the field recordings read hotter than the score; 18 dB of electrical
+     families are normalised to -16 LUFS and the story episodes are levelled
+     to -19 LUFS, so the field recordings read hotter than the score; 18 dB of electrical
      offset keeps the weather clearly under the music on a phone speaker, where
      the dense field recordings otherwise mask the low score (the designer's
      8-12 dB still sounded too loud there). A block with two beds trims each
@@ -28,11 +28,11 @@
   var PAUSE_FADE = 0.3;
   var RESUME_FADE = 0.9;
   var HARD_STOP_FADE = 0.12;
-  /* One second is the designed scene-block handover for the legacy Fate loops:
-     a new theme enters while the old one leaves. A real archetype change gets a
-     longer 3.5 s dissolve so one psychological state flows into the next. The
-     story masters never hand over inside a route, so their own 2.5 s entrance
-     and 5 s tail stay the artistic envelope. */
+  /* One second is the designed handover for the story episodes and the legacy
+     Fate loops: a new theme enters while the old one leaves. A real archetype
+     change gets a longer 3.5 s dissolve so one psychological state flows into
+     the next. Story episodes change only on the block boundaries, never inside
+     a three-scene episode. */
   var CROSSFADE = 1.0;
   var ARCHETYPE_CROSSFADE = 3.5;
   var MUSIC_IN = CROSSFADE;
@@ -46,17 +46,15 @@
   var MUSIC_RUMBLE = 45;
   var AMB_RUMBLE = 90;
 
-  /* One story frame is seven seconds. Both 20-frame masters are rendered to
-     exactly 140 s, so scene three begins at 14 s, six at 35 s and every three
-     frames after that: the episode boundaries of the score land on the clip
-     boundaries the designer asked for. */
+  /* One story frame is seven seconds. The episode boundaries are 14, 35, 56,
+     77, 98 and 119 seconds; the retained 140 s masters use the same geometry
+     for the master clock. The live story score is now seven 14/21 s episodes
+     per route and never uses that clock. */
   var SCENE_SECONDS = 7;
   var MASTER_ENTRY = 2.5;
-  /* The masters already open over 2.5 s and close over 5 s. Adding a long gain
-     ramp on top would double the fade, so the engine only shapes the edge:
-     a short join ramp and a short leave ramp, never a second artistic fade.
-     The three closing depths belong to the looping Fate takes alone; a
-     continuous story master keeps unity so its own tail is the only fade. */
+  /* The two retained 140 s masters already open over 2.5 s and close over 5 s.
+     They are no longer used by the story routes; the story episodes are native
+     loops. Only the looping Fate takes use the closing depth ramp. */
   var MASTER_IN = 0.6;
   var MASTER_OUT = 0.8;
 
@@ -95,11 +93,24 @@
   var LIMIT_KNEE = 0.70;
   var LIMIT_STEPS = 8192;
 
-  /* Two continuous story masters, the seven single-theme legacy takes, and the
-     seven Fate stream takes rendered from _audio_src/ by audio-convert.yml.
-     The masters are never restarted and never loop as elements; the legacy
-     takes keep their native loop; a stream take plays exactly once. */
+  /* The fourteen story episodes, the seven single-theme legacy takes, the two
+     retained 140 s masters and the seven Fate stream takes. Story episodes keep
+     their native loop; the legacy takes keep theirs; a stream take plays once. */
   var MUSIC = {
+    journey_01: { file: 'story/journey_01_vhod', level: 1 },
+    journey_02: { file: 'story/journey_02_put', level: 1 },
+    journey_03: { file: 'story/journey_03_prepyatstvie', level: 1 },
+    journey_04: { file: 'story/journey_04_vstrecha', level: 1 },
+    journey_05: { file: 'story/journey_05_poterya', level: 1 },
+    journey_06: { file: 'story/journey_06_snova_put', level: 1 },
+    journey_07: { file: 'story/journey_07_pogloshchenie', level: 1 },
+    stars_01: { file: 'story/stars_01_probuzhdenie', level: 1 },
+    stars_02: { file: 'story/stars_02_spusk', level: 1 },
+    stars_03: { file: 'story/stars_03_bezdna', level: 1 },
+    stars_04: { file: 'story/stars_04_ochishchenie', level: 1 },
+    stars_05: { file: 'story/stars_05_voskhozhdenie', level: 1 },
+    stars_06: { file: 'story/stars_06_svet', level: 1 },
+    stars_07: { file: 'story/stars_07_vozrozhdenie', level: 1 },
     journey_master: { file: 'journey_master', level: 1, master: true },
     stars_master: { file: 'stars_master', level: 1, master: true },
     journey: { file: 'journey', level: 1 },
@@ -167,28 +178,28 @@
     return out;
   }
 
-  /* Journey, 20 frames. The story now runs on one continuous master, but the
-     approved block map stays documented: every three frames is one episode of
-     the master and the master's own crossfades sit on 3, 6, 9, 12, 15 and 18. */
+  /* Journey, 20 frames. Each approved block is one self-contained episode
+     track; the music changes only on the boundaries 2->3, 5->6, 8->9, 11->12,
+     14->15 and 17->18 and keeps looping inside a block. */
   var JOURNEY_MUSIC = [0].concat(
-    repeat('journey', 2),    /* 1-2   entrance */
-    repeat('journey', 3),    /* 3-5   the path */
-    repeat('tension', 3),    /* 6-8   the obstacle */
-    repeat('tension', 3),    /* 9-11  the meeting */
-    repeat('abyss', 3),      /* 12-14 the loss */
-    repeat('abyss', 3),      /* 15-17 the path again */
-    repeat('hope', 3)        /* 18-20 the absorption */
+    repeat('journey_01', 2),  /* 1-2   entrance */
+    repeat('journey_02', 3),  /* 3-5   the path */
+    repeat('journey_03', 3),  /* 6-8   the obstacle */
+    repeat('journey_04', 3),  /* 9-11  the meeting */
+    repeat('journey_05', 3),  /* 12-14 the loss */
+    repeat('journey_06', 3),  /* 15-17 the path again */
+    repeat('journey_07', 3)   /* 18-20 the absorption */
   );
 
   /* To the stars, 20 frames, the same seven-block dramaturgy. */
   var STARS_MUSIC = [0].concat(
-    repeat('stars_dark', 2),  /* 1-2   awakening */
-    repeat('stars_dark', 3),  /* 3-5   the descent */
-    repeat('abyss', 3),       /* 6-8   the abyss */
-    repeat('stars_rise', 3),  /* 9-11  purification */
-    repeat('stars_rise', 3),  /* 12-14 the ascent */
-    repeat('stars_light', 3), /* 15-17 the light */
-    repeat('hope', 3)         /* 18-20 rebirth */
+    repeat('stars_01', 2),   /* 1-2   awakening */
+    repeat('stars_02', 3),   /* 3-5   the descent */
+    repeat('stars_03', 3),   /* 6-8   the abyss */
+    repeat('stars_04', 3),   /* 9-11  purification */
+    repeat('stars_05', 3),   /* 12-14 the ascent */
+    repeat('stars_06', 3),   /* 15-17 the light */
+    repeat('stars_07', 3)    /* 18-20 rebirth */
   );
 
   /* The four Fate archetype palettes stay in the engine as the documented
@@ -412,7 +423,7 @@
     }
     var table = SCENE_MUSIC[activeRoute] || JOURNEY_MUSIC;
     if (number >= table.length) return '';
-    return activeRoute + '_master';
+    return table[number] || '';
   }
 
   function fatePoolKey(key) {
@@ -1368,11 +1379,14 @@
     var previous = musicVoices[musicKey];
     var scene = activeScene;
     if (record === previous && record.live && !record.el.paused) {
-      /* The same master never restarts: the new frame only re-anchors the
-         clock and lets the hybrid loop remove any real drift. */
-      sceneStartedAt = now();
-      if (Number(record.el.playbackRate) !== 1) setRate(record, 1);
-      startSync();
+      /* The same take never restarts. A retained 140 s master also needs its
+         clock re-anchored and its hybrid loop resumed; a story episode is a
+         native loop and must not be seeked or rate-shifted here at all. */
+      if (record.master) {
+        sceneStartedAt = now();
+        if (Number(record.el.playbackRate) !== 1) setRate(record, 1);
+        startSync();
+      }
       return true;
     }
     if (record.starting) {
@@ -1642,9 +1656,10 @@
       : '';
     var key = musicFor(number, nextArchetype);
     if (!key) return false;
-    /* The story master is already streaming; warming it would only compete with
-       the video. A Fate stream key is the take that is already on air, so it is
-       never re-announced behind itself. */
+    /* A retained story master is already streaming; warming it would only
+       compete with the video. A Fate stream key is the take that is already on
+       air, so it is never re-announced behind itself. An episode may be prepared
+       at metadata size; it is not started until its own frame block arrives. */
     if (storyKey(key)) return true;
     var record = voiceFor('music', key);
     if (record && record.el && !record.live) {

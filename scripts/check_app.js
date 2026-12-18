@@ -7,8 +7,9 @@
  * Static: scene catalogues, the unified 60-scene registry, the service worker
  * shell, version markers, local paths, DOM ids, font files and the explicit
  * 20-scene score binding.
- * Online (optional): the forty production video URLs (1080p/720p), the sixteen
- * production audio URLs (WebM + M4A) via HEAD and a one-byte Range.
+ * Online (optional): the production video URLs (1080p/720p), the legacy audio,
+ * the fourteen story episodes and the retained masters via HEAD and a one-byte
+ * Range.
  */
 
 const fs = require('fs');
@@ -203,11 +204,11 @@ check('stars: the final scene keeps the cold palette',
 check('stars: the final scene holds its frame and is the finale',
   Boolean(STARS) && STARS[19].holdEnd === true && STARS[19].is_finale === true && !STARS[19].earlyStars);
 const STARS_THEMES = ['shadows-and-dust', 'penumbra', 'ephemera', 'the-climb', 'adrift-among-infinite-stars'];
-const STARS_EPISODES = [
+const STARS_VIDEO_EPISODES = [
   [1, 4, 0], [5, 8, 1], [9, 13, 2], [14, 17, 3], [18, 20, 4]
 ];
 check('stars: the five music episodes follow 01-04 / 05-08 / 09-13 / 14-17 / 18-20',
-  Boolean(STARS) && STARS_EPISODES.every(([from, to, theme]) =>
+  Boolean(STARS) && STARS_VIDEO_EPISODES.every(([from, to, theme]) =>
     STARS.slice(from - 1, to).every((clip) => clip.theme === STARS_THEMES[theme]) &&
     STARS[from - 1].episode === theme + 1 && STARS[to - 1].episode === theme + 1));
 check('unified: total mirrors the array', W.VIDEOS_UNIFIED_TOTAL === (UNIFIED && UNIFIED.length));
@@ -379,6 +380,38 @@ const playerSource = read('player.js');
 const masterBuild = read('.github/workflows/build-story-masters.yml');
 const masterAudit = read('.github/workflows/master-audio-audit.yml');
 const sceneSeconds = Number((audioSource.match(/var SCENE_SECONDS = (\d+);/) || [])[1]);
+const STORY_EPISODES = [
+  { key: 'journey_01', file: 'journey_01_vhod', route: 'journey', sceneFrom: 1, sceneTo: 2, seconds: 14 },
+  { key: 'journey_02', file: 'journey_02_put', route: 'journey', sceneFrom: 3, sceneTo: 5, seconds: 21 },
+  { key: 'journey_03', file: 'journey_03_prepyatstvie', route: 'journey', sceneFrom: 6, sceneTo: 8, seconds: 21 },
+  { key: 'journey_04', file: 'journey_04_vstrecha', route: 'journey', sceneFrom: 9, sceneTo: 11, seconds: 21 },
+  { key: 'journey_05', file: 'journey_05_poterya', route: 'journey', sceneFrom: 12, sceneTo: 14, seconds: 21 },
+  { key: 'journey_06', file: 'journey_06_snova_put', route: 'journey', sceneFrom: 15, sceneTo: 17, seconds: 21 },
+  { key: 'journey_07', file: 'journey_07_pogloshchenie', route: 'journey', sceneFrom: 18, sceneTo: 20, seconds: 21 },
+  { key: 'stars_01', file: 'stars_01_probuzhdenie', route: 'stars', sceneFrom: 1, sceneTo: 2, seconds: 14 },
+  { key: 'stars_02', file: 'stars_02_spusk', route: 'stars', sceneFrom: 3, sceneTo: 5, seconds: 21 },
+  { key: 'stars_03', file: 'stars_03_bezdna', route: 'stars', sceneFrom: 6, sceneTo: 8, seconds: 21 },
+  { key: 'stars_04', file: 'stars_04_ochishchenie', route: 'stars', sceneFrom: 9, sceneTo: 11, seconds: 21 },
+  { key: 'stars_05', file: 'stars_05_voskhozhdenie', route: 'stars', sceneFrom: 12, sceneTo: 14, seconds: 21 },
+  { key: 'stars_06', file: 'stars_06_svet', route: 'stars', sceneFrom: 15, sceneTo: 17, seconds: 21 },
+  { key: 'stars_07', file: 'stars_07_vozrozhdenie', route: 'stars', sceneFrom: 18, sceneTo: 20, seconds: 21 }
+];
+const JOURNEY_AUDIO_EPISODES = STORY_EPISODES.filter((episode) => episode.route === 'journey');
+const STARS_AUDIO_EPISODES = STORY_EPISODES.filter((episode) => episode.route === 'stars');
+const AUDIO_V2_EPISODES = STORY_EPISODES.map((episode) => episode.file);
+function storyEpisodeTableSource(route, name) {
+  const block = audioSource.match(new RegExp('var ' + name + ' = \\[0\\]\\.concat\\(([\\s\\S]*?)\\n\\s*\\);'));
+  if (!block) return false;
+  const episodes = route === 'journey' ? JOURNEY_AUDIO_EPISODES : STARS_AUDIO_EPISODES;
+  let previous = -1;
+  for (const episode of episodes) {
+    const needle = "repeat('" + episode.key + "', " + (episode.sceneTo - episode.sceneFrom + 1) + ")";
+    const at = block[1].indexOf(needle);
+    if (at < 0 || at < previous) return false;
+    previous = at;
+  }
+  return true;
+}
 const rootLandingSource = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const landingDirSource = fs.existsSync(path.join(ROOT, 'landing', 'index.html'))
   ? fs.readFileSync(path.join(ROOT, 'landing', 'index.html'), 'utf8') : '';
@@ -452,18 +485,6 @@ const cleanupGuard = (source) =>
 check('landing: the retired shell cleanup never runs on the PWA origins',
   cleanupGuard(rootLandingSource) && cleanupGuard(landingDirSource));
 
-/* The cloud render joins 15 s + 22 s x 5 + 21 s with 1 s acrossfades: the
-   first join eats one second, so the seams open every 21 s from 14 s. */
-function masterSeams(lengths, fade) {
-  const seams = [];
-  let total = lengths[0];
-  for (let index = 1; index < lengths.length; index += 1) {
-    seams.push(total - fade);
-    total = total + lengths[index] - fade;
-  }
-  return seams;
-}
-
 check('stars: the third text action sits under the two existing actions',
   /id="journeyBtn"/.test(indexHtml) && /id="fateBtn"/.test(indexHtml) && /id="starsBtn"/.test(indexHtml) &&
   indexHtml.indexOf('id="journeyBtn"') < indexHtml.indexOf('id="fateBtn"') &&
@@ -515,13 +536,10 @@ check('loop seam: any scene handover or pause clears the veil',
   /clearLoopSeam\(true\);/.test(playerSource) &&
   /clearLoopSeam\(false\);/.test(playerSource) &&
   /if \(video === current && !atEnd\(video\)\) clearLoopSeam\(false\);/.test(playerSource));
-check('stars: the route climbs through dark, abyss, rise, light and hope',
-  /repeat\('stars_dark', 2\)/.test(audioSource) &&
-  /repeat\('stars_dark', 3\)/.test(audioSource) &&
-  /repeat\('abyss', 3\)/.test(audioSource) &&
-  /repeat\('stars_rise', 3\)/.test(audioSource) &&
-  /repeat\('stars_light', 3\)/.test(audioSource) &&
-  /repeat\('hope', 3\)/.test(audioSource));
+check('stars: the route uses the seven episode tracks in order',
+  storyEpisodeTableSource('stars', 'STARS_MUSIC'));
+check('journey: the route uses the seven episode tracks in order',
+  storyEpisodeTableSource('journey', 'JOURNEY_MUSIC'));
 check('audio: smoothstep envelopes have sixteen segments',
   /function easeGain/.test(audioSource) && /var ENVELOPE_STEPS = 16;/.test(audioSource) &&
   /i <= ENVELOPE_STEPS/.test(audioSource) && /i \/ ENVELOPE_STEPS/.test(audioSource) &&
@@ -643,13 +661,22 @@ check('audio: the Fate score is a random stream, independent of the archetype an
   audioSource.indexOf('fate: FATE_MUSIC') === -1);
 check('audio: no local audio assets are referenced', audioSource.indexOf('assets/audio') === -1);
 
-const MASTER_SEAMS = masterSeams([15, 22, 22, 22, 22, 22, 21], 1);
-check('audio: the two story masters replace the short loops on journey and stars',
-  /journey_master: \{ file: 'journey_master', level: 1, master: true \}/.test(audioSource) &&
-  /stars_master: \{ file: 'stars_master', level: 1, master: true \}/.test(audioSource) &&
+check('audio: the fourteen story episodes are declared with their files',
+  STORY_EPISODES.every((episode) =>
+    new RegExp("\\n\\s+" + episode.key + ": \\{ file: 'story/" + episode.file + "', level: 1 \\}").test(audioSource)),
+  STORY_EPISODES.filter((episode) =>
+    !new RegExp("\\n\\s+" + episode.key + ": \\{ file: 'story/" + episode.file + "', level: 1 \\}").test(audioSource))
+    .map((episode) => episode.key).join(','));
+check('audio: musicFor returns the per-scene episode key instead of a master',
   /if \(activeRoute === 'fate'\)/.test(audioSource) &&
-  /return activeRoute \+ '_master';/.test(audioSource) &&
+  /return table\[number\] \|\| '';/.test(audioSource) &&
+  !/return activeRoute \+ '_master';/.test(audioSource) &&
   /return storyKey\(fateKey\) \? '' : fateKey;/.test(audioSource));
+check('audio: the two old masters remain as reserve and are no longer selected',
+  /journey_master: \{ file: 'journey_master', level: 1, master: true \}/.test(audioSource) &&
+  /stars_master: \{ file: 'stars_master', level: 1, master: true \}/.test(audioSource));
+check('audio: story blocks end on 14, 35, 56, 77, 98 and 119 seconds',
+  JOURNEY_AUDIO_EPISODES.slice(0, -1).map((episode) => episode.sceneTo * sceneSeconds).join(',') === '14,35,56,77,98,119');
 check('audio: hybrid sync reads the presented frame and falls back to the 7 s formula',
   /function videoTime/.test(audioSource) && /player\.active\(\)/.test(audioSource) &&
   /var target = \(scene - 1\) \* SCENE_SECONDS \+ elapsedFor\(scene\) \+ syncOffset;/.test(audioSource) &&
@@ -696,20 +723,17 @@ check('audio: the ambience waits 800 ms and yields while the video buffers',
   /preload = layer === 'music' \? 'metadata' : 'none'/.test(audioSource));
 check('audio: Journey 18-20 is the ocean bed and never the river',
   /\/\* 18-20 absorption    \*\/ 'ocean\+wind', 'ocean\+wind', 'ocean\+wind'/.test(audioSource));
-check('audio: the story masters are rendered to 140 s = twenty 7 s frames',
-  /local len=22/.test(masterBuild) &&
-  /if \[ "\$i" = 0 \]; then len=15; fi/.test(masterBuild) &&
-  /if \[ "\$i" = 6 \]; then len=21; fi/.test(masterBuild) &&
-  /acrossfade=d=1/.test(masterBuild) && sceneSeconds === 7, String(sceneSeconds));
-check('audio: the master episode seams land on frames 3, 6, 9, 12, 15 and 18',
-  MASTER_SEAMS.join(',') === '14,35,56,77,98,119' &&
-  MASTER_SEAMS.every((at, index) => at === ((3 + index * 3) - 1) * 7), MASTER_SEAMS.join(','));
-check('audio: the master render opens over 2.5 s, closes over 5 s and lands at -17 LUFS',
-  /afade=t=in:d=2\.5/.test(masterBuild) && /afade=t=out:st=135:d=5/.test(masterBuild) &&
-  /loudnorm=I=-17:TP=-2/.test(masterBuild) && /var CEILING_DB = -1;/.test(audioSource));
-check('audio: the published masters are audited for duration, CORS and a 206 range',
+check('workflow: the old master builder is now a manual read-only verifier',
+  /^on:\s*\n\s*workflow_dispatch:/m.test(masterBuild) &&
+  !/^\s*push:/m.test(masterBuild) &&
+  !/aws\b|s3:\/\/|AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|acrossfade|loudnorm/.test(masterBuild) &&
+  STORY_EPISODES.every((episode) => masterBuild.includes(episode.file)),
+  masterBuild.slice(0, 220));
+check('audio: the published retained masters are audited for duration, CORS and a 206 range',
   /d>=140 && d<=150/.test(masterAudit) && /test "\$status" = 206/.test(masterAudit) &&
   /access-control-allow-origin/.test(masterAudit));
+check('audio: story episodes keep twenty 7 s frames and the retained master ceiling',
+  sceneSeconds === 7 && /var CEILING_DB = -1;/.test(audioSource), String(sceneSeconds));
 check('app: the audio is called with the scene number',
   /SanctuaryAudio\.play\(state\.index \+ 1, clip\.archetype\)/.test(appSource) &&
   /SanctuaryAudio\.play\(task\.scene, task\.archetype\)/.test(appSource) &&
@@ -805,10 +829,11 @@ check('player: ordinary scenes repeat and explicit finales hold',
   /addEventListener\('ended'/.test(playerSource) &&
   /video\.duration - 0\.05/.test(playerSource) &&
   /if \(!holdAtEnd\(currentClip\)\)/.test(playerSource));
-check('audio: the two story masters never loop as elements; the Fate takes still fold their seam',
-  /journey_master: \{ file: 'journey_master', level: 1, master: true \}/.test(audioSource) &&
-  /stars_master: \{ file: 'stars_master', level: 1, master: true \}/.test(audioSource) &&
+check('audio: story episodes are native loops; the retained masters stay reserve',
+  STORY_EPISODES.every((episode) =>
+    new RegExp("\\n\\s+" + episode.key + ": \\{ file: 'story/" + episode.file + "', level: 1 \\}").test(audioSource)) &&
   /el\.loop = !spec\.master && !spec\.stream;/.test(audioSource) &&
+  /if \(record\.master\) \{\s*sceneStartedAt = now\(\);/.test(audioSource) &&
   /function scheduleVoicePause/.test(audioSource) &&
   /crossfade=d=/.test(read('scripts/build_audio_v2.py')));
 check('player: a blocked play() is reported instead of silently freezing',
@@ -895,14 +920,14 @@ check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
 const diagnosticsSource = read('diagnostics.js');
-check('version: shell, manifest and diagnostics are synchronized at v208',
-  VERSION === '208' &&
-  /sanctuary-shell-v208/.test(swSource) &&
-  /PANEL_VERSION = '208'/.test(diagnosticsSource) &&
-  /application shell \(v208\)/.test(appSource) &&
-  manifest.icons.every((icon) => /\?v=208$/.test(icon.src)) &&
+check('version: shell, manifest and diagnostics are synchronized at v209',
+  VERSION === '209' &&
+  /sanctuary-shell-v209/.test(swSource) &&
+  /PANEL_VERSION = '209'/.test(diagnosticsSource) &&
+  /application shell \(v209\)/.test(appSource) &&
+  manifest.icons.every((icon) => /\?v=209$/.test(icon.src)) &&
   !/\.\/manifest\.json\?v=/.test(indexHtml) &&
-  !/\?v=(?:202|203|204|205|206|207)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
+  !/\?v=(?:202|203|204|205|206|207|208)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json'].forEach((file) => {
   check('shell covers ' + file, shellFiles.has(file));
 });
@@ -985,7 +1010,7 @@ check('finale: the last three scenes are never warmed',
   /if \(quietTail\) following = null;/.test(appSource) &&
   /previous: quietTail \? null : \(clips\[index - 1\] \|\| null\)/.test(appSource) &&
   /state\.index >= state\.session\.clips\.length - FINAL_TAIL_SCENES/.test(appSource));
-check('finale: the continuous story masters keep unity; only Fate takes the closing depths',
+check('finale: story episodes keep unity; only Fate takes the closing depths',
   /if \(state\.route === 'journey' \|\| state\.route === 'stars'\) return 1;/.test(appSource) &&
   /\[0\.82, 0\.65, 0\.48\]\[index - \(total - 3\)\]/.test(appSource));
 check('finale: both the curtain and the screen are promoted to their own layer',
@@ -3890,14 +3915,14 @@ async function auditPauseError() {
 
 /* ------------------------------------------------- audio engine (runtime) */
 
-/* Two streaming layers: the two continuous story masters, the Fate takes and
- * seven field recordings. The fake Web Audio graph, the fake media elements, a
- * fake presented frame and the virtual clock keep the audit offline: no media
- * is fetched, decoded or played. It checks the scene tables of all three
- * routes, the 18 dB ambience offset, the 0.75 s ambience handover, that a
- * continuous master is never restarted, the hybrid sync (deadband, ±2 % rates,
- * one faded seek after 500 ms), muting, pause, the tab return and the bounded
- * reload. */
+/* Two streaming layers: the fourteen story episodes, the retained masters, the
+ * Fate takes and seven field recordings. The fake Web Audio graph, the fake
+ * media elements, a fake presented frame and the virtual clock keep the audit
+ * offline: no media is fetched, decoded or played. It checks the scene tables
+ * of all three routes, the 18 dB ambience offset, the 0.75 s ambience handover,
+ * intra-episode continuity without seeks or rate changes, the standard music
+ * crossfade, the retained master sync, muting, pause, the tab return and the
+ * bounded reload. */
 
 function makeAudioHarness(options) {
   const opts = options || {};
@@ -4014,7 +4039,8 @@ function makeAudioHarness(options) {
     set(value) {
       if (!this.crossOriginSet) this.srcBeforeCross += 1;
       this._src = String(value);
-      this.duration = /_master\.m4a$/.test(this._src) ? 140 : 180;
+      const episodeMatch = this._src.match(/\/story\/(?:journey|stars)_0([1-7])_/);
+      this.duration = /_master\.m4a$/.test(this._src) ? 140 : episodeMatch ? (episodeMatch[1] === '1' ? 14 : 21) : 180;
       this.readyState = 0;
       scheduleTimer(() => {
         if (this._src !== value) return;
@@ -4156,7 +4182,10 @@ function makeAudioHarness(options) {
     master: () => gains.filter((item) => item.__master)[0] || null,
     bus: (name) => gains.filter((item) => item.__bus === name)[0] || null,
     active: () => audios.filter((item) => !item.paused),
-    findMusic: (key) => audioOf('/music/' + key + '.m4a'),
+    findMusic: (key) => {
+      const episode = STORY_EPISODES.find((item) => item.key === key);
+      return audioOf(episode ? '/music/story/' + episode.file + '.m4a' : '/music/' + key + '.m4a');
+    },
     findAmb: (key) => audioOf('/amb/' + key + '.m4a'),
     gainFor: voiceGain,
     eventsFor: (key, layer) => {
@@ -4219,12 +4248,17 @@ function repeatKey(key, count) {
   return Array.from({ length: count }, () => key);
 }
 
-const MASTER_JOURNEY_FRAMES = [0].concat(repeatKey('journey_master', 20));
-const MASTER_STARS_FRAMES = [0].concat(repeatKey('stars_master', 20));
+function episodeFrames(route) {
+  const frames = [0];
+  STORY_EPISODES.filter((episode) => episode.route === route).forEach((episode) => {
+    for (let scene = episode.sceneFrom; scene <= episode.sceneTo; scene += 1) frames.push(episode.key);
+  });
+  return frames;
+}
 
 const ROUTE_TABLES = {
-  journey: { master: 'journey_master', music: MASTER_JOURNEY_FRAMES, amb: JOURNEY_AMB_TABLE, frames: 20 },
-  stars: { master: 'stars_master', music: MASTER_STARS_FRAMES, amb: STARS_AMB_TABLE, frames: 20 }
+  journey: { music: episodeFrames('journey'), amb: JOURNEY_AMB_TABLE, frames: 20 },
+  stars: { music: episodeFrames('stars'), amb: STARS_AMB_TABLE, frames: 20 }
 };
 
 async function until(harness, predicate, steps) {
@@ -4272,26 +4306,30 @@ async function auditRouteTables() {
       if (key !== previous) episodes[key] = (episodes[key] || 0) + 1;
       previous = key;
     });
+    const fileFor = (key) => (STORY_EPISODES.find((episode) => episode.key === key) || {}).file || key;
     const musicCalls = {};
     h.audios.filter((item) => item.src.indexOf('/music/') !== -1).forEach((item) => {
-      const key = item.src.split('/').pop().replace('.m4a', '');
-      musicCalls[key] = item.playCalls;
+      const file = item.src.split('/').pop().replace('.m4a', '');
+      musicCalls[file] = item.playCalls;
     });
-    check('music map: every ' + route + ' stream starts exactly once per episode',
-      Object.keys(episodes).every((key) => musicCalls[key] === episodes[key]),
+    check('music map: every ' + route + ' episode starts exactly once',
+      Object.keys(episodes).every((key) => musicCalls[fileFor(key)] === episodes[key]),
       JSON.stringify(musicCalls) + ' vs ' + JSON.stringify(episodes));
-    if (table.master) {
-      const masters = h.audios.filter((item) => item.src.indexOf('/music/') !== -1);
-      check('story master: the ' + route + ' route runs on one continuous take',
-        masters.length === 1 && masters[0].src.indexOf('/music/' + table.master + '.m4a') !== -1 &&
-        masters[0].loop === false,
-        masters.map((item) => item.src + ' loop=' + item.loop).join(' '));
-      check('story master: the ' + route + ' route never requests the retired loops',
-        masters.length === 1 && !/\/music\/(journey|tension|abyss|hope|stars_dark|stars_rise|stars_light)\.m4a$/.test(masters[0].src),
-        masters.length ? masters[0].src : 'none');
-      check('story master: the ' + table.master + ' take is the 140 s twenty-frame master',
-        masters.length === 1 && masters[0].duration === 140, String(masters[0] && masters[0].duration));
-    }
+    const episodesOnWire = h.audios.filter((item) => item.src.indexOf('/music/story/') !== -1);
+    check('story episodes: the ' + route + ' route uses seven native loops in story/',
+      episodesOnWire.length === 7 &&
+      episodesOnWire.every((item) => /\/music\/story\/(journey|stars)_0[1-7]_[a-z_]+\.m4a$/.test(item.src) && item.loop === true),
+      episodesOnWire.map((item) => item.src + ' loop=' + item.loop).join(' '));
+    check('story episodes: the ' + route + ' route keeps every episode element at rate 1 and time 0',
+      episodesOnWire.length === 7 &&
+      episodesOnWire.every((item) => item.playbackRate === 1 && item.currentTime === 0),
+      episodesOnWire.map((item) => item.currentTime + '/' + item.playbackRate).join(' '));
+    check('story episodes: the ' + route + ' route never requests an old master or legacy loop',
+      episodesOnWire.length === 7 &&
+      !h.audios.some((item) => /\/music\/(?:journey_master|stars_master|journey|tension|abyss|hope|stars_dark|stars_rise|stars_light)\.m4a$/.test(item.src)),
+      h.audios.map((item) => item.src).join(' '));
+    check('story episodes: the ' + route + ' route leaves the sync clock null',
+      h.audio.snapshot().master === false && h.audio.snapshot().seeking === false);
     h.audio.stop(0.1);
   }
 
@@ -4474,21 +4512,22 @@ async function auditAudioEngine() {
   h.audio.unlock();
   h.audio.play(1);
   await h.wait(40);
-  check('audio engine: the first frame opens with the journey master',
-    h.audio.current() === 'journey_master', h.audio.current());
-  check('audio engine: the master is audible under the release ceiling',
+  check('audio engine: the first frame opens with the first journey episode',
+    h.audio.current() === 'journey_01', h.audio.current());
+  check('audio engine: the story bed is audible under the release ceiling',
     h.master().gain.value > 0.2 && h.master().gain.value <= 0.55,
     String(h.master().gain.value));
-  check('audio engine: the journey master is fetched from audio-v2/music',
-    h.findMusic('journey_master').length === 1 &&
-    h.findMusic('journey_master')[0].src.indexOf('audio-v2/music/journey_master.m4a') !== -1,
-    h.findMusic('journey_master').length ? h.findMusic('journey_master')[0].src : 'none');
-  check('audio engine: the master streams without the element loop',
-    h.findMusic('journey_master')[0].loop === false &&
-    h.findMusic('journey_master')[0].paused === false);
-  check('audio engine: the first frame is position 0 of the master',
-    Math.abs(h.findMusic('journey_master')[0].currentTime) < 0.25,
-    String(h.findMusic('journey_master')[0].currentTime));
+  check('audio engine: the first journey episode is fetched from audio-v2/music/story',
+    h.findMusic('journey_01').length === 1 &&
+    h.findMusic('journey_01')[0].src.indexOf('audio-v2/music/story/journey_01_vhod.m4a') !== -1,
+    h.findMusic('journey_01').length ? h.findMusic('journey_01')[0].src : 'none');
+  check('audio engine: the first journey episode is a native 14 s loop',
+    h.findMusic('journey_01')[0].loop === true &&
+    h.findMusic('journey_01')[0].duration === 14 &&
+    h.findMusic('journey_01')[0].paused === false);
+  check('audio engine: the first frame opens at the beginning of the episode',
+    Math.abs(h.findMusic('journey_01')[0].currentTime) < 0.25,
+    String(h.findMusic('journey_01')[0].currentTime));
 
   await h.wait(900);
   check('audio engine: ambience off fetches no audio-v2/amb recording',
@@ -4516,18 +4555,53 @@ async function auditAudioEngine() {
     h.compressors[0].threshold.value === -3,
     ceilingValue + ' / ' + h.compressors.length);
 
-  const journey = h.findMusic('journey_master')[0];
+  const journey = h.findMusic('journey_01')[0];
   h.audio.play(2);
   await h.wait(5);
-  check('audio engine: a swipe inside the story keeps the same master element',
-    h.findMusic('journey_master').length === 1 && h.findMusic('journey_master')[0] === journey &&
-    journey.playCalls === 1);
+  check('audio engine: a swipe inside the first episode keeps the same element',
+    h.findMusic('journey_01').length === 1 && h.findMusic('journey_01')[0] === journey &&
+    journey.playCalls === 1 && h.audio.current() === 'journey_01');
+  journey.currentTime = 4.2;
+  await h.wait(1400);
+  check('audio sync: a story episode is never seeked or rate-shifted inside the block',
+    Math.abs(journey.currentTime - 4.2) < 0.01 && journey.playbackRate === 1 &&
+    h.audio.snapshot().master === false && h.audio.snapshot().seeking === false,
+    journey.currentTime + ' / ' + journey.playbackRate + ' / ' + JSON.stringify(h.audio.sync()));
   journey.paused = true;
-  h.audio.play(3);
+  h.audio.play(2);
   await h.wait(5);
-  check('audio engine: a refused or stalled element is retried on the next frame',
+  check('audio engine: a stalled episode element is resumed on the next frame',
     journey.playCalls === 2 && journey.paused === false,
     String(journey.playCalls));
+
+  const j1FadeMark = h.eventsFor('journey_01', 'music').length;
+  h.audio.play(3);
+  await h.wait(40);
+  const episodeTwo = h.findMusic('journey_02')[0];
+  check('audio engine: scene 3 starts the second journey episode',
+    h.audio.current() === 'journey_02' && Boolean(episodeTwo) &&
+    episodeTwo.src.indexOf('audio-v2/music/story/journey_02_put.m4a') !== -1 &&
+    episodeTwo.loop === true && episodeTwo.duration === 21 && episodeTwo.playCalls === 1,
+    h.audio.current());
+  const j1FadeOut = h.eventsFor('journey_01', 'music').slice(j1FadeMark);
+  const j1FadeSpan = j1FadeOut.length ? j1FadeOut[j1FadeOut.length - 1].at - j1FadeOut[0].at : 0;
+  const j2FadeIn = h.eventsFor('journey_02', 'music');
+  const j2FadeSpan = j2FadeIn.length ? j2FadeIn[j2FadeIn.length - 1].at - j2FadeIn[0].at : 0;
+  check('audio engine: the episode handover uses the 1 s equal-power music crossfade',
+    j1FadeOut.length >= 16 && Math.abs(j1FadeSpan - 1.0) < 0.05 &&
+    j2FadeIn.length >= 16 && Math.abs(j2FadeSpan - 1.0) < 0.05,
+    String(j1FadeSpan) + ' / ' + String(j2FadeSpan));
+  await h.wait(1200);
+  check('audio engine: the leaving episode is paused after its fade',
+    journey.paused === true && episodeTwo.paused === false,
+    journey.paused + ' / ' + episodeTwo.paused);
+  h.audio.play(4);
+  h.audio.play(5);
+  await h.wait(40);
+  check('audio engine: scenes 4 and 5 keep the second episode without restarting it',
+    h.audio.current() === 'journey_02' && h.findMusic('journey_02').length === 1 &&
+    h.findMusic('journey_02')[0] === episodeTwo && episodeTwo.playCalls === 1 &&
+    episodeTwo.currentTime === 0 && episodeTwo.playbackRate === 1);
   await h.wait(900);
   check('audio engine: a new frame never creates an ambience element',
     h.audios.every((item) => item.src.indexOf('/amb/') === -1) &&
@@ -4535,66 +4609,27 @@ async function auditAudioEngine() {
 
   h.audio.play(6);
   await h.wait(900);
+  check('audio engine: scene 6 moves to the third journey episode',
+    h.audio.current() === 'journey_03' &&
+    h.findMusic('journey_03')[0].src.indexOf('audio-v2/music/story/journey_03_prepyatstvie.m4a') !== -1 &&
+    h.findMusic('journey_03')[0].loop === true);
   check('audio engine: layered beds stay declared but never sound',
     h.audio.ambience() === '' &&
     h.findAmb('wind').length === 0 && h.findAmb('rain').length === 0 &&
     h.bus('amb').gain.value === 0 &&
     /function ambList/.test(audioSource) && /function ambTrim/.test(audioSource),
     h.audio.ambience() + ' ' + String(h.bus('amb').gain.value));
-  check('audio engine: the story master keeps playing across the episode seams',
-    h.findMusic('journey_master').length === 1 && journey.paused === false &&
-    h.audio.current() === 'journey_master');
-
-  /* The jump from frame 3 to frame 6 is a real drift: let that one corrective
-     seek land before the deadband and the rate are measured. */
-  await until(h, () => !h.audio.snapshot().seeking, 40);
-  await h.wait(200);
-
-  /* Hybrid sync: the deadband, the two rates and the one faded seek. */
-  const atSceneSix = h.audio.sync();
-  check('audio sync: within 0.3 s the score is left at 1.0',
-    Math.abs(atSceneSix.drift) <= 0.3 && atSceneSix.rate === 1, JSON.stringify(atSceneSix));
-  journey.currentTime = 34.4;
-  await h.wait(300);
-  check('audio sync: a lag inside one second speeds the master up to 1.02',
-    Math.abs(h.audio.sync().drift - 0.6) < 0.15 && h.audio.sync().rate === 1.02,
-    JSON.stringify(h.audio.sync()));
-  journey.currentTime = 35.5;
-  await h.wait(300);
-  check('audio sync: a lead inside one second slows the master to 0.98',
-    Math.abs(h.audio.sync().drift + 0.5) < 0.15 && h.audio.sync().rate === 0.98,
-    JSON.stringify(h.audio.sync()));
-  journey.currentTime = 35.1;
-  await h.wait(300);
-  check('audio sync: the rate returns to 1.0 once the drift is gone',
-    h.audio.sync().rate === 1 && Math.abs(h.audio.sync().drift) <= 0.3,
-    JSON.stringify(h.audio.sync()));
-  journey.currentTime = 31;
-  const sought = await until(h, () => h.audio.snapshot().seeking, 40);
-  check('audio sync: a drift over one second becomes one faded seek after the 500 ms settle',
-    sought, JSON.stringify(h.audio.sync()));
-  await until(h, () => !h.audio.snapshot().seeking, 40);
-  await h.wait(100);
-  check('audio sync: the seek lands on the frame position (6 -> 35 s)',
-    Math.abs(journey.currentTime - 35) < 0.3, String(journey.currentTime));
-  check('audio sync: the rate returns to 1.0 after the seek',
-    h.audio.sync().rate === 1, JSON.stringify(h.audio.sync()));
-
-  journey.currentTime = 30;
-  const faded = await until(h, () => h.audio.snapshot().seeking, 40);
-  const frozen = journey.currentTime;
-  h.audio.play(7);
-  await h.wait(600);
-  check('audio sync: a new swipe cancels the pending seek mid-fade',
-    faded && Math.abs(journey.currentTime - frozen) < 0.3, String(journey.currentTime));
 
   const fresh = makeAudioHarness();
   fresh.audio.unlock();
   fresh.audio.play(5);
   await fresh.wait(40);
-  check('audio sync: a late join starts the master exactly on the fifth frame',
-    Math.abs(fresh.findMusic('journey_master')[0].currentTime - 28) < 0.3,
-    String(fresh.findMusic('journey_master')[0].currentTime));
+  check('audio sync: a late join starts the fifth scene at the episode beginning',
+    fresh.audio.current() === 'journey_02' &&
+    Math.abs(fresh.findMusic('journey_02')[0].currentTime) < 0.01 &&
+    fresh.findMusic('journey_02')[0].playbackRate === 1 &&
+    fresh.audio.snapshot().master === false,
+    fresh.audio.current() + ' / ' + String(fresh.findMusic('journey_02')[0] && fresh.findMusic('journey_02')[0].currentTime));
   fresh.audio.stop(0.1);
 
   const clockOnly = makeAudioHarness();
@@ -4603,8 +4638,9 @@ async function auditAudioEngine() {
   clockOnly.audio.play(3);
   await clockOnly.wait(40);
   const clockSync = clockOnly.audio.sync();
-  check('audio sync: without a presented frame the 7 s formula drives the clock',
-    clockSync.mode === 'clock' && Math.abs(clockSync.target - 14) < 0.6,
+  check('audio sync: without a presented frame an episode still creates no master clock',
+    clockOnly.audio.current() === 'journey_02' && clockSync.master === false &&
+    clockOnly.findMusic('journey_02')[0].playbackRate === 1,
     JSON.stringify(clockSync));
   clockOnly.audio.stop(0.1);
 
@@ -4619,25 +4655,14 @@ async function auditAudioEngine() {
     Math.abs(h.master().gain.value - 0.55 * 0.48) < 0.001, String(h.master().gain.value));
   h.audio.setDepth(1);
 
-  /* The Stars finale opens at 4.4 s of its clip and holds the last pixel. */
-  const finale = makeAudioHarness();
-  finale.audio.unlock();
-  finale.setVideoTime(4.4);
-  finale.audio.play(20);
-  await finale.wait(60);
-  const finaleTake = finale.findMusic('journey_master')[0];
-  check('audio sync: a finale entering at 4.4 s still opens on its own frame boundary (133 s)',
-    Math.abs(finaleTake.currentTime - 133) < 0.4, String(finaleTake.currentTime));
-  finale.findMusic('journey_master')[0].currentTime = 137;
-  finale.setVideoTime(6.95);
-  await finale.wait(1500);
-  check('audio sync: a held last pixel is not pulled back by a corrective seek',
-    Math.abs(finale.findMusic('journey_master')[0].currentTime - 137) < 0.3,
-    String(finale.findMusic('journey_master')[0].currentTime));
-  finale.audio.setDepth(0.48);
-  finale.audio.stop(0.1);
+  const depthCheck = makeAudioHarness();
+  depthCheck.audio.unlock();
+  depthCheck.audio.play(1);
+  await depthCheck.wait(40);
+  depthCheck.audio.setDepth(0.48);
+  depthCheck.audio.stop(0.1);
   check('audio engine: closing a session returns the depth to full',
-    finale.audio.snapshot().depth === 1, String(finale.audio.snapshot().depth));
+    depthCheck.audio.snapshot().depth === 1, String(depthCheck.audio.snapshot().depth));
   const beforeStop = h.audios.filter((item) => !item.paused).length;
   h.audio.stop(4.2);
   check('audio engine: the closing fade starts from the sounding bed',
@@ -4672,9 +4697,15 @@ async function auditAudioEngine() {
     priority.bus('amb').gain.value === 0,
     priority.audio.ambience());
   const warmBefore = priority.audios.length;
-  priority.audio.warm(8);
-  check('audio priority: warming a story master starts no second download',
+  priority.audio.warm(2);
+  check('audio priority: warming the current episode starts no second download',
     priority.audios.length === warmBefore, String(priority.audios.length - warmBefore));
+  priority.audio.warm(6);
+  const warmed = priority.findMusic('journey_03')[0];
+  check('audio priority: warming the next episode prepares only its metadata',
+    Boolean(warmed) && warmed.preload === 'metadata' && warmed.paused === true &&
+    warmed.playCalls === 0 && priority.audio.current() === 'journey_01',
+    warmed ? warmed.preload + '/' + warmed.paused + '/' + warmed.playCalls : 'none');
   priority.audio.stop(0.1);
 
   const mute = makeAudioHarness();
@@ -4693,7 +4724,7 @@ async function auditAudioEngine() {
   mute.audio.play(14);
   await mute.wait(40);
   check('audio mute: the next explicit gesture returns after unmute',
-    mute.audio.current() === 'journey_master',
+    mute.audio.current() === 'journey_05',
     mute.audio.current());
   mute.audio.stop(0.1);
 
@@ -4701,16 +4732,16 @@ async function auditAudioEngine() {
   paused.audio.unlock();
   paused.audio.play(13);
   await paused.wait(40);
-  const abyssTake = paused.findMusic('journey_master')[0];
+  const abyssTake = paused.findMusic('journey_05')[0];
   paused.audio.setPaused(true);
   await paused.wait(520);
   check('audio pause: pausing silences the bed', abyssTake.paused === true);
   paused.audio.setPaused(false);
   await paused.wait(50);
   check('audio pause: resuming keeps the same recording and continues it',
-    paused.findMusic('journey_master').length === 1 &&
-    paused.findMusic('journey_master')[0] === abyssTake &&
-    abyssTake.paused === false && paused.audio.current() === 'journey_master');
+    paused.findMusic('journey_05').length === 1 &&
+    paused.findMusic('journey_05')[0] === abyssTake &&
+    abyssTake.paused === false && paused.audio.current() === 'journey_05');
   paused.audio.stop(0.1);
 
   const tab = makeAudioHarness();
@@ -4724,7 +4755,7 @@ async function auditAudioEngine() {
   tab.setHidden(false);
   await tab.wait(50);
   check('audio tab: returning to the tab resumes the same theme',
-    tab.audio.current() === 'journey_master' && tab.audio.snapshot().playing === true);
+    tab.audio.current() === 'journey_05' && tab.audio.snapshot().playing === true);
   tab.audio.stop(0.1);
 
   const route = makeAudioHarness();
@@ -4742,10 +4773,11 @@ async function auditAudioEngine() {
     routeOld.every((item) => item.paused));
   route.audio.play(1);
   await route.wait(40);
-  check('audio route: the stars route opens on its own master',
-    route.audio.current() === 'stars_master' &&
-    route.findMusic('stars_master').length === 1 &&
-    route.findMusic('stars_master')[0].loop === false,
+  check('audio route: the stars route opens on its first episode',
+    route.audio.current() === 'stars_01' &&
+    route.findMusic('stars_01').length === 1 &&
+    route.findMusic('stars_01')[0].loop === true &&
+    route.findMusic('stars_01')[0].duration === 14,
     route.audio.current());
   await route.wait(900);
   check('audio route: the stars route also starts no bed while the flag is off',
@@ -4797,10 +4829,10 @@ async function auditAudioEngine() {
   broken.audio.unlock();
   broken.audio.play(1);
   await broken.wait(40);
-  const victim = broken.findMusic('journey_master')[0];
+  const victim = broken.findMusic('journey_01')[0];
   victim.fire('error');
-  check('audio retry: a media error reloads the same master once',
-    victim.loadCalls === 1 && victim.src.indexOf('journey_master.m4a') !== -1,
+  check('audio retry: a media error reloads the same episode once',
+    victim.loadCalls === 1 && victim.src.indexOf('journey_01_vhod.m4a') !== -1,
     String(victim.loadCalls));
   victim.fire('error');
   check('audio retry: a second error stops the retry loop',
@@ -4818,24 +4850,27 @@ async function auditAudioEngine() {
   denied.allowPlay();
   denied.audio.unlock();
   await denied.wait(40);
-  check('audio gesture: the next tap starts the same frame',
-    denied.audio.current() === 'journey_master' && denied.audio.snapshot().gesture === false,
+  check('audio gesture: the next tap starts the same episode',
+    denied.audio.current() === 'journey_01' && denied.audio.snapshot().gesture === false,
     denied.audio.current());
   denied.audio.stop(0.1);
 
-  /* P0: fast swipes coalesce into one load for the newest frame. */
+  /* P0: fast swipes inside one episode coalesce into one load. */
   const rush = makeAudioHarness({ loadDelay: 250 });
   rush.audio.unlock();
   rush.audio.play(1);
   rush.audio.play(2);
-  rush.audio.play(3);
+  rush.audio.play(1);
   await rush.wait(400);
-  const rushed = rush.findMusic('journey_master');
-  check('audio rush: three quick swipes own one download, not three',
-    rushed.length === 1 && rushed[0].playCalls === 1 && rushed[0].loadCalls === 0,
+  const rushed = rush.findMusic('journey_01');
+  check('audio rush: three quick swipes inside one episode own one download, not three',
+    rushed.length === 1 && rushed[0].playCalls === 1 && rushed[0].loadCalls === 0 &&
+    rush.audio.current() === 'journey_01',
     rushed.length + ' / ' + (rushed[0] ? rushed[0].playCalls : 'none'));
-  check('audio rush: the surviving load opens on the newest frame',
-    Math.abs(rushed[0].currentTime - 14) < 0.3, String(rushed[0].currentTime));
+  check('audio rush: the surviving load opens on the first scene of its episode',
+    Math.abs(rushed[0].currentTime) < 0.3 && rushed[0].playbackRate === 1,
+    String(rushed[0].currentTime));
+  rush.audio.stop(0.1);
 
   const back = makeAudioHarness({ loadDelay: 250 });
   back.audio.unlock();
@@ -4843,19 +4878,11 @@ async function auditAudioEngine() {
   back.audio.play(2);
   back.audio.play(1);
   await back.wait(400);
-  check('audio rush: a backward swipe before the load lands still opens on frame 1',
-    Math.abs(back.findMusic('journey_master')[0].currentTime) < 0.3,
-    String(back.findMusic('journey_master')[0].currentTime));
+  check('audio rush: a backward swipe before the load lands still opens on episode 1',
+    Math.abs(back.findMusic('journey_01')[0].currentTime) < 0.3 &&
+    back.audio.current() === 'journey_01',
+    String(back.findMusic('journey_01')[0].currentTime));
   back.audio.stop(0.1);
-
-  /* The 140 s master is not an element loop: its tail returns to the frame. */
-  rushed[0].finish();
-  await rush.wait(900);
-  check('audio tail: the finished master returns to the current frame instead of silence',
-    rushed[0].paused === false && Math.abs(rushed[0].currentTime - 14) < 0.4 &&
-    rush.audio.current() === 'journey_master',
-    rushed[0].currentTime + ' / ' + String(rushed[0].paused));
-  rush.audio.stop(0.1);
 
   /* Chrome returns the intrinsic value from AudioParam.value even while the
      envelope is sounding (a gain created at 0 still reads 0 after ramps). A
@@ -4869,7 +4896,7 @@ async function auditAudioEngine() {
   const stepMark = intrinsicMaster.gain.events.length;
   intrinsic.audio.play(2);
   const swipeStep = intrinsicMaster.gain.events.slice(stepMark);
-  check('audio gain: a swipe leaves the already sounding master envelope untouched',
+  check('audio gain: a swipe inside an episode leaves the already sounding master envelope untouched',
     swipeStep.length === 0, JSON.stringify(swipeStep.slice(0, 3)));
   const holdMark = intrinsicMaster.gain.events.length;
   intrinsic.audio.setHold(true);
@@ -4890,7 +4917,7 @@ async function auditAudioEngine() {
   fade.audio.unlock();
   fade.audio.play(1);
   await fade.wait(800);
-  const fadeTake = fade.findMusic('journey_master')[0];
+  const fadeTake = fade.findMusic('journey_01')[0];
   fade.audio.setPaused(true);
   await fade.wait(200);
   check('audio fade: the voice is not paused while its 300 ms fade is still running',
@@ -4958,8 +4985,11 @@ async function onlineAudit() {
   check('online: the audio release exposes fourteen legacy masters',
     AUDIO_V2_MUSIC.length === 7 && AUDIO_V2_AMB.length === 7,
     String(AUDIO_V2_MUSIC.length + AUDIO_V2_AMB.length));
-  check('online: the v135 release adds both continuous story masters',
+  check('online: the retained continuous story masters remain available',
     AUDIO_V2_STORY.length === 2 && AUDIO_V2_STORY.join(',') === 'journey_master,stars_master');
+  check('online: the story score exposes all fourteen episode tracks',
+    AUDIO_V2_EPISODES.length === 14 && new Set(AUDIO_V2_EPISODES).size === 14,
+    String(AUDIO_V2_EPISODES.length));
   const jobs = [];
   PROD02.forEach((clip) => {
     jobs.push({ url: clip.url720, size: clip.size720, range: true, label: '720 ' + clip.sourceId });
@@ -4993,7 +5023,12 @@ async function onlineAudit() {
   AUDIO_V2_STORY.forEach((name) => jobs.push({
     url: AUDIO_V2_BASE + 'music/' + name + '.m4a',
     min: 3000000, range: true, mime: /^audio\/mp4$/,
-    label: 'story master ' + name
+    label: 'retained story master ' + name
+  }));
+  AUDIO_V2_EPISODES.forEach((name) => jobs.push({
+    url: AUDIO_V2_BASE + 'music/story/' + name + '.m4a',
+    min: 300000, range: true, mime: /^audio\/mp4$/,
+    label: 'story episode ' + name
   }));
 
   const uniqueJobs = [...new Map(jobs.map(job => [job.url, job])).values()];
@@ -5335,7 +5370,7 @@ async function auditEpisodeRouteAtAppLevel() {
   h.player.onStart(clips[19]);
   check('route app: repeated starts on scene 20 request nothing new',
     h.audioCalls.length === sceneTwenty, String(h.audioCalls.length - sceneTwenty));
-  check('route app: the story master stays at unity through scenes 18-20',
+  check('route app: the story episodes stay at unity through scenes 18-20',
     h.depthCalls.join(',') === '', h.depthCalls.join(','));
 
   h.app().endSession();

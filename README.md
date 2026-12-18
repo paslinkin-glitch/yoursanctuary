@@ -80,26 +80,20 @@ check_v15, check_v27 и check_v35 сохранены в истории Git; дл
 ## Music
 
 `audio.js` mixes two streaming layers under one master bus: the score and a
-quieter ambience bed. Journey and To the Stars each run on one continuous
-140 s master (`journey_master`, `stars_master`) rendered in the cloud; the
-element never loops (`loop = false`), so the score breathes across the whole
-story and the master's own 2.5 s entry and 5 s tail are the only long fades.
-The Fate circle keeps its seven looping takes unchanged.
+quieter ambience bed. Journey and To the Stars each run on seven self-contained
+episode tracks in `audio-v2/music/story/`: the first is 14 s, the other six are
+21 s. Every episode is a native looping element, so moving between frames inside
+one block keeps the same key and never seeks or changes `playbackRate`. The key
+changes only at the approved episode boundaries, where the standard 1.0 s
+`startTheme` / `fadeVoice` crossfade hands over the score. The Fate circle keeps
+its seven looping takes unchanged.
 
-Both story masters live in `audio-v2/music/` of `s3://digital-sanctuary` and
-are rendered by `.github/workflows/build-story-masters.yml` from the approved
-`audio-v2/music/` takes: 20 frames × 7 s = 140 s, a 1 s cloud crossfade on every
-segment seam, `afade` in 2.5 s / out 5 s, `loudnorm=I=-17:TP=-2`. The episode
-seams therefore open on frames 3, 6, 9, 12, 15 and 18. The engine adds only a
-0.6 s join ramp, so the master entry is never faded twice. The last three
-frames stay at unity: the master's own 5 s tail is the only fade on the ocean,
-while the 0.82 / 0.65 / 0.48 closing depths belong to the looping Fate takes.
-
-Between frames the engine follows the presented video (`currentTime`), falling
-back to `(scene - 1) * 7 + elapsedSceneTime`. A drift below 0.3 s is ignored;
-0.3–1.0 s is closed by nudging `playbackRate` inside 0.98–1.02 and returning to
-1.0; a drift past one second gets one 0.4 s fade-out/seek/fade-in, only after
-the frame has been still for 500 ms, and a new swipe cancels it.
+The fourteen episode files are clean AAC-LC, 48 kHz, stereo, 192 kbit/s. They
+preserve the owner's source edges and are level-matched with a linear gain to
+-19 LUFS (no compressor or limiter, true peak well below -1.5 dBFS). The old
+140 s `journey_master` and `stars_master` objects remain on S3 as reserve and
+are no longer referenced by the scene tables. `.github/workflows/build-story-masters.yml`
+is now a manual verification-only workflow and never writes to S3.
 
 The legacy music masters live in `audio-v2/music/`, rendered by
 `scripts/build_audio_v2.py` through `.github/workflows/build-audio-v2.yml`
@@ -124,7 +118,7 @@ electrical offset is what keeps the music clearly on top there.
 
 ### The Fate circle
 
-The sixty-frame circle uses the seven looping takes, never a story master, and
+The sixty-frame circle uses the seven looping takes, never a story episode or old master, and
 plays each take exactly once: Wayfarer 01–09, Tension 10–17, The Abyss 18–30,
 Dark Stars 31–38, Rising Stars 39–46, Starlight 47–54, Hope 55–60.
 

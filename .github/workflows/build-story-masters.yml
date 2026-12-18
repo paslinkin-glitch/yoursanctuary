@@ -1,53 +1,50 @@
-name: Build story masters
+name: Verify story episodes
 on:
-  push:
-    paths:
-      - '.github/workflows/build-story-masters.yml'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  build:
+  verify:
     runs-on: ubuntu-latest
-    env:
-      AWS_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_KEY }}
-      AWS_DEFAULT_REGION: ru-1
-      AWS_EC2_METADATA_DISABLED: 'true'
     steps:
-      - name: Download approved sources and render masters
+      - name: Verify the fourteen public story episodes
         shell: bash
         run: |
           set -euo pipefail
-          command -v aws
           sudo apt-get update -qq
           sudo apt-get install -y ffmpeg
-          command -v ffmpeg
-          endpoint=https://s3.twcstorage.ru
-          root=s3://digital-sanctuary/audio-v2/music
-          for t in journey tension abyss hope stars_dark stars_rise stars_light; do
-            aws --endpoint-url "$endpoint" s3 cp "$root/$t.m4a" "$t.m4a" --only-show-errors
-            ffprobe -v error -show_entries format=duration -of csv=p=0 "$t.m4a"
-          done
-          render() {
-            local out=$1
-            shift
-            local i=0
-            for t in "$@"; do
-              local len=22
-              if [ "$i" = 0 ]; then len=15; fi
-              if [ "$i" = 6 ]; then len=21; fi
-              ffmpeg -v error -y -stream_loop -1 -i "$t.m4a" -t "$len" -af 'aresample=48000,aformat=channel_layouts=stereo' -c:a pcm_s24le "$out-$i.wav"
-              i=$((i+1))
-            done
-            ffmpeg -v error -y -i "$out-0.wav" -i "$out-1.wav" -i "$out-2.wav" -i "$out-3.wav" -i "$out-4.wav" -i "$out-5.wav" -i "$out-6.wav" -filter_complex '[0:a][1:a]acrossfade=d=1:c1=tri:c2=tri[a];[a][2:a]acrossfade=d=1:c1=tri:c2=tri[b];[b][3:a]acrossfade=d=1:c1=tri:c2=tri[c];[c][4:a]acrossfade=d=1:c1=tri:c2=tri[d];[d][5:a]acrossfade=d=1:c1=tri:c2=tri[e];[e][6:a]acrossfade=d=1:c1=tri:c2=tri,afade=t=in:d=2.5,afade=t=out:st=135:d=5,loudnorm=I=-17:TP=-2:LRA=11,aresample=48000[m]' -map '[m]' -c:a aac -b:a 192k -movflags +faststart "$out.m4a"
-            ffmpeg -v error -xerror -i "$out.m4a" -f null -
-            ffprobe -v error -show_entries format=duration,size -of json "$out.m4a"
-            ffmpeg -hide_banner -i "$out.m4a" -af ebur128=peak=true -f null - 2>&1 | tail -20
-          }
-          render journey_master journey journey tension journey abyss tension abyss
-          render stars_master stars_dark stars_dark abyss stars_rise stars_rise stars_light hope
-          for t in journey_master stars_master; do
-            aws --endpoint-url "$endpoint" s3 cp "$t.m4a" "$root/$t.m4a" --content-type audio/mp4 --only-show-errors
-            curl --fail --retry 2 --max-time 90 -o /dev/null "https://s3.twcstorage.ru/digital-sanctuary/audio-v2/music/$t.m4a"
+          root=https://s3.twcstorage.ru/digital-sanctuary/audio-v2/music/story
+          files=(
+            journey_01_vhod
+            journey_02_put
+            journey_03_prepyatstvie
+            journey_04_vstrecha
+            journey_05_poterya
+            journey_06_snova_put
+            journey_07_pogloshchenie
+            stars_01_probuzhdenie
+            stars_02_spusk
+            stars_03_bezdna
+            stars_04_ochishchenie
+            stars_05_voskhozhdenie
+            stars_06_svet
+            stars_07_vozrozhdenie
+          )
+          for file in "${files[@]}"; do
+            url="$root/$file.m4a"
+            echo "::group::$file"
+            code=$(curl -sSL --max-time 60 -H 'Range: bytes=0-1023' -D headers.txt -o /dev/null -w '%{http_code}' "$url")
+            test "$code" = 206
+            tr -d '\r' < headers.txt | grep -Eiq '^access-control-allow-origin: (\*|https://yoursanctuary\.ru)$'
+            curl -sSL --retry 2 --max-time 120 -o "$file.m4a" "$url"
+            test -s "$file.m4a"
+            duration=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$file.m4a")
+            case "$file" in
+              journey_01_vhod|stars_01_probuzhdenie) expected=14 ;;
+              *) expected=21 ;;
+            esac
+            awk -v d="$duration" -v e="$expected" 'BEGIN {exit !(d >= e - 0.05 && d <= e + 0.05)}'
+            ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,sample_rate,channels -show_entries format=duration,size -of json "$file.m4a"
+            ffmpeg -v error -xerror -i "$file.m4a" -map 0:a:0 -f null -
+            echo "::endgroup::"
           done
