@@ -83,8 +83,8 @@
   <link rel="preconnect" href="https://s3.twcstorage.ru" crossorigin>
   <link rel="dns-prefetch" href="https://s3.twcstorage.ru">
   <style>.boot-splash{position:fixed;inset:0;z-index:10000;display:grid;place-content:center;justify-items:center;background:#161715;color:#f1ede3}.boot-splash.is-ready{opacity:0;visibility:hidden;pointer-events:none}</style>
-  <link rel="stylesheet" href="./style.css?v=211">
-<link rel="icon" type="image/svg+xml" href="./assets/brand-icon.svg?v=211"><link rel="icon" type="image/png" sizes="48x48" href="./favicon-48.png?v=211"><style id="landing-v2">
+  <link rel="stylesheet" href="./style.css?v=212">
+<link rel="icon" type="image/svg+xml" href="./assets/brand-icon.svg?v=212"><link rel="icon" type="image/png" sizes="48x48" href="./favicon-48.png?v=212"><style id="landing-v2">
 #entry .entry-brand-mark{left:max(24px,env(safe-area-inset-left,0px));}
 #entry .landing-wordmark{position:absolute;z-index:5;left:calc(max(24px,env(safe-area-inset-left,0px)) + 34px);top:calc(24px + env(safe-area-inset-top,0px));height:25px;display:flex;align-items:center;font:300 11px/1 "Helvetica Neue",Arial,sans-serif;letter-spacing:.14em;color:#f5f2eb;text-shadow:0 1px 5px #0008;pointer-events:none;}
 body.is-pwa #entry .landing-wordmark{display:none;}
@@ -193,7 +193,7 @@ new MutationObserver(format).observe(el,{childList:true,characterData:true,subtr
 </script>
 </head>
 <body>
-  <div id="bootSplash" class="boot-splash" role="status" aria-label="Твое пространство"><img class="boot-mark" src="./assets/sanctuary-mark.svg?v=211" alt="" width="88" height="88" fetchpriority="high"><span class="boot-wordmark">Твое пространство</span><span class="boot-line" aria-hidden="true"></span></div>
+  <div id="bootSplash" class="boot-splash" role="status" aria-label="Твое пространство"><img class="boot-mark" src="./assets/sanctuary-mark.svg?v=212" alt="" width="88" height="88" fetchpriority="high"><span class="boot-wordmark">Твое пространство</span><span class="boot-line" aria-hidden="true"></span></div>
   <noscript><style>#bootSplash{display:none}</style></noscript>
   <main class="stage" id="stage" tabindex="-1" aria-label="Твое пространство — a quiet vertical space">
     <div class="stage-videos" aria-hidden="true">
@@ -208,14 +208,10 @@ new MutationObserver(format).observe(el,{childList:true,characterData:true,subtr
     <p class="video-buffer-note" id="videoBufferNote" role="status" aria-live="polite" aria-hidden="true"></p>
     <div class="hud" id="hud">
       <header class="stage-top">
-        <span class="stage-brand">Твое пространство</span>
+        <span class="stage-brand"><img class="stage-brand-mark" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFYAAABgCAMAAACwq3V1AAAC2VBMVEUAAAD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fCpfpzEAAAA83RSTlMAAAYcMkJENyIKBCNlocTU4OLYyKx3Mw0BKILQ9Pz9+/elYSYhc874+vLTnFcfFGTH9vPKj08YAhFYuvDrxYFBF0zu6Xk5Dgg+oOSzay+T4dtjJITZ151aA3jP8cyVTRsFGWnG74hHveewtQmi6N27BzTllmI2EyrjwphmetH5l2xoOxVcuZs9Hk6y7JptQKbqo3JDy6h0PxoLW9apELR2RR1GJ9KtfUsPUCWF3rYpDLeGUt+DURKJMRYgLDU8SV6AlC44jJ9qca/Dzbh13Ke//vWZrnCri76qSo4rpMBgfOYw2lZIfnvtLVOKyW+HXZ6ROtVGEDzwAAAHiklEQVRo3u2Z6UMTRxjGs8Ersd5RgrIZFCWLVWoisqAgATRBFFCgAqIQEeoBKCDiAUQteCBthXoiKIWigEER8VZQq1K8j2q1tl7Vai97/QWd3U02gSS7E/Cj7xfIZvaXZ2feeY9ZgQDJMMqEDt269+jZS4QxhnYnD1Xc+4M+ffv1HzBwkGTwEMd3AKYAUqehw5xxGQ4AkMlc+g8f4SruIpmCjhzlJgcEAWiDf3H30R+OGSvsNJi+0eOjcQrcCGXAhAwox3tO8CI7pxne4u0zcRIwh7Kaga/fZH+V1F4uNd4xQBKIAwsoIxngRNDEKVPVUnskw5Ga4Gm+OGENykqWuYRMn9HNERFM+2loWDgAtqHsZMhnSmZFiPjJ9AinyCiCD2og4zLlx7OjR8ZwLyDtU7Fz5EhQVnPc3HnxCVpbYPr6/MQFcq5JtT7NIMkv+RNvqS2qh89CpX1Q1jfAooWxThZgCiqKXzwJR39+S81LPDALaIp/alonlBonGCiWLpuVjnWAajPCBvD6lI3nl+HKTL/lWSuyzdeMgsasTF6K5lPtiXC7Afmq1WtyMjw07X0M/kuOzc3T2QmlmNBpQ8avzZrqoO3gtvQn1boOcQpFpQzIfResWf9pvtYyZdA+VbBBCdChDNMlZNDG9Zs2C61tLjpOFW6JQ/YpZnlcisZ99rm/ypAkMCueKvxiazGqUnqYLnNQyZfBCSkcuRLD1LGrkHyKWR6Fr1vqqG0OtlSyWFFyHAKUURm0fcfOXbtLpfypBtsTyPP8zPIoisvKd/bonYIJkCL23n0ygpuIA11SXnnFV5UikmHyISnrOZCbqSsuk1RUfe1oZykTn2Yz/+E699HlufG9NaT95ZEVLB038aLq/QdqImoRlocfS6uU6eIG7h9adzBditkv0xLLqAysnq4v7FUb07W60IClnUiXVH8ocsLhBqzzKs2xcPcAoIw60njUtVaM6Jg8VhgEHTOwaeKx46EnOrk81qyqf/iGkz6hjp2cS6ydsRcE6l2nTsdgHb62wwSmjQeLFjGlLkaDMR/VuxOyHUUijVArjqGNtDYfdFlOkswIrVAoTE9PV+d7zT9z9tzU5haf8wWF3TNUYmG3Cxe/EUhVakyqunQ8q+LyFUn5xovJyY36xguxO1sTE1tn7TG3goJZrYnfDh48uVGvb0y+mCppa2vbd3XO6H5RTfXXru+4eKPwrEqtqlp7UwemCJx23IpOEGOk2Ns12GfK7NtLJ+nuAB2XEYzRro7fkd3NvHpvXZVrA0lS5dB3abDoBXpBQBA+yS2yWU0/s1SUHVGTWzIuRM5EGm6DFWj47bCCs4YsLj58f3WSjI7MetpvcSL8wYiRhg4DJqGxwa19qot0MtuZiNo87k2SxEvG7gET9fx+mMKYD/WG7QBkymEn/WtNC6ypDNA/LIYubY1MxcumRzkrRWzQ2PvDlQGEqRzQmzYvACFb1h8Umsikl/+x8UmWpQPck3HjcjPUpoGbs7YEAXMBelOooWLX3erHLd5mThnjUPCoqH2mp5qyDSMcSHaM+GzsIOcOT6VvFxipr9KOzPgx3eTn2N6An9LM7iGA4snT+cZVgBVGsGeZZYGtt4i3AJeXLa9hwgMDLq07pGAF4/XPKlmh0uzjw58TVuoWvWV2oH65+OH9FxoTWPUsnL4VOtXt7mLjZXFEzsQi62uqt550AO4SNTv+tDH8YNqAPBrrsvUg6yovJm93BjZcUG8zRcJktjo3w1gPSZvd4DV5qpfhs3rb2qUcPYstLL04QP5zycsEg+RX9QAs2cw41PxoSSbBVbVxYGkHhR76yyVasvi14uYmGup6/7Y7zl0KcmKZydDV3yqohG46dm4kFC4+1ThHwVte8mENu2TB0wZMc2AXXKgRZQRCyc6PZSbjjecJMsIbS3ldjNQHIGHpvfWMWrpoX7SSHRELCHzmOTi9fjhazY6KBYSuQoqdd0aC2oMFO9TCx4hi7cH2zW+4hdoMoWMJNy/HR++x77Hvse+x9mMJECloyUT6fbuwugrBr3n4O58E398EpY+QYrMdWAJ/WCnA6orQzn9QsQTwHQNrv9Lf7yIdAaFhYfJfNCqdKimzI9Nw3joFDQuhij/GCJlKVVPTVsx3EoaChdIU22+cIdlS3ju+5DngVMyPhUrvuu2MIM1aYFjJb7uyigvMh4V3Ol/9s1dMu0aZBm8Ka7IN5sZCpcrVOZstDw6oK8KpnlG26kEuLKwplU9ad1t/Z0SDT70tc7HeONrEQqWBG7ISpLaOOAzN27NrLlYU28BSbW3c9YIT3AcndOcYETve8uDZOpaqfK//lS/FUN4RkSNb+yo7NHHWsHBOAxe/5FFqTiYTcpa1f1NiiYXQN2113nacG1EjvaKvm3fnHbFUqyk5esK+gyhagscYyRs2WLTD0q+EprXUduKEi97Tx8szDcHCHAsXKjO1qsF+Jqu4tOrv54CaCxZLKR0w+xXCK0JOcqn/vZs6qjdnsJBbP69Z1HkmC9au+KdehwOIfUAdFs37V9tFqBGsefG2OqlErbmc9J9nz64qNZ9jcajPSgzr7TNEizan/wN58yr9otMi0AAAAABJRU5ErkJggg==" alt="" width="26" height="29"><span>YOURSANCTUARY</span></span>
         <div class="stage-meta">
           <span class="stage-stage" id="stageArchetype">ENTRY</span>
         </div>
-        <button class="stage-share" id="stageShareBtn" type="button" aria-label="Поделиться">
-          <svg class="stage-share-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 15V4M8.5 7.5 12 4l3.5 3.5M6 12.5V19h12v-6.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <span class="stage-share-label" id="stageShareLabel">Поделиться</span>
-        </button>
       </header>
       <div class="stage-bottom">
         <div class="stage-caption-row">
@@ -226,18 +222,16 @@ new MutationObserver(format).observe(el,{childList:true,characterData:true,subtr
         <div class="stage-bottom-bar">
           <button class="stage-audio" id="stageAudioBtn" type="button" aria-label="Mute or unmute ambient sound" aria-pressed="false">
             <span class="stage-audio-label" id="stageAudioLabel">AUDIO • VELVET TWILIGHT DRONE</span>
-            <span class="eq-bars" aria-hidden="true">
-              <span class="eq-bar"></span>
-              <span class="eq-bar"></span>
-              <span class="eq-bar"></span>
-              <span class="eq-bar"></span>
-            </span>
-            <svg class="stage-next-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 7.2 15 12l-8.5 4.8V7.2Z" fill="currentColor"/><path d="M17.5 7v10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+            <svg class="stage-sound-icon stage-control-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="stage-sound-waves" d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/><path class="stage-sound-muted" d="m16 10 5 5m0-5-5 5"/></svg>
           </button>
-          <span class="stage-counter" id="stageCounter" aria-hidden="true"><span class="stage-counter-current" id="stageCounterCurrent">01</span><span class="stage-counter-total" id="stageCounterTotal"> / 60</span></span>
+          
           <div class="stage-actions">
             <button class="stage-hold-hint" id="stageHoldHint" type="button" aria-label="Pause" aria-pressed="false">HOLD TO PAUSE</button>
           </div>
+          <button class="stage-share" id="stageShareBtn" type="button" aria-label="Поделиться">
+          <svg class="stage-share-icon stage-control-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M22 2 15 22l-4-9L2 9 22 2Z M11 13 22 2"/></svg>
+          <span class="stage-share-label" id="stageShareLabel">Поделиться</span>
+        </button>
           <span class="stage-reticle" id="stageReticle" aria-hidden="true">
             <svg viewBox="0 0 32 36" aria-hidden="true" focusable="false">
               <g class="reticle-ring">
@@ -299,7 +293,7 @@ new MutationObserver(format).observe(el,{childList:true,characterData:true,subtr
     <div class="entry-bg" aria-hidden="true"><video id="brandVideo" class="entry-brand-video" muted loop playsinline preload="none" poster="https://s3.twcstorage.ru/digital-sanctuary/branding/branding-loop-poster.webp" src="https://s3.twcstorage.ru/digital-sanctuary/branding/branding-loop-v156.mp4" aria-hidden="true"></video></div>
     <div class="entry-veil" aria-hidden="true"></div>
 
-    <img class="entry-brand-mark" src="./assets/sanctuary-mark.svg?v=211" alt="Твое пространство"><span class="landing-wordmark" aria-hidden="true">Твое пространство</span><details class="portal-menu entry-menu" id="entryMenu"><summary aria-label="Меню"><span></span><span></span></summary><nav><div class="entry-lang" id="lang" role="group" aria-label="Language">
+    <img class="entry-brand-mark" src="./assets/sanctuary-mark.svg?v=212" alt="Твое пространство"><span class="landing-wordmark" aria-hidden="true">Твое пространство</span><details class="portal-menu entry-menu" id="entryMenu"><summary aria-label="Меню"><span></span><span></span></summary><nav><div class="entry-lang" id="lang" role="group" aria-label="Language">
       <button class="entry-lang-btn" type="button" data-lang="en" aria-pressed="false">EN</button>
       <span class="entry-lang-sep" aria-hidden="true">/</span>
       <button class="entry-lang-btn is-active" type="button" data-lang="ru" aria-pressed="true">RU</button>
@@ -380,13 +374,13 @@ new MutationObserver(format).observe(el,{childList:true,characterData:true,subtr
     </div>
   </section>
 
-  <script src="./videos-data.js?v=211" defer></script>
-  <script src="./videos-pexels.js?v=211" defer></script>
-  <script src="./videos-unified.js?v=211" defer></script>
-  <script src="./player.js?v=211" defer></script>
-  <script src="./buffer.js?v=211" defer></script>
-  <script src="./audio.js?v=211" defer></script>
-  <script src="./app.js?v=211" defer></script>
-  <script src="./diagnostics.js?v=211" defer></script>
-  <script src="./brand-video.js?v=211" defer></script></body>
+  <script src="./videos-data.js?v=212" defer></script>
+  <script src="./videos-pexels.js?v=212" defer></script>
+  <script src="./videos-unified.js?v=212" defer></script>
+  <script src="./player.js?v=212" defer></script>
+  <script src="./buffer.js?v=212" defer></script>
+  <script src="./audio.js?v=212" defer></script>
+  <script src="./app.js?v=212" defer></script>
+  <script src="./diagnostics.js?v=212" defer></script>
+  <script src="./brand-video.js?v=212" defer></script></body>
 </html>
