@@ -229,6 +229,7 @@ def process(item, force):
                 ExtraArgs={
                     "ContentType": "video/mp4",
                     "CacheControl": "public, max-age=31536000, immutable",
+                    "ContentEncoding": "identity",
                 },
             )
             size = target.stat().st_size
@@ -254,6 +255,18 @@ def process(item, force):
             "source_bytes": downloaded, "seconds": elapsed, "outputs": outputs}
 
 
+def select_jobs(jobs, only):
+    if not only:
+        return jobs
+    wanted = set()
+    for value in only:
+        for token in str(value).split(","):
+            token = token.strip()
+            if token:
+                wanted.add(token)
+    return [item for item in jobs if item.get("id") in wanted or item.get("key") in wanted]
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--manifest", default=str(MANIFEST))
@@ -261,15 +274,27 @@ def main():
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--plan", action="store_true")
+    parser.add_argument("--only", action="append", default=[],
+                        help="only these item ids or S3 keys; repeatable or comma-separated")
+    parser.add_argument("--cap-720", type=int, default=0, help="override the 720p kbps cap")
+    parser.add_argument("--cap-1080", type=int, default=0, help="override the 1080p kbps cap")
     args = parser.parse_args()
 
-    jobs = load_jobs(args.manifest)
+    initial = load_jobs(args.manifest)
+    jobs = select_jobs(initial, args.only)
     if args.limit:
         jobs = jobs[: args.limit]
+    if args.cap_720 or args.cap_1080:
+        for spec in LADDER:
+            override = args.cap_720 if spec["name"] == "720" else args.cap_1080
+            if override:
+                spec["cap_max"] = int(override)
     if args.plan:
         for item in jobs:
             print("%-12s %-8s %s" % (item["id"], item["group"], item["key"]))
-        print("jobs: %d, outputs: %d" % (len(jobs), len(jobs) * len(LADDER)))
+        print("selected: %d of %d, outputs: %d, caps: %s" % (
+            len(jobs), len(initial), len(jobs) * len(LADDER),
+            ", ".join("%s=%dk" % (spec["name"], spec["cap_max"]) for spec in LADDER)))
         return
 
     started = time.time()

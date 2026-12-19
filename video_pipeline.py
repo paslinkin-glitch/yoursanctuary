@@ -38,6 +38,9 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
+from scripts.https_fetch import open_https, require_https
+from scripts.video_signature import looks_like_video_head
+
 ROOT = Path(__file__).resolve().parent
 WORK = ROOT / "work"
 REPORTS = ROOT / "reports"
@@ -80,7 +83,6 @@ CSV_FIELDS = [
 ]
 
 RETRYABLE_STATUS = {408, 425, 429, 500, 502, 503, 504, 520, 521, 522, 524}
-VIDEO_MAGIC = (b"ftyp", b"\x1aE\xdf\xa3", b"OggS", b"RIFF")
 
 BANNED_EXTRA = {"ad", "ads", "adv"}
 
@@ -342,6 +344,8 @@ def candidate_problem(item: dict, cfg: dict) -> tuple:
     hit = sorted(words & banned)
     if not item.get("file_url"):
         return "SKIPPED_FILTER", "no_direct_file_url"
+    if not str(item.get("file_url", "")).lower().startswith("https://"):
+        return "SKIPPED_FILTER", "insecure_file_url"
     if filters["require_license"] and not item.get("license"):
         return "SKIPPED_LICENSE", "license_missing"
     if hit:
@@ -1217,6 +1221,10 @@ def content_type_for(extension: str) -> str:
 
 
 def download_file(http: Http, url: str, target: Path, cfg: dict) -> dict:
+    try:
+        require_https(url)
+    except ValueError as error:
+        return {"ok": False, "bytes": 0, "sha256": "", "error": str(error)}
     filters = cfg["filters"]
     download_cfg = cfg["download"]
     ceiling = int(filters["max_source_mb"]) * 1024 * 1024
@@ -1231,7 +1239,7 @@ def download_file(http: Http, url: str, target: Path, cfg: dict) -> dict:
         try:
             request = urllib.request.Request(url, headers={
                 "User-Agent": http.user_agent, "Accept": "*/*", "Accept-Encoding": "identity"})
-            with urllib.request.urlopen(request, timeout=http.timeout) as response:
+            with open_https(request, timeout=http.timeout) as response:
                 content_type = (response.headers.get("Content-Type") or "").lower()
                 if "text/html" in content_type or "application/json" in content_type:
                     raise PipelineError("not a media response: " + content_type)
@@ -1254,7 +1262,7 @@ def download_file(http: Http, url: str, target: Path, cfg: dict) -> dict:
                 raise PipelineError("truncated download: %d of %d bytes" % (written, declared))
             with part.open("rb") as handle:
                 head = handle.read(4096)
-            if not any(magic in head for magic in VIDEO_MAGIC):
+            if not looks_like_video_head(head):
                 raise PipelineError("download is not a known video container")
             part.replace(target)
             return {"ok": True, "bytes": written, "sha256": digest.hexdigest(), "error": ""}

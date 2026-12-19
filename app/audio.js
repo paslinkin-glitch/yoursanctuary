@@ -334,6 +334,7 @@
     unlock: unlock,
     play: play,
     warm: warm,
+    nextFateTrack: nextFateTrack,
     setRoute: setRoute,
     route: function () { return activeRoute; },
     pause: function () { setPaused(true); },
@@ -521,6 +522,19 @@
     startFateCrossfade();
     prepareFateCandidate(next);
     return true;
+  }
+
+  /* A deliberate "next music" request from the Fate control. It uses the same
+     handover as a real ending: the prepared candidate enters when it is safe,
+     and a request that lands inside a running dissolve is queued for its end
+     instead of stacking a second crossfade. */
+  function nextFateTrack() {
+    if (!ctx || activeRoute !== 'fate' || stopped || muted) return false;
+    if (fateSwitchEnd && now() < fateSwitchEnd) {
+      fateQueuedEnd = true;
+      return false;
+    }
+    return advanceFateTrack(currentFateTrack);
   }
 
   /* A take that spent its retry is out of the pool. If it was the one on air,

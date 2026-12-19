@@ -1,0 +1,4 @@
+key,range_status,content_range,bytes_fetched,first_box,ftyp_offset,ftyp_magic,ftyp_brand,moov_offset,mdat_offset,moov_before_mdat,boxes,ok
+new_relise_v2/story 2/2-01-720.mp4,206,bytes 0-1916242/1916243,1916243,ftyp,0,ftyp,isom,32,2919,True,ftyp@0;moov@32;free@2911;mdat@2919,True
+new_relise_v2/anima_animus/ar-09-1080.mp4,206,bytes 0-2097151/6106292,2097152,ftyp,0,ftyp,isom,32,3350,True,ftyp@0;moov@32;free@3342;mdat@3350,True
+new_relise_v2/anima_animus/new-08-1080.mp4,206,bytes 0-2097151/16197727,2097152,ftyp,0,ftyp,isom,32,5661,True,ftyp@0;moov@32;free@5653;mdat@5661,True

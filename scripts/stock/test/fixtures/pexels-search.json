@@ -1,0 +1,38 @@
+{
+  "page": 1,
+  "per_page": 10,
+  "total_results": 1,
+  "videos": [
+    {
+      "id": 12345,
+      "width": 1080,
+      "height": 1920,
+      "url": "https://www.pexels.com/video/12345/",
+      "duration": 12,
+      "user": { "name": "Pexels Creator" },
+      "tags": [{ "title": "forest" }, { "title": "mist" }],
+      "video_files": [
+        {
+          "id": 1,
+          "quality": "sd",
+          "file_type": "video/mp4",
+          "width": 640,
+          "height": 1136,
+          "fps": 30,
+          "link": "https://videos.pexels.com/video-files/12345/12345-sd.mp4",
+          "size": 9000000
+        },
+        {
+          "id": 2,
+          "quality": "hd",
+          "file_type": "video/mp4",
+          "width": 1080,
+          "height": 1920,
+          "fps": 30,
+          "link": "https://videos.pexels.com/video-files/12345/12345-hd.mp4",
+          "size": 42000000
+        }
+      ]
+    }
+  ]
+}

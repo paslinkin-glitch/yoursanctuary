@@ -1,0 +1,9 @@
+{
+  "collection": {
+    "items": [
+      { "href": "http://images-assets.nasa.gov/video/VERT_001/VERT_001~orig.mp4" },
+      { "href": "http://images-assets.nasa.gov/video/VERT_001/VERT_001~preview.mp4" },
+      { "href": "http://images-assets.nasa.gov/video/VERT_001/metadata.json" }
+    ]
+  }
+}

@@ -49,6 +49,9 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from https_fetch import open_https, require_https
+from video_signature import looks_like_video_head
+
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / "mp4-work-v9"
 SOURCES = WORK / "sources"
@@ -1043,31 +1046,44 @@ def ffprobe(path):
 
 
 def download(url, path):
+    require_https(url)
     request = urllib.request.Request(url, headers={
         "User-Agent": USER_AGENT,
         "Referer": PIXABAY_REFERER,
         "Accept": "*/*",
+        "Accept-Encoding": "identity",
     })
     part = path.with_suffix(path.suffix + ".part")
     written = 0
-    with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response, open(part, "wb") as handle:
-        length = int(response.headers.get("Content-Length") or 0)
-        if length > MAX_SOURCE_BYTES:
-            raise RuntimeError("master is too heavy: " + str(length))
-        while True:
-            chunk = response.read(1024 * 1024)
-            if not chunk:
-                break
-            written += len(chunk)
-            if written > MAX_SOURCE_BYTES:
-                handle.close()
-                part.unlink(missing_ok=True)
-                raise RuntimeError("master exceeded the size ceiling")
-            handle.write(chunk)
-    if written < 200_000:
+    try:
+        with open_https(request, timeout=REQUEST_TIMEOUT) as response:
+            content_type = (response.headers.get("Content-Type") or "").lower()
+            if any(kind in content_type for kind in ("text/html", "application/json", "text/plain")):
+                raise RuntimeError("not a media response: " + content_type)
+            declared = int(response.headers.get("Content-Length") or 0)
+            if declared > MAX_SOURCE_BYTES:
+                raise RuntimeError("master is too heavy: " + str(declared))
+            with open(part, "wb") as handle:
+                while True:
+                    chunk = response.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    written += len(chunk)
+                    if written > MAX_SOURCE_BYTES:
+                        raise RuntimeError("master exceeded the size ceiling")
+                    handle.write(chunk)
+        if written < 200_000:
+            raise RuntimeError("download truncated at " + str(written) + " bytes")
+        if declared and declared != written:
+            raise RuntimeError("download truncated: %d of %d bytes" % (written, declared))
+        with open(part, "rb") as handle:
+            head = handle.read(64)
+        if not looks_like_video_head(head):
+            raise RuntimeError("download is not a known video container")
+        part.replace(path)
+    except Exception:
         part.unlink(missing_ok=True)
-        raise RuntimeError("download truncated at " + str(written) + " bytes")
-    part.replace(path)
+        raise
     return written
 
 

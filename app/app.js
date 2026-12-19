@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v210). */
+/* Yoursanctuary — application shell (v211). */
 (function () {
   'use strict';
 
@@ -11,10 +11,18 @@
   var SEO_TITLE_EN = 'Твое пространство — a space for emotional rest';
   var SEO_DESC_EN = 'Atmospheric journeys through nature, music and cinematic imagery. A moment away from the everyday.';
   var MUTE_KEY = 'sanctuary.muted';
+  var SHARE_TITLE = 'Твое пространство';
+  var SHARE_URL = 'https://yoursanctuary.ru/?app=1';
   var STAGE_HINT_KEY = 'sanctuary.hint.seen';
   var HOLD_DELAY_MS = 250;
   var SWIPE_MIN = 42;
-  var SWIPE_INTENT_MIN = 22;
+  var SWIPE_INTENT_MIN = 16;
+  var SWIPE_DRAG_MIN = 6;
+  var SWIPE_DRAG_COMMIT_MS = 180;
+  var SWIPE_DRAG_RESIST = 0.34;
+  var SWIPE_DRAG_RESIST_MAX = 46;
+  var SWIPE_DRAG_OVERSHOOT = 0.18;
+  var SWIPE_DRAG_OVERSCROLL = 64;
   var ENTRY_SWIPE = -45;
   var ENTRY_DISSOLVE_MS = 760;
   var PRESENCE_MIN = 940;
@@ -109,6 +117,7 @@
     presenceFadeTimer: 0,
     entryTimer: 0,
     controlsTimer: 0,
+    shareTimer: 0,
     entryPending: false,
     prickTimer: 0,
     prickClassTimer: 0,
@@ -137,6 +146,18 @@
       response: '',
       kind: 'even'
     }
+  };
+
+  var dragFollow = {
+    active: false,
+    raf: 0,
+    rafKind: '',
+    commitTimer: 0,
+    dy: 0,
+    dx: 0,
+    direction: 0,
+    current: null,
+    preview: null
   };
 
   var I18N = {
@@ -171,6 +192,12 @@
       stageAudioOff: 'AUDIO • SILENCED',
       mute: 'Mute music',
       unmute: 'Turn on music',
+      nextMusic: 'Change the music',
+      nextMusicLabel: 'NEXT MUSIC',
+      share: 'Share',
+      shareAria: 'Share Твое пространство',
+      shareText: 'A quiet vertical space — two minutes beyond the everyday.',
+      shareCopied: 'Link copied',
       stageHold: 'HOLD TO PAUSE',
       stagePaused: 'PAUSED • RESUME',
       scene: 'SCENE',
@@ -242,6 +269,12 @@
       stageAudioOff: 'ЗВУК • ОТКЛЮЧЁН',
       mute: 'Выключить музыку',
       unmute: 'Включить музыку',
+      nextMusic: 'Сменить музыку',
+      nextMusicLabel: 'СМЕНИТЬ МУЗЫКУ',
+      share: 'Поделиться',
+      shareAria: 'Поделиться Твое пространство',
+      shareText: 'Тишина, в которую можно войти свайпом.',
+      shareCopied: 'Ссылка скопирована',
       stageHold: 'УДЕРЖИВАЙТЕ ДЛЯ ПАУЗЫ',
       stagePaused: 'ПАУЗА • ПРОДОЛЖИТЬ',
       scene: 'СЦЕНА',
@@ -551,6 +584,7 @@
     if (el.fateFinaleLockHint) el.fateFinaleLockHint.textContent = pack.fateLockHint || '';
     renderFateLock();
     applyMutedState();
+    applyShareCopy();
     applyPausedState();
     if (el.restartBtn) el.restartBtn.textContent = state.lang === 'ru' ? 'Вернуться' : 'Return';
     renderFinaleCopy();
@@ -764,17 +798,31 @@
 
   function updateStageAudio(clip) {
     if (!el.stageAudioLabel) return;
+    var pack = I18N[state.lang] || I18N.en;
+    if (state.route === 'fate') {
+      el.stageAudioLabel.textContent = pack.nextMusicLabel;
+      return;
+    }
     el.stageAudioLabel.textContent = stageAudioText(clip || currentClip());
   }
 
   function applyMutedState() {
     var pack = I18N[state.lang] || I18N.en;
+    var fate = state.route === 'fate';
     updateStageAudio(currentClip());
     if (el.stageAudioBtn) {
-      el.stageAudioBtn.classList.toggle('is-muted', state.muted);
-      el.stageAudioBtn.setAttribute('aria-pressed', state.muted ? 'true' : 'false');
-      el.stageAudioBtn.setAttribute('aria-label', state.muted ? pack.unmute : pack.mute);
+      el.stageAudioBtn.classList.toggle('is-next-track', fate);
+      el.stageAudioBtn.classList.toggle('is-muted', !fate && state.muted);
+      el.stageAudioBtn.setAttribute('aria-pressed', fate ? 'false' : (state.muted ? 'true' : 'false'));
+      el.stageAudioBtn.setAttribute('aria-label', fate ? pack.nextMusic : (state.muted ? pack.unmute : pack.mute));
+      el.stageAudioBtn.setAttribute('data-action', fate ? 'next-track' : 'mute');
     }
+  }
+
+  function applyShareCopy() {
+    var pack = I18N[state.lang] || I18N.en;
+    if (el.stageShareLabel) el.stageShareLabel.textContent = pack.share || 'Share';
+    if (el.stageShareBtn) el.stageShareBtn.setAttribute('aria-label', pack.shareAria || 'Share');
   }
 
   function applyPausedState() {
@@ -876,6 +924,106 @@
     track('audio_toggle', { muted: state.muted });
   }
 
+  function nextFateMusic() {
+    if (state.route !== 'fate' || !state.inside || state.finaleOpen || state.storyActive) return false;
+    if (state.paused || state.errorOpen) return false;
+    var engine = window.SanctuaryAudio;
+    if (!engine || typeof engine.nextFateTrack !== 'function') return false;
+    var changed = false;
+    try { changed = Boolean(engine.nextFateTrack()); } catch (_) { changed = false; }
+    pulse(5);
+    if (el.stage && el.stage.classList.contains('is-controls-visible')) setControls(true);
+    track('music_next', { route: 'fate', changed: changed });
+    return changed;
+  }
+
+  function stageAudioAction() {
+    if (state.route === 'fate') {
+      nextFateMusic();
+      return;
+    }
+    toggleMute();
+  }
+
+  function copyShareUrl() {
+    var url = SHARE_URL;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        return Promise.resolve(navigator.clipboard.writeText(url)).then(function () {
+          return true;
+        }, function () {
+          return legacyCopyShareUrl(url);
+        });
+      }
+    } catch (_) {}
+    return Promise.resolve(legacyCopyShareUrl(url));
+  }
+
+  function legacyCopyShareUrl(text) {
+    var area = null;
+    try {
+      area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.top = '0';
+      area.style.left = '-9999px';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      if (area.select) area.select();
+      if (area.setSelectionRange) area.setSelectionRange(0, text.length);
+      var copied = typeof document.execCommand === 'function' && document.execCommand('copy');
+      if (area.remove) area.remove();
+      return Boolean(copied);
+    } catch (_) {
+      if (area && area.remove) { try { area.remove(); } catch (__) {} }
+      return false;
+    }
+  }
+
+  function showShareNote() {
+    if (!el.stageShareNote) return;
+    var pack = I18N[state.lang] || I18N.en;
+    el.stageShareNote.textContent = pack.shareCopied || 'Link copied';
+    el.stageShareNote.hidden = false;
+    window.clearTimeout(state.shareTimer);
+    state.shareTimer = window.setTimeout(function () {
+      state.shareTimer = 0;
+      if (el.stageShareNote) el.stageShareNote.hidden = true;
+    }, 2200);
+  }
+
+  function fallbackShareCopy() {
+    copyShareUrl().then(function () { showShareNote(); }, function () { showShareNote(); });
+  }
+
+  function shareStage() {
+    if (!state.inside || state.finaleOpen || state.storyActive) return;
+    var pack = I18N[state.lang] || I18N.en;
+    var payload = {
+      title: SHARE_TITLE,
+      text: pack.shareText || SHARE_TITLE,
+      url: SHARE_URL
+    };
+    try {
+      if (navigator.share) {
+        var result = navigator.share(payload);
+        if (result && typeof result.then === 'function') {
+          result.then(function () {}, fallbackShareCopy);
+        } else if (result === false) {
+          fallbackShareCopy();
+        }
+      } else {
+        fallbackShareCopy();
+      }
+    } catch (_) {
+      fallbackShareCopy();
+    }
+    pulse(5);
+    if (el.stage && el.stage.classList.contains('is-controls-visible')) setControls(true);
+    track('share', { route: state.route });
+  }
+
   function presenceCount() {
     var now = new Date();
     var hours = now.getHours() + now.getMinutes() / 60;
@@ -966,10 +1114,13 @@
     window.clearTimeout(state.warmTimer);
     window.clearTimeout(state.prickTimer);
     window.clearTimeout(state.prickClassTimer);
+    window.clearTimeout(state.shareTimer);
     state.audioTimer = 0;
     state.warmTimer = 0;
     state.prickTimer = 0;
     state.prickClassTimer = 0;
+    state.shareTimer = 0;
+    if (el.stageShareNote) el.stageShareNote.hidden = true;
   }
 
 
@@ -1020,6 +1171,7 @@
 
   function suspendRuntime() {
     endHold(false);
+    resetSwipeDrag();
     state.pointer = null;
     window.clearTimeout(state.audioTimer);
     window.clearTimeout(state.warmTimer);
@@ -1221,6 +1373,13 @@
     return 'journey';
   }
 
+  function firstFramePoster(route) {
+    var name = routeName(route);
+    if (name === 'journey') return './assets/story-journey.webp';
+    if (name === 'stars') return './assets/story-stars.webp';
+    return '';
+  }
+
   function bindCaptions(clips, captions) {
     for (var i = 0; i < clips.length && i < captions.length; i += 1) {
       clips[i].caption_en = captions[i].en;
@@ -1272,6 +1431,7 @@
     state.stars.ended = false;
     state.stars.startedAt = nowMs();
     clearFrameTimers();
+    resetSwipeDrag();
     hideStageHint();
     window.clearTimeout(state.entryTimer);
     state.entryTimer = 0;
@@ -1333,6 +1493,7 @@
       if (window.SanctuaryAudio.setPaused) window.SanctuaryAudio.setPaused(false);
       // Start audio after the first video frame, not during its initial download.
     }
+    applyMutedState();
     showFrame(0, { fadeMs: 1, silent: true });
     if (state.route === 'fate') startFateIdle(FATE_IDLE_MS);
     goal('ys_start');
@@ -1458,6 +1619,7 @@
 
   function showSceneError(clip) {
     if (!state.session || state.finaleOpen) return;
+    resetSwipeDrag();
     state.errorOpen = true;
     state.frameReady = false;
     state.audioPending = null;
@@ -1583,7 +1745,8 @@
       retry: Boolean(opts.retry),
       raw: rawFateMode(),
       backward: index < fromIndex,
-      previous: quietTail ? null : (clips[index - 1] || null)
+      previous: quietTail ? null : (clips[index - 1] || null),
+      poster: index === 0 ? firstFramePoster(state.route) : ''
     });
     if (window.SanctuaryAudio && window.SanctuaryAudio.unlock) window.SanctuaryAudio.unlock();
     state.warmTimer = window.setTimeout(function () {
@@ -1757,14 +1920,17 @@
   /* The engine warms the spare as soon as a drag clearly runs in one direction,
      not when the finger lifts: the frame the viewer is heading to gets the same
      head start forward and back. It is a hint only; the committed swipe decides.
+     On a handheld the player allows this only for the next catalogue frame and
+     only while the visible frame is playing; the idle 500 ms prewarm is unchanged.
      A drag that ends without a swipe hands the spare back to the frame on screen. */
   function intendSwipe(direction) {
-    if (!state.session || !state.inside || state.paused || state.finaleOpen || state.storyActive) return;
-    if (state.index >= state.session.clips.length - FINAL_TAIL_SCENES) return;
+    if (!state.session || !state.inside || state.paused || state.finaleOpen || state.storyActive) return false;
+    if (state.index >= state.session.clips.length - FINAL_TAIL_SCENES) return false;
     var player = window.SanctuaryPlayer;
-    if (!player || typeof player.intend !== 'function') return;
+    if (!player || typeof player.intend !== 'function') return false;
     var clip = state.session.clips[state.index + direction];
-    if (clip) player.intend(clip);
+    if (!clip) return false;
+    return Boolean(player.intend(clip));
   }
 
   function dropSwipeIntent() {
@@ -1773,10 +1939,20 @@
   }
 
   function noteSwipeIntent(dx, dy) {
-    if (!state.pointer || state.pointer.intent) return;
-    if (Math.abs(dy) < SWIPE_INTENT_MIN || Math.abs(dy) <= Math.abs(dx)) return;
-    state.pointer.intent = dy < 0 ? 1 : -1;
-    intendSwipe(state.pointer.intent);
+    if (!state.pointer) return;
+    var vertical = Math.abs(dy) >= SWIPE_INTENT_MIN && Math.abs(dy) > Math.abs(dx);
+    if (!vertical) {
+      if (state.pointer.intent) {
+        dropSwipeIntent();
+        state.pointer.intent = 0;
+      }
+      return;
+    }
+    var direction = dy < 0 ? 1 : -1;
+    if (state.pointer.intent === direction) return;
+    if (state.pointer.intent) dropSwipeIntent();
+    state.pointer.intent = 0;
+    if (intendSwipe(direction)) state.pointer.intent = direction;
   }
 
   function captionForClip(clip, index, lang) {
@@ -1927,6 +2103,261 @@
     return !!touch && touch.clientY >= document.documentElement.clientHeight - 24;
   }
 
+  function playerVideos() {
+    var list = [];
+    var first = byId('playerCurrent');
+    var second = byId('playerNext');
+    if (first) list.push(first);
+    if (second) list.push(second);
+    return list;
+  }
+
+  function currentPlayerVideo() {
+    var list = playerVideos();
+    for (var i = 0; i < list.length; i += 1) {
+      if (list[i].classList && list[i].classList.contains('is-current')) return list[i];
+    }
+    return null;
+  }
+
+  function clipOwnsSource(clip, src) {
+    if (!clip || !src) return false;
+    return src === clip.url || src === clip.url720 || src === clip.url1080 ||
+      src === clip.url2160 || src === clip.url4k;
+  }
+
+  function swipeViewportHeight() {
+    var rect = el.stage && typeof el.stage.getBoundingClientRect === 'function'
+      ? el.stage.getBoundingClientRect() : null;
+    if (rect && rect.height) return rect.height;
+    return Number(window.innerHeight) || 800;
+  }
+
+  function frameStepAvailable(direction) {
+    if (!state.session || !state.session.clips) return false;
+    if (state.paused || state.entryPending || state.errorOpen || state.storyActive) return false;
+    var total = state.session.clips.length;
+    if (direction > 0) {
+      if (state.index >= total - 1) return false;
+      if (state.route === 'fate' && state.index === FATE_BOUNDARY && !state.fate.boundaryOpened) return false;
+      return true;
+    }
+    return state.index > 0;
+  }
+
+  function swipePlayerBusy() {
+    var player = window.SanctuaryPlayer;
+    if (!player || typeof player.stats !== 'function') return false;
+    try {
+      var stats = player.stats();
+      return Boolean(stats && (stats.pending || stats.storm || stats.deferred));
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function dragTargetClip(direction) {
+    if (!frameStepAvailable(direction)) return null;
+    return state.session.clips[state.index + direction] || null;
+  }
+
+  function swipePreviewFor(clip, currentVideo) {
+    if (!clip || !currentVideo) return null;
+    var list = playerVideos();
+    for (var i = 0; i < list.length; i += 1) {
+      var video = list[i];
+      if (video === currentVideo) continue;
+      if (video.classList.contains('is-current') || video.classList.contains('is-outgoing')) continue;
+      if (clipOwnsSource(clip, video.getAttribute('src'))) return video;
+    }
+    return null;
+  }
+
+  function swipeResistance(raw, ready, targetAvailable) {
+    var distance = Math.abs(raw);
+    var sign = raw < 0 ? -1 : 1;
+    if (!targetAvailable || !ready) {
+      return sign * Math.min(SWIPE_DRAG_RESIST_MAX, distance * SWIPE_DRAG_RESIST);
+    }
+    var height = swipeViewportHeight();
+    if (distance <= height) return raw;
+    return sign * (height + Math.min(SWIPE_DRAG_OVERSCROLL, (distance - height) * SWIPE_DRAG_OVERSHOOT));
+  }
+
+  function cancelSwipeFrame() {
+    if (!dragFollow.raf) return;
+    if (dragFollow.rafKind === 'frame' && typeof window.cancelAnimationFrame === 'function') {
+      try { window.cancelAnimationFrame(dragFollow.raf); } catch (_) {}
+    } else {
+      window.clearTimeout(dragFollow.raf);
+    }
+    dragFollow.raf = 0;
+    dragFollow.rafKind = '';
+  }
+
+  function clearSwipePreviewClasses() {
+    var list = playerVideos();
+    for (var i = 0; i < list.length; i += 1) {
+      if (list[i].classList && list[i].classList.contains('is-swipe-preview')) {
+        list[i].classList.remove('is-swipe-preview');
+      }
+    }
+  }
+
+  function setSwipePreview(video) {
+    if (dragFollow.preview && dragFollow.preview !== video) {
+      dragFollow.preview.classList.remove('is-swipe-preview');
+      dragFollow.preview.style.transform = '';
+    }
+    dragFollow.preview = video || null;
+    if (dragFollow.preview) dragFollow.preview.classList.add('is-swipe-preview');
+  }
+
+  function returnSwipeDrag() {
+    cancelSwipeFrame();
+    if (el.stage) el.stage.classList.remove('is-dragging');
+    if (dragFollow.current) {
+      dragFollow.current.style.transform = '';
+      dragFollow.current.style.transition = '';
+      dragFollow.current.style.opacity = '';
+    }
+    if (dragFollow.preview) {
+      dragFollow.preview.style.transform = '';
+      dragFollow.preview.style.transition = '';
+      dragFollow.preview.style.opacity = '';
+    }
+    clearSwipePreviewClasses();
+    dragFollow.active = false;
+    dragFollow.direction = 0;
+    dragFollow.current = null;
+    dragFollow.preview = null;
+    dragFollow.dy = 0;
+    dragFollow.dx = 0;
+  }
+
+  function resetSwipeDrag() {
+    cancelSwipeFrame();
+    if (dragFollow.commitTimer) {
+      window.clearTimeout(dragFollow.commitTimer);
+      dragFollow.commitTimer = 0;
+    }
+    if (el.stage) el.stage.classList.remove('is-dragging');
+    var list = playerVideos();
+    for (var i = 0; i < list.length; i += 1) {
+      var video = list[i];
+      if (video.classList.contains('is-swipe-preview')) video.classList.remove('is-swipe-preview');
+      if (!video.style) continue;
+      video.style.transform = '';
+      video.style.transition = '';
+      video.style.opacity = '';
+    }
+    dragFollow.active = false;
+    dragFollow.direction = 0;
+    dragFollow.current = null;
+    dragFollow.preview = null;
+    dragFollow.dy = 0;
+    dragFollow.dx = 0;
+  }
+
+  function paintSwipeDrag() {
+    dragFollow.raf = 0;
+    dragFollow.rafKind = '';
+    if (!state.inside || state.finaleOpen || state.storyActive || state.paused || prefersReducedMotion()) {
+      returnSwipeDrag();
+      return;
+    }
+    var raw = dragFollow.dy;
+    var dx = dragFollow.dx;
+    if (Math.abs(raw) <= SWIPE_DRAG_MIN || Math.abs(raw) <= Math.abs(dx)) {
+      returnSwipeDrag();
+      return;
+    }
+    var direction = raw < 0 ? 1 : -1;
+    var current = currentPlayerVideo();
+    if (!current) {
+      returnSwipeDrag();
+      return;
+    }
+    var clip = dragTargetClip(direction);
+    var preview = clip ? swipePreviewFor(clip, current) : null;
+    var ready = Boolean(preview && Number(preview.readyState) >= 2);
+    var available = Boolean(clip && preview);
+    var offset = swipeResistance(raw, ready, available);
+    if (dragFollow.current && dragFollow.current !== current) {
+      dragFollow.current.style.transform = '';
+    }
+    if (current.classList.contains('is-swipe-preview')) current.classList.remove('is-swipe-preview');
+    dragFollow.current = current;
+    dragFollow.active = true;
+    dragFollow.direction = direction;
+    setSwipePreview(available ? preview : null);
+    if (el.stage) el.stage.classList.add('is-dragging');
+    current.style.transform = 'translate3d(0, ' + offset.toFixed(2) + 'px, 0)';
+    if (available && preview) {
+      var enter = direction > 0 ? '100%' : '-100%';
+      preview.style.transform = 'translate3d(0, calc(' + enter + ' + ' + offset.toFixed(2) + 'px), 0)';
+    }
+  }
+
+  function scheduleSwipeDrag() {
+    if (dragFollow.raf) return;
+    if (typeof window.requestAnimationFrame === 'function') {
+      dragFollow.rafKind = 'frame';
+      dragFollow.raf = window.requestAnimationFrame(function () {
+        dragFollow.raf = 0;
+        dragFollow.rafKind = '';
+        paintSwipeDrag();
+      });
+      return;
+    }
+    dragFollow.rafKind = 'timer';
+    dragFollow.raf = window.setTimeout(function () {
+      dragFollow.raf = 0;
+      dragFollow.rafKind = '';
+      paintSwipeDrag();
+    }, 16);
+  }
+
+  function updateSwipeDrag(dx, dy) {
+    dragFollow.dy = dy;
+    dragFollow.dx = dx;
+    if (!state.inside || state.finaleOpen || state.storyActive || state.paused || prefersReducedMotion()) {
+      returnSwipeDrag();
+      return;
+    }
+    if (Math.abs(dy) <= SWIPE_DRAG_MIN || Math.abs(dy) <= Math.abs(dx)) {
+      returnSwipeDrag();
+      return;
+    }
+    scheduleSwipeDrag();
+  }
+
+  function beginSwipeCommit(direction) {
+    cancelSwipeFrame();
+    var current = dragFollow.current;
+    var preview = dragFollow.preview;
+    if (!current || !preview || current === preview) return false;
+    var height = swipeViewportHeight();
+    var out = direction > 0 ? -height : height;
+    current.style.transition = 'transform ' + SWIPE_DRAG_COMMIT_MS + 'ms cubic-bezier(0.22, 1, 0.36, 1)';
+    preview.style.transition = 'transform ' + SWIPE_DRAG_COMMIT_MS + 'ms cubic-bezier(0.22, 1, 0.36, 1), opacity ' + SWIPE_DRAG_COMMIT_MS + 'ms linear';
+    preview.style.opacity = '1';
+    current.style.transform = 'translate3d(0, ' + out + 'px, 0)';
+    preview.style.transform = 'translate3d(0, 0, 0)';
+    if (el.stage) el.stage.classList.remove('is-dragging');
+    clearSwipePreviewClasses();
+    dragFollow.active = false;
+    return true;
+  }
+
+  function scheduleSwipeCleanup() {
+    if (dragFollow.commitTimer) window.clearTimeout(dragFollow.commitTimer);
+    dragFollow.commitTimer = window.setTimeout(function () {
+      dragFollow.commitTimer = 0;
+      resetSwipeDrag();
+    }, SWIPE_DRAG_COMMIT_MS + 80);
+  }
+
   function bindGestures() {
     on(el.entry, 'touchstart', function (event) {
       if (!state.locked && !document.body.classList.contains('is-pwa')) return;
@@ -1976,6 +2407,7 @@
 
     on(el.stage, 'touchstart', function (event) {
       state.lastStageTouch = nowMs();
+      resetSwipeDrag();
       hideStageHint();
       if (!state.inside || state.finaleOpen || state.storyActive) return;
       if (!event.touches || event.touches.length !== 1) {
@@ -1997,8 +2429,10 @@
       if (!state.pointer || !event.touches || !event.touches.length) return;
       var touch = event.touches[0];
       if (event.touches.length !== 1 || touch.identifier !== state.pointer.id) {
+        if (state.pointer.intent) dropSwipeIntent();
         state.pointer = null;
         endHold(false);
+        returnSwipeDrag();
         return;
       }
       var dy = touch.clientY - state.pointer.y;
@@ -2008,6 +2442,7 @@
         endHold(false);
       }
       noteSwipeIntent(dx, dy);
+      updateSwipeDrag(dx, dy);
     }, { passive: true });
 
     on(el.stage, 'touchcancel', function () {
@@ -2015,35 +2450,59 @@
       state.pointer = null;
       state.lastStageTouch = nowMs();
       endHold(false);
+      returnSwipeDrag();
     }, { passive: true });
 
     on(el.stage, 'touchend', function (event) {
       state.lastStageTouch = nowMs();
-      if (!state.inside || state.finaleOpen) return;
+      if (!state.inside || state.finaleOpen) {
+        state.pointer = null;
+        returnSwipeDrag();
+        return;
+      }
       if (state.storyActive) {
         state.pointer = null;
+        returnSwipeDrag();
         return;
       }
       if (!state.pointer) return;
       var end = event.changedTouches && event.changedTouches[0];
       var start = state.pointer;
-      state.pointer = null;
       var held = endHold(true);
       if (!end || end.identifier !== start.id) {
         if (start.intent) dropSwipeIntent();
+        state.pointer = null;
+        returnSwipeDrag();
         return;
       }
       var dy = end.clientY - start.y;
       var dx = end.clientX - start.x;
-      var dt = nowMs() - start.at;
       if (held) {
         if (start.intent) dropSwipeIntent();
+        state.pointer = null;
+        returnSwipeDrag();
         return;
       }
-      if (!state.paused && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > SWIPE_MIN && dt < 1200) {
-        commitSwipe(dy);
+      cancelSwipeFrame();
+      dragFollow.dy = dy;
+      dragFollow.dx = dx;
+      paintSwipeDrag();
+      if (!state.paused && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > SWIPE_MIN) {
+        var direction = dy < 0 ? 1 : -1;
+        var readyPreview = dragFollow.direction === direction && dragFollow.current && dragFollow.preview &&
+          Number(dragFollow.preview.readyState) >= 2 && !swipePlayerBusy() && frameStepAvailable(direction);
+        state.pointer = null;
+        if (readyPreview && beginSwipeCommit(direction)) {
+          commitSwipe(dy);
+          scheduleSwipeCleanup();
+        } else {
+          returnSwipeDrag();
+          commitSwipe(dy);
+        }
         return;
       }
+      state.pointer = null;
+      returnSwipeDrag();
       if (start.intent) dropSwipeIntent();
       if (!start.moved && Math.abs(dx) <= SWIPE_MIN && Math.abs(dy) <= SWIPE_MIN) {
         if (PROD_ROUTE) setControls(state.paused || !el.stage.classList.contains('is-controls-visible'));
@@ -2112,7 +2571,20 @@
       });
       on(el.stageAudioBtn, 'click', function (event) {
         if (event.stopPropagation) event.stopPropagation();
-        toggleMute();
+        stageAudioAction();
+      });
+    }
+
+    if (el.stageShareBtn) {
+      on(el.stageShareBtn, 'touchstart', function (event) {
+        if (event.stopPropagation) event.stopPropagation();
+      }, { passive: true });
+      on(el.stageShareBtn, 'mousedown', function (event) {
+        if (event.stopPropagation) event.stopPropagation();
+      });
+      on(el.stageShareBtn, 'click', function (event) {
+        if (event.stopPropagation) event.stopPropagation();
+        shareStage();
       });
     }
 
@@ -2226,7 +2698,7 @@
         previousFrame();
       }
       if (state.inside && !state.finaleOpen && !state.errorOpen && !state.storyActive) {
-        if (event.key === 'm' || event.key === 'M') toggleMute();
+        if (event.key === 'm' || event.key === 'M') stageAudioAction();
         if (event.key === ' ' || event.key === 'p' || event.key === 'P') {
           var tag = event.target && event.target.tagName ? String(event.target.tagName).toUpperCase() : '';
           if (tag !== 'BUTTON') {
@@ -2396,6 +2868,7 @@
     goal('ys_finish', { depth: viewedScenes.size });
     hideStageHint();
     endHold(false);
+    resetSwipeDrag();
     state.pointer = null;
     var dwell = state.dwell.slice();
     dwell.push(Math.max(0, nowMs() - state.frameStartedAt));
@@ -2669,6 +3142,7 @@
 
   function returnToEntry() {
     if (!state.finaleOpen) return;
+    resetSwipeDrag();
     state.finaleOpen = false;
     clearFinaleSequence();
     clearStarsEnter();
@@ -2682,6 +3156,9 @@
     hideSceneError();
     clearFateIdle();
     hideFateWhisper();
+    window.clearTimeout(state.shareTimer);
+    state.shareTimer = 0;
+    if (el.stageShareNote) el.stageShareNote.hidden = true;
     if (el.finale) el.finale.hidden = true;
     if (el.fateFinale) el.fateFinale.hidden = true;
     document.body.classList.remove('is-finale-open', 'is-fate-finale', 'is-stars-finale', 'is-stars-stay');
@@ -2742,6 +3219,7 @@
     closeStoryChoice();
     if (!state.inside && !state.finaleOpen) return;
     endHold(false);
+    resetSwipeDrag();
     state.pointer = null;
     clearFrameTimers();
     hideStageHint();
@@ -2759,6 +3237,9 @@
     state.depth = 1;
     clearFateIdle();
     hideFateWhisper();
+    window.clearTimeout(state.shareTimer);
+    state.shareTimer = 0;
+    if (el.stageShareNote) el.stageShareNote.hidden = true;
     window.clearTimeout(state.entryTimer);
     state.entryTimer = 0;
     if (window.SanctuaryAudio) window.SanctuaryAudio.stop(1.2);
@@ -3211,7 +3692,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=210', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=211', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -3268,6 +3749,9 @@
     el.stageProgress = byId('stageProgress');
     el.stageAudioBtn = byId('stageAudioBtn');
     el.stageAudioLabel = byId('stageAudioLabel');
+    el.stageShareBtn = byId('stageShareBtn');
+    el.stageShareLabel = byId('stageShareLabel');
+    el.stageShareNote = byId('stageShareNote');
     el.stageHoldHint = byId('stageHoldHint');
     el.stageReticle = byId('stageReticle');
     el.sceneError = byId('sceneError');

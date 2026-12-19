@@ -1,0 +1,42 @@
+{
+  "hits": {
+    "videos": {
+      "pagination": {
+        "results": 2,
+        "pageSize": 2,
+        "currentPage": 1,
+        "totalPages": 1
+      },
+      "results": [
+        {
+          "category": "multimedia",
+          "contentType": "video",
+          "title": "Aurora over Earth",
+          "description": "<p>A timelapse of real aurora observations from orbit.</p>",
+          "kicker": { "label": "Science" },
+          "date": "18 Dec. 2026",
+          "length": "00:00:12",
+          "mediaId": "358591",
+          "cta": [
+            { "label": "Download", "url": "https://media.esa.int/legacy/aurora-orig.mp4?dl" },
+            { "label": "Explore", "url": "/media/aurora-over-earth" }
+          ]
+        },
+        {
+          "category": "multimedia",
+          "contentType": "video",
+          "title": "ESA Council briefing",
+          "description": "<p>Media briefing.</p>",
+          "kicker": { "label": "Corporate" },
+          "date": "17 Dec. 2026",
+          "length": "10:00",
+          "mediaId": "999",
+          "cta": [
+            { "label": "Download", "url": "https://media.esa.int/legacy/council-orig.mp4?dl" },
+            { "label": "Explore", "url": "/media/esa-council-briefing" }
+          ]
+        }
+      ]
+    }
+  }
+}

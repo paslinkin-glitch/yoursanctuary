@@ -1,0 +1,26 @@
+{
+  "response": {
+    "numFound": 2,
+    "start": 0,
+    "docs": [
+      {
+        "identifier": "vertical-forest",
+        "title": "Vertical forest",
+        "licenseurl": "https://creativecommons.org/licenses/by/4.0/",
+        "creator": "Archive contributor",
+        "collection": ["opensource_movies"],
+        "description": "A quiet vertical forest.",
+        "subject": ["forest", "vertical"],
+        "rights": "Creative Commons Attribution 4.0",
+        "downloads": 42
+      },
+      {
+        "identifier": "no-license-clip",
+        "title": "No licence clip",
+        "creator": "Unknown",
+        "collection": ["opensource_movies"],
+        "downloads": 10
+      }
+    ]
+  }
+}

@@ -15,7 +15,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - run: node scripts/check_app.js
+      - name: Stock source resolver tests
+        run: node --test scripts/stock/test/*.test.mjs
+      - name: Media download validation tests
+        run: python3 -m unittest discover -s scripts/tests -p "test_*.py" -v
   media-online:
     runs-on: ubuntu-latest
     timeout-minutes: 20

@@ -1,0 +1,26 @@
+{
+  "collection": {
+    "items": [
+      {
+        "href": "https://images-assets.nasa.gov/video/VERT_001/collection.json",
+        "data": [
+          {
+            "nasa_id": "VERT_001",
+            "title": "Vertical aurora study",
+            "description": "A real-time observation of an aurora above the northern horizon.",
+            "keywords": ["aurora", "night sky"],
+            "center": "GSFC",
+            "secondary_creator": "NASA Science Team",
+            "media_type": "video"
+          }
+        ],
+        "links": [
+          {
+            "href": "https://images-assets.nasa.gov/video/VERT_001/VERT_001~large.jpg",
+            "render": "image"
+          }
+        ]
+      }
+    ]
+  }
+}

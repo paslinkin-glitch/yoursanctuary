@@ -1,0 +1,42 @@
+{
+  "metadata": {
+    "identifier": "vertical-forest",
+    "title": "Vertical forest",
+    "licenseurl": "https://creativecommons.org/licenses/by/4.0/",
+    "rights": "Creative Commons Attribution 4.0"
+  },
+  "files": [
+    {
+      "name": "vertical-forest.mp4",
+      "format": "MPEG4",
+      "width": "3840",
+      "height": "2160",
+      "length": "30.0",
+      "size": "250000000"
+    },
+    {
+      "name": "vertical-forest_720.mp4",
+      "format": "h.264",
+      "width": "720",
+      "height": "1280",
+      "length": "30.0",
+      "size": "30000000"
+    },
+    {
+      "name": "vertical-forest_1080.mp4",
+      "format": "h.264",
+      "width": "1080",
+      "height": "1920",
+      "length": "30.0",
+      "size": "90000000"
+    },
+    {
+      "name": "vertical-forest_preview.mp4",
+      "format": "MPEG4",
+      "width": "360",
+      "height": "640",
+      "length": "30.0",
+      "size": "1000000"
+    }
+  ]
+}

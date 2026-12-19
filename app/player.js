@@ -13,6 +13,9 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
   var FAST_TEMPO_QUIET_MS = 600;
   var MOBILE_PREWARM_QUIET_MS = 500;
   var MOBILE_PREWARM_EDGE_S = 2;
+  /* A deliberate forward drag may prime the one catalogue frame ahead before
+     the idle 500 ms window. Set to false to restore the old handheld policy. */
+  var MOBILE_DRAG_INTENT = true;
   var FRAME_SETTLE_MS = 900;
   var FRAME_POLL_MS = 40;
   var READY_TIMEOUT_MS = 550;
@@ -89,6 +92,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
   var loopSeamToken = 0;
   var loopSeamTimer = 0;
   var loopSeamOff = null;
+  var loopReported = false;
   var frozen = false;
   var manualPaused = false;
   var stallTimer = 0;
@@ -513,6 +517,15 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     video.preload = 'auto';
   }
 
+  function setPoster(video, poster) {
+    if (!video) return;
+    if (poster) {
+      video.setAttribute('poster', poster);
+    } else if (video.getAttribute('poster')) {
+      video.removeAttribute('poster');
+    }
+  }
+
   function play(video) {
     if (!video) return;
     if (video === current && endedSeq === showSeq && !pending) return;
@@ -897,7 +910,8 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     if (!target) return;
     clearLoopSeam(true);
     target.dataset.grade = sceneGrade(currentClip);
-    target.loop = false;
+    target.loop = nativeLoopFor(currentClip);
+    loopReported = false;
     var duration = reducedMotion() ? 0 : Math.max(0, Number(fade) || 0);
     if (rawFate) duration = 0;
     if (isMobileDevice()) duration = Math.min(duration, MOBILE_FADE_MS);
@@ -1011,6 +1025,11 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     return Boolean(clip && clip.holdEnd);
   }
 
+  function nativeLoopFor(clip) {
+    if (!clip) return false;
+    return !rawFate && !holdAtEnd(clip) && startTimeFor(clip) === 0;
+  }
+
   /* The one cut a second slot cannot hide: a clip repeating into itself. The
      veil sinks the frame into the stage anthracite over the time that is
      really left, holds through the decoder jump and lifts as soon as the
@@ -1026,6 +1045,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
 
   function loopSeamAllowed(video) {
     if (!video || video !== current || pending) return false;
+    if (video.loop) return false;
     if (frozen || manualPaused || isSuspended() || document.hidden) return false;
     if (!currentClip || holdAtEnd(currentClip)) return false;
     if (reducedMotion()) return false;
@@ -1289,16 +1309,38 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     loadSource(next, src);
   }
 
+  /* A deliberate forward drag is a gesture, not speculative background work.
+     It may start the same single next-frame fetch before the 500 ms quiet
+     window, but only into a free spare and only while the visible frame is
+     already playing. The idle prewarm, its rapid gate and the storm gate stay
+     exactly as they were; a handheld still never primes the previous frame. */
+  function canDragIntent(clip) {
+    if (!MOBILE_DRAG_INTENT || !isMobileDevice()) return false;
+    if (!clip || !currentClip || !nextClip || clip.id !== nextClip.id) return false;
+    if (!current || !next || current === next) return false;
+    if (document.hidden || manualPaused || frozen || isSuspended()) return false;
+    if (stormActive || deferredShow || pending) return false;
+    if (loopInFlight || stallTimer || stallRescue || stallPending || hiResPending || hiResSwap) return false;
+    if (outgoingUntil > Date.now()) return false;
+    if (next.classList.contains('is-current') || next.classList.contains('is-outgoing')) return false;
+    if (!current.classList.contains('is-current')) return false;
+    if (current.paused || current.ended || current.readyState < 2) return false;
+    return true;
+  }
+
   /* A gesture hint, not a request: the drag has committed in direction but not
      in distance, so the spare starts the target pipeline before the finger
      lifts. The visible slot is never touched, and a real show() supersedes the
      hint. Without it the first step back can only start after the swipe. */
   function intend(clip) {
     if (!clip || !initiated || !current || !next) return false;
-    if (!backgroundLoadAllowed()) return false;
     if (document.hidden || manualPaused || frozen || isSuspended()) return false;
     if (stormActive || deferredShow || pending) return false;
-    if (!canPrewarm()) return false;
+    if (isMobileDevice()) {
+      if (!canDragIntent(clip)) return false;
+    } else if (!backgroundLoadAllowed() || !canPrewarm()) {
+      return false;
+    }
     if (next === current || next.classList.contains('is-current') || next.classList.contains('is-outgoing')) return false;
     var src = sourceFor(clip);
     if (!src || src === currentSrc) return false;
@@ -1493,6 +1535,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
   function finishClip(video) {
     if (video !== current || !currentClip || endedSeq === showSeq) return;
     if (pending) {
+      if (video.loop) return;
       if (pending !== video && displayedClip && !holdAtEnd(displayedClip) && !frozen && !manualPaused && !isSuspended() && !document.hidden) {
         try { video.currentTime = startTimeFor(displayedClip) || LOOP_START; } catch (_) {}
         play(video);
@@ -1503,6 +1546,13 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     cancelHiRes();
     clearStallWatch();
     if (!holdAtEnd(currentClip)) {
+      if (video.loop) {
+        if (!loopReported) {
+          loopReported = true;
+          notifyLoop();
+        }
+        return;
+      }
       restartSameSlot(video);
       return;
     }
@@ -1519,6 +1569,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
 
   function onMediaTime(event) {
     var video = event && event.target ? event.target : this;
+    if (video === current && video.loop && (Number(video.currentTime) || 0) < 1) loopReported = false;
     if (video === current && stallTimer && video.currentTime > stallAt + 0.2) {
       clearStallWatch();
       schedulePrewarm(nextClip);
@@ -1819,7 +1870,8 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
       retry: Boolean(opts && opts.retry),
       raw: Boolean(opts && opts.raw),
       backward: Boolean(opts && opts.backward),
-      previous: opts && opts.previous ? opts.previous : null
+      previous: opts && opts.previous ? opts.previous : null,
+      poster: opts && opts.poster ? String(opts.poster) : ''
     };
     var now = Date.now();
     noteShowRequest(now);
@@ -1883,6 +1935,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
           nextSrc = '';
         }
       }
+      setPoster(current, opts && opts.poster);
       prepare(current);
       play(current);
       notifyStart();
@@ -1915,6 +1968,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
       pendingAt = Date.now();
       nextSrc = src;
       retrySlot.classList.remove('is-current', 'is-outgoing', 'is-sealed');
+      setPoster(retrySlot, opts && opts.poster);
       loadSource(retrySlot, src, true);
       if (!constrainedLink()) play(retrySlot);
       attemptLoad(retrySlot, seq, src, fade, 'primary', 0);
@@ -1925,6 +1979,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
       pending = current;
       pendingSrc = src;
       pendingAt = Date.now();
+      setPoster(current, opts && opts.poster);
       attemptLoad(current, seq, src, fade, 'primary', 0);
       return true;
     }
@@ -1936,6 +1991,8 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     pendingAt = Date.now();
     nextSrc = src;
     incoming.classList.remove('is-current', 'is-outgoing', 'is-sealed');
+    if (!(opts && opts.poster) && current !== incoming) setPoster(current, '');
+    setPoster(incoming, opts && opts.poster);
     prepare(incoming);
     loadSource(incoming, src);
     if (!constrainedLink()) play(incoming);

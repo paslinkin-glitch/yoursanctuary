@@ -44,6 +44,9 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from https_fetch import open_https, require_https
+from video_signature import looks_like_video_head
+
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / "mp4-work-pexels"
 SOURCES = WORK / "sources"
@@ -522,7 +525,7 @@ def add_candidate(found, url, width=0, height=0, fps=0):
     url = html.unescape(str(url or "")).strip().rstrip("),;")
     if not url or ".mp4" not in url.lower():
         return
-    if not url.lower().startswith("http"):
+    if not url.lower().startswith("https://"):
         return
     key = url.split("?", 1)[0]
     guessed_w, guessed_h, guessed_fps = infer_dims(url)
@@ -674,17 +677,21 @@ def ffprobe(path):
 
 
 def stream_download(url, path):
+    require_https(url)
     part = path.with_suffix(path.suffix + ".part")
     part.unlink(missing_ok=True)
     throttle()
-    request = urllib.request.Request(url, headers=headers_for("video"))
+    headers = headers_for("video")
+    headers["Accept-Encoding"] = "identity"
+    request = urllib.request.Request(url, headers=headers)
     written = 0
     mark = 0
     try:
-        with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
+        with open_https(request, timeout=REQUEST_TIMEOUT) as response:
             content_type = (response.headers.get("Content-Type") or "").lower()
             if "text/html" in content_type or "application/json" in content_type:
                 raise RuntimeError("not a video response: " + content_type)
+            content_encoding = (response.headers.get("Content-Encoding") or "").lower()
             length = int(response.headers.get("Content-Length") or 0)
             if length > MAX_SOURCE_BYTES:
                 raise RuntimeError("master is too heavy: " + str(length))
@@ -707,11 +714,14 @@ def stream_download(url, path):
     if written < 300_000:
         part.unlink(missing_ok=True)
         raise RuntimeError("download too small: " + str(written) + " bytes")
+    if length and content_encoding in ("", "identity") and length != written:
+        part.unlink(missing_ok=True)
+        raise RuntimeError("download truncated: %d of %d bytes" % (written, length))
     with open(part, "rb") as handle:
         head = handle.read(64)
-    if b"ftyp" not in head:
+    if not looks_like_video_head(head):
         part.unlink(missing_ok=True)
-        raise RuntimeError("download is not an mp4 container")
+        raise RuntimeError("download is not a known video container")
     part.replace(path)
     return written
 

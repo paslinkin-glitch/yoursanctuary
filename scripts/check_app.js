@@ -457,7 +457,7 @@ const landingCtaCheck = (source) => {
     source.indexOf('Смотреть в браузере') === -1 &&
     source.indexOf('app.yoursanctuary.ru') === -1 &&
     source.indexOf('<link rel="canonical" href="https://yoursanctuary.ru/">') !== -1 &&
-    /<footer><a href="https:\/\/yoursanctuary\.ru\/privacy\.html">Политика конфиденциальности<\/a><\/footer>/.test(source);
+    /<footer><a href="https:\/\/yoursanctuary\.ru\/privacy\.html">Политика конфиденциальности<\/a>(?:<span aria-hidden="true"> · <\/span><a href="https:\/\/paslinkin-glitch\.github\.io\/yoursanctuary-feedback\/" target="_blank" rel="noopener noreferrer">Обратная связь<\/a>)?<\/footer>/.test(source);
 };
 check('links: the main-domain landing offers exactly two CTAs, watch and install', landingCtaCheck(rootLandingSource));
 check('links: the landing source offers exactly two CTAs, watch and install', landingCtaCheck(landingDirSource));
@@ -765,6 +765,10 @@ check('player: the outgoing frame stays on screen under the incoming ramp',
   /outgoingUntil = duration > 0 \? Date\.now\(\) \+ duration : 0;/.test(playerSource) &&
   /\.player-video\.is-outgoing\s*\{[^}]*opacity:\s*1/.test(styleSource) &&
   /transition:\s*opacity var\(--fade-ms,\s*320ms\) linear/.test(styleSource));
+check('player: an incoming slot stays transparent until its own frame paints',
+  /\.player-video\s*\{[^}]*background:\s*transparent/s.test(styleSource) &&
+  !/\.player-video\s*\{[^}]*background:\s*var\(--void\)/s.test(styleSource) &&
+  /\.stage\s*\{[^}]*background:\s*var\(--void\)/s.test(styleSource));
 check('player mobile: the crossfade is capped at 100 ms',
   /var MOBILE_FADE_MS = 100;/.test(playerSource) &&
   /if \(isMobileDevice\(\)\) duration = Math\.min\(duration, MOBILE_FADE_MS\);/.test(playerSource));
@@ -779,12 +783,32 @@ check('player mobile: swipes inside 300 ms hard-cut and keep the spare quiet',
 check('player mobile: the released slot pauses without a new load or src',
   /if \(!backgroundLoadAllowed\(\)\) \{[\s\S]{0,260}video\.pause\(\);[\s\S]{0,140}video\.preload = 'none';[\s\S]{0,80}return;/.test(playerSource) &&
   !/if \(!backgroundLoadAllowed\(\)\) \{[\s\S]{0,260}releaseSlot\(video\)/.test(playerSource));
-check('player mobile: hi-res, audio warm and drag hints stay off the light tier',
+check('player mobile: hi-res, audio warm and speculative prewarm stay off the light tier',
   /function constrainedLink\(\) \{[\s\S]{0,220}if \(isMobileDevice\(\)\) return true;/.test(playerSource) &&
   /function backgroundLoadAllowed\(\) \{[\s\S]{0,80}return !constrainedLink\(\);/.test(playerSource) &&
   /function hiResAllowed\(clip\) \{[\s\S]{0,140}return false;/.test(playerSource) &&
-  /function canWarmAudio\(\) \{[\s\S]{0,260}return false;/.test(playerSource) &&
-  /function intend\(clip\) \{[\s\S]{0,160}if \(!backgroundLoadAllowed\(\)\) return false;/.test(playerSource));
+  /function canWarmAudio\(\) \{[\s\S]{0,260}return false;/.test(playerSource));
+check('player mobile: a deliberate forward drag may prime only the next light frame',
+  /var MOBILE_DRAG_INTENT = true;/.test(playerSource) &&
+  /function canDragIntent\(clip\) \{/.test(playerSource) &&
+  /if \(!MOBILE_DRAG_INTENT \|\| !isMobileDevice\(\)\) return false;/.test(playerSource) &&
+  /clip\.id !== nextClip\.id/.test(playerSource) &&
+  /if \(stormActive \|\| deferredShow \|\| pending\) return false;/.test(playerSource) &&
+  /if \(loopInFlight \|\| stallTimer \|\| stallRescue \|\| stallPending \|\| hiResPending \|\| hiResSwap\) return false;/.test(playerSource) &&
+  /if \(isMobileDevice\(\)\) \{[\s\S]{0,80}if \(!canDragIntent\(clip\)\) return false;/.test(playerSource));
+check('drag-follow: the current and preview slots are composited only by transform',
+  /\.stage\.is-dragging \.player-video\.is-current\s*\{[^}]*z-index:\s*3/s.test(styleSource) &&
+  /\.stage\.is-dragging \.player-video\.is-swipe-preview\s*\{[^}]*opacity:\s*1/s.test(styleSource) &&
+  /transition:\s*opacity var\(--fade-ms, 320ms\) linear,\s*transform 200ms/s.test(styleSource));
+{
+  const dragStart = appSource.indexOf("on(el.stage, 'touchstart'");
+  const dragEnd = appSource.indexOf("on(el.stage, 'wheel'");
+  const dragBlock = dragStart !== -1 && dragEnd > dragStart ? appSource.slice(dragStart, dragEnd) : '';
+  check('gesture: drag-follow keeps touch handlers passive and never cancels the browser gesture',
+    /on\(el\.stage, 'touchstart'[\s\S]*?\{ passive: true \}\);/.test(dragBlock) &&
+    /on\(el\.stage, 'touchmove'[\s\S]*?\{ passive: true \}\);/.test(dragBlock) &&
+    !/preventDefault\(/.test(dragBlock));
+}
 check('player mobile: only the next frame is warmed after a settled cut',
   /var MOBILE_PREWARM_QUIET_MS = 500;/.test(playerSource) &&
   /var MOBILE_PREWARM_EDGE_S = 2;/.test(playerSource) &&
@@ -824,8 +848,11 @@ check('player: a hovered 720p gets a bounded reload instead of an endless loop',
 check('player: a visible stall retries the same clip in 720p through the spare slot',
   /var STALL_MS = 2000/.test(playerSource) && /function rescueStalled/.test(playerSource) &&
   /addEventListener\('waiting'/.test(playerSource) && /addEventListener\('stalled'/.test(playerSource));
-check('player: ordinary scenes repeat and explicit finales hold',
-  /target\.loop = false/.test(playerSource) &&
+check('player: ordinary scenes loop natively and explicit finales hold',
+  /function nativeLoopFor\(clip\)/.test(playerSource) &&
+  /target\.loop = nativeLoopFor\(currentClip\)/.test(playerSource) &&
+  /if \(video\.loop\) return false;/.test(playerSource) &&
+  /if \(video\.loop\) \{[\s\S]{0,120}notifyLoop\(\);[\s\S]{0,40}return;/.test(playerSource) &&
   /addEventListener\('ended'/.test(playerSource) &&
   /video\.duration - 0\.05/.test(playerSource) &&
   /if \(!holdAtEnd\(currentClip\)\)/.test(playerSource));
@@ -920,19 +947,50 @@ check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
 const diagnosticsSource = read('diagnostics.js');
-check('version: shell, manifest and diagnostics are synchronized at v210',
-  VERSION === '210' &&
-  /sanctuary-shell-v210/.test(swSource) &&
-  /PANEL_VERSION = '210'/.test(diagnosticsSource) &&
-  /application shell \(v210\)/.test(appSource) &&
-  manifest.icons.every((icon) => /\?v=210$/.test(icon.src)) &&
+check('version: shell, manifest and diagnostics are synchronized at v211',
+  VERSION === '211' &&
+  /sanctuary-shell-v211/.test(swSource) &&
+  /PANEL_VERSION = '211'/.test(diagnosticsSource) &&
+  /application shell \(v211\)/.test(appSource) &&
+  manifest.icons.every((icon) => /\?v=211$/.test(icon.src)) &&
   !/\.\/manifest\.json\?v=/.test(indexHtml) &&
-  !/\?v=(?:202|203|204|205|206|207|208)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
+  !/\?v=(?:202|203|204|205|206|207|208|209|210)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json'].forEach((file) => {
   check('shell covers ' + file, shellFiles.has(file));
 });
 check('service worker: the remote brand loop is never part of the shell',
   !/branding-loop|branding\//.test(swSource) && !SHELL.some((entry) => /\.mp4(?:\?|$)/i.test(entry)));
+
+/* v211 — the share control and the route-aware audio control. */
+check('share: the stage overlay carries a share button and a copied-link notice',
+  /id="stageShareBtn"/.test(indexHtml) && /id="stageShareLabel"/.test(indexHtml) &&
+  /id="stageShareNote"/.test(indexHtml) &&
+  /class="stage-share"/.test(indexHtml) && /role="status"/.test(indexHtml));
+check('share: the player uses the system share sheet and copies the canonical link as fallback',
+  /navigator\.share/.test(appSource) && /navigator\.clipboard/.test(appSource) &&
+  /SHARE_URL = 'https:\/\/yoursanctuary\.ru\/\?app=1'/.test(appSource) &&
+  /title: SHARE_TITLE/.test(appSource) && /url: SHARE_URL/.test(appSource) &&
+  /shareCopied/.test(appSource) && /SHARE_TITLE = 'Твое пространство'/.test(appSource));
+check('share: share opens without a library, an import or a network request',
+  !/\bimport\s/.test(appSource) && !/url\(['"]?https?:[^)]*share/i.test(styleSource));
+check('share: the share button swallows its own touch and mouse gesture',
+  /if \(el\.stageShareBtn\) \{[\s\S]{0,320}on\(el\.stageShareBtn, 'touchstart'/.test(appSource) &&
+  /on\(el\.stageShareBtn, 'mousedown'/.test(appSource) &&
+  /on\(el\.stageShareBtn, 'click'/.test(appSource) &&
+  /function shareStage\(\) \{\s*if \(!state\.inside \|\| state\.finaleOpen \|\| state\.storyActive\) return;/.test(appSource));
+check('audio: the Fate stream exposes an explicit nextFateTrack API',
+  /nextFateTrack: nextFateTrack/.test(audioSource) &&
+  /function nextFateTrack\(\) \{\s*if \(!ctx \|\| activeRoute !== 'fate' \|\| stopped \|\| muted\) return false;/.test(audioSource) &&
+  /if \(fateSwitchEnd && now\(\) < fateSwitchEnd\) \{\s*fateQueuedEnd = true;\s*return false;\s*\}\s*return advanceFateTrack\(currentFateTrack\);/.test(audioSource));
+check('audio: the stage button switches behaviour by the route',
+  /function stageAudioAction\(\) \{\s*if \(state\.route === 'fate'\) \{\s*nextFateMusic\(\);\s*return;\s*\}\s*toggleMute\(\);/.test(appSource) &&
+  /function nextFateMusic\(\)[\s\S]{0,500}changed = Boolean\(engine\.nextFateTrack\(\)\)/.test(appSource) &&
+  !/function nextFateMusic\(\)[\s\S]{0,420}state\.muted\s*=/.test(appSource));
+check('audio: the Fate control swaps the equaliser icon for a next-track icon',
+  /class="stage-next-icon"/.test(indexHtml) &&
+  /\.stage-audio\.is-next-track \.eq-bars\s*\{\s*display:none;\s*\}/.test(styleSource) &&
+  /\.stage-audio\.is-next-track \.stage-next-icon\s*\{\s*display:block;\s*\}/.test(styleSource) &&
+  /nextMusicLabel/.test(appSource) && /nextMusic: 'Сменить музыку'/.test(appSource));
 
 /* local references in html */
 const refs = Array.from(indexHtml.matchAll(/(?:src|href)="([^"]+)"/g), (match) => match[1])
@@ -1021,7 +1079,9 @@ check('finale: the 4.2 s closing fade is Web Audio automation, not a frame loop'
   /function stop\(seconds\)/.test(audioSource) &&
   /rampParam\(master\.gain, 0, fade\);/.test(audioSource) &&
   /smoothGain\(param, current, value, at, span\);/.test(audioSource) &&
-  !/requestAnimationFrame/.test(audioSource) && !/requestAnimationFrame/.test(appSource));
+  !/requestAnimationFrame/.test(audioSource) &&
+  /function scheduleSwipeDrag\(\) \{[\s\S]*?requestAnimationFrame/.test(appSource) &&
+  (appSource.match(/\.requestAnimationFrame\(/g) || []).length === 1);
 check('app: no bindings remain for the removed finale timer',
   !/finaleTimer|finaleDoorBlock|finaleDoorLabel|doorLabel/.test(appSource));
 check('door: #entryLockTime stays the closed-door countdown',
@@ -1904,21 +1964,26 @@ async function auditPlaybackResilience() {
   const nextLoads = preloaded.loads;
   const nextSource = preloaded.getAttribute('src');
   const playing = loop.current();
+  check('player loop: an ordinary frame uses the native loop attribute', playing.loop === true);
   playing.currentTime = playing.duration - 0.01;
   playing.fire('timeupdate');
   await loop.wait(40);
   check('player loop: the repeat keeps the already loaded following clip',
     preloaded.getAttribute('src') === nextSource && preloaded.loads === nextLoads,
     String(preloaded.loads) + ' / ' + String(nextLoads));
-  check('player: the current clip restarts without replacing its slot',
+  check('player loop: the current clip repeats in place without a seek',
     loop.current() === playing && playing.classList.contains('is-current') &&
-    playing.currentTime < 0.5 && !playing.paused && loops.length === 1);
-  playing.currentTime = playing.duration;
-  playing.fire('ended');
-  check('player: ended event repeats the current clip again', playing.currentTime < 0.5 && !playing.paused && loops.length === 2);
+    playing.currentTime === playing.duration - 0.01 && !playing.paused && loops.length === 1);
+  playing.fire('timeupdate');
+  check('player loop: the seam is reported once per pass', loops.length === 1);
+  playing.currentTime = 0.01;
+  playing.fire('timeupdate');
+  playing.currentTime = playing.duration - 0.01;
+  playing.fire('timeupdate');
+  check('player loop: the next pass is reported again', loops.length === 2);
   loop.cleanup();
 
-  /* 2a. A clip repeating into itself dips through the veil instead of cutting. */
+  /* 2a. A native loop never arms the self-loop veil. */
   const seam = createPlaybackHarness({ veil: true });
   seam.ok(first.url1080, 8);
   seam.player.show(first);
@@ -1928,18 +1993,33 @@ async function auditPlaybackResilience() {
     Boolean(seamVideo) && !seam.veil.classList.contains('is-loop-dim'));
   seamVideo.currentTime = seamVideo.duration - 0.4;
   seamVideo.fire('timeupdate');
-  check('loop seam: the last moments fade the frame towards the stage tone',
-    seam.veil.classList.contains('is-loop-dim') &&
-    seam.veil.style.values['--loop-dim-ms'] === '400ms',
-    JSON.stringify(seam.veil.style.values));
-  seamVideo.currentTime = seamVideo.duration - 0.01;
-  seamVideo.fire('timeupdate');
-  check('loop seam: the repeat starts under the veil, not after it',
-    seam.veil.classList.contains('is-loop-hold') && !seamVideo.paused && seamVideo.currentTime < 0.5);
-  seamVideo.fire('playing');
-  check('loop seam: the veil lifts immediately when playback resumes',
-    !seam.veil.classList.contains('is-loop-hold') && !seam.veil.classList.contains('is-loop-dim'));
+  check('loop seam: a native loop is never dimmed near its end',
+    seamVideo.loop === true && !seam.veil.classList.contains('is-loop-dim'));
   seam.cleanup();
+
+  /* 2a2. The same-slot fallback keeps the veil when the loop attribute is off. */
+  const fallbackLoop = createPlaybackHarness({ veil: true });
+  fallbackLoop.ok(first.url1080, 8);
+  fallbackLoop.player.show(first);
+  await fallbackLoop.wait(60);
+  const fallbackVideo = fallbackLoop.current();
+  fallbackVideo.loop = false;
+  fallbackVideo.currentTime = fallbackVideo.duration - 0.4;
+  fallbackVideo.fire('timeupdate');
+  check('loop fallback: the last moments fade the frame towards the stage tone',
+    fallbackLoop.veil.classList.contains('is-loop-dim') &&
+    fallbackLoop.veil.style.values['--loop-dim-ms'] === '400ms',
+    JSON.stringify(fallbackLoop.veil.style.values));
+  fallbackVideo.currentTime = fallbackVideo.duration - 0.01;
+  fallbackVideo.fire('timeupdate');
+  check('loop fallback: the repeat starts in the same slot under the veil',
+    fallbackLoop.veil.classList.contains('is-loop-hold') &&
+    !fallbackVideo.paused && fallbackVideo.currentTime < 0.5);
+  fallbackVideo.fire('playing');
+  check('loop fallback: the veil lifts immediately when playback resumes',
+    !fallbackLoop.veil.classList.contains('is-loop-hold') &&
+    !fallbackLoop.veil.classList.contains('is-loop-dim'));
+  fallbackLoop.cleanup();
 
   const seamCut = createPlaybackHarness({ veil: true });
   seamCut.ok(first.url1080, 8);
@@ -1947,6 +2027,7 @@ async function auditPlaybackResilience() {
   seamCut.player.show(first, second);
   await seamCut.wait(60);
   const seamCutVideo = seamCut.current();
+  seamCutVideo.loop = false;
   seamCutVideo.currentTime = seamCutVideo.duration - 0.4;
   seamCutVideo.fire('timeupdate');
   const seamArmed = seamCut.veil.classList.contains('is-loop-dim');
@@ -1964,7 +2045,7 @@ async function auditPlaybackResilience() {
   seamHoldVideo.currentTime = seamHoldVideo.duration - 0.4;
   seamHoldVideo.fire('timeupdate');
   check('loop seam: the closing frame is held, never dimmed',
-    !seamHold.veil.classList.contains('is-loop-dim'));
+    seamHoldVideo.loop === false && !seamHold.veil.classList.contains('is-loop-dim'));
   seamHold.cleanup();
 
   const seamStill = createPlaybackHarness({ veil: true, reducedMotion: true });
@@ -2153,6 +2234,33 @@ async function auditPlaybackResilience() {
 
 
 /* ---------------------------------------- swipe storms (runtime) */
+
+async function auditFeedPreview() {
+  check('feed preview: journey and stars use their existing first-frame posters',
+    /function firstFramePoster\(route\)/.test(appSource) &&
+    /story-journey\.webp/.test(appSource) &&
+    /story-stars\.webp/.test(appSource) &&
+    /poster: index === 0 \? firstFramePoster\(state\.route\) : ''/.test(appSource));
+
+  const h = createPlaybackHarness();
+  const first = sceneClip('preview-first');
+  const second = sceneClip('preview-second');
+  h.ok(first.url1080, 8);
+  h.ok(second.url1080, 8);
+  const poster = './assets/story-journey.webp';
+  const videos = () => [h.videos.playerCurrent, h.videos.playerNext];
+  h.player.show(first, second, { poster });
+  await h.wait(120);
+  check('feed preview: the first frame carries the route poster while it loads',
+    videos().some((video) => video.getAttribute('poster') === poster),
+    videos().map((video) => String(video.getAttribute('poster'))).join(','));
+  h.player.show(second, null, { poster: '' });
+  await h.wait(200);
+  check('feed preview: later frames do not inherit the first-frame poster',
+    videos().every((video) => video.getAttribute('poster') === null),
+    videos().map((video) => String(video.getAttribute('poster'))).join(','));
+  h.cleanup();
+}
 
 async function auditSwipeStorm() {
   /* Eleven frames requested about ninety milliseconds apart while every load
@@ -2551,6 +2659,41 @@ async function auditMobilePrewarm() {
   check('mobile tempo: the 100 ms outgoing slot is released after the ramp',
     quietOutgoing.paused === true && !quietOutgoing.classList.contains('is-outgoing'));
   settledAgain.cleanup();
+
+  /* A deliberate forward drag may start the same next frame before the 500 ms
+     idle window, but never the previous frame and never the visible slot. */
+  const intent = createPlaybackHarness({ mobile: true });
+  const i0 = sceneClip('mobile-intent-0');
+  const i1 = sceneClip('mobile-intent-1');
+  const i2 = sceneClip('mobile-intent-2');
+  [i0, i1, i2].forEach((clip) => intent.ok(clip.url720, 8));
+  const intentStart = Date.now();
+  intent.player.show(i0, i1);
+  await waitFor(intent, () => intent.current() &&
+    sourceOf(intent.current()) === i0.url720 && !intent.current().paused, 4000);
+  const intentCurrent = intent.current();
+  const intentCurrentLoads = intentCurrent.loads;
+  const intentSpare = intent.inactive();
+  const spareBefore = sourceOf(intentSpare);
+  const spareLoads = intentSpare.loads;
+  const accepted = intent.player.intend(i1);
+  const acceptedAt = Date.now() - intentStart;
+  check('mobile drag intent: a forward drag starts the next light frame before the 500 ms window',
+    accepted === true && acceptedAt < 500 && sourceOf(intentSpare) === i1.url720 &&
+    intentSpare.loads === spareLoads + 1 && spareBefore !== i1.url720,
+    String(acceptedAt) + ' ms / ' + sourceOf(intentSpare));
+  check('mobile drag intent: the visible slot stays untouched and playing',
+    intent.current() === intentCurrent && intentCurrent.loads === intentCurrentLoads &&
+    intentCurrent.classList.contains('is-current') && !intentCurrent.paused);
+  const previousRefused = intent.player.intend(i0);
+  check('mobile drag intent: the previous frame is never primed',
+    previousRefused === false && sourceOf(intentSpare) === i1.url720 &&
+    intent.player.stats().intent === true);
+  const released = intent.player.abandonIntent();
+  check('mobile drag intent: returning the finger clears the intent without touching the frame',
+    released === true && intent.player.stats().intent === false &&
+    intent.current() === intentCurrent && sourceOf(intentSpare) === i1.url720);
+  intent.cleanup();
 }
 
 /* ------------------------------------- swipe backward latency (runtime) */
@@ -2997,6 +3140,7 @@ function createAppHarness(options) {
   const audioWarmCalls = [];
   const routeCalls = [];
   const muteCalls = [];
+  const nextFateCalls = [];
   const thresholdCalls = [];
   const stopCalls = [];
   const pauseCalls = [];
@@ -3093,6 +3237,8 @@ function createAppHarness(options) {
   };
   if (opts.connection) navigator.connection = opts.connection;
   if (opts.dnt) navigator.doNotTrack = opts.dnt;
+  if (opts.share) navigator.share = opts.share;
+  if (opts.clipboard) navigator.clipboard = opts.clipboard;
 
   const harnessSearch = opts.search || '';
   const location = {
@@ -3208,6 +3354,10 @@ function createAppHarness(options) {
     setMuted(value) {
       muteCalls.push(Boolean(value));
     },
+    nextFateTrack() {
+      nextFateCalls.push(true);
+      return true;
+    },
     threshold() {
       thresholdCalls.push(true);
       return true;
@@ -3314,6 +3464,7 @@ function createAppHarness(options) {
     audioWarmCalls,
     routeCalls,
     muteCalls,
+    nextFateCalls,
     thresholdCalls,
     stopCalls,
     pauseCalls,
@@ -3506,6 +3657,122 @@ async function auditThresholdFog() {
   h.app().previousFrame();
   check('threshold: reverse swipe returns to scene 5', h.state().index === 4);
   h.cleanup();
+}
+
+async function auditSlowSwipe() {
+  const h = createAppHarness({
+    userAgent: 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36'
+  });
+  await h.enter();
+  const stage = h.element('stage');
+  stage.fire('touchstart', { touches: [{ clientX: 195, clientY: 640, identifier: 7 }] });
+  stage.fire('touchmove', { touches: [{ clientX: 195, clientY: 480, identifier: 7 }] });
+  await h.wait(1300);
+  stage.fire('touchend', { changedTouches: [{ clientX: 195, clientY: 480, identifier: 7 }] });
+  await h.wait(20);
+  check('gesture: a slow vertical drag advances when the finger finally lifts',
+    h.state().index === 1, String(h.state().index));
+  h.cleanup();
+}
+
+async function auditDragFollow() {
+  const PHONE = 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36';
+  const h = createAppHarness({ userAgent: PHONE });
+  await h.enter();
+  const state = h.state();
+  const clips = state.session.clips;
+  const stage = h.element('stage');
+  const currentVideo = h.element('playerCurrent');
+  const nextVideo = h.element('playerNext');
+  currentVideo.classList.add('is-current');
+  currentVideo.setAttribute('src', clips[0].url720);
+  currentVideo.readyState = 4;
+  currentVideo.paused = false;
+  nextVideo.setAttribute('src', clips[1].url720);
+  nextVideo.readyState = 4;
+  nextVideo.paused = true;
+  const intents = [];
+  let abandoned = 0;
+  h.player.intend = (clip) => { intents.push(clip); return true; };
+  h.player.abandonIntent = () => { abandoned += 1; return true; };
+
+  stage.fire('touchstart', { touches: [{ clientX: 195, clientY: 640, identifier: 21 }] });
+  stage.fire('touchmove', { touches: [{ clientX: 195, clientY: 620, identifier: 21 }] });
+  await h.wait(25);
+  const currentDrag = currentVideo.style.transform || '';
+  const previewDrag = nextVideo.style.transform || '';
+  check('drag-follow: the current slot follows the finger with a transform',
+    /translate3d\(0, -20\.00px, 0\)/.test(currentDrag), currentDrag);
+  check('drag-follow: the next slot waits at the far edge as a preview',
+    /calc\(100% \+ -20\.00px\)/.test(previewDrag) &&
+    nextVideo.classList.contains('is-swipe-preview') &&
+    stage.classList.contains('is-dragging'));
+  check('drag-follow: a 20 px vertical drag starts the next-frame intent',
+    intents.length === 1 && intents[0] === clips[1] && state.pointer.intent === 1,
+    String(intents.length));
+
+  stage.fire('touchmove', { touches: [{ clientX: 195, clientY: 637, identifier: 21 }] });
+  await h.wait(5);
+  check('drag-follow: returning the finger cancels the intent and the preview',
+    state.pointer.intent === 0 && abandoned === 1 &&
+    !stage.classList.contains('is-dragging') &&
+    !nextVideo.classList.contains('is-swipe-preview') &&
+    (currentVideo.style.transform || '') === '');
+  stage.fire('touchend', { changedTouches: [{ clientX: 195, clientY: 637, identifier: 21 }] });
+  await h.wait(20);
+  check('drag-follow: releasing below the swipe threshold keeps the current frame',
+    state.index === 0 && !stage.classList.contains('is-dragging'),
+    String(state.index));
+
+  stage.fire('touchstart', { touches: [{ clientX: 195, clientY: 640, identifier: 22 }] });
+  stage.fire('touchmove', { touches: [{ clientX: 195, clientY: 480, identifier: 22 }] });
+  await h.wait(25);
+  check('drag-follow: a full-height drag keeps following before release',
+    /translate3d\(0, -160\.00px, 0\)/.test(currentVideo.style.transform || '') &&
+    state.index === 0, currentVideo.style.transform || '');
+  stage.fire('touchend', { changedTouches: [{ clientX: 195, clientY: 480, identifier: 22 }] });
+  await h.wait(25);
+  check('drag-follow: releasing above the threshold commits the next scene',
+    state.index === 1 && h.lastShow().clip === clips[1], String(state.index));
+  check('drag-follow: the commit animates the current slot off screen',
+    /translate3d\(0, -844px, 0\)/.test(currentVideo.style.transform || '') &&
+    /translate3d\(0, 0, 0\)/.test(nextVideo.style.transform || ''),
+    (currentVideo.style.transform || '') + ' / ' + (nextVideo.style.transform || ''));
+  await h.wait(320);
+  check('drag-follow: commit cleanup strips the temporary transforms and preview class',
+    (currentVideo.style.transform || '') === '' &&
+    (currentVideo.style.transition || '') === '' &&
+    (nextVideo.style.transform || '') === '' &&
+    (nextVideo.style.opacity || '') === '' &&
+    !nextVideo.classList.contains('is-swipe-preview') &&
+    !stage.classList.contains('is-dragging'));
+  h.cleanup();
+
+  const cold = createAppHarness({ userAgent: PHONE });
+  await cold.enter();
+  const coldStage = cold.element('stage');
+  const coldCurrent = cold.element('playerCurrent');
+  const coldNext = cold.element('playerNext');
+  coldCurrent.classList.add('is-current');
+  coldCurrent.setAttribute('src', cold.state().session.clips[0].url720);
+  coldCurrent.readyState = 4;
+  coldCurrent.paused = false;
+  coldNext.setAttribute('src', cold.state().session.clips[1].url720);
+  coldNext.readyState = 1;
+  cold.player.intend = () => true;
+  coldStage.fire('touchstart', { touches: [{ clientX: 195, clientY: 640, identifier: 23 }] });
+  coldStage.fire('touchmove', { touches: [{ clientX: 195, clientY: 480, identifier: 23 }] });
+  await cold.wait(25);
+  check('drag-follow: a not-yet-ready preview uses short rubber-band resistance',
+    /translate3d\(0, -46\.00px, 0\)/.test(coldCurrent.style.transform || ''),
+    coldCurrent.style.transform || '');
+  coldStage.fire('touchcancel', { touches: [] });
+  await cold.wait(5);
+  check('drag-follow: touchcancel returns the current slot and clears the preview',
+    !coldStage.classList.contains('is-dragging') &&
+    (coldCurrent.style.transform || '') === '' &&
+    !coldNext.classList.contains('is-swipe-preview'));
+  cold.cleanup();
 }
 
 /* ------------------------------------------------------- entrance (runtime) */
@@ -4479,6 +4746,66 @@ async function auditFateStream() {
     h.audio.current() === '' && music(h).filter((item) => !item.paused).length === 0,
     h.audio.current() + ' / ' + music(h).filter((item) => !item.paused).map(keyOf).join(','));
   h.audio.stop(0.1);
+
+  /* The manual Fate control: the prepared take enters with the same dissolve;
+     a second press inside the dissolve waits for its end instead of stacking. */
+  const manual = makeAudioHarness();
+  manual.audio.unlock();
+  check('fate next: the control refuses a stream that never started',
+    manual.audio.nextFateTrack() === false);
+  manual.audio.setRoute('fate');
+  manual.audio.play(1, 'persona');
+  await manual.wait(40);
+  const manualFirst = manual.audio.current();
+  const manualFirstEl = manual.findMusic(manualFirst)[0];
+  const manualFadeFrom = manual.eventsFor(manualFirst, 'music').length;
+  const manualSwitched = manual.audio.nextFateTrack();
+  await manual.wait(40);
+  const manualSecond = manual.audio.current();
+  const manualSecondEl = manual.findMusic(manualSecond)[0];
+  const manualFade = manual.eventsFor(manualFirst, 'music').slice(manualFadeFrom);
+  const manualSpan = manualFade.length ? manualFade[manualFade.length - 1].at - manualFade[0].at : 0;
+  check('fate next: the control moves the stream to another prepared take',
+    manualSwitched === true && manualSecond !== manualFirst &&
+    POOL.indexOf(manualSecond) !== -1 && Boolean(manualSecondEl) &&
+    manualFirstEl.playCalls === 1 && manualSecondEl.paused === false,
+    manualFirst + ' -> ' + manualSecond + ' / ' + String(manualSwitched));
+  check('fate next: the forced handover keeps the 3.5 s dissolve',
+    manualFade.length >= 16 && Math.abs(manualSpan - 3.5) < 0.05,
+    String(manualFade.length) + ' events / ' + String(manualSpan));
+  const manualDuring = manual.audio.nextFateTrack();
+  check('fate next: a press inside the dissolve is queued instead of stacking a second fade',
+    manualDuring === false && manual.audio.current() === manualSecond);
+  await manual.wait(3700);
+  const manualThird = manual.audio.current();
+  check('fate next: the queued press starts one new take once the dissolve ends',
+    manualThird !== manualSecond && POOL.indexOf(manualThird) !== -1 &&
+    manual.findMusic(manualThird)[0].paused === false,
+    manualSecond + ' -> ' + manualThird);
+  check('fate next: the forced switches never pull the whole pool into the engine',
+    music(manual).length <= 4 &&
+    music(manual).filter((item) => item.preload === 'metadata').length >= 1,
+    music(manual).map((item) => keyOf(item) + ':' + item.preload).join(' '));
+  manual.audio.stop(0.1);
+
+  const manualGuard = makeAudioHarness();
+  manualGuard.audio.unlock();
+  manualGuard.audio.setRoute('journey');
+  manualGuard.audio.play(1);
+  await manualGuard.wait(40);
+  const journeyWhileGuarded = manualGuard.audio.current();
+  check('fate next: another route refuses the Fate-only control',
+    manualGuard.audio.nextFateTrack() === false &&
+    manualGuard.audio.current() === journeyWhileGuarded);
+  manualGuard.audio.setRoute('fate');
+  manualGuard.audio.play(1, 'persona');
+  await manualGuard.wait(40);
+  manualGuard.audio.setMuted(true);
+  check('fate next: a muted stream refuses the control',
+    manualGuard.audio.nextFateTrack() === false && manualGuard.audio.current() === '');
+  manualGuard.audio.stop(0.1);
+  check('fate next: a stopped stream refuses the control',
+    manualGuard.audio.nextFateTrack() === false);
 
   /* Leaving the route fades the stream; a new visit opens on a fresh take. */
   const visit = makeAudioHarness();
@@ -5983,6 +6310,117 @@ async function auditShellHygiene() {
   update.cleanup();
 }
 
+/* ------------------------------------------- share and route-aware audio */
+
+async function auditShareAndRouteAudio() {
+  const fate = createAppHarness();
+  check('route audio: a direct entry opens the Fate route',
+    fate.state().inside === true && fate.state().route === 'fate');
+  const fateButton = fate.element('stageAudioBtn');
+  check('route audio: Fate labels the existing control as the track switch',
+    fateButton.classList.contains('is-next-track') &&
+    !fateButton.classList.contains('is-muted') &&
+    fateButton.getAttribute('data-action') === 'next-track' &&
+    fateButton.getAttribute('aria-label') === 'Сменить музыку');
+  const fateMutesBefore = fate.muteCalls.length;
+  fateButton.fire('click');
+  check('route audio: in Fate the button asks for the next track and never mutes',
+    fate.nextFateCalls.length === 1 && fate.muteCalls.length === fateMutesBefore &&
+    fate.state().muted === false && !fateButton.classList.contains('is-muted'));
+  fate.cleanup();
+
+  const mutedFate = createAppHarness({ storage: { 'sanctuary.muted': '1' } });
+  check('route audio: a saved mute still survives the Fate entry',
+    mutedFate.state().muted === true);
+  const mutedButton = mutedFate.element('stageAudioBtn');
+  const mutedMutesBefore = mutedFate.muteCalls.length;
+  mutedButton.fire('click');
+  check('route audio: the Fate control never toggles the saved mute',
+    mutedFate.nextFateCalls.length === 1 && mutedFate.muteCalls.length === mutedMutesBefore &&
+    mutedFate.state().muted === true && !mutedButton.classList.contains('is-muted') &&
+    mutedButton.getAttribute('aria-label') === 'Сменить музыку');
+  mutedFate.cleanup();
+
+  const journey = createAppHarness({ search: '?route=journey' });
+  check('route audio: a story entry opens the Journey route',
+    journey.state().inside === true && journey.state().route === 'journey');
+  const journeyButton = journey.element('stageAudioBtn');
+  check('route audio: Journey labels the control as the mute toggle',
+    !journeyButton.classList.contains('is-next-track') &&
+    journeyButton.getAttribute('data-action') === 'mute' &&
+    journeyButton.getAttribute('aria-label') === 'Выключить музыку');
+  journeyButton.fire('click');
+  check('route audio: Journey mutes through the audio engine',
+    journey.state().muted === true &&
+    journey.muteCalls[journey.muteCalls.length - 1] === true &&
+    journey.nextFateCalls.length === 0 && journeyButton.classList.contains('is-muted') &&
+    journeyButton.getAttribute('aria-label') === 'Включить музыку');
+  journeyButton.fire('click');
+  check('route audio: the same Journey control unmutes',
+    journey.state().muted === false &&
+    journey.muteCalls[journey.muteCalls.length - 1] === false &&
+    !journeyButton.classList.contains('is-muted') &&
+    journeyButton.getAttribute('aria-label') === 'Выключить музыку');
+  journey.cleanup();
+
+  const stars = createAppHarness({ search: '?route=stars' });
+  stars.element('stageAudioBtn').fire('click');
+  check('route audio: Stars keeps the mute toggle',
+    stars.state().route === 'stars' && stars.state().muted === true &&
+    stars.muteCalls[stars.muteCalls.length - 1] === true &&
+    stars.nextFateCalls.length === 0 &&
+    !stars.element('stageAudioBtn').classList.contains('is-next-track'));
+  stars.cleanup();
+
+  const sharePayloads = [];
+  const shared = createAppHarness({
+    search: '?route=journey',
+    share(payload) { sharePayloads.push(payload); return Promise.resolve(); }
+  });
+  const sceneBeforeShare = shared.state().index;
+  shared.element('stageShareBtn').fire('click');
+  await shared.wait(30);
+  check('share: the system sheet receives the title, text and canonical link',
+    sharePayloads.length === 1 && sharePayloads[0].title === 'Твое пространство' &&
+    sharePayloads[0].text === 'Тишина, в которую можно войти свайпом.' &&
+    sharePayloads[0].url === 'https://yoursanctuary.ru/?app=1',
+    JSON.stringify(sharePayloads));
+  check('share: a completed system share leaves no copied-link notice',
+    shared.element('stageShareNote').hidden === true);
+  check('share: sharing never changes the scene or the route',
+    shared.state().index === sceneBeforeShare && shared.state().route === 'journey');
+  shared.cleanup();
+
+  const copied = [];
+  const cancelled = createAppHarness({
+    search: '?route=journey',
+    share() { return Promise.reject(new Error('cancel')); },
+    clipboard: { writeText(text) { copied.push(text); return Promise.resolve(); } }
+  });
+  cancelled.element('stageShareBtn').fire('click');
+  await cancelled.wait(30);
+  check('share: a cancelled or failed system share copies the canonical link',
+    copied.length === 1 && copied[0] === 'https://yoursanctuary.ru/?app=1',
+    JSON.stringify(copied));
+  check('share: the fallback shows the copied-link notice',
+    cancelled.element('stageShareNote').hidden === false &&
+    cancelled.element('stageShareNote').textContent === 'Ссылка скопирована');
+  cancelled.cleanup();
+
+  const copiedNoShare = [];
+  const noShare = createAppHarness({
+    search: '?route=journey',
+    clipboard: { writeText(text) { copiedNoShare.push(text); return Promise.resolve(); } }
+  });
+  noShare.element('stageShareBtn').fire('click');
+  await noShare.wait(30);
+  check('share: without navigator.share the link goes to the clipboard with the same notice',
+    copiedNoShare.length === 1 && copiedNoShare[0] === 'https://yoursanctuary.ru/?app=1' &&
+    noShare.element('stageShareNote').hidden === false &&
+    noShare.element('stageShareNote').textContent === 'Ссылка скопирована');
+  noShare.cleanup();
+}
+
 /* ---------------------------------------------------------------- keyboard */
 
 async function auditKeyboard() {
@@ -5999,9 +6437,17 @@ async function auditKeyboard() {
   h.key('ArrowUp');
   await h.wait(10);
   check('keyboard: ArrowUp returns one scene', h.state().index === 0, String(h.state().index));
+  const mutesBeforeFateKey = h.muteCalls.length;
   h.key('m');
-  check('keyboard: M reaches the audio mute',
-    h.muteCalls[h.muteCalls.length - 1] === true);
+  check('keyboard: M follows the Fate rule and asks for the next track',
+    h.nextFateCalls.length === 1 && h.muteCalls.length === mutesBeforeFateKey);
+  const storyKeys = createAppHarness({ search: '?route=journey' });
+  storyKeys.player.onReady(storyKeys.state().session.clips[0]);
+  storyKeys.key('m');
+  check('keyboard: M in a story route still mutes the score',
+    storyKeys.muteCalls[storyKeys.muteCalls.length - 1] === true &&
+    storyKeys.nextFateCalls.length === 0);
+  storyKeys.cleanup();
   h.key(' ');
   check('keyboard: Space pauses the session',
     h.pauseCalls[h.pauseCalls.length - 1] === true);
@@ -6583,12 +7029,15 @@ function auditUmami() {
   await auditHiResTier();
   auditCanvasAvailability();
   await auditPlaybackResilience();
+  await auditFeedPreview();
   await auditSwipeStorm();
   await auditMobilePrewarm();
   await auditBackwardSwipe();
   await auditStallRecovery();
   await auditStallPause();
   await auditThresholdFog();
+  await auditSlowSwipe();
+  await auditDragFollow();
   await auditRouteTables();
   await auditFateStream();
   await auditAudioEngine();
@@ -6610,6 +7059,7 @@ function auditUmami() {
   await auditNetworkResilience();
   await auditShellHygiene();
   await auditServiceWorker();
+  await auditShareAndRouteAudio();
   await auditKeyboard();
   const total = passed + failures.length;
   if (failures.length) {

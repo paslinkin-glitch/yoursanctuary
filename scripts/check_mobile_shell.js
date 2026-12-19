@@ -280,6 +280,245 @@ async function run() {
     checkDirectEntry(installQuery, width, '?install=1 ' + width);
     assert.equal(await evaluate('location.search'), '?install=1',
       '?install=1 was rewritten instead of opening the ordinary feed');
+
+    /* v211 — the route-aware audio button and the share entry. */
+    await evaluate('localStorage.setItem("sanctuary.muted", "0")');
+    await openApp(origin + '/?route=journey');
+    const journeyAudio = await evaluate(`(() => {
+      const button = document.getElementById('stageAudioBtn');
+      const calls = [];
+      window.__ysAudioCalls = calls;
+      const originalSetMuted = window.SanctuaryAudio.setMuted;
+      const originalNext = window.SanctuaryAudio.nextFateTrack;
+      window.SanctuaryAudio.setMuted = function (value) {
+        calls.push('mute:' + value);
+        return originalSetMuted.call(this, value);
+      };
+      window.SanctuaryAudio.nextFateTrack = function () {
+        calls.push('next');
+        return originalNext ? originalNext.call(this) : false;
+      };
+      const state = () => ({
+        label: button.getAttribute('aria-label'),
+        pressed: button.getAttribute('aria-pressed'),
+        action: button.getAttribute('data-action'),
+        next: button.classList.contains('is-next-track'),
+        muted: button.classList.contains('is-muted'),
+        stored: localStorage.getItem('sanctuary.muted'),
+        route: window.SanctuaryAudio.route()
+      });
+      const before = state();
+      button.click();
+      const muted = state();
+      button.click();
+      const after = state();
+      return { before, muted, after, calls: calls.slice() };
+    })()`);
+    assert.equal(journeyAudio.before.route, 'journey', 'Journey route was not selected');
+    assert.equal(journeyAudio.before.action, 'mute', 'Journey audio button is not the mute control');
+    assert.equal(journeyAudio.before.next, false, 'Journey shows the Fate next-track icon');
+    assert.equal(journeyAudio.muted.muted, true, 'Journey mute did not set the button state');
+    assert.equal(journeyAudio.muted.pressed, 'true', 'Journey mute did not set aria-pressed');
+    assert.equal(journeyAudio.muted.stored, '1', 'Journey mute was not persisted');
+    assert.equal(journeyAudio.after.muted, false, 'Journey unmute did not clear the button state');
+    assert.equal(journeyAudio.after.stored, '0', 'Journey unmute was not persisted');
+    assert.deepEqual(journeyAudio.calls, ['mute:true', 'mute:false'],
+      'Journey audio button did not mute and unmute through the engine');
+    console.log('JOURNEY_AUDIO_PASS', width, JSON.stringify(journeyAudio));
+
+    await evaluate('localStorage.setItem("sanctuary.muted", "0")');
+    await openApp(origin + '/?route=stars');
+    const starsAudio = await evaluate(`(() => {
+      const button = document.getElementById('stageAudioBtn');
+      const calls = [];
+      const originalSetMuted = window.SanctuaryAudio.setMuted;
+      const originalNext = window.SanctuaryAudio.nextFateTrack;
+      window.SanctuaryAudio.setMuted = function (value) {
+        calls.push('mute:' + value);
+        return originalSetMuted.call(this, value);
+      };
+      window.SanctuaryAudio.nextFateTrack = function () {
+        calls.push('next');
+        return originalNext ? originalNext.call(this) : false;
+      };
+      button.click();
+      return {
+        route: window.SanctuaryAudio.route(),
+        action: button.getAttribute('data-action'),
+        muted: button.classList.contains('is-muted'),
+        pressed: button.getAttribute('aria-pressed'),
+        stored: localStorage.getItem('sanctuary.muted'),
+        next: button.classList.contains('is-next-track'),
+        calls: calls.slice()
+      };
+    })()`);
+    assert.equal(starsAudio.route, 'stars', 'Stars route was not selected');
+    assert.equal(starsAudio.action, 'mute', 'Stars audio button is not the mute control');
+    assert.equal(starsAudio.next, false, 'Stars shows the Fate next-track icon');
+    assert.equal(starsAudio.muted, true, 'Stars mute did not set the button state');
+    assert.equal(starsAudio.pressed, 'true', 'Stars mute did not set aria-pressed');
+    assert.equal(starsAudio.stored, '1', 'Stars mute was not persisted');
+    assert.deepEqual(starsAudio.calls, ['mute:true'],
+      'Stars audio button did not mute through the engine');
+    console.log('STARS_AUDIO_PASS', width, JSON.stringify(starsAudio));
+
+    await evaluate('localStorage.setItem("sanctuary.muted", "0")');
+    await openApp(origin + '/?route=fate');
+    const fateAudio = await evaluate(`(() => {
+      const button = document.getElementById('stageAudioBtn');
+      const eq = button.querySelector('.eq-bars');
+      const nextIcon = button.querySelector('.stage-next-icon');
+      const calls = [];
+      const originalSetMuted = window.SanctuaryAudio.setMuted;
+      const originalNext = window.SanctuaryAudio.nextFateTrack;
+      window.SanctuaryAudio.setMuted = function (value) {
+        calls.push('mute:' + value);
+        return originalSetMuted.call(this, value);
+      };
+      window.SanctuaryAudio.nextFateTrack = function () {
+        calls.push('next');
+        return originalNext ? originalNext.call(this) : false;
+      };
+      const before = {
+        route: window.SanctuaryAudio.route(),
+        action: button.getAttribute('data-action'),
+        label: button.getAttribute('aria-label'),
+        next: button.classList.contains('is-next-track'),
+        muted: button.classList.contains('is-muted'),
+        eq: getComputedStyle(eq).display,
+        icon: getComputedStyle(nextIcon).display,
+        stored: localStorage.getItem('sanctuary.muted')
+      };
+      button.click();
+      return {
+        before,
+        after: {
+          action: button.getAttribute('data-action'),
+          next: button.classList.contains('is-next-track'),
+          muted: button.classList.contains('is-muted'),
+          stored: localStorage.getItem('sanctuary.muted')
+        },
+        calls: calls.slice()
+      };
+    })()`);
+    assert.equal(fateAudio.before.route, 'fate', 'Fate route was not selected');
+    assert.equal(fateAudio.before.action, 'next-track', 'Fate audio button is not the track switch');
+    assert.equal(fateAudio.before.label, 'Сменить музыку', 'Fate audio button has no next-track label');
+    assert.equal(fateAudio.before.muted, false, 'Fate audio button is shown as a mute control');
+    assert.equal(fateAudio.before.eq, 'none', 'Fate still shows the equaliser icon');
+    assert.equal(fateAudio.before.icon, 'block', 'Fate does not show the next-track icon');
+    assert.deepEqual(fateAudio.calls, ['next'], 'Fate button muted/unmuted instead of switching tracks');
+    assert.equal(fateAudio.after.next, true, 'Fate button lost the next-track state');
+    assert.equal(fateAudio.after.muted, false, 'Fate button turned mute on after the tap');
+    assert.equal(fateAudio.after.stored, '0', 'Fate button changed the saved mute');
+    console.log('FATE_AUDIO_PASS', width, JSON.stringify(fateAudio));
+
+    await evaluate('localStorage.setItem("sanctuary.muted", "0")');
+    await openApp(origin + '/?route=journey');
+    await evaluate(`(() => {
+      window.__ysSharePayload = null;
+      window.__ysCopied = [];
+      Object.defineProperty(navigator, 'share', {
+        configurable: true,
+        value: (payload) => {
+          window.__ysSharePayload = payload;
+          return Promise.reject(new Error('cancelled'));
+        }
+      });
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: (text) => {
+            window.__ysCopied.push(text);
+            return Promise.resolve();
+          }
+        }
+      });
+    })()`);
+    const shareBox = await evaluate(`(() => {
+      const button = document.getElementById('stageShareBtn');
+      const rect = button.getBoundingClientRect();
+      const style = getComputedStyle(button);
+      const brand = document.querySelector('.stage-brand').getBoundingClientRect();
+      return {
+        x: rect.left + rect.width / 2, y: rect.top + rect.height / 2,
+        width: rect.width, height: rect.height, left: rect.left, right: rect.right,
+        brandRight: brand.right, display: style.display, visibility: style.visibility,
+        opacity: style.opacity, pointerEvents: style.pointerEvents,
+        label: button.textContent.replace(/\\s+/g, ' ').trim()
+      };
+    })()`);
+    assert.ok(shareBox.width > 0 && shareBox.height > 0, 'The share button has no box: ' + JSON.stringify(shareBox));
+    assert.equal(shareBox.display, 'flex', 'The share button is not displayed: ' + JSON.stringify(shareBox));
+    assert.equal(shareBox.visibility, 'visible', 'The share button is not visible: ' + JSON.stringify(shareBox));
+    assert.ok(Number(shareBox.opacity) > 0.5, 'The share button is transparent: ' + JSON.stringify(shareBox));
+    assert.equal(shareBox.pointerEvents, 'auto', 'The share button does not receive taps: ' + JSON.stringify(shareBox));
+    assert.ok(shareBox.left >= shareBox.brandRight - 1,
+      'The share button overlaps the brand: ' + JSON.stringify(shareBox));
+    assert.equal(shareBox.label, 'Поделиться', 'The share button lost its label');
+    const shareRouteBefore = await evaluate(`({ route: window.SanctuaryAudio.route(),
+      counter: document.getElementById('stageCounterCurrent').textContent })`);
+    await tap(Math.round(shareBox.x), Math.round(shareBox.y));
+    await delay(250);
+    const shareFallback = await evaluate(`(() => {
+      const note = document.getElementById('stageShareNote');
+      return {
+        payload: window.__ysSharePayload,
+        copied: window.__ysCopied,
+        noteHidden: note.hidden,
+        noteText: note.textContent,
+        route: window.SanctuaryAudio.route(),
+        counter: document.getElementById('stageCounterCurrent').textContent
+      };
+    })()`);
+    assert(shareFallback.payload, 'The share tap did not open the system share sheet');
+    assert.equal(shareFallback.payload.title, 'Твое пространство', 'Share title changed');
+    assert.equal(shareFallback.payload.url, 'https://yoursanctuary.ru/?app=1', 'Share URL changed');
+    assert.ok(typeof shareFallback.payload.text === 'string' && shareFallback.payload.text.length > 0,
+      'Share text is empty');
+    assert.deepEqual(shareFallback.copied, ['https://yoursanctuary.ru/?app=1'],
+      'A cancelled share did not copy the canonical link');
+    assert.equal(shareFallback.noteHidden, false, 'The copied-link notice is hidden');
+    assert.equal(shareFallback.noteText, 'Ссылка скопирована', 'The copied-link notice has the wrong text');
+    assert.equal(shareFallback.route, shareRouteBefore.route, 'Sharing changed the route');
+    assert.equal(shareFallback.counter, shareRouteBefore.counter, 'Sharing changed the scene');
+    console.log('SHARE_FALLBACK_PASS', width, JSON.stringify(shareFallback));
+
+    await delay(2400);
+    const shareSuccess = await evaluate(`(async () => {
+      window.__ysSharePayload = null;
+      window.__ysCopied = [];
+      Object.defineProperty(navigator, 'share', {
+        configurable: true,
+        value: (payload) => {
+          window.__ysSharePayload = payload;
+          return Promise.resolve();
+        }
+      });
+      document.getElementById('stageShareBtn').click();
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      return { payload: window.__ysSharePayload, copied: window.__ysCopied.slice(),
+        noteHidden: document.getElementById('stageShareNote').hidden };
+    })()`);
+    assert(shareSuccess.payload && shareSuccess.payload.url === 'https://yoursanctuary.ru/?app=1',
+      'A successful share did not receive the canonical URL');
+    assert.deepEqual(shareSuccess.copied, [], 'A successful share also copied the link');
+    assert.equal(shareSuccess.noteHidden, true, 'A successful share showed the copied-link notice');
+    console.log('SHARE_SUCCESS_PASS', width, JSON.stringify(shareSuccess));
+
+    const shareAbsent = await evaluate(`(async () => {
+      window.__ysCopied = [];
+      Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
+      document.getElementById('stageShareBtn').click();
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      const note = document.getElementById('stageShareNote');
+      return { copied: window.__ysCopied.slice(), noteHidden: note.hidden, noteText: note.textContent };
+    })()`);
+    assert.deepEqual(shareAbsent.copied, ['https://yoursanctuary.ru/?app=1'],
+      'Without navigator.share the canonical link was not copied');
+    assert.equal(shareAbsent.noteHidden, false, 'The absent-share fallback hid the notice');
+    assert.equal(shareAbsent.noteText, 'Ссылка скопирована', 'The absent-share notice text changed');
+    console.log('SHARE_ABSENT_PASS', width, JSON.stringify(shareAbsent));
   }
 
   const lang = await evaluate(`(() => {

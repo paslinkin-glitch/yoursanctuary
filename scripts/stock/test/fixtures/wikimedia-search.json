@@ -1,0 +1,105 @@
+{
+  "batchcomplete": true,
+  "query": {
+    "pages": [
+      {
+        "pageid": 1001,
+        "ns": 6,
+        "title": "File:Vertical forest mist.webm",
+        "videoinfo": [
+          {
+            "size": 148000000,
+            "width": 1080,
+            "height": 1920,
+            "duration": 12.5,
+            "mime": "video/webm",
+            "url": "https://upload.wikimedia.org/wikipedia/commons/1/1c/Vertical_forest_mist.webm?utm_source=commons.wikimedia.org",
+            "descriptionurl": "https://commons.wikimedia.org/wiki/File:Vertical_forest_mist.webm",
+            "extmetadata": {
+              "LicenseShortName": { "value": "CC BY 4.0" },
+              "License": { "value": "cc-by-4.0" },
+              "LicenseUrl": { "value": "https://creativecommons.org/licenses/by/4.0/" },
+              "Artist": { "value": "<a href=\"https://example.test/jane\">Jane Doe</a>" },
+              "Credit": { "value": "Own work" },
+              "UsageTerms": { "value": "Creative Commons Attribution 4.0" },
+              "Categories": { "value": "Videos of forests|Vertical videos" },
+              "Restrictions": { "value": "" },
+              "ImageDescription": { "value": "Morning mist between tall trees." },
+              "NonFree": { "value": "" }
+            }
+          }
+        ]
+      },
+      {
+        "pageid": 1002,
+        "ns": 6,
+        "title": "File:AI forest concept.webm",
+        "videoinfo": [
+          {
+            "size": 80000000,
+            "width": 1080,
+            "height": 1920,
+            "duration": 9.0,
+            "mime": "video/webm",
+            "url": "https://upload.wikimedia.org/wikipedia/commons/2/2d/AI_forest_concept.webm",
+            "descriptionurl": "https://commons.wikimedia.org/wiki/File:AI_forest_concept.webm",
+            "extmetadata": {
+              "LicenseShortName": { "value": "CC BY 4.0" },
+              "LicenseUrl": { "value": "https://creativecommons.org/licenses/by/4.0/" },
+              "Artist": { "value": "Example" },
+              "Categories": { "value": "Videos of forests|AI-generated videos" },
+              "ImageDescription": { "value": "An AI-generated forest." },
+              "NonFree": { "value": "" }
+            }
+          }
+        ]
+      },
+      {
+        "pageid": 1003,
+        "ns": 6,
+        "title": "File:Noncommercial coast.webm",
+        "videoinfo": [
+          {
+            "size": 90000000,
+            "width": 1080,
+            "height": 1920,
+            "duration": 15.0,
+            "mime": "video/webm",
+            "url": "https://upload.wikimedia.org/wikipedia/commons/3/3a/Noncommercial_coast.webm",
+            "descriptionurl": "https://commons.wikimedia.org/wiki/File:Noncommercial_coast.webm",
+            "extmetadata": {
+              "LicenseShortName": { "value": "CC BY-NC 4.0" },
+              "LicenseUrl": { "value": "https://creativecommons.org/licenses/by-nc/4.0/" },
+              "Artist": { "value": "Example" },
+              "Categories": { "value": "Videos of coasts" },
+              "NonFree": { "value": "" }
+            }
+          }
+        ]
+      },
+      {
+        "pageid": 1004,
+        "ns": 6,
+        "title": "File:Unreviewed mountain.webm",
+        "videoinfo": [
+          {
+            "size": 95000000,
+            "width": 1080,
+            "height": 1920,
+            "duration": 10.0,
+            "mime": "video/webm",
+            "url": "https://upload.wikimedia.org/wikipedia/commons/4/4b/Unreviewed_mountain.webm",
+            "descriptionurl": "https://commons.wikimedia.org/wiki/File:Unreviewed_mountain.webm",
+            "extmetadata": {
+              "LicenseShortName": { "value": "CC BY 4.0" },
+              "LicenseUrl": { "value": "https://creativecommons.org/licenses/by/4.0/" },
+              "Artist": { "value": "Example" },
+              "Categories": { "value": "License review needed (video)|Videos of mountains" },
+              "NonFree": { "value": "" }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

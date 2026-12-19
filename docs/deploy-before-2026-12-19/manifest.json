@@ -1,0 +1,453 @@
+{
+  "created_at": "2026-12-19T03:17:23.236817+00:00",
+  "bucket": "digital-sanctuary",
+  "prefix": "",
+  "objects": [
+    {
+      "key": "app.js",
+      "size": 132760,
+      "etag": "c54ce5745908c92675e04623a356ccdd",
+      "last_modified": "2026-12-18T00:17:44.825000+00:00"
+    },
+    {
+      "key": "apple-touch-icon.png",
+      "size": 2754,
+      "etag": "b78f2ec98a51c4ddf9d8e27ff90dc9ad",
+      "last_modified": "2026-12-14T13:41:06.090000+00:00"
+    },
+    {
+      "key": "assets/brand-icon.svg",
+      "size": 507,
+      "etag": "ec36d25a99eb0823a332be71fc55ba2b",
+      "last_modified": "2026-12-14T13:41:06.327000+00:00"
+    },
+    {
+      "key": "assets/entry-bay-4k.webp",
+      "size": 275760,
+      "etag": "8a53c83d02c6e00927bcba4662068967",
+      "last_modified": "2026-12-14T13:41:06.690000+00:00"
+    },
+    {
+      "key": "assets/entry-bay-poster.webp",
+      "size": 58520,
+      "etag": "005b9fa2bf1d68b09be83a3d5afc2894",
+      "last_modified": "2026-12-14T13:41:06.935000+00:00"
+    },
+    {
+      "key": "assets/entry-bay.jpg",
+      "size": 203377,
+      "etag": "87eacecbfbb6c4ca2a641be61b47cc2d",
+      "last_modified": "2026-12-14T13:41:07.178000+00:00"
+    },
+    {
+      "key": "assets/sanctuary-mark.png",
+      "size": 85453,
+      "etag": "a9df8f82a64453a26e79eba33d34af2a",
+      "last_modified": "2026-12-14T13:41:07.437000+00:00"
+    },
+    {
+      "key": "assets/sanctuary-mark.svg",
+      "size": 422,
+      "etag": "fe5a6dba4e35f020637a124ee96ed42d",
+      "last_modified": "2026-12-14T13:41:07.680000+00:00"
+    },
+    {
+      "key": "assets/story-journey.webp",
+      "size": 71716,
+      "etag": "067f949f60f99ffd66e517bd5333b628",
+      "last_modified": "2026-12-14T13:41:07.921000+00:00"
+    },
+    {
+      "key": "assets/story-stars.webp",
+      "size": 28988,
+      "etag": "76fe9761f9eb1c2ab029808f6791bc0a",
+      "last_modified": "2026-12-14T13:41:08.168000+00:00"
+    },
+    {
+      "key": "audio.js",
+      "size": 69844,
+      "etag": "30bdb258f1c97c1b807979f531e666b1",
+      "last_modified": "2026-12-18T00:17:44.680000+00:00"
+    },
+    {
+      "key": "brand-video.js",
+      "size": 2808,
+      "etag": "dbcf50cccecbae8e724178b586f934ab",
+      "last_modified": "2026-12-14T14:40:39.070000+00:00"
+    },
+    {
+      "key": "buffer.js",
+      "size": 5192,
+      "etag": "a96823120fecf869dd25367d8b71fdc2",
+      "last_modified": "2026-12-14T13:41:08.892000+00:00"
+    },
+    {
+      "key": "diagnostics.js",
+      "size": 5094,
+      "etag": "942422f69ff2537667c7bd7aa464be0b",
+      "last_modified": "2026-12-18T00:17:45.100000+00:00"
+    },
+    {
+      "key": "favicon-48.png",
+      "size": 785,
+      "etag": "eda9c2194ae998bc24db192d83e144f5",
+      "last_modified": "2026-12-14T13:41:09.367000+00:00"
+    },
+    {
+      "key": "favicon.ico",
+      "size": 15086,
+      "etag": "e08bd2f343327ffcd3673a1a3bb6e283",
+      "last_modified": "2026-12-14T13:41:09.606000+00:00"
+    },
+    {
+      "key": "fonts/OFL-Cormorant-Garamond.txt",
+      "size": 4480,
+      "etag": "770491bf1d7a0d09001d116a58f599a6",
+      "last_modified": "2026-12-14T13:41:10.823000+00:00"
+    },
+    {
+      "key": "fonts/OFL-Manrope.txt",
+      "size": 4480,
+      "etag": "31ce8bf94955be983830a4396cfa546d",
+      "last_modified": "2026-12-14T13:41:11.060000+00:00"
+    },
+    {
+      "key": "fonts/cormorant-garamond-cyrillic.woff2",
+      "size": 21168,
+      "etag": "e1df04190d1b4cc6d5defe245a7fe681",
+      "last_modified": "2026-12-14T13:41:09.844000+00:00"
+    },
+    {
+      "key": "fonts/cormorant-garamond-latin.woff2",
+      "size": 37640,
+      "etag": "c47ff12887a36dac62f887a6fdb51066",
+      "last_modified": "2026-12-14T13:41:10.086000+00:00"
+    },
+    {
+      "key": "fonts/manrope-cyrillic.woff2",
+      "size": 14352,
+      "etag": "03d41c3239e348a30e44ece98d31c8e7",
+      "last_modified": "2026-12-14T13:41:10.327000+00:00"
+    },
+    {
+      "key": "fonts/manrope-latin.woff2",
+      "size": 24532,
+      "etag": "756049f32875c8ee293ee58fa1d990ea",
+      "last_modified": "2026-12-14T13:41:10.573000+00:00"
+    },
+    {
+      "key": "icon-192.png",
+      "size": 2919,
+      "etag": "cba99c34f1894758599af5864b381b13",
+      "last_modified": "2026-12-14T13:41:11.299000+00:00"
+    },
+    {
+      "key": "icon-512-maskable.png",
+      "size": 8577,
+      "etag": "d9e277afe5b884675dfd6e85606cb3bb",
+      "last_modified": "2026-12-14T13:41:11.538000+00:00"
+    },
+    {
+      "key": "icon-512.png",
+      "size": 8577,
+      "etag": "d9e277afe5b884675dfd6e85606cb3bb",
+      "last_modified": "2026-12-14T13:41:11.779000+00:00"
+    },
+    {
+      "key": "index.html",
+      "size": 30346,
+      "etag": "26ed1270510eeeb9d134a1eff1545583",
+      "last_modified": "2026-12-18T00:17:44.411000+00:00"
+    },
+    {
+      "key": "manifest.json",
+      "size": 1204,
+      "etag": "1cc347559e9a66abf8923fa748ccd218",
+      "last_modified": "2026-12-18T00:17:44.967000+00:00"
+    },
+    {
+      "key": "og-preview.png",
+      "size": 5633,
+      "etag": "83ced3a66dcad7f9fc5631e4b32daa7d",
+      "last_modified": "2026-12-14T13:41:12.502000+00:00"
+    },
+    {
+      "key": "player.js",
+      "size": 72479,
+      "etag": "98d6e0c9b9cf1fc30d6d58e5b9ea3198",
+      "last_modified": "2026-12-14T20:22:55.166000+00:00"
+    },
+    {
+      "key": "privacy.html",
+      "size": 3964,
+      "etag": "0b83d6d59871001298430c4b23108b4b",
+      "last_modified": "2026-12-16T10:59:02.171000+00:00"
+    },
+    {
+      "key": "style.css",
+      "size": 80566,
+      "etag": "a2f04e6bbaa1416927cbf814800b6fc2",
+      "last_modified": "2026-12-16T10:59:01.696000+00:00"
+    },
+    {
+      "key": "sw.js",
+      "size": 7915,
+      "etag": "22dc87eb1841b34ad26d5079515ff246",
+      "last_modified": "2026-12-18T00:17:44.545000+00:00"
+    },
+    {
+      "key": "videos-data.js",
+      "size": 29300,
+      "etag": "961ff96a1b9c8a70de2db9453ac52169",
+      "last_modified": "2026-12-14T14:40:41.274000+00:00"
+    },
+    {
+      "key": "videos-pexels.js",
+      "size": 32697,
+      "etag": "83cea9894a0999c9d7b513f222d62312",
+      "last_modified": "2026-12-14T14:40:41.640000+00:00"
+    },
+    {
+      "key": "videos-unified.js",
+      "size": 37359,
+      "etag": "e67e0c34166ab4bd8589a3854514531a",
+      "last_modified": "2026-12-14T13:41:14.207000+00:00"
+    }
+  ],
+  "backed_up": [
+    "app.js",
+    "diagnostics.js",
+    "index.html",
+    "manifest.json",
+    "player.js",
+    "style.css",
+    "sw.js",
+    "videos-unified.js"
+  ],
+  "plan": [
+    {
+      "key": "app.js",
+      "status": "changed",
+      "size": 133050,
+      "md5": "3ac1a3a0a99d87d7aee15556d123d587",
+      "remote_etag": "\"c54ce5745908c92675e04623a356ccdd\""
+    },
+    {
+      "key": "apple-touch-icon.png",
+      "status": "same",
+      "size": 2754,
+      "md5": "b78f2ec98a51c4ddf9d8e27ff90dc9ad",
+      "remote_etag": "\"b78f2ec98a51c4ddf9d8e27ff90dc9ad\""
+    },
+    {
+      "key": "assets/brand-icon.svg",
+      "status": "same",
+      "size": 507,
+      "md5": "ec36d25a99eb0823a332be71fc55ba2b",
+      "remote_etag": "\"ec36d25a99eb0823a332be71fc55ba2b\""
+    },
+    {
+      "key": "assets/entry-bay.jpg",
+      "status": "same",
+      "size": 203377,
+      "md5": "87eacecbfbb6c4ca2a641be61b47cc2d",
+      "remote_etag": "\"87eacecbfbb6c4ca2a641be61b47cc2d\""
+    },
+    {
+      "key": "assets/sanctuary-mark.svg",
+      "status": "same",
+      "size": 422,
+      "md5": "fe5a6dba4e35f020637a124ee96ed42d",
+      "remote_etag": "\"fe5a6dba4e35f020637a124ee96ed42d\""
+    },
+    {
+      "key": "assets/story-journey.webp",
+      "status": "same",
+      "size": 71716,
+      "md5": "067f949f60f99ffd66e517bd5333b628",
+      "remote_etag": "\"067f949f60f99ffd66e517bd5333b628\""
+    },
+    {
+      "key": "assets/story-stars.webp",
+      "status": "same",
+      "size": 28988,
+      "md5": "76fe9761f9eb1c2ab029808f6791bc0a",
+      "remote_etag": "\"76fe9761f9eb1c2ab029808f6791bc0a\""
+    },
+    {
+      "key": "audio.js",
+      "status": "same",
+      "size": 69844,
+      "md5": "30bdb258f1c97c1b807979f531e666b1",
+      "remote_etag": "\"30bdb258f1c97c1b807979f531e666b1\""
+    },
+    {
+      "key": "brand-video.js",
+      "status": "same",
+      "size": 2808,
+      "md5": "dbcf50cccecbae8e724178b586f934ab",
+      "remote_etag": "\"dbcf50cccecbae8e724178b586f934ab\""
+    },
+    {
+      "key": "buffer.js",
+      "status": "same",
+      "size": 5192,
+      "md5": "a96823120fecf869dd25367d8b71fdc2",
+      "remote_etag": "\"a96823120fecf869dd25367d8b71fdc2\""
+    },
+    {
+      "key": "diagnostics.js",
+      "status": "changed",
+      "size": 5094,
+      "md5": "bf549a57a33979c889035d76cb920f92",
+      "remote_etag": "\"942422f69ff2537667c7bd7aa464be0b\""
+    },
+    {
+      "key": "favicon-48.png",
+      "status": "same",
+      "size": 785,
+      "md5": "eda9c2194ae998bc24db192d83e144f5",
+      "remote_etag": "\"eda9c2194ae998bc24db192d83e144f5\""
+    },
+    {
+      "key": "favicon.ico",
+      "status": "same",
+      "size": 15086,
+      "md5": "e08bd2f343327ffcd3673a1a3bb6e283",
+      "remote_etag": "\"e08bd2f343327ffcd3673a1a3bb6e283\""
+    },
+    {
+      "key": "fonts/cormorant-garamond-cyrillic.woff2",
+      "status": "same",
+      "size": 21168,
+      "md5": "e1df04190d1b4cc6d5defe245a7fe681",
+      "remote_etag": "\"e1df04190d1b4cc6d5defe245a7fe681\""
+    },
+    {
+      "key": "fonts/cormorant-garamond-latin.woff2",
+      "status": "same",
+      "size": 37640,
+      "md5": "c47ff12887a36dac62f887a6fdb51066",
+      "remote_etag": "\"c47ff12887a36dac62f887a6fdb51066\""
+    },
+    {
+      "key": "fonts/manrope-cyrillic.woff2",
+      "status": "same",
+      "size": 14352,
+      "md5": "03d41c3239e348a30e44ece98d31c8e7",
+      "remote_etag": "\"03d41c3239e348a30e44ece98d31c8e7\""
+    },
+    {
+      "key": "fonts/manrope-latin.woff2",
+      "status": "same",
+      "size": 24532,
+      "md5": "756049f32875c8ee293ee58fa1d990ea",
+      "remote_etag": "\"756049f32875c8ee293ee58fa1d990ea\""
+    },
+    {
+      "key": "fonts/OFL-Cormorant-Garamond.txt",
+      "status": "same",
+      "size": 4480,
+      "md5": "770491bf1d7a0d09001d116a58f599a6",
+      "remote_etag": "\"770491bf1d7a0d09001d116a58f599a6\""
+    },
+    {
+      "key": "fonts/OFL-Manrope.txt",
+      "status": "same",
+      "size": 4480,
+      "md5": "31ce8bf94955be983830a4396cfa546d",
+      "remote_etag": "\"31ce8bf94955be983830a4396cfa546d\""
+    },
+    {
+      "key": "icon-192.png",
+      "status": "same",
+      "size": 2919,
+      "md5": "cba99c34f1894758599af5864b381b13",
+      "remote_etag": "\"cba99c34f1894758599af5864b381b13\""
+    },
+    {
+      "key": "icon-512-maskable.png",
+      "status": "same",
+      "size": 8577,
+      "md5": "d9e277afe5b884675dfd6e85606cb3bb",
+      "remote_etag": "\"d9e277afe5b884675dfd6e85606cb3bb\""
+    },
+    {
+      "key": "icon-512.png",
+      "status": "same",
+      "size": 8577,
+      "md5": "d9e277afe5b884675dfd6e85606cb3bb",
+      "remote_etag": "\"d9e277afe5b884675dfd6e85606cb3bb\""
+    },
+    {
+      "key": "index.html",
+      "status": "changed",
+      "size": 30346,
+      "md5": "63741041dc9ef65f62c4da1c1531aefe",
+      "remote_etag": "\"26ed1270510eeeb9d134a1eff1545583\""
+    },
+    {
+      "key": "manifest.json",
+      "status": "changed",
+      "size": 1204,
+      "md5": "c02d7a03c835ffe3ea3b6f533fa50477",
+      "remote_etag": "\"1cc347559e9a66abf8923fa748ccd218\""
+    },
+    {
+      "key": "og-preview.png",
+      "status": "same",
+      "size": 5633,
+      "md5": "83ced3a66dcad7f9fc5631e4b32daa7d",
+      "remote_etag": "\"83ced3a66dcad7f9fc5631e4b32daa7d\""
+    },
+    {
+      "key": "player.js",
+      "status": "changed",
+      "size": 73583,
+      "md5": "0e6ae7ed812843b5bd1399e9346c393a",
+      "remote_etag": "\"98d6e0c9b9cf1fc30d6d58e5b9ea3198\""
+    },
+    {
+      "key": "privacy.html",
+      "status": "same",
+      "size": 3964,
+      "md5": "0b83d6d59871001298430c4b23108b4b",
+      "remote_etag": "\"0b83d6d59871001298430c4b23108b4b\""
+    },
+    {
+      "key": "style.css",
+      "status": "changed",
+      "size": 80566,
+      "md5": "664b628f6ce0121e4510a44ac5c38174",
+      "remote_etag": "\"a2f04e6bbaa1416927cbf814800b6fc2\""
+    },
+    {
+      "key": "sw.js",
+      "status": "changed",
+      "size": 7915,
+      "md5": "e71914cc7074388b96ae032d4ce53d9d",
+      "remote_etag": "\"22dc87eb1841b34ad26d5079515ff246\""
+    },
+    {
+      "key": "videos-data.js",
+      "status": "same",
+      "size": 29300,
+      "md5": "961ff96a1b9c8a70de2db9453ac52169",
+      "remote_etag": "\"961ff96a1b9c8a70de2db9453ac52169\""
+    },
+    {
+      "key": "videos-pexels.js",
+      "status": "same",
+      "size": 32697,
+      "md5": "83cea9894a0999c9d7b513f222d62312",
+      "remote_etag": "\"83cea9894a0999c9d7b513f222d62312\""
+    },
+    {
+      "key": "videos-unified.js",
+      "status": "changed",
+      "size": 37361,
+      "md5": "1fc05bdb25e71a56854d0e4f7e65b0f0",
+      "remote_etag": "\"e67e0c34166ab4bd8589a3854514531a\""
+    }
+  ]
+}
