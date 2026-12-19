@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v209). */
+/* Yoursanctuary — application shell (v210). */
 (function () {
   'use strict';
 
@@ -1266,7 +1266,7 @@
       ? state.session.clips
       : buildSession(name);
     if (!clips.length) return false;
-    if (!state.inside) viewedScenes.clear();
+    viewedScenes.clear();
     state.route = name;
     state.lastAction = name;
     state.stars.ended = false;
@@ -1335,6 +1335,7 @@
     }
     showFrame(0, { fadeMs: 1, silent: true });
     if (state.route === 'fate') startFateIdle(FATE_IDLE_MS);
+    goal('ys_start');
     track('session_start', { scenes: clips.length, route: state.route });
     return true;
   }
@@ -1871,6 +1872,17 @@
 
   /* ---------------------------------------------------------------- pulses */
 
+  function commitSwipe(dy) {
+    var before = state.index;
+    if (dy < 0) {
+      noteSwipe();
+      nextFrame();
+    } else {
+      previousFrame();
+    }
+    if (state.index !== before) goal('ys_swipe', { from: before + 1, to: state.index + 1 });
+  }
+
   function noteSwipe() {
     if (state.storyActive) return;
     var time = nowMs();
@@ -2029,12 +2041,7 @@
         return;
       }
       if (!state.paused && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > SWIPE_MIN && dt < 1200) {
-        if (dy < 0) {
-          noteSwipe();
-          nextFrame();
-        } else {
-          previousFrame();
-        }
+        commitSwipe(dy);
         return;
       }
       if (start.intent) dropSwipeIntent();
@@ -2075,12 +2082,7 @@
         return;
       }
       if (!state.paused && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > SWIPE_MIN) {
-        if (dy < 0) {
-          noteSwipe();
-          nextFrame();
-        } else {
-          previousFrame();
-        }
+        commitSwipe(dy);
         return;
       }
       if (start.intent) dropSwipeIntent();
@@ -2391,6 +2393,7 @@
 
   function endSession(silent) {
     if (!state.session || state.finaleOpen) return;
+    goal('ys_finish', { depth: viewedScenes.size });
     hideStageHint();
     endHold(false);
     state.pointer = null;
@@ -3092,7 +3095,7 @@
   // A requested frame can fail, be skipped or be warmed in a spare slot.
   // Count one second of visible media progress on three distinct clips.
   function samplePlayback(event) {
-    if (!analyticsEnabled || !state.inside || !state.frameReady || viewedScenes.size >= 3) return;
+    if (!analyticsEnabled || !state.inside || !state.frameReady) return;
     var video = event.target;
     if (!video || !window.SanctuaryPlayer || typeof window.SanctuaryPlayer.active !== 'function' ||
         video !== window.SanctuaryPlayer.active()) return;
@@ -3115,17 +3118,44 @@
     if (playbackSample.elapsed < 1) return;
     playbackSample = null;
     viewedScenes.add(clip.id);
+    goal('ys_view', { position: state.index + 1, depth: viewedScenes.size });
+    if (viewedScenes.size === 3) goal('ys_three');
     var props = { route: state.route, scene: clip.id, index: state.index + 1 };
     if (viewedScenes.size === 1) track('first_scene_view', props);
     if (viewedScenes.size === 3) track('three_scenes_viewed', props);
   }
 
+  var metrikaReady = false;
+  function goal(id, params) {
+    if (!metrikaReady) return;
+    try { window.ym(115057699, 'reachGoal', id, params || {}); } catch (_) {}
+  }
+
+  function attachMetrika() {
+    try {
+      if (!window.ym) {
+        var ym = window.ym = function () { (ym.a = ym.a || []).push(arguments); };
+        ym.l = Date.now();
+        var tag = document.createElement('script');
+        tag.async = true;
+        tag.fetchPriority = 'low';
+        tag.src = 'https://mc.yandex.ru/metrika/tag.js';
+        tag.onerror = function () { metrikaReady = false; ym.a = []; };
+        document.head.appendChild(tag);
+      }
+      window.ym(115057699, 'init', { webvisor: false, clickmap: false, trackLinks: false, accurateTrackBounce: true });
+      metrikaReady = true;
+    } catch (_) {}
+  }
+
   function attachAnalytics() {
-    if (!/^(www\.)?yoursanctuary\.ru$/i.test(location.hostname) ||
+    var originalHost = /^(www\.)?yoursanctuary\.ru$/i.test(location.hostname);
+    if ((!originalHost && !/^(app\.yoursanctuary\.ru|digital-sanctuary\.website\.twcstorage\.ru)$/i.test(location.hostname)) ||
         navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl === true) {
       pendingAnalytics = null;
       return;
     }
+    attachMetrika();
     analyticsEnabled = true;
     ['timeupdate', 'pause', 'seeking'].forEach(function (type) {
       document.addEventListener(type, samplePlayback, true);
@@ -3133,6 +3163,7 @@
     document.addEventListener('visibilitychange', function () {
       playbackSample = null;
     });
+    if (!originalHost) { pendingAnalytics = null; return; }
     if (window.umami && typeof window.umami.track === 'function') return flushAnalytics();
     try {
       var script = document.createElement('script');
@@ -3143,12 +3174,12 @@
       script.setAttribute('data-do-not-track', 'true');
       script.onload = flushAnalytics;
       script.onerror = function () {
-        analyticsEnabled = false;
+        analyticsEnabled = metrikaReady;
         pendingAnalytics = null;
       };
       document.head.appendChild(script);
     } catch (_) {
-      analyticsEnabled = false;
+      analyticsEnabled = metrikaReady;
       pendingAnalytics = null;
     }
   }
@@ -3180,7 +3211,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=209', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=210', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

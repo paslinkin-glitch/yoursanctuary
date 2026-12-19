@@ -920,12 +920,12 @@ check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
 const diagnosticsSource = read('diagnostics.js');
-check('version: shell, manifest and diagnostics are synchronized at v209',
-  VERSION === '209' &&
-  /sanctuary-shell-v209/.test(swSource) &&
-  /PANEL_VERSION = '209'/.test(diagnosticsSource) &&
-  /application shell \(v209\)/.test(appSource) &&
-  manifest.icons.every((icon) => /\?v=209$/.test(icon.src)) &&
+check('version: shell, manifest and diagnostics are synchronized at v210',
+  VERSION === '210' &&
+  /sanctuary-shell-v210/.test(swSource) &&
+  /PANEL_VERSION = '210'/.test(diagnosticsSource) &&
+  /application shell \(v210\)/.test(appSource) &&
+  manifest.icons.every((icon) => /\?v=210$/.test(icon.src)) &&
   !/\.\/manifest\.json\?v=/.test(indexHtml) &&
   !/\?v=(?:202|203|204|205|206|207|208)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json'].forEach((file) => {
