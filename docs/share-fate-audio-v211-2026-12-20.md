@@ -1,6 +1,7 @@
 # Поделиться, маршрутный звук и Fate-трек — 2026-12-20
 
 - Стартовое состояние: `main`, HEAD `9bd0532`, в рабочем дереве shell **v210**, в `android-build/android/app/build.gradle` уже было `versionCode 1007` / `versionName "1.1"`. В RuStore ничего не загружалось.
+- Пока шла работа, `origin/main` ушёл вперёд на `b5a126f` (Yandex Metrika, v210) и `77bb011` (ссылка «Обратная связь» в футере лендинга). Локальный коммит перебазирован поверх `origin/main`; изменения Metrika, свайп-целей и футера сохранены. Итоговый shell остался **v211**.
 - Итог: shell **v211**, `versionCode 1007`, подпись тем же release-ключом (`ru.yoursanctuary.android`). S3: только корневые shell-файлы рабочего приложения; старые папки, `www.` и `app.` не затрагивались.
 
 ## 1. Кнопка «Поделиться»
@@ -32,16 +33,16 @@
 ## 4. Версия, S3, сборка
 
 - Версия shell поднята синхронно: v210 → **v211** в `app/sw.js`, `app/index.html` (`?v=`), `app/manifest.json`, `app/diagnostics.js` (`PANEL_VERSION`), `app/app.js` и проверке версии в `scripts/check_app.js`.
-- S3: `python scripts/deploy_app.py --apply --backup-dir docs/deploy-before-2026-12-20`.
-  - 32 файла в корне приложения, из них 9 изменённых; бэкап старых версий — `docs/deploy-before-2026-12-20`.
+- S3: `python scripts/deploy_app.py --apply --backup-dir docs/deploy-before-2026-12-20`, затем после ребейза — `--backup-dir docs/deploy-before-2026-12-20-merge`.
+  - Первый проход: 32 файла в корне приложения, 9 изменённых; второй: 32 файла, 6 изменённых (включая восстановленный после ребейза `app/privacy.html` с изменением из `origin/main`). Бэкапы — `docs/deploy-before-2026-12-20` и `docs/deploy-before-2026-12-20-merge`.
   - Удалений нет, другие префиксы/папки не затронуты; `www.yoursanctuary.ru` и `app.yoursanctuary.ru` не менялись.
   - Публичная проверка: `https://digital-sanctuary.website.twcstorage.ru/` отдаёт `?v=211`, `sw.js` — `VERSION = '211'`, `audio.js` содержит `nextFateTrack`, `index.html` — кнопку «Поделиться».
 - AAB и APK собраны с `versionName="1.1"`, `versionCode=1007`, `applicationId ru.yoursanctuary.android`, тем же release-ключом:
   - `release/1.1-1007/YOURSANCTUARY-1.1-release.aab`
   - `release/1.1-1007/YOURSANCTUARY-1.1-release.apk`
   - SHA-256 сертификата подписи: `7f66cb6e5f6a59112c4d37270fee5f545878cdbc90afeb1da432df689922e608` (совпадает с прежней подписью).
-  - SHA-256 AAB: `c4774e36cc2c6325c7a49d285d5c50a160d851194758f1d579c52bc9de06583d`.
-  - SHA-256 APK: `ace1dd55133a6f3263e6004031fd5bd48630255f25377a41ad9573e130f1a7d5`.
+  - SHA-256 AAB: `95dac39afde1747363d2f2b0d8a37ad4b9a19707d55ebfff47ac1a032123bdcf`.
+  - SHA-256 APK: `1746c691dbf61d0cf881c1b18a1dba9ba272a1fc67b99275f0ca44ca28896bab`.
   - Внутри APK/AAB лежит shell v211 с кнопкой «Поделиться» и `nextFateTrack`.
 - В RuStore сборка не загружалась.
 
