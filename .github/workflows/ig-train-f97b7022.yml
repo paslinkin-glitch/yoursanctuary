@@ -1,0 +1,85 @@
+name: Instagram approved train carousel
+on:
+  push:
+    branches: [ig-train-f97b7022]
+    paths: [.github/workflows/ig-train-f97b7022.yml]
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 28
+    env:
+      BR: ig-train-f97b7022
+    steps:
+      - id: verify
+        env:
+          MODE: init
+          PZ: ${{ secrets.POSTZEN_API_KEY }}
+        run: |
+          cat > task.cjs <<'EOF'
+          const c=require('crypto'),fs=require('fs'),E=process.env,B=E.BR,wait=ms=>new Promise(r=>setTimeout(r,ms)),check=x=>{if(!x)throw Error('check')},hash=x=>c.createHash('sha256').update(x).digest('hex'),log=(...a)=>console.log('YSREPORT',...a)
+          async function api(path,data,id){
+          let r=await fetch('https://api.postzen.dev/v1/'+path,{headers:{Authorization:'Bearer '+E.PZ,'Content-Type':'application/json',...(id?{'x-request-id':id}:{})},method:data?'POST':'GET',body:JSON.stringify(data)})
+          if(!r.ok)throw Error(path.split('?')[0]+' '+r.status)
+          return r.json()}
+          async function audit(){
+          let a=(await api('accounts')).accounts.filter(x=>x.platform==='instagram'&&[x.username,x.displayName].some(v=>v?.replace(/^@/,'')==='p.a.slinkin'))
+          check(a.length===1&&a[0].status==='connected')
+          let id=a[0]._id,all=[],feed=[],cursor=''
+          for(let i=1;i<30;i++){let j=await api('posts?accountId='+id+'&limit=50&page='+i);all.push(...j.posts);if(j.posts.length<50&&!j.pagination?.hasMore)break;check(i<29)}
+          do{let j=await api('inbox/comments?view=summary&platform=instagram&limit=50&accountId='+id+cursor)
+          check(!j.meta?.failedAccounts?.length&&!Number(j.meta?.accountsSkipped))
+          let rows=j.posts||j.data||j.items||j.results
+          if(!Array.isArray(rows)){log('fields',Object.keys(j));throw Error('feed')}
+          feed.push(...rows);let next=j.nextCursor||j.pagination?.nextCursor;cursor=next?'&cursor='+encodeURIComponent(next):'';check(feed.length<1000)
+          }while(cursor)
+          log('connected',all.length,feed.length);check(feed.length)
+          return {id,all,feed}}
+          async function main(){
+          if(E.MODE==='init'){
+          await audit()
+          let pair=c.generateKeyPairSync('x25519')
+          fs.writeFileSync('key',pair.privateKey.export({type:'pkcs8',format:'pem'}),{mode:384})
+          fs.writeFileSync('public',pair.publicKey.export({type:'spki',format:'der'}))
+          fs.appendFileSync(E.GITHUB_OUTPUT,'pub='+fs.readFileSync('public').toString('base64url')+'\n')
+          return}
+          async function git(path){let r=await fetch('https://api.github.com/repos/'+E.GITHUB_REPOSITORY+'/'+path,{headers:{Authorization:'Bearer '+E.GH}});if(r.status===404)return null;check(r.ok);return Buffer.from((await r.json()).content,'base64')}
+          let m;for(let i=0;i<150;i++){let f=await git('contents/transfer.json?ref='+B);if(f){m=JSON.parse(f);break}await wait(6000)}
+          check(m&&m.parts.length<=300)
+          let parts=[]
+          for(let i=0;i<m.parts.length;i+=6)parts.push(...await Promise.all(m.parts.slice(i,i+6).map(s=>{check(/^[a-f0-9]{40}$/.test(s));return git('git/blobs/'+s)})))
+          let key=c.diffieHellman({privateKey:c.createPrivateKey(fs.readFileSync('key')),publicKey:c.createPublicKey({key:Buffer.from(m.pub,'base64'),type:'spki',format:'der'})})
+          let d=c.createDecipheriv('aes-256-gcm',c.hkdfSync('sha256',key,B,B,32),Buffer.from(m.iv,'hex'));d.setAAD(Buffer.from(B));d.setAuthTag(Buffer.from(m.tag,'hex'))
+          let buf=Buffer.concat([d.update(Buffer.concat(parts)),d.final()]);check(hash(buf)==='f97b70223c69278f3a5a0ead378b9ca3f5892d4227e1b7ca181dc1fdad603d84')
+          let posts=JSON.parse(require('zlib').gunzipSync(buf)),{id,all,feed}=await audit()
+          let norm=s=>String(s).replace(/\s+/g,' ').trim()
+          for(let [i,p] of posts.entries()){
+          try{
+          let old=[...all,...feed].find(x=>norm(x.caption||x.content).includes(norm(p.content).slice(0,45))||x.requestId===p.id)
+          if(old){log(i,'existing',old.permalink||old.platforms?.[0]?.platformPostUrl||old.status);continue}
+          let mediaItems=[]
+          for(let [j,a] of p.media.entries()){
+          let v=Buffer.from(a,'base64'),u=await api('media/presign',{filename:p.files[j],size:v.length,contentType:'image/png'})
+          check((await fetch(u.uploadUrl,{method:'PUT',body:v,headers:{'Content-Type':'image/png'}})).ok&&u.publicUrl)
+          mediaItems.push({url:u.publicUrl})}
+          let payload={content:p.content,publishNow:true,platforms:[{platform:'instagram',accountId:id,settings:{postType:'carousel'}}],mediaItems}
+          log(i,'request',hash(JSON.stringify(payload)))
+          let res=await api('posts',payload,p.id),post=res.post||res.existingPost
+          for(let k=0;k<12;k++){await wait(5000);let z=await api('posts/'+post._id);post=z.post||z;let t=post.platforms[0];check(post.content===p.content&&post.mediaItems.length===p.media.length);log(i,t.status,t.platformPostUrl||post._id);if(t.platformPostUrl||['failed','rejected'].includes(t.status))break}
+          }catch(e){log(i,e.message.slice(0,50))}}
+          }
+          main().catch(e=>{log(e.message.slice(0,60));process.exit(1)})
+          EOF
+          node task.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pub-${{ steps.verify.outputs.pub }}
+          path: public
+          retention-days: 1
+      - env:
+          GH: ${{ github.token }}
+          PZ: ${{ secrets.POSTZEN_API_KEY }}
+        run: node task.cjs
+      - if: always()
+        run: rm -f key public task.cjs
