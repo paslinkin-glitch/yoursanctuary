@@ -101,14 +101,14 @@ def load_env_file_for_args(args) -> None:
 
 
 def make_client(args):
-    import boto3
-    from botocore.config import Config
-
     access = (os.environ.get("S3_ACCESS_KEY") or "").strip()
     secret = (os.environ.get("S3_SECRET_KEY") or "").strip()
     missing = [name for name, value in (("S3_ACCESS_KEY", access), ("S3_SECRET_KEY", secret)) if not value]
     if missing:
         raise DeployError("missing S3 credentials: " + ", ".join(missing))
+    import boto3
+    from botocore.config import Config
+
     return boto3.client(
         "s3",
         endpoint_url=args.endpoint,
