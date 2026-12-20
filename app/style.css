@@ -2203,7 +2203,7 @@ body:not(.is-inside) .stage-share-note{display:none!important;}
 
 /* v140 story posters are folded into the v162 choice block above. */
 
-.entry-brand-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:1;pointer-events:none}.entry-brand-video.is-playing{opacity:1}.entry-brand-video.is-poster{opacity:0}body.is-inside .entry-brand-video{visibility:hidden}
+.entry-bg-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:55% 46%;pointer-events:none;user-select:none;-webkit-user-select:none}body.is-inside .entry-bg-image{visibility:hidden}
 
 /* v141 portal: keep the moving subject clear, protect edge controls. */
 .entry .entry-bg::after{background:linear-gradient(180deg,rgba(8,12,13,.86),transparent 29%,transparent 55%,rgba(8,12,13,.88) 100%);pointer-events:none}
@@ -2211,8 +2211,7 @@ body:not(.is-inside) .stage-share-note{display:none!important;}
 .entry .entry-title,.entry .entry-subtitle{color:#fff;text-shadow:0 2px 10px #000c}
 .entry .entry-action-primary{min-height:48px;color:#fff;text-shadow:0 2px 8px #000}
 .entry .entry-lang-btn{min-height:44px;min-width:44px;color:#fff}
-.entry-brand-video{object-position:center 45%}
-@media(min-aspect-ratio:1/1){.entry-brand-video{object-fit:contain}}
+@media(min-aspect-ratio:1/1){.entry-bg-image{object-position:center 46%}}
 @media(max-height:600px){.entry .entry-head{top:calc(44px + env(safe-area-inset-top,0px))}.entry .entry-portal{bottom:calc(44px + env(safe-area-inset-bottom,0px))}}
 
 /* v142 minimal portal */
@@ -2378,18 +2377,17 @@ body.is-pwa.is-hint-gone .entry-swipe-hint{display:none!important}
   .video-buffer-veil,.video-buffer-note { transition:none; }
 }
 
-/* v166 — the entrance opens on a still from its own loop instead of a grey
-   plate. The <video> carries the same file as its poster, so the first paint
-   and the media-error fallback are one and the same frame; on a landscape
-   screen the still is contained exactly like the video it stands in for. */
+/* v214 — the entrance opens on the same photograph as the boot splash and
+   the landing. The image is full-bleed on every aspect ratio; the local file
+   is the only background asset. */
 .entry .entry-bg {
-  background-image:url('https://s3.twcstorage.ru/digital-sanctuary/branding/branding-loop-poster.webp')!important;
-  background-position:center 45%;
+  background-image:url('./assets/main-bg.webp');
+  background-position:55% 46%;
   background-size:cover;
   background-repeat:no-repeat;
 }
 @media(min-aspect-ratio:1/1) {
-  .entry .entry-bg { background-size:contain; }
+  .entry .entry-bg { background-position:center 46%; }
 }
 
 
@@ -2437,3 +2435,12 @@ body:not(.is-inside) .stage-hint{display:none!important}
 
 /* v213 — the stage controls let vertical drags reach the stage gesture handler. */
 .stage .stage-audio, .stage .stage-hold-hint, .stage .stage-share { touch-action: none; }
+
+/* v214 — the boot splash and the entrance share the same still photograph. */
+.boot-splash {
+  background-color:#161715;
+  background-image:linear-gradient(180deg,rgba(10,12,12,.50),rgba(10,12,12,.66)),url('./assets/main-bg.webp');
+  background-position:center,55% 46%;
+  background-size:cover,cover;
+  background-repeat:no-repeat,no-repeat;
+}

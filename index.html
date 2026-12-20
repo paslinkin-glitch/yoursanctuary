@@ -34,8 +34,8 @@
 html,body{margin:0;min-width:280px;min-height:100%;background:#09090b;color:#f7f5f1;font-family:Manrope,Arial,sans-serif;-webkit-font-smoothing:antialiased}
 body{overflow-x:hidden}
 .page{isolation:isolate;position:relative;display:flex;flex-direction:column;align-items:center;min-height:100vh;min-height:100svh;padding:max(27px,env(safe-area-inset-top)) 22px max(17px,env(safe-area-inset-bottom));overflow:hidden}
-.scene{position:absolute;inset:0 0 auto;height:73%;margin:0;overflow:hidden;z-index:-1;background:#222 url('poster.webp') center 73%/cover no-repeat}
-.scene video{width:100%;height:100%;display:block;object-fit:cover;object-position:center 73%;pointer-events:none}
+.scene{position:absolute;inset:0 0 auto;height:73%;margin:0;overflow:hidden;z-index:-1;background:#161715 url('main-bg.webp') center 73%/cover no-repeat}
+.scene img{width:100%;height:100%;display:block;object-fit:cover;object-position:center 73%;pointer-events:none}
 .scene:after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(9,9,11,.64),transparent 28%,transparent 52%,rgba(9,9,11,.33) 70%,#09090b 100%);pointer-events:none}
 .brand{display:flex;align-items:center;justify-content:center;gap:11px;letter-spacing:.17em;white-space:nowrap;font-size:14px;line-height:1;position:relative}
 .brand img{width:30px;height:auto;display:block}
@@ -59,8 +59,8 @@ footer a{color:inherit;text-decoration:none}
 :focus-visible{outline:2px solid #d6c7b2;outline-offset:4px}
 @media(max-width:360px){.page{padding-left:15px;padding-right:15px}.brand{font-size:12px;gap:8px}.brand img{width:25px}.install{gap:6px;padding:9px 6px}.description{margin:14px 0 19px}.content{padding-bottom:17px}.store-icon{gap:2px}.store-icon i{width:4px}.phone-icon{width:16px;height:25px}}
 @media(max-height:660px) and (max-width:760px){.page{padding-top:18px}.content{padding-top:30svh;padding-bottom:14px}h1{font-size:clamp(36px,10vw,49px)}.description{margin:12px 0 18px}.install{min-height:55px}}
-@media(min-width:761px){.page{align-items:flex-start;justify-content:space-between;padding:46px clamp(42px,7vw,115px) 35px}.brand{font-size:16px}.brand img{width:34px}.scene{inset:0 0 0 48%;height:auto;background-position:center 47%}.scene video{object-position:center 47%}.scene:after{background:linear-gradient(90deg,#09090b,transparent 23%),linear-gradient(0deg,rgba(9,9,11,.2),transparent 20%)}.content{padding:45px 0;max-width:min(40vw,540px);text-align:left;margin-top:0}.description{font-size:17px}h1{font-size:clamp(49px,6vw,90px)}.actions{max-width:440px}.install strong{font-size:18px}}
-@media(prefers-reduced-motion:reduce){.scene video{display:none}}
+@media(min-width:761px){.page{align-items:flex-start;justify-content:space-between;padding:46px clamp(42px,7vw,115px) 35px}.brand{font-size:16px}.brand img{width:34px}.scene{inset:0 0 0 48%;height:auto;background-position:center 47%}.scene img{object-position:center 47%}.scene:after{background:linear-gradient(90deg,#09090b,transparent 23%),linear-gradient(0deg,rgba(9,9,11,.2),transparent 20%)}.content{padding:45px 0;max-width:min(40vw,540px);text-align:left;margin-top:0}.description{font-size:17px}h1{font-size:clamp(49px,6vw,90px)}.actions{max-width:440px}.install strong{font-size:18px}}
+
 </style>
 <script>
 (function () {
@@ -112,7 +112,7 @@ if (typeof window.ym === 'function') window.ym(115057699,'init',{webvisor:false,
 </head>
 <body>
 <div class="page">
-<figure class="scene" aria-hidden="true"><video id="scene-video" autoplay muted loop playsinline preload="metadata" poster="poster.webp"><source src="background.webm" type="video/webm"></video></figure>
+<figure class="scene" aria-hidden="true"><img class="scene-image" src="main-bg.webp" alt="" width="1672" height="941" decoding="async" fetchpriority="high"></figure>
 <header class="brand" aria-label="YOURSANCTUARY"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFYAAABgCAMAAACwq3V1AAAC2VBMVEUAAAD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fD19fCpfpzEAAAA83RSTlMAAAYcMkJENyIKBCNlocTU4OLYyKx3Mw0BKILQ9Pz9+/elYSYhc874+vLTnFcfFGTH9vPKj08YAhFYuvDrxYFBF0zu6Xk5Dgg+oOSzay+T4dtjJITZ151aA3jP8cyVTRsFGWnG74hHveewtQmi6N27BzTllmI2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" alt=""><span>YOURSANCTUARY</span></header>
 <main class="content">
 <h1>На минуту<span>вне суеты</span></h1>
@@ -124,11 +124,6 @@ if (typeof window.ym === 'function') window.ym(115057699,'init',{webvisor:false,
 </main>
 <footer><a href="https://yoursanctuary.ru/privacy.html">Политика конфиденциальности</a><span aria-hidden="true"> · </span><a href="https://paslinkin-glitch.github.io/yoursanctuary-feedback/" target="_blank" rel="noopener noreferrer">Обратная связь</a></footer>
 </div>
-<script>
-const v=document.querySelector('#scene-video'),m=matchMedia('(prefers-reduced-motion: reduce)');
-function update(){if(m.matches||document.hidden){v.pause()}else{v.play().catch(()=>{})}}
-m.addEventListener('change',update);document.addEventListener('visibilitychange',update);update();
-</script>
 <script>
 (function () {
   var link = document.getElementById('watch-now');
@@ -181,8 +176,6 @@ m.addEventListener('change',update);document.addEventListener('visibilitychange'
     document.body.appendChild(frame);
     var loaded = false;
     frame.addEventListener('load', function () { loaded = true; });
-    var scene = document.getElementById('scene-video');
-    if (scene && scene.pause) scene.pause();
     function onFullscreenChange() {
       if (document.fullscreenElement || document.webkitFullscreenElement) return;
       document.removeEventListener('fullscreenchange', onFullscreenChange);

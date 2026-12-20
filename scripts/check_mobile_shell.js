@@ -79,6 +79,14 @@ async function drag(x, fromY, toY) {
 async function swipe(width, fromY, toY) {
   return drag(width / 2, fromY, toY);
 }
+async function flick(x, fromY, toY) {
+  const point = y => ({ x: Math.round(x), y, id: 1, radiusX: 1, radiusY: 1, force: 1 });
+  await touch('touchStart', [point(fromY)]);
+  await delay(20);
+  await touch('touchMove', [point(toY)]);
+  await touch('touchEnd', []);
+  await delay(220);
+}
 
 function appSnapshot() {
   return `(async () => {
@@ -104,6 +112,8 @@ function appSnapshot() {
     const snapshot = window.SanctuaryPlayer && typeof window.SanctuaryPlayer.snapshot === 'function'
       ? window.SanctuaryPlayer.snapshot() : null;
     const sceneMeta = document.getElementById('stageSceneMeta');
+    const entryBg = document.getElementById('entryBgImage');
+    const entryBgStyle = entryBg ? getComputedStyle(entryBg) : null;
     return {
       width: innerWidth, height: innerHeight, scrollWidth: document.documentElement.scrollWidth,
       scrollHeight: document.documentElement.scrollHeight,
@@ -118,6 +128,12 @@ function appSnapshot() {
       installUi: !!(document.getElementById('installBanner') || document.getElementById('installSheetLayer')),
       manifestLink: !!document.querySelector('link[rel="manifest"]'),
       pwaMeta: !!document.querySelector('meta[name="mobile-web-app-capable"],meta[name="apple-mobile-web-app-capable"]'),
+      videoCount: document.querySelectorAll('video').length,
+      entryBg: entryBg ? {
+        src: entryBg.currentSrc || entryBg.src, naturalWidth: entryBg.naturalWidth, naturalHeight: entryBg.naturalHeight,
+        objectFit: entryBgStyle.objectFit, objectPosition: entryBgStyle.objectPosition,
+        width: entryBg.getBoundingClientRect().width, height: entryBg.getBoundingClientRect().height
+      } : null,
       controlsVisible: stage.classList.contains('is-controls-visible'),
       stageClass: stage.className,
       bodyClass: document.body.className,
@@ -157,6 +173,15 @@ async function openApp(url) {
   // Media bytes are held by Fetch; keep the shell's own error overlay out of
   // this UI pass so the menu can be judged against a calm stage.
   await evaluate('(() => { if (window.SanctuaryPlayer) window.SanctuaryPlayer.onError = function () {}; })()');
+  await evaluate(`(async () => {
+    const img = document.getElementById('entryBgImage');
+    if (!img || img.complete) return;
+    await new Promise((resolve) => {
+      img.addEventListener('load', resolve, { once: true });
+      img.addEventListener('error', resolve, { once: true });
+      setTimeout(resolve, 4000);
+    });
+  })()`);
   // Let the first-frame entrance animation finish before judging the menu.
   await delay(1000);
 }
@@ -172,6 +197,11 @@ function checkDirectEntry(result, width, label) {
   assert(result.installUi === false, label + ': an install offer is still in the DOM');
   assert(result.manifestLink === false, label + ': the manifest is still linked');
   assert(result.pwaMeta === false, label + ': installable PWA meta is still present');
+  assert(result.videoCount === 2, label + ': an extra background video is still in the DOM');
+  assert(result.entryBg && result.entryBg.naturalWidth > 0,
+    label + ': the entrance photograph did not load: ' + JSON.stringify(result.entryBg));
+  assert(result.entryBg.objectFit === 'cover',
+    label + ': the entrance photograph is not cover: ' + JSON.stringify(result.entryBg));
   assert(result.scrollHeight <= result.height + 1 && result.bodyScrollHeight <= result.height + 1,
     label + ': the feed scrolls the page: ' + JSON.stringify({ scrollHeight: result.scrollHeight, height: result.height }));
   assert(result.stageRect && Math.abs(result.stageRect.top) <= 0.5 && Math.abs(result.stageRect.left) <= 0.5 &&
@@ -481,6 +511,36 @@ async function run() {
     assert.equal(controlSwipeState.paused, false, width + ': dragging from the pause control paused playback');
     assert.equal(controlSwipeState.clip, swipeStart.clip, width + ': control drags left the feed on the wrong scene');
 
+    const panelPoint = await evaluate(`(() => {
+      const bar = document.querySelector('.stage-bottom-bar');
+      const rect = bar.getBoundingClientRect();
+      const buttons = Array.from(bar.querySelectorAll('button')).map((button) => button.getBoundingClientRect());
+      const y = rect.top + rect.height / 2;
+      for (let x = rect.left + 6; x < rect.right - 6; x += 4) {
+        const covered = buttons.some((box) => x >= box.left - 2 && x <= box.right + 2 && y >= box.top && y <= box.bottom);
+        if (!covered) return { x: Math.round(x), y: Math.round(y) };
+      }
+      return null;
+    })()`);
+    assert(panelPoint, width + ': no empty point on the bottom panel');
+    const panelBefore = await evaluate('window.SanctuaryPlayer.snapshot().clip');
+    await drag(panelPoint.x, panelPoint.y, panelPoint.y - 150);
+    const panelAfter = await evaluate('window.SanctuaryPlayer.snapshot().clip');
+    assert.notEqual(panelAfter, panelBefore, width + ': a drag starting on the empty bottom panel did not change the frame');
+    await swipe(width, Math.round(height * 0.36), Math.round(height * 0.62));
+    const panelRestored = await evaluate('window.SanctuaryPlayer.snapshot().clip');
+    assert.equal(panelRestored, panelBefore, width + ': the reverse swipe did not restore the scene after the bottom-panel drag');
+    console.log('PANEL_SWIPE_PASS', width, panelPoint, panelBefore, '->', panelAfter, '->', panelRestored);
+
+    const flickBefore = await evaluate('window.SanctuaryPlayer.snapshot().clip');
+    await flick(width / 2, Math.round(height * 0.6), Math.round(height * 0.6) - 38);
+    const flickAfter = await evaluate('window.SanctuaryPlayer.snapshot().clip');
+    assert.notEqual(flickAfter, flickBefore, width + ': a short fast flick did not change the frame');
+    await swipe(width, Math.round(height * 0.36), Math.round(height * 0.62));
+    const flickRestored = await evaluate('window.SanctuaryPlayer.snapshot().clip');
+    assert.equal(flickRestored, flickBefore, width + ': the reverse swipe did not return after the short flick');
+    console.log('FLICK_PASS', width, flickBefore, '->', flickAfter, '->', flickRestored);
+
     for (const [name, selector, action] of [
       ['audio', '#stageAudioBtn', 'audio'],
       ['hold', '#stageHoldHint', 'hold'],
@@ -653,8 +713,19 @@ async function run() {
     await delay(150);
   }
   assert(landingReady, 'Landing did not initialize');
+  await evaluate(`(async () => {
+    const img = document.querySelector('.scene-image');
+    if (!img || img.complete) return;
+    await new Promise((resolve) => {
+      img.addEventListener('load', resolve, { once: true });
+      img.addEventListener('error', resolve, { once: true });
+      setTimeout(resolve, 4000);
+    });
+  })()`);
   const landing = await evaluate(`(() => {
     const actions = document.querySelector('.actions');
+    const sceneImg = document.querySelector('.scene-image');
+    const sceneStyle = sceneImg ? getComputedStyle(sceneImg) : null;
     const ctas = Array.from(actions.querySelectorAll('a,button')).map(element => {
       const rect = element.getBoundingClientRect();
       const style = getComputedStyle(element);
@@ -667,12 +738,23 @@ async function run() {
     const privacy = Array.from(document.querySelectorAll('footer a')).find(link => /Политика/.test(link.textContent));
     return {
       ctas, width: innerWidth, scrollWidth: document.documentElement.scrollWidth,
+      videoCount: document.querySelectorAll('video').length,
+      sceneImage: sceneImg ? {
+        src: sceneImg.currentSrc || sceneImg.src, naturalWidth: sceneImg.naturalWidth, naturalHeight: sceneImg.naturalHeight,
+        objectFit: sceneStyle.objectFit, objectPosition: sceneStyle.objectPosition,
+        width: sceneImg.getBoundingClientRect().width, height: sceneImg.getBoundingClientRect().height
+      } : null,
       privacy: privacy ? { href: privacy.getAttribute('href'), className: privacy.className,
         tag: privacy.tagName } : null,
       canonical: (document.querySelector('link[rel="canonical"]') || {}).href || ''
     };
   })()`);
   assert(landing.scrollWidth <= landing.width + 1, 'Landing horizontal overflow: ' + JSON.stringify(landing));
+  assert.equal(landing.videoCount, 0, 'Landing still loads a background video');
+  assert(landing.sceneImage && landing.sceneImage.naturalWidth > 0,
+    'Landing background photograph did not load: ' + JSON.stringify(landing.sceneImage));
+  assert.equal(landing.sceneImage.objectFit, 'cover',
+    'Landing background photograph is not cover: ' + JSON.stringify(landing.sceneImage));
   assert.equal(landing.ctas.length, 2, 'Landing must expose exactly two CTAs: ' + JSON.stringify(landing.ctas));
   const watch = landing.ctas.find(cta => cta.id === 'watch-now');
   const store = landing.ctas.find(cta => cta.id === 'install-rustore');

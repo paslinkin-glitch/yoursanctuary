@@ -373,7 +373,6 @@ check('unified: every scene names its media file', UNIFIED.every((clip) =>
 const indexHtml = read('index.html');
 const swSource = SW_SOURCE;
 const appSource = read('app.js');
-const brandControllerSource = read('brand-video.js');
 const styleSource = read('style.css');
 const audioSource = read('audio.js');
 const playerSource = read('player.js');
@@ -898,23 +897,34 @@ check('player: the full menu is always visible and zero-ui no longer hides it',
   !/\.stage\.is-zero-ui \.stage-top,/.test(styleSource) &&
   !/\.stage\.is-zero-ui \.stage-counter \{ display: none/.test(styleSource) &&
   /\.stage \.stage-progress,\s*\.stage \.stage-bottom-bar \{ opacity:1; visibility:visible; \}/.test(styleSource));
-check('index: two playback slots and one independent brand video', (indexHtml.match(/<video\b[^>]*class="player-video"/g) || []).length === 2 && (indexHtml.match(/<video\b[^>]*id="brandVideo"/g) || []).length === 1 && (indexHtml.match(/<video\b/g) || []).length === 3);
+check('index: two playback slots and no background video',
+  (indexHtml.match(/<video\b[^>]*class="player-video"/g) || []).length === 2 &&
+  (indexHtml.match(/<video\b/g) || []).length === 2);
 check('index: both slots are named', indexHtml.indexOf('id="playerCurrent"') !== -1 && indexHtml.indexOf('id="playerNext"') !== -1);
-const brandVideoTag = (indexHtml.match(/<video\b[^>]*id="brandVideo"[^>]*>/) || [''])[0];
-check('index: the brand video stays muted, looped and playsinline without preloading on direct entry',
-  /\bmuted\b/.test(brandVideoTag) && /\bloop\b/.test(brandVideoTag) &&
-  /\bplaysinline\b/.test(brandVideoTag) && /\bpreload="none"/.test(brandVideoTag) &&
-  !/\bautoplay\b/.test(brandVideoTag) &&
-  !/<link rel="preload" as="video"/.test(indexHtml), brandVideoTag.slice(0, 220));
-check('brand: the entrance loop falls back to the static poster on a media error',
-  /addEventListener\('error'/.test(brandControllerSource) && /is-poster/.test(brandControllerSource) &&
-  /\.catch\(/.test(brandControllerSource) && !/removeAttribute\('src'\)/.test(brandControllerSource) &&
-  !/\.load\(\)/.test(brandControllerSource) && /\.entry-brand-video\.is-poster/.test(styleSource));
-check('brand: a touch inside the session never restarts the entrance video',
-  /function entryVisible\(\)/.test(brandControllerSource) &&
-  /if \(failed \|\| !entryVisible\(\)/.test(brandControllerSource) &&
-  /if \(!entryVisible\(\)\) \{/.test(brandControllerSource));
-check('player: the surplus-slot reaper preserves the independent brand video',
+check('background: the entrance uses the local WebP photograph, not a brand loop',
+  new RegExp('<img id="entryBgImage" class="entry-bg-image" src="\\.\\/assets\\/main-bg\\.webp\\?v=' + VERSION + '"').test(indexHtml) &&
+  /\bdecoding="async"/.test(indexHtml) && /\bfetchpriority="high"/.test(indexHtml) &&
+  !/brandVideo|branding-loop|branding\/brand-video/.test(indexHtml) &&
+  !/brand-video\.js/.test(indexHtml));
+const landingHtml = fs.readFileSync(path.join(ROOT, 'landing', 'index.html'), 'utf8');
+const rootLandingHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+check('background: both landing mirrors replace the background video with the photograph',
+  /<img class="scene-image" src="main-bg\.webp"/.test(landingHtml) &&
+  /<img class="scene-image" src="main-bg\.webp"/.test(rootLandingHtml) &&
+  !/<video\b|background\.webm|scene-video/.test(landingHtml) &&
+  !/<video\b|background\.webm|scene-video/.test(rootLandingHtml) &&
+  /\.scene img\{width:100%;height:100%;display:block;object-fit:cover/.test(landingHtml) &&
+  /\.scene img\{width:100%;height:100%;display:block;object-fit:cover/.test(rootLandingHtml));
+check('background: the entrance photograph is a web-sized WebP',
+  ['app/assets/main-bg.webp', 'landing/main-bg.webp', 'main-bg.webp'].every((file) => {
+    const bytes = fs.statSync(path.join(ROOT, file)).size;
+    return bytes >= 250 * 1024 && bytes <= 550 * 1024;
+  }));
+check('background: the boot splash and the entrance share the photograph',
+  /\/\* v214[\s\S]{0,160}\.boot-splash \{[\s\S]*?main-bg\.webp/.test(styleSource) &&
+  /\.entry \.entry-bg \{[\s\S]*?main-bg\.webp/.test(styleSource) &&
+  /\.entry-bg-image\{[^}]*object-fit:cover/.test(styleSource));
+check('player: the surplus-slot reaper keeps its brandVideo guard',
   /if \(node\.id === 'brandVideo'\) continue;/.test(playerSource));
 
 const versionHits = new Set();
@@ -947,19 +957,21 @@ check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
 const diagnosticsSource = read('diagnostics.js');
-check('version: shell, manifest and diagnostics are synchronized at v213',
-  VERSION === '213' &&
-  /sanctuary-shell-v213/.test(swSource) &&
-  /PANEL_VERSION = '213'/.test(diagnosticsSource) &&
-  /application shell \(v213\)/.test(appSource) &&
-  manifest.icons.every((icon) => /\?v=213$/.test(icon.src)) &&
+check('version: shell, manifest and diagnostics are synchronized at v214',
+  VERSION === '214' &&
+  /sanctuary-shell-v214/.test(swSource) &&
+  /PANEL_VERSION = '214'/.test(diagnosticsSource) &&
+  /application shell \(v214\)/.test(appSource) &&
+  manifest.icons.every((icon) => /\?v=214$/.test(icon.src)) &&
   !/\.\/manifest\.json\?v=/.test(indexHtml) &&
-  !/\?v=(?:202|203|204|205|206|207|208|209|210|211|212)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
+  !/\?v=(?:202|203|204|205|206|207|208|209|210|211|212|213)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json'].forEach((file) => {
   check('shell covers ' + file, shellFiles.has(file));
 });
-check('service worker: the remote brand loop is never part of the shell',
-  !/branding-loop|branding\//.test(swSource) && !SHELL.some((entry) => /\.mp4(?:\?|$)/i.test(entry)));
+check('service worker: no background media is part of the shell',
+  !/branding-loop|branding\/|brand-video\.js/.test(swSource) && !SHELL.some((entry) => /\.(?:mp4|webm)(?:\?|$)/i.test(entry)));
+check('service worker: the entrance photograph is precached with the shell',
+  SHELL.indexOf('./assets/main-bg.webp?v=' + VERSION) !== -1);
 
 /* v212 — the share control and the route-aware audio control. */
 check('share: the stage overlay carries a share button and a copied-link notice',
@@ -991,6 +1003,18 @@ check('gesture: stage controls forward vertical drags to the stage handler',
   /if \(start\.control\) state\.swallowControlClick = nowMs\(\);/.test(appSource) &&
   /if \(!start\.control && !start\.moved/.test(appSource) &&
   /\.stage \.stage-audio, \.stage \.stage-hold-hint, \.stage \.stage-share \{ touch-action: none; \}/.test(styleSource));
+check('gesture: a second finger is tracked as noise instead of cancelling the swipe',
+  /function findTouch\(list, id\)/.test(appSource) &&
+  /if \(state\.pointer && findTouch\(event\.touches, state\.pointer\.id\)\) return;/.test(appSource) &&
+  /var touch = findTouch\(event\.touches, state\.pointer\.id\);/.test(appSource) &&
+  /var end = findTouch\(event\.changedTouches, start\.id\);\s*if \(!end\) return;/.test(appSource) &&
+  !/event\.touches\.length !== 1 \|\| touch\.identifier !== state\.pointer\.id/.test(appSource));
+check('gesture: a short fast flick commits while a long slow drag keeps its threshold',
+  /var SWIPE_FLICK_MIN = 26;/.test(appSource) &&
+  /var SWIPE_FLICK_MAX_MS = 300;/.test(appSource) &&
+  /function swipeReached\(dx, dy, dt\)/.test(appSource) &&
+  /return distance \/ dt >= SWIPE_FLICK_SPEED;/.test(appSource) &&
+  /if \(!state\.paused && swipeReached\(dx, dy, dt\)\)/.test(appSource));
 check('audio: the Fate stream exposes an explicit nextFateTrack API',
   /nextFateTrack: nextFateTrack/.test(audioSource) &&
   /function nextFateTrack\(\) \{\s*if \(!ctx \|\| activeRoute !== 'fate' \|\| stopped \|\| muted\) return false;/.test(audioSource) &&
@@ -1270,14 +1294,15 @@ check('entry: the bilingual subtitle is wired through I18N',
   /el\.entrySubtitle\.textContent = pack\.subtitle/.test(appSource) &&
   /subtitle: 'Change your world with a swipe'/.test(appSource) &&
   /subtitle: 'Смени мир свайпом'/.test(appSource));
-check('entry: two scene slots remain separate from the brand video',
+check('entry: two scene slots remain and no brand video is loaded',
   !/function previewFirstFrame/.test(appSource) &&
-  (indexHtml.match(/<video\b[^>]*class="player-video"/g) || []).length === 2 && (indexHtml.match(/<video\b[^>]*id="brandVideo"/g) || []).length === 1 && (indexHtml.match(/<video\b/g) || []).length === 3);
-check('video: the brand loop opens on its own still frame, never on a grey plate',
-  /\bposter="https:\/\/s3\.twcstorage\.ru\/digital-sanctuary\/branding\/branding-loop-poster\.webp"/.test(brandVideoTag) &&
-  /\.entry \.entry-bg\s*\{[\s\S]*?branding-loop-poster\.webp/.test(styleSource) &&
-  /@media\(min-aspect-ratio:1\/1\) \{\s*\.entry \.entry-bg \{ background-size:contain; \}/.test(styleSource) &&
-  /\.entry-brand-video\.is-poster/.test(styleSource));
+  (indexHtml.match(/<video\b[^>]*class="player-video"/g) || []).length === 2 &&
+  (indexHtml.match(/<video\b/g) || []).length === 2);
+check('video: the entrance opens on the local still photograph, never on a grey plate',
+  /id="entryBgImage" class="entry-bg-image" src="\.\/assets\/main-bg\.webp/.test(indexHtml) &&
+  /\.entry \.entry-bg\s*\{[\s\S]*?background-image:url\('\.\/assets\/main-bg\.webp'\)/.test(styleSource) &&
+  /\.entry-bg-image\{[^}]*object-fit:cover/.test(styleSource) &&
+  /@media\(min-aspect-ratio:1\/1\)\{\.entry-bg-image\{object-position:center 46%\}\}/.test(styleSource));
 check('cta: the entrance button is liquid glass with a 12 px blur and a compressed press',
   /\.entry #fateBtn\{[\s\S]*?backdrop-filter:blur\(12px\)/.test(styleSource) &&
   /background:rgba\(255,255,255,\.10\)!important/.test(styleSource) &&
@@ -6194,20 +6219,33 @@ async function auditExitPaths() {
   check('gesture: a cancelled touch never turns the page',
     gesture.state().index === 0, String(gesture.state().index));
   stage.fire('touchstart', { touches: [{ clientX: 195, clientY: 640, identifier: 2 }] });
+  await gesture.wait(16);
+  stage.fire('touchstart', { touches: [
+    { clientX: 195, clientY: 640, identifier: 2 },
+    { clientX: 195, clientY: 620, identifier: 3 }
+  ] });
   stage.fire('touchmove', { touches: [
     { clientX: 195, clientY: 620, identifier: 2 },
     { clientX: 195, clientY: 610, identifier: 3 }
   ] });
+  stage.fire('touchend', { changedTouches: [{ clientX: 195, clientY: 610, identifier: 3 }] });
   stage.fire('touchend', { changedTouches: [{ clientX: 195, clientY: 480, identifier: 2 }] });
   await gesture.wait(10);
-  check('gesture: a second finger cancels the swipe',
-    gesture.state().index === 0, String(gesture.state().index));
+  check('gesture: an extra finger never cancels an active swipe',
+    gesture.state().index === 1, String(gesture.state().index));
   stage.fire('touchstart', { touches: [{ clientX: 195, clientY: 640, identifier: 4 }] });
   stage.fire('touchmove', { touches: [{ clientX: 195, clientY: 610, identifier: 4 }] });
   stage.fire('touchend', { changedTouches: [{ clientX: 195, clientY: 470, identifier: 4 }] });
   await gesture.wait(10);
-  check('gesture: a clean swipe still works after cancels',
-    gesture.state().index === 1, String(gesture.state().index));
+  check('gesture: a clean swipe still works after a multi-touch gesture',
+    gesture.state().index === 2, String(gesture.state().index));
+  stage.fire('touchstart', { touches: [{ clientX: 195, clientY: 600, identifier: 5 }] });
+  await gesture.wait(16);
+  stage.fire('touchmove', { touches: [{ clientX: 195, clientY: 580, identifier: 5 }] });
+  stage.fire('touchend', { changedTouches: [{ clientX: 195, clientY: 568, identifier: 5 }] });
+  await gesture.wait(10);
+  check('gesture: a short fast flick advances before the 42 px distance threshold',
+    gesture.state().index === 3, String(gesture.state().index));
   gesture.cleanup();
 }
 
