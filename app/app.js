@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v212). */
+/* Yoursanctuary — application shell (v213). */
 (function () {
   'use strict';
 
@@ -97,6 +97,7 @@
     held: false,
     pointer: null,
     lastStageTouch: -Infinity,
+    swallowControlClick: 0,
     swipeTimes: [],
     lastWheel: 0,
     audioTimer: 0,
@@ -2101,6 +2102,20 @@
     return !!touch && touch.clientY >= document.documentElement.clientHeight - 24;
   }
 
+  function isStageControlTarget(target) {
+    if (!target || typeof target.closest !== 'function') return false;
+    var control = target.closest('button, a, input, label, summary');
+    if (!control) return false;
+    return !el.stage || !el.stage.contains || el.stage.contains(control);
+  }
+
+  function consumeControlSwipeClick() {
+    if (!state.swallowControlClick) return false;
+    var elapsed = nowMs() - state.swallowControlClick;
+    state.swallowControlClick = 0;
+    return elapsed < 600;
+  }
+
   function playerVideos() {
     var list = [];
     var first = byId('playerCurrent');
@@ -2405,6 +2420,7 @@
 
     on(el.stage, 'touchstart', function (event) {
       state.lastStageTouch = nowMs();
+      state.swallowControlClick = 0;
       resetSwipeDrag();
       hideStageHint();
       if (!state.inside || state.finaleOpen || state.storyActive) return;
@@ -2419,8 +2435,9 @@
         endHold(false);
         return;
       }
-      state.pointer = { x: touch.clientX, y: touch.clientY, at: nowMs(), moved: false, id: touch.identifier };
-      beginHold();
+      var control = isStageControlTarget(event.target);
+      state.pointer = { x: touch.clientX, y: touch.clientY, at: nowMs(), moved: false, id: touch.identifier, control: control };
+      if (!control) beginHold();
     }, { passive: true });
 
     on(el.stage, 'touchmove', function (event) {
@@ -2489,6 +2506,7 @@
         var direction = dy < 0 ? 1 : -1;
         var readyPreview = dragFollow.direction === direction && dragFollow.current && dragFollow.preview &&
           Number(dragFollow.preview.readyState) >= 2 && !swipePlayerBusy() && frameStepAvailable(direction);
+        if (start.control) state.swallowControlClick = nowMs();
         state.pointer = null;
         if (readyPreview && beginSwipeCommit(direction)) {
           commitSwipe(dy);
@@ -2502,7 +2520,7 @@
       state.pointer = null;
       returnSwipeDrag();
       if (start.intent) dropSwipeIntent();
-      if (!start.moved && Math.abs(dx) <= SWIPE_MIN && Math.abs(dy) <= SWIPE_MIN) {
+      if (!start.control && !start.moved && Math.abs(dx) <= SWIPE_MIN && Math.abs(dy) <= SWIPE_MIN) {
         if (PROD_ROUTE) setControls(state.paused || !el.stage.classList.contains('is-controls-visible'));
         requestFullscreenOnTap();
       }
@@ -2510,10 +2528,12 @@
 
     on(el.stage, 'mousedown', function (event) {
       if (nowMs() - state.lastStageTouch < 750) return;
+      state.swallowControlClick = 0;
       if (!state.inside || state.finaleOpen || state.storyActive) return;
       hideStageHint();
-      state.pointer = { x: event.clientX, y: event.clientY, at: nowMs(), moved: false };
-      beginHold();
+      var control = isStageControlTarget(event.target);
+      state.pointer = { x: event.clientX, y: event.clientY, at: nowMs(), moved: false, control: control };
+      if (!control) beginHold();
     });
 
     on(el.stage, 'mousemove', function (event) {
@@ -2539,11 +2559,12 @@
         return;
       }
       if (!state.paused && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > SWIPE_MIN) {
+        if (start.control) state.swallowControlClick = nowMs();
         commitSwipe(dy);
         return;
       }
       if (start.intent) dropSwipeIntent();
-      if (!start.moved && Math.abs(dx) <= SWIPE_MIN && Math.abs(dy) <= SWIPE_MIN) {
+      if (!start.control && !start.moved && Math.abs(dx) <= SWIPE_MIN && Math.abs(dy) <= SWIPE_MIN) {
         if (PROD_ROUTE) setControls(state.paused || !el.stage.classList.contains('is-controls-visible'));
         requestFullscreenOnTap();
       }
@@ -2561,40 +2582,25 @@
     }, { passive: true });
 
     if (el.stageAudioBtn) {
-      on(el.stageAudioBtn, 'touchstart', function (event) {
-        if (event.stopPropagation) event.stopPropagation();
-      }, { passive: true });
-      on(el.stageAudioBtn, 'mousedown', function (event) {
-        if (event.stopPropagation) event.stopPropagation();
-      });
       on(el.stageAudioBtn, 'click', function (event) {
         if (event.stopPropagation) event.stopPropagation();
+        if (consumeControlSwipeClick()) return;
         stageAudioAction();
       });
     }
 
     if (el.stageShareBtn) {
-      on(el.stageShareBtn, 'touchstart', function (event) {
-        if (event.stopPropagation) event.stopPropagation();
-      }, { passive: true });
-      on(el.stageShareBtn, 'mousedown', function (event) {
-        if (event.stopPropagation) event.stopPropagation();
-      });
       on(el.stageShareBtn, 'click', function (event) {
         if (event.stopPropagation) event.stopPropagation();
+        if (consumeControlSwipeClick()) return;
         shareStage();
       });
     }
 
     if (el.stageHoldHint) {
-      on(el.stageHoldHint, 'touchstart', function (event) {
-        if (event.stopPropagation) event.stopPropagation();
-      }, { passive: true });
-      on(el.stageHoldHint, 'mousedown', function (event) {
-        if (event.stopPropagation) event.stopPropagation();
-      });
       on(el.stageHoldHint, 'click', function (event) {
         if (event.stopPropagation) event.stopPropagation();
+        if (consumeControlSwipeClick()) return;
         toggleStagePause();
       });
     }
@@ -3690,7 +3696,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=212', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=213', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

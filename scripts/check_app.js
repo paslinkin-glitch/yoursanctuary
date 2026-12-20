@@ -947,14 +947,14 @@ check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
 const diagnosticsSource = read('diagnostics.js');
-check('version: shell, manifest and diagnostics are synchronized at v212',
-  VERSION === '212' &&
-  /sanctuary-shell-v212/.test(swSource) &&
-  /PANEL_VERSION = '212'/.test(diagnosticsSource) &&
-  /application shell \(v212\)/.test(appSource) &&
-  manifest.icons.every((icon) => /\?v=212$/.test(icon.src)) &&
+check('version: shell, manifest and diagnostics are synchronized at v213',
+  VERSION === '213' &&
+  /sanctuary-shell-v213/.test(swSource) &&
+  /PANEL_VERSION = '213'/.test(diagnosticsSource) &&
+  /application shell \(v213\)/.test(appSource) &&
+  manifest.icons.every((icon) => /\?v=213$/.test(icon.src)) &&
   !/\.\/manifest\.json\?v=/.test(indexHtml) &&
-  !/\?v=(?:202|203|204|205|206|207|208|209|210)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
+  !/\?v=(?:202|203|204|205|206|207|208|209|210|211|212)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json'].forEach((file) => {
   check('shell covers ' + file, shellFiles.has(file));
 });
@@ -973,11 +973,24 @@ check('share: the player uses the system share sheet and copies the canonical li
   /shareCopied/.test(appSource) && /SHARE_TITLE = 'Твое пространство'/.test(appSource));
 check('share: share opens without a library, an import or a network request',
   !/\bimport\s/.test(appSource) && !/url\(['"]?https?:[^)]*share/i.test(styleSource));
-check('share: the share button swallows its own touch and mouse gesture',
-  /if \(el\.stageShareBtn\) \{[\s\S]{0,320}on\(el\.stageShareBtn, 'touchstart'/.test(appSource) &&
-  /on\(el\.stageShareBtn, 'mousedown'/.test(appSource) &&
-  /on\(el\.stageShareBtn, 'click'/.test(appSource) &&
+check('share: the share button keeps its click but does not swallow the stage gesture',
+  /if \(el\.stageShareBtn\) \{[\s\S]{0,320}on\(el\.stageShareBtn, 'click'/.test(appSource) &&
+  !/on\(el\.stageShareBtn, 'touchstart'/.test(appSource) &&
+  !/on\(el\.stageShareBtn, 'mousedown'/.test(appSource) &&
+  /if \(consumeControlSwipeClick\(\)\) return;\s*shareStage\(\);/.test(appSource) &&
   /function shareStage\(\) \{\s*if \(!state\.inside \|\| state\.finaleOpen \|\| state\.storyActive\) return;/.test(appSource));
+check('gesture: stage controls forward vertical drags to the stage handler',
+  !/on\(el\.stageAudioBtn, 'touchstart'/.test(appSource) &&
+  !/on\(el\.stageAudioBtn, 'mousedown'/.test(appSource) &&
+  !/on\(el\.stageHoldHint, 'touchstart'/.test(appSource) &&
+  !/on\(el\.stageHoldHint, 'mousedown'/.test(appSource) &&
+  /function isStageControlTarget\(target\)/.test(appSource) &&
+  /function consumeControlSwipeClick\(\)/.test(appSource) &&
+  /state\.pointer = \{ x: touch\.clientX, y: touch\.clientY, at: nowMs\(\), moved: false, id: touch\.identifier, control: control \};/.test(appSource) &&
+  /if \(!control\) beginHold\(\);/.test(appSource) &&
+  /if \(start\.control\) state\.swallowControlClick = nowMs\(\);/.test(appSource) &&
+  /if \(!start\.control && !start\.moved/.test(appSource) &&
+  /\.stage \.stage-audio, \.stage \.stage-hold-hint, \.stage \.stage-share \{ touch-action: none; \}/.test(styleSource));
 check('audio: the Fate stream exposes an explicit nextFateTrack API',
   /nextFateTrack: nextFateTrack/.test(audioSource) &&
   /function nextFateTrack\(\) \{\s*if \(!ctx \|\| activeRoute !== 'fate' \|\| stopped \|\| muted\) return false;/.test(audioSource) &&
@@ -3776,6 +3789,55 @@ async function auditDragFollow() {
     (coldCurrent.style.transform || '') === '' &&
     !coldNext.classList.contains('is-swipe-preview'));
   cold.cleanup();
+}
+
+async function auditControlSwipe() {
+  const PHONE = 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36';
+  const controls = [
+    ['audio', 'stageAudioBtn'],
+    ['share', 'stageShareBtn'],
+    ['hold', 'stageHoldHint']
+  ];
+  for (const [name, id] of controls) {
+    const h = createAppHarness({ userAgent: PHONE });
+    await h.enter();
+    const stage = h.element('stage');
+    const control = h.element(id);
+    control.closest = (selector) => /button/.test(selector) ? control : null;
+    const before = h.state().index;
+    stage.fire('touchstart', { touches: [{ clientX: 195, clientY: 640, identifier: 31 }], target: control });
+    stage.fire('touchmove', { touches: [{ clientX: 195, clientY: 480, identifier: 31 }], target: control });
+    stage.fire('touchend', { changedTouches: [{ clientX: 195, clientY: 480, identifier: 31 }], target: control });
+    await h.wait(20);
+    check('gesture: a vertical drag starting on the ' + name + ' control changes the frame',
+      h.state().index === before + 1 && h.lastShow().clip === h.state().session.clips[before + 1] &&
+      h.state().swallowControlClick > 0,
+      String(h.state().index));
+    h.cleanup();
+  }
+
+  let shared = 0;
+  const tap = createAppHarness({ userAgent: PHONE, share: () => { shared += 1; return Promise.resolve(); } });
+  await tap.enter();
+  const stage = tap.element('stage');
+  const share = tap.element('stageShareBtn');
+  share.closest = (selector) => /button/.test(selector) ? share : null;
+  stage.fire('touchstart', { touches: [{ clientX: 195, clientY: 640, identifier: 32 }], target: share });
+  stage.fire('touchend', { changedTouches: [{ clientX: 195, clientY: 640, identifier: 32 }], target: share });
+  await tap.wait(20);
+  check('gesture: tapping a stage control does not toggle the stage menu',
+    !stage.classList.contains('is-controls-visible') && tap.state().index === 0);
+  stage.fire('touchstart', { touches: [{ clientX: 195, clientY: 640, identifier: 33 }], target: share });
+  stage.fire('touchmove', { touches: [{ clientX: 195, clientY: 480, identifier: 33 }], target: share });
+  stage.fire('touchend', { changedTouches: [{ clientX: 195, clientY: 480, identifier: 33 }], target: share });
+  await tap.wait(20);
+  share.fire('click');
+  await tap.wait(10);
+  check('gesture: the click generated after a control swipe is swallowed', shared === 0, String(shared));
+  share.fire('click');
+  await tap.wait(10);
+  check('gesture: a control still works after the swipe click guard', shared === 1, String(shared));
+  tap.cleanup();
 }
 
 /* ------------------------------------------------------- entrance (runtime) */
@@ -7041,6 +7103,7 @@ function auditUmami() {
   await auditThresholdFog();
   await auditSlowSwipe();
   await auditDragFollow();
+  await auditControlSwipe();
   await auditRouteTables();
   await auditFateStream();
   await auditAudioEngine();

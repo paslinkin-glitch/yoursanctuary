@@ -2434,3 +2434,6 @@ body:not(.is-inside) .stage-hint{display:none!important}
 .stage.is-error .stage-bottom-bar { visibility:hidden; pointer-events:none; }
 .stage.is-error .stage-bottom-bar button { pointer-events:none; }
 @media(max-height:460px) { .stage .stage-top { padding-top:calc(env(safe-area-inset-top,0px) + 6px); } .stage-brand-mark { width:19px; height:21px; } }
+
+/* v213 — the stage controls let vertical drags reach the stage gesture handler. */
+.stage .stage-audio, .stage .stage-hold-hint, .stage .stage-share { touch-action: none; }
