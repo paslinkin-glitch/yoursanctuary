@@ -696,8 +696,6 @@
     var total = sceneTotal();
     buildStageProgress();
     var current = clamp(Number(index) || 0, 0, total - 1);
-    if (el.stageCounterCurrent) el.stageCounterCurrent.textContent = pad2(current + 1);
-    if (el.stageCounterTotal) el.stageCounterTotal.textContent = ' / ' + pad2(total);
     var stage = clip && clip.stage ? clip.stage : 'entry';
     if (el.stageArchetype) {
       el.stageArchetype.textContent = (pack.archetypes && pack.archetypes[stage]) || '';
@@ -3742,8 +3740,6 @@
     el.fateFinaleLockLabel = byId('fateFinaleLockLabel');
     el.fateFinaleLockHint = byId('fateFinaleLockHint');
     el.lang = byId('lang');
-    el.stageCounterCurrent = byId('stageCounterCurrent');
-    el.stageCounterTotal = byId('stageCounterTotal');
     el.stageArchetype = byId('stageArchetype');
     el.stageSceneMeta = byId('stageSceneMeta');
     el.stageProgress = byId('stageProgress');
