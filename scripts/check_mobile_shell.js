@@ -74,7 +74,7 @@ async function drag(x, fromY, toY) {
   await touch('touchMove', [point(toY)]);
   await delay(25);
   await touch('touchEnd', []);
-  await delay(220);
+  await delay(380);
 }
 async function swipe(width, fromY, toY) {
   return drag(width / 2, fromY, toY);
@@ -85,7 +85,18 @@ async function flick(x, fromY, toY) {
   await delay(20);
   await touch('touchMove', [point(toY)]);
   await touch('touchEnd', []);
-  await delay(220);
+  await delay(380);
+}
+async function partialDrag(width, fromY, toY) {
+  const point = y => ({ x: Math.round(width / 2), y: Math.round(y), id: 1, radiusX: 1, radiusY: 1, force: 1 });
+  await touch('touchStart', [point(fromY)]);
+  await delay(25);
+  await touch('touchMove', [point(toY)]);
+  await delay(140);
+  const during = await evaluate(appSnapshot());
+  await touch('touchCancel', []);
+  await delay(380);
+  return during;
 }
 async function quickSwipe(width, fromY, toY) {
   const point = y => ({ x: Math.round(width / 2), y, id: 1, radiusX: 1, radiusY: 1, force: 1 });
@@ -117,6 +128,18 @@ function appSnapshot() {
     const stage = document.getElementById('stage');
     const video = document.getElementById('playerCurrent');
     const navigation = performance.getEntriesByType('navigation')[0];
+    const videos = Array.from(document.querySelectorAll('video')).map((node) => {
+      const rect = node.getBoundingClientRect();
+      const computed = getComputedStyle(node);
+      return {
+        id: node.id, className: node.className,
+        top: rect.top, left: rect.left, width: rect.width, height: rect.height,
+        position: computed.position, objectFit: computed.objectFit,
+        opacity: computed.opacity, transform: computed.transform
+      };
+    });
+    const bar = document.querySelector('.stage-bottom-bar');
+    const top = document.querySelector('.stage-top');
     const snapshot = window.SanctuaryPlayer && typeof window.SanctuaryPlayer.snapshot === 'function'
       ? window.SanctuaryPlayer.snapshot() : null;
     const sceneMeta = document.getElementById('stageSceneMeta');
@@ -151,8 +174,14 @@ function appSnapshot() {
       videoRect: rectOf(video),
       stagePosition: getComputedStyle(stage).position,
       stageOverflow: getComputedStyle(stage).overflow,
+      stageTouchAction: getComputedStyle(stage).touchAction,
       videoPosition: getComputedStyle(video).position,
       videoObjectFit: getComputedStyle(video).objectFit,
+      videos,
+      barPointerEvents: bar ? getComputedStyle(bar).pointerEvents : null,
+      topShare: Boolean(top && top.querySelector('#stageShareBtn')),
+      bottomShare: Boolean(bar && bar.querySelector('#stageShareBtn')),
+      counter: Boolean(document.getElementById('stageCounterCurrent') && document.getElementById('stageCounterTotal')),
       hud: style('#hud'),
       audio: style('#stageAudioBtn'),
       menu: {
@@ -220,10 +249,28 @@ function checkDirectEntry(result, width, label) {
     Math.abs(result.videoRect.width - result.stageRect.width) <= 0.5 &&
     Math.abs(result.videoRect.height - result.stageRect.height) <= 0.5,
     label + ': the first video does not fill the viewport: ' + JSON.stringify(result.videoRect));
-  assert(result.stagePosition === 'fixed' && result.stageOverflow === 'hidden',
+  assert(result.stagePosition === 'fixed' && result.stageOverflow === 'hidden' && result.stageTouchAction === 'none',
     label + ': the stage is not a fixed clipped surface');
   assert(result.videoPosition === 'absolute' && result.videoObjectFit === 'cover',
     label + ': the first video is not absolute cover: ' + JSON.stringify({ position: result.videoPosition, fit: result.videoObjectFit }));
+  assert(Array.isArray(result.videos) && result.videos.length === 2,
+    label + ': expected both video layers: ' + JSON.stringify(result.videos));
+  for (const layer of result.videos) {
+    assert(layer.position === 'absolute' && layer.objectFit === 'cover',
+      label + ': video ' + layer.id + ' is not an absolute cover layer: ' + JSON.stringify(layer));
+    assert(Math.abs(layer.top) <= 0.5 && Math.abs(layer.left) <= 0.5 &&
+      Math.abs(layer.width - width) <= 0.5 && Math.abs(layer.height - result.height) <= 0.5,
+      label + ': video ' + layer.id + ' does not fill the viewport: ' + JSON.stringify(layer));
+    assert(layer.transform === 'none',
+      label + ': video ' + layer.id + ' carries a swipe offset: ' + layer.transform);
+  }
+  assert(!/is-dragging|is-swipe-preview/.test(result.stageClass + ' ' + result.videos.map((layer) => layer.className).join(' ')),
+    label + ': a swipe preview state is still applied at rest: ' + result.stageClass);
+  assert(result.barPointerEvents === 'none',
+    label + ': the bottom bar strip intercepts touches: ' + result.barPointerEvents);
+  assert(result.topShare === true && result.bottomShare === false,
+    label + ': share is not back in the top panel: ' + JSON.stringify({ top: result.topShare, bottom: result.bottomShare }));
+  assert(result.counter === true, label + ': the v211 scene counter is missing');
   assert(result.hud.position === 'absolute' && result.hud.pointerEvents === 'none' &&
     result.hud.visibility === 'visible' && Number(result.hud.opacity) > 0.99,
     label + ': the menu is not an overlay outside the layout: ' + JSON.stringify(result.hud));
@@ -409,8 +456,8 @@ async function run() {
     await openApp(origin + '/?route=fate');
     const fateAudio = await evaluate(`(() => {
       const button = document.getElementById('stageAudioBtn');
-      const soundIcon = button.querySelector('.stage-sound-icon');
-      const mutedIcon = button.querySelector('.stage-sound-muted');
+      const equalizer = button.querySelector('.eq-bars');
+      const nextIcon = button.querySelector('.stage-next-icon');
       const calls = [];
       const originalSetMuted = window.SanctuaryAudio.setMuted;
       const originalNext = window.SanctuaryAudio.nextFateTrack;
@@ -428,9 +475,10 @@ async function run() {
         label: button.getAttribute('aria-label'),
         next: button.classList.contains('is-next-track'),
         muted: button.classList.contains('is-muted'),
-        hasSoundIcon: Boolean(soundIcon),
-        soundIcon: soundIcon ? getComputedStyle(soundIcon).display : 'missing',
-        mutedIcon: mutedIcon ? getComputedStyle(mutedIcon).display : 'missing',
+        hasEqualizer: Boolean(equalizer),
+        equalizer: equalizer ? getComputedStyle(equalizer).display : 'missing',
+        hasNextIcon: Boolean(nextIcon),
+        nextIcon: nextIcon ? getComputedStyle(nextIcon).display : 'missing',
         stored: localStorage.getItem('sanctuary.muted')
       };
       button.click();
@@ -449,9 +497,10 @@ async function run() {
     assert.equal(fateAudio.before.action, 'next-track', 'Fate audio button is not the track switch');
     assert.equal(fateAudio.before.label, 'Сменить музыку', 'Fate audio button has no next-track label');
     assert.equal(fateAudio.before.muted, false, 'Fate audio button is shown as a mute control');
-    assert.equal(fateAudio.before.hasSoundIcon, true, 'Fate audio button lost the sound icon');
-    assert.equal(fateAudio.before.soundIcon, 'block', 'Fate audio button hides its sound icon');
-    assert.equal(fateAudio.before.mutedIcon, 'none', 'Fate audio button shows the mute icon');
+    assert.equal(fateAudio.before.hasEqualizer, true, 'Fate audio button lost the equalizer');
+    assert.equal(fateAudio.before.equalizer, 'none', 'Fate audio button shows the equalizer');
+    assert.equal(fateAudio.before.hasNextIcon, true, 'Fate audio button lost the next-track icon');
+    assert.equal(fateAudio.before.nextIcon, 'block', 'Fate audio button hides its next-track icon');
     assert.deepEqual(fateAudio.calls, ['next'], 'Fate button muted/unmuted instead of switching tracks');
     assert.equal(fateAudio.after.next, true, 'Fate button lost the next-track state');
     assert.equal(fateAudio.after.muted, false, 'Fate button turned mute on after the tap');
@@ -478,6 +527,21 @@ async function run() {
       const snapshot = window.SanctuaryPlayer.snapshot();
       return { clip: snapshot.clip, meta: document.getElementById('stageSceneMeta').textContent };
     })()`);
+    const partialBase = await evaluate('window.SanctuaryPlayer.snapshot().clip');
+    const duringDrag = await partialDrag(width, Math.round(height * 0.62), Math.round(height * 0.50));
+    assert.equal(duringDrag.clip, partialBase, width + ': a cancelled drag changed the frame');
+    for (const layer of duringDrag.videos) {
+      assert(layer.position === 'absolute' && layer.objectFit === 'cover' &&
+        Math.abs(layer.top) <= 0.5 && Math.abs(layer.left) <= 0.5 &&
+        Math.abs(layer.width - width) <= 0.5 && Math.abs(layer.height - height) <= 0.5 &&
+        layer.transform === 'none',
+        width + ': a partial drag split or offset video ' + layer.id + ': ' + JSON.stringify(layer));
+    }
+    assert(!/is-dragging|is-swipe-preview/.test(duringDrag.stageClass + ' ' + duringDrag.videos.map((layer) => layer.className).join(' ')),
+      width + ': a partial drag applied a split-preview state');
+    const afterPartial = await evaluate(appSnapshot());
+    assert.equal(afterPartial.clip, partialBase, width + ': cancelling a partial drag changed the frame');
+    console.log('NO_SPLIT_DRAG_PASS', width, partialBase);
     await swipe(width, Math.round(height * 0.62), Math.round(height * 0.36));
     const swipeUp = await evaluate(`(() => {
       const snapshot = window.SanctuaryPlayer.snapshot();
@@ -531,6 +595,27 @@ async function run() {
       return null;
     })()`);
     assert(panelPoint, width + ': no empty point on the bottom panel');
+    const panelHit = await evaluate(`(() => {
+      const bar = document.querySelector('.stage-bottom-bar');
+      const rect = bar.getBoundingClientRect();
+      const buttons = Array.from(bar.querySelectorAll('button')).map((button) => button.getBoundingClientRect());
+      const y = rect.top + rect.height / 2;
+      for (let x = rect.left + 6; x < rect.right - 6; x += 4) {
+        const covered = buttons.some((box) => x >= box.left - 2 && x <= box.right + 2 && y >= box.top && y <= box.bottom);
+        if (covered) continue;
+        const hit = document.elementFromPoint(x, y);
+        return {
+          x, y, hitId: hit && hit.id, hitClass: hit && String(hit.className || ''),
+          inBar: Boolean(hit && hit.closest && hit.closest('.stage-bottom-bar')),
+          barPointerEvents: getComputedStyle(bar).pointerEvents,
+          sharePointerEvents: getComputedStyle(document.getElementById('stageShareBtn')).pointerEvents
+        };
+      }
+      return null;
+    })()`);
+    assert(panelHit && !panelHit.inBar && panelHit.barPointerEvents === 'none' && panelHit.sharePointerEvents === 'auto',
+      width + ': a point on the empty bottom bar is intercepted by the bar: ' + JSON.stringify(panelHit));
+    console.log('PANEL_HIT_PASS', width, JSON.stringify(panelHit));
     const panelBefore = await evaluate('window.SanctuaryPlayer.snapshot().clip');
     await drag(panelPoint.x, panelPoint.y, panelPoint.y - 150);
     const panelAfter = await evaluate('window.SanctuaryPlayer.snapshot().clip');
@@ -545,6 +630,7 @@ async function run() {
     const flickAfter = await evaluate('window.SanctuaryPlayer.snapshot().clip');
     assert.equal(flickAfter, flickBefore, width + ': a sub-42 px flick changed the frame, v211 threshold was lost');
     console.log('FLICK_IGNORED_PASS', width, flickBefore, '->', flickAfter);
+    await delay(380);
 
     for (const [name, selector, action] of [
       ['audio', '#stageAudioBtn', 'audio'],
@@ -587,16 +673,33 @@ async function run() {
       console.log('CONTROL_TAP_PASS', width, name, JSON.stringify(tapped));
     }
 
-    const burstClips = [await evaluate('window.SanctuaryPlayer.snapshot().clip')];
+    const readScene = () => evaluate(`(() => {
+      const snapshot = window.SanctuaryPlayer.snapshot();
+      const match = document.getElementById('stageSceneMeta').textContent.match(/(\\d+)/);
+      return { clip: snapshot.clip, scene: match ? Number(match[1]) : null };
+    })()`);
+    const burstBefore = await readScene();
     for (let step = 0; step < 3; step += 1) {
       await quickSwipe(width, Math.round(height * 0.62), Math.round(height * 0.36));
-      burstClips.push(await evaluate('window.SanctuaryPlayer.snapshot().clip'));
     }
-    for (let step = 1; step < burstClips.length; step += 1) {
-      assert.notEqual(burstClips[step], burstClips[step - 1],
-        width + ': rapid swipe ' + step + ' did not change the frame');
+    const burstAfter = await readScene();
+    assert.equal(burstAfter.scene, burstBefore.scene + 1,
+      width + ': a rapid swipe burst during the animation skipped or overlapped scenes');
+    assert.notEqual(burstAfter.clip, burstBefore.clip, width + ': the first rapid swipe did not advance');
+    const burstFrame = await evaluate(appSnapshot());
+    for (const layer of burstFrame.videos) {
+      assert(layer.position === 'absolute' && Math.abs(layer.width - width) <= 0.5 &&
+        Math.abs(layer.height - height) <= 0.5 && layer.transform === 'none',
+        width + ': the rapid swipe burst left a split or offset video ' + layer.id + ': ' + JSON.stringify(layer));
     }
-    console.log('RAPID_SWIPE_PASS', width, JSON.stringify(burstClips));
+    assert(!/is-dragging|is-swipe-preview/.test(burstFrame.stageClass + ' ' + burstFrame.videos.map((layer) => layer.className).join(' ')),
+      width + ': the rapid swipe burst left a split-preview state');
+    await delay(380);
+    await quickSwipe(width, Math.round(height * 0.62), Math.round(height * 0.36));
+    const burstNext = await readScene();
+    assert.equal(burstNext.scene, burstAfter.scene + 1,
+      width + ': a deliberate swipe after the lock did not advance exactly one scene');
+    console.log('RAPID_SWIPE_PASS', width, JSON.stringify({ before: burstBefore, after: burstAfter, next: burstNext }));
 
     await evaluate('localStorage.setItem("sanctuary.muted", "0")');
     await openApp(origin + '/?route=journey');
@@ -628,7 +731,7 @@ async function run() {
       return {
         x: rect.left + rect.width / 2, y: rect.top + rect.height / 2,
         width: rect.width, height: rect.height, left: rect.left, right: rect.right, top: rect.top,
-        brandBottom: brand.bottom, display: style.display, visibility: style.visibility,
+        brandRight: brand.right, display: style.display, visibility: style.visibility,
         opacity: style.opacity, pointerEvents: style.pointerEvents,
         label: button.textContent.replace(/\\s+/g, ' ').trim()
       };
@@ -638,7 +741,7 @@ async function run() {
     assert.equal(shareBox.visibility, 'visible', 'The share button is not visible: ' + JSON.stringify(shareBox));
     assert.ok(Number(shareBox.opacity) > 0.5, 'The share button is transparent: ' + JSON.stringify(shareBox));
     assert.equal(shareBox.pointerEvents, 'auto', 'The share button does not receive taps: ' + JSON.stringify(shareBox));
-    assert.ok(shareBox.top >= shareBox.brandBottom,
+    assert.ok(shareBox.left >= shareBox.brandRight - 1,
       'The share button overlaps the brand: ' + JSON.stringify(shareBox));
     assert.equal(shareBox.label, 'Поделиться', 'The share button lost its label');
     const shareRouteBefore = await evaluate(`({ route: window.SanctuaryAudio.route(),

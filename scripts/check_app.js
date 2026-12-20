@@ -795,15 +795,24 @@ check('player mobile: a deliberate forward drag may prime only the next light fr
   /if \(stormActive \|\| deferredShow \|\| pending\) return false;/.test(playerSource) &&
   /if \(loopInFlight \|\| stallTimer \|\| stallRescue \|\| stallPending \|\| hiResPending \|\| hiResSwap\) return false;/.test(playerSource) &&
   /if \(isMobileDevice\(\)\) \{[\s\S]{0,80}if \(!canDragIntent\(clip\)\) return false;/.test(playerSource));
-check('drag-follow: the current and preview slots are composited only by transform',
-  /\.stage\.is-dragging \.player-video\.is-current\s*\{[^}]*z-index:\s*3/s.test(styleSource) &&
-  /\.stage\.is-dragging \.player-video\.is-swipe-preview\s*\{[^}]*opacity:\s*1/s.test(styleSource) &&
-  /transition:\s*opacity var\(--fade-ms, 320ms\) linear,\s*transform 200ms/s.test(styleSource));
+check('layout: the stage is one fixed screen with full-bleed video layers',
+  /\.stage \{[^}]*position: fixed;[^}]*inset: 0;[^}]*overflow: hidden;/s.test(styleSource) &&
+  /\.stage-videos \{[^}]*position: absolute;[^}]*inset: 0;[^}]*pointer-events: none;/s.test(styleSource) &&
+  /\.video-slots \{[^}]*position: absolute;[^}]*inset: 0;/s.test(styleSource) &&
+  /\.player-video \{[^}]*position: absolute;[^}]*inset: 0;[^}]*width: 100%;[^}]*height: 100%;[^}]*object-fit: cover;/s.test(styleSource) &&
+  /#playerCurrent, #playerNext \{[^}]*position: absolute;[^}]*inset: 0;[^}]*width: 100%;[^}]*height: 100%;[^}]*object-fit: cover;/s.test(styleSource) &&
+  /\.stage \.hud, \.stage \.stage-top, \.stage \.stage-bottom, \.stage \.stage-bottom-bar,/.test(styleSource));
+check('layout: swipe dragging never moves or stacks the two video layers',
+  !/dragFollow/.test(appSource) &&
+  !/is-swipe-preview/.test(appSource + styleSource) &&
+  !/\.stage\.is-dragging \.player-video/.test(styleSource) &&
+  !/grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/.test(styleSource) &&
+  /\.stage \.stage-audio, \.stage \.stage-hold-hint, \.stage \.stage-share \{ pointer-events: auto; touch-action: none; \}/.test(styleSource));
 {
   const dragStart = appSource.indexOf("on(el.stage, 'touchstart'");
   const dragEnd = appSource.indexOf("on(el.stage, 'wheel'");
   const dragBlock = dragStart !== -1 && dragEnd > dragStart ? appSource.slice(dragStart, dragEnd) : '';
-  check('gesture: drag-follow keeps touch handlers passive and never cancels the browser gesture',
+  check('gesture: stage touch handlers stay passive and never cancel the browser gesture',
     /on\(el\.stage, 'touchstart'[\s\S]*?\{ passive: true \}\);/.test(dragBlock) &&
     /on\(el\.stage, 'touchmove'[\s\S]*?\{ passive: true \}\);/.test(dragBlock) &&
     !/preventDefault\(/.test(dragBlock));
@@ -951,20 +960,21 @@ check('manifest: the unlinked identity stays fullscreen portrait starting at the
   manifest.start_url === './?app=1' && manifest.scope === '/');
 check('manifest: the project name is «Твое пространство»',
   manifest.name === 'Твое пространство' && manifest.short_name === 'Твое пространство' &&
-  /<span class="stage-brand"><img class="stage-brand-mark"[^>]*><span>YOURSANCTUARY<\/span>/.test(indexHtml) &&
+  /<span class="stage-brand">Твое пространство<\/span>/.test(indexHtml) &&
+  !/stage-brand-mark/.test(indexHtml + styleSource) &&
   /brand: 'Твое пространство'/.test(appSource));
 check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
 const diagnosticsSource = read('diagnostics.js');
-check('version: shell, manifest and diagnostics are synchronized at v215',
-  VERSION === '215' &&
-  /sanctuary-shell-v215/.test(swSource) &&
-  /PANEL_VERSION = '215'/.test(diagnosticsSource) &&
-  /application shell \(v215\)/.test(appSource) &&
-  manifest.icons.every((icon) => /\?v=215$/.test(icon.src)) &&
+check('version: shell, manifest and diagnostics are synchronized at v216',
+  VERSION === '216' &&
+  /sanctuary-shell-v216/.test(swSource) &&
+  /PANEL_VERSION = '216'/.test(diagnosticsSource) &&
+  /application shell \(v216\)/.test(appSource) &&
+  manifest.icons.every((icon) => /\?v=216$/.test(icon.src)) &&
   !/\.\/manifest\.json\?v=/.test(indexHtml) &&
-  !/\?v=(?:202|203|204|205|206|207|208|209|210|211|212|213|214)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
+  !/\?v=(?:202|203|204|205|206|207|208|209|210|211|212|213|214|215)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json'].forEach((file) => {
   check('shell covers ' + file, shellFiles.has(file));
 });
@@ -1002,7 +1012,7 @@ check('gesture: stage controls forward vertical drags to the stage handler',
   /if \(!control\) beginHold\(\);/.test(appSource) &&
   /if \(start\.control\) state\.swallowControlClick = nowMs\(\);/.test(appSource) &&
   /if \(!start\.control && !start\.moved/.test(appSource) &&
-  /\.stage \.stage-audio, \.stage \.stage-hold-hint, \.stage \.stage-share \{ touch-action: none; \}/.test(styleSource));
+  /\.stage \.stage-audio, \.stage \.stage-hold-hint, \.stage \.stage-share \{ pointer-events: auto; touch-action: none; \}/.test(styleSource));
 check('gesture: v211 single-touch mechanics are restored',
   !/function findTouch\(list, id\)/.test(appSource) &&
   /if \(!event\.touches \|\| event\.touches\.length !== 1\) \{\s*state\.pointer = null;\s*endHold\(false\);\s*return;\s*\}/.test(appSource) &&
@@ -1012,8 +1022,8 @@ check('gesture: v211 single-touch mechanics are restored',
 check('gesture: the v211 42 px vertical threshold is the only swipe gate',
   !/SWIPE_FLICK/.test(appSource) &&
   !/function swipeReached\(dx, dy, dt\)/.test(appSource) &&
-  /if \(!state\.paused && Math\.abs\(dy\) > Math\.abs\(dx\) && Math\.abs\(dy\) > SWIPE_MIN\) \{\s*var direction = dy < 0 \? 1 : -1;/.test(appSource) &&
-  /if \(!state\.paused && Math\.abs\(dy\) > Math\.abs\(dx\) && Math\.abs\(dy\) > SWIPE_MIN\) \{\s*if \(start\.control\) state\.swallowControlClick = nowMs\(\);/.test(appSource));
+  /if \(!state\.paused && Math\.abs\(dy\) > Math\.abs\(dx\) && Math\.abs\(dy\) > SWIPE_MIN\) \{\s*if \(start\.control\) state\.swallowControlClick = nowMs\(\);/.test(appSource) &&
+  /if \(state\.index !== before\) \{\s*state\.swipeLockUntil = nowMs\(\) \+ SWIPE_TRANSITION_LOCK_MS;/.test(appSource));
 check('audio: the Fate stream exposes an explicit nextFateTrack API',
   /nextFateTrack: nextFateTrack/.test(audioSource) &&
   /function nextFateTrack\(\) \{\s*if \(!ctx \|\| activeRoute !== 'fate' \|\| stopped \|\| muted\) return false;/.test(audioSource) &&
@@ -1022,14 +1032,17 @@ check('audio: the stage button switches behaviour by the route',
   /function stageAudioAction\(\) \{\s*if \(state\.route === 'fate'\) \{\s*nextFateMusic\(\);\s*return;\s*\}\s*toggleMute\(\);/.test(appSource) &&
   /function nextFateMusic\(\)[\s\S]{0,500}changed = Boolean\(engine\.nextFateTrack\(\)\)/.test(appSource) &&
   !/function nextFateMusic\(\)[\s\S]{0,420}state\.muted\s*=/.test(appSource));
-check('audio: the HUD uses the approved sound icon and retains route-aware behavior',
-  /class="stage-sound-icon stage-control-icon"/.test(indexHtml) &&
-  /class="stage-sound-waves"/.test(indexHtml) &&
-  /class="stage-sound-muted"/.test(indexHtml) &&
+check('audio: the HUD uses the v211 equalizer and next-track icon with route-aware behavior',
+  /class="eq-bars"/.test(indexHtml) &&
+  /class="stage-next-icon"/.test(indexHtml) &&
+  !/stage-sound-icon/.test(indexHtml) &&
+  /\.stage-audio\.is-next-track \.stage-next-icon\{display:block;\}/.test(styleSource) &&
   /nextMusicLabel/.test(appSource) && /nextMusic: 'Сменить музыку'/.test(appSource));
-check('HUD: the counter is removed and share is in the bottom bar',
-  !/id="stageCounter(?:Current|Total)?"/.test(indexHtml) &&
-  /class="stage-bottom-bar"[\s\S]*?id="stageShareBtn"/.test(indexHtml));
+check('HUD: the v211 counter and top share button are restored',
+  /id="stageCounterCurrent"/.test(indexHtml) && /id="stageCounterTotal"/.test(indexHtml) &&
+  /<header class="stage-top">[\s\S]*?id="stageShareBtn"/.test(indexHtml) &&
+  !/class="stage-bottom-bar"[\s\S]*?id="stageShareBtn"/.test(indexHtml) &&
+  /el\.stageCounterCurrent = byId\('stageCounterCurrent'\)/.test(appSource));
 
 /* local references in html */
 const refs = Array.from(indexHtml.matchAll(/(?:src|href)="([^"]+)"/g), (match) => match[1])
@@ -1119,8 +1132,8 @@ check('finale: the 4.2 s closing fade is Web Audio automation, not a frame loop'
   /rampParam\(master\.gain, 0, fade\);/.test(audioSource) &&
   /smoothGain\(param, current, value, at, span\);/.test(audioSource) &&
   !/requestAnimationFrame/.test(audioSource) &&
-  /function scheduleSwipeDrag\(\) \{[\s\S]*?requestAnimationFrame/.test(appSource) &&
-  (appSource.match(/\.requestAnimationFrame\(/g) || []).length === 1);
+  !/function scheduleSwipeDrag/.test(appSource) &&
+  !/requestAnimationFrame/.test(appSource));
 check('app: no bindings remain for the removed finale timer',
   !/finaleTimer|finaleDoorBlock|finaleDoorLabel|doorLabel/.test(appSource));
 check('door: #entryLockTime stays the closed-door countdown',
@@ -3735,57 +3748,57 @@ async function auditDragFollow() {
   let abandoned = 0;
   h.player.intend = (clip) => { intents.push(clip); return true; };
   h.player.abandonIntent = () => { abandoned += 1; return true; };
+  const clean = () => (currentVideo.style.transform || '') === '' &&
+    (nextVideo.style.transform || '') === '' &&
+    !nextVideo.classList.contains('is-swipe-preview') &&
+    !stage.classList.contains('is-dragging');
 
   stage.fire('touchstart', { touches: [{ clientX: 195, clientY: 640, identifier: 21 }] });
   stage.fire('touchmove', { touches: [{ clientX: 195, clientY: 620, identifier: 21 }] });
   await h.wait(25);
-  const currentDrag = currentVideo.style.transform || '';
-  const previewDrag = nextVideo.style.transform || '';
-  check('drag-follow: the current slot follows the finger with a transform',
-    /translate3d\(0, -20\.00px, 0\)/.test(currentDrag), currentDrag);
-  check('drag-follow: the next slot waits at the far edge as a preview',
-    /calc\(100% \+ -20\.00px\)/.test(previewDrag) &&
-    nextVideo.classList.contains('is-swipe-preview') &&
-    stage.classList.contains('is-dragging'));
-  check('drag-follow: a 20 px vertical drag starts the next-frame intent',
+  check('layout: a vertical drag never translates or stacks the video slots', clean());
+  check('gesture: a 20 px vertical drag still starts the next-frame intent',
     intents.length === 1 && intents[0] === clips[1] && state.pointer.intent === 1,
     String(intents.length));
 
   stage.fire('touchmove', { touches: [{ clientX: 195, clientY: 637, identifier: 21 }] });
   await h.wait(5);
-  check('drag-follow: returning the finger cancels the intent and the preview',
-    state.pointer.intent === 0 && abandoned === 1 &&
-    !stage.classList.contains('is-dragging') &&
-    !nextVideo.classList.contains('is-swipe-preview') &&
-    (currentVideo.style.transform || '') === '');
+  check('gesture: returning the finger cancels the intent and leaves the slots full-bleed',
+    state.pointer.intent === 0 && abandoned === 1 && clean());
   stage.fire('touchend', { changedTouches: [{ clientX: 195, clientY: 637, identifier: 21 }] });
   await h.wait(20);
-  check('drag-follow: releasing below the swipe threshold keeps the current frame',
-    state.index === 0 && !stage.classList.contains('is-dragging'),
-    String(state.index));
+  check('gesture: releasing below the swipe threshold keeps the current frame',
+    state.index === 0 && clean(), String(state.index));
 
   stage.fire('touchstart', { touches: [{ clientX: 195, clientY: 640, identifier: 22 }] });
   stage.fire('touchmove', { touches: [{ clientX: 195, clientY: 480, identifier: 22 }] });
   await h.wait(25);
-  check('drag-follow: a full-height drag keeps following before release',
-    /translate3d\(0, -160\.00px, 0\)/.test(currentVideo.style.transform || '') &&
-    state.index === 0, currentVideo.style.transform || '');
+  check('layout: a full-height drag keeps both slots full-bleed before release',
+    clean() && state.index === 0, String(state.index));
   stage.fire('touchend', { changedTouches: [{ clientX: 195, clientY: 480, identifier: 22 }] });
   await h.wait(25);
-  check('drag-follow: releasing above the threshold commits the next scene',
+  check('gesture: releasing above the threshold commits exactly the next scene',
     state.index === 1 && h.lastShow().clip === clips[1], String(state.index));
-  check('drag-follow: the commit animates the current slot off screen',
-    /translate3d\(0, -844px, 0\)/.test(currentVideo.style.transform || '') &&
-    /translate3d\(0, 0, 0\)/.test(nextVideo.style.transform || ''),
-    (currentVideo.style.transform || '') + ' / ' + (nextVideo.style.transform || ''));
-  await h.wait(320);
-  check('drag-follow: commit cleanup strips the temporary transforms and preview class',
-    (currentVideo.style.transform || '') === '' &&
-    (currentVideo.style.transition || '') === '' &&
-    (nextVideo.style.transform || '') === '' &&
-    (nextVideo.style.opacity || '') === '' &&
-    !nextVideo.classList.contains('is-swipe-preview') &&
-    !stage.classList.contains('is-dragging'));
+  check('layout: the commit leaves no transform or stacked preview behind', clean());
+  check('gesture: a transition starts a short swipe lock',
+    state.swipeLockUntil > 0, String(state.swipeLockUntil));
+
+  stage.fire('touchstart', { touches: [{ clientX: 195, clientY: 640, identifier: 23 }] });
+  stage.fire('touchmove', { touches: [{ clientX: 195, clientY: 480, identifier: 23 }] });
+  stage.fire('touchend', { changedTouches: [{ clientX: 195, clientY: 480, identifier: 23 }] });
+  await h.wait(20);
+  check('gesture: a swipe during the transition animation is ignored',
+    state.index === 1 && clean(), String(state.index));
+
+  await h.wait(340);
+  stage.fire('touchstart', { touches: [{ clientX: 195, clientY: 640, identifier: 24 }] });
+  stage.fire('touchmove', { touches: [{ clientX: 195, clientY: 480, identifier: 24 }] });
+  await h.wait(20);
+  check('layout: the next deliberate drag still leaves the slots full-bleed', clean());
+  stage.fire('touchend', { changedTouches: [{ clientX: 195, clientY: 480, identifier: 24 }] });
+  await h.wait(20);
+  check('gesture: a new swipe after the lock advances by exactly one scene',
+    state.index === 2 && clean(), String(state.index));
   h.cleanup();
 
   const cold = createAppHarness({ userAgent: PHONE });
@@ -3800,21 +3813,23 @@ async function auditDragFollow() {
   coldNext.setAttribute('src', cold.state().session.clips[1].url720);
   coldNext.readyState = 1;
   cold.player.intend = () => true;
-  coldStage.fire('touchstart', { touches: [{ clientX: 195, clientY: 640, identifier: 23 }] });
-  coldStage.fire('touchmove', { touches: [{ clientX: 195, clientY: 480, identifier: 23 }] });
+  coldStage.fire('touchstart', { touches: [{ clientX: 195, clientY: 640, identifier: 25 }] });
+  coldStage.fire('touchmove', { touches: [{ clientX: 195, clientY: 480, identifier: 25 }] });
   await cold.wait(25);
-  check('drag-follow: a not-yet-ready preview uses short rubber-band resistance',
-    /translate3d\(0, -46\.00px, 0\)/.test(coldCurrent.style.transform || ''),
-    coldCurrent.style.transform || '');
+  check('layout: a drag towards a not-yet-ready frame never shows a split preview',
+    (coldCurrent.style.transform || '') === '' &&
+    (coldNext.style.transform || '') === '' &&
+    !coldStage.classList.contains('is-dragging') &&
+    !coldNext.classList.contains('is-swipe-preview'));
   coldStage.fire('touchcancel', { touches: [] });
   await cold.wait(5);
-  check('drag-follow: touchcancel returns the current slot and clears the preview',
+  check('gesture: touchcancel leaves the current slot full-bleed and the scene unchanged',
+    cold.state().index === 0 &&
     !coldStage.classList.contains('is-dragging') &&
     (coldCurrent.style.transform || '') === '' &&
     !coldNext.classList.contains('is-swipe-preview'));
   cold.cleanup();
 }
-
 async function auditControlSwipe() {
   const PHONE = 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36';
   const controls = [
@@ -5662,6 +5677,7 @@ async function auditProductionRoute() {
   check('production: an upward swipe advances with the next approved caption',
     state.index === 2 && h.element('captionText').textContent === PROD_CAPTIONS[2][0],
     String(state.index) + ' / ' + h.element('captionText').textContent);
+  await h.wait(340);
   fireSwipe(h, 470, 600);
   await h.wait(10);
   check('production: a downward swipe returns with the previous approved caption',
@@ -6239,6 +6255,7 @@ async function auditExitPaths() {
   await gesture.wait(10);
   check('gesture: a clean swipe still works after a multi-touch gesture',
     gesture.state().index === 1, String(gesture.state().index));
+  await gesture.wait(340);
   stage.fire('touchstart', { touches: [{ clientX: 195, clientY: 600, identifier: 5 }] });
   await gesture.wait(16);
   stage.fire('touchmove', { touches: [{ clientX: 195, clientY: 580, identifier: 5 }] });

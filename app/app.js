@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v215). */
+/* Yoursanctuary — application shell (v216). */
 (function () {
   'use strict';
 
@@ -17,12 +17,7 @@
   var HOLD_DELAY_MS = 250;
   var SWIPE_MIN = 42;
   var SWIPE_INTENT_MIN = 16;
-  var SWIPE_DRAG_MIN = 6;
-  var SWIPE_DRAG_COMMIT_MS = 180;
-  var SWIPE_DRAG_RESIST = 0.34;
-  var SWIPE_DRAG_RESIST_MAX = 46;
-  var SWIPE_DRAG_OVERSHOOT = 0.18;
-  var SWIPE_DRAG_OVERSCROLL = 64;
+  var SWIPE_TRANSITION_LOCK_MS = 320;
   var ENTRY_SWIPE = -45;
   var ENTRY_DISSOLVE_MS = 760;
   var PRESENCE_MIN = 940;
@@ -98,6 +93,7 @@
     pointer: null,
     lastStageTouch: -Infinity,
     swallowControlClick: 0,
+    swipeLockUntil: 0,
     swipeTimes: [],
     lastWheel: 0,
     audioTimer: 0,
@@ -147,18 +143,6 @@
       response: '',
       kind: 'even'
     }
-  };
-
-  var dragFollow = {
-    active: false,
-    raf: 0,
-    rafKind: '',
-    commitTimer: 0,
-    dy: 0,
-    dx: 0,
-    direction: 0,
-    current: null,
-    preview: null
   };
 
   var I18N = {
@@ -697,6 +681,8 @@
     var total = sceneTotal();
     buildStageProgress();
     var current = clamp(Number(index) || 0, 0, total - 1);
+    if (el.stageCounterCurrent) el.stageCounterCurrent.textContent = pad2(current + 1);
+    if (el.stageCounterTotal) el.stageCounterTotal.textContent = ' / ' + pad2(total);
     var stage = clip && clip.stage ? clip.stage : 'entry';
     if (el.stageArchetype) {
       el.stageArchetype.textContent = (pack.archetypes && pack.archetypes[stage]) || '';
@@ -2055,7 +2041,10 @@
     } else {
       previousFrame();
     }
-    if (state.index !== before) goal('ys_swipe', { from: before + 1, to: state.index + 1 });
+    if (state.index !== before) {
+      state.swipeLockUntil = nowMs() + SWIPE_TRANSITION_LOCK_MS;
+      goal('ys_swipe', { from: before + 1, to: state.index + 1 });
+    }
   }
 
   function noteSwipe() {
@@ -2125,250 +2114,20 @@
     return list;
   }
 
-  function currentPlayerVideo() {
-    var list = playerVideos();
-    for (var i = 0; i < list.length; i += 1) {
-      if (list[i].classList && list[i].classList.contains('is-current')) return list[i];
-    }
-    return null;
-  }
-
-  function clipOwnsSource(clip, src) {
-    if (!clip || !src) return false;
-    return src === clip.url || src === clip.url720 || src === clip.url1080 ||
-      src === clip.url2160 || src === clip.url4k;
-  }
-
-  function swipeViewportHeight() {
-    var rect = el.stage && typeof el.stage.getBoundingClientRect === 'function'
-      ? el.stage.getBoundingClientRect() : null;
-    if (rect && rect.height) return rect.height;
-    return Number(window.innerHeight) || 800;
-  }
-
-  function frameStepAvailable(direction) {
-    if (!state.session || !state.session.clips) return false;
-    if (state.paused || state.entryPending || state.errorOpen || state.storyActive) return false;
-    var total = state.session.clips.length;
-    if (direction > 0) {
-      if (state.index >= total - 1) return false;
-      if (state.route === 'fate' && state.index === FATE_BOUNDARY && !state.fate.boundaryOpened) return false;
-      return true;
-    }
-    return state.index > 0;
-  }
-
-  function swipePlayerBusy() {
-    var player = window.SanctuaryPlayer;
-    if (!player || typeof player.stats !== 'function') return false;
-    try {
-      var stats = player.stats();
-      return Boolean(stats && (stats.pending || stats.storm || stats.deferred));
-    } catch (_) {
-      return false;
-    }
-  }
-
-  function dragTargetClip(direction) {
-    if (!frameStepAvailable(direction)) return null;
-    return state.session.clips[state.index + direction] || null;
-  }
-
-  function swipePreviewFor(clip, currentVideo) {
-    if (!clip || !currentVideo) return null;
-    var list = playerVideos();
-    for (var i = 0; i < list.length; i += 1) {
-      var video = list[i];
-      if (video === currentVideo) continue;
-      if (video.classList.contains('is-current') || video.classList.contains('is-outgoing')) continue;
-      if (clipOwnsSource(clip, video.getAttribute('src'))) return video;
-    }
-    return null;
-  }
-
-  function swipeResistance(raw, ready, targetAvailable) {
-    var distance = Math.abs(raw);
-    var sign = raw < 0 ? -1 : 1;
-    if (!targetAvailable || !ready) {
-      return sign * Math.min(SWIPE_DRAG_RESIST_MAX, distance * SWIPE_DRAG_RESIST);
-    }
-    var height = swipeViewportHeight();
-    if (distance <= height) return raw;
-    return sign * (height + Math.min(SWIPE_DRAG_OVERSCROLL, (distance - height) * SWIPE_DRAG_OVERSHOOT));
-  }
-
-  function cancelSwipeFrame() {
-    if (!dragFollow.raf) return;
-    if (dragFollow.rafKind === 'frame' && typeof window.cancelAnimationFrame === 'function') {
-      try { window.cancelAnimationFrame(dragFollow.raf); } catch (_) {}
-    } else {
-      window.clearTimeout(dragFollow.raf);
-    }
-    dragFollow.raf = 0;
-    dragFollow.rafKind = '';
-  }
-
-  function clearSwipePreviewClasses() {
-    var list = playerVideos();
-    for (var i = 0; i < list.length; i += 1) {
-      if (list[i].classList && list[i].classList.contains('is-swipe-preview')) {
-        list[i].classList.remove('is-swipe-preview');
-      }
-    }
-  }
-
-  function setSwipePreview(video) {
-    if (dragFollow.preview && dragFollow.preview !== video) {
-      dragFollow.preview.classList.remove('is-swipe-preview');
-      dragFollow.preview.style.transform = '';
-    }
-    dragFollow.preview = video || null;
-    if (dragFollow.preview) dragFollow.preview.classList.add('is-swipe-preview');
-  }
-
-  function returnSwipeDrag() {
-    cancelSwipeFrame();
-    if (el.stage) el.stage.classList.remove('is-dragging');
-    if (dragFollow.current) {
-      dragFollow.current.style.transform = '';
-      dragFollow.current.style.transition = '';
-      dragFollow.current.style.opacity = '';
-    }
-    if (dragFollow.preview) {
-      dragFollow.preview.style.transform = '';
-      dragFollow.preview.style.transition = '';
-      dragFollow.preview.style.opacity = '';
-    }
-    clearSwipePreviewClasses();
-    dragFollow.active = false;
-    dragFollow.direction = 0;
-    dragFollow.current = null;
-    dragFollow.preview = null;
-    dragFollow.dy = 0;
-    dragFollow.dx = 0;
-  }
-
   function resetSwipeDrag() {
-    cancelSwipeFrame();
-    if (dragFollow.commitTimer) {
-      window.clearTimeout(dragFollow.commitTimer);
-      dragFollow.commitTimer = 0;
-    }
     if (el.stage) el.stage.classList.remove('is-dragging');
     var list = playerVideos();
     for (var i = 0; i < list.length; i += 1) {
       var video = list[i];
-      if (video.classList.contains('is-swipe-preview')) video.classList.remove('is-swipe-preview');
       if (!video.style) continue;
       video.style.transform = '';
       video.style.transition = '';
       video.style.opacity = '';
     }
-    dragFollow.active = false;
-    dragFollow.direction = 0;
-    dragFollow.current = null;
-    dragFollow.preview = null;
-    dragFollow.dy = 0;
-    dragFollow.dx = 0;
   }
 
-  function paintSwipeDrag() {
-    dragFollow.raf = 0;
-    dragFollow.rafKind = '';
-    if (!state.inside || state.finaleOpen || state.storyActive || state.paused || prefersReducedMotion()) {
-      returnSwipeDrag();
-      return;
-    }
-    var raw = dragFollow.dy;
-    var dx = dragFollow.dx;
-    if (Math.abs(raw) <= SWIPE_DRAG_MIN || Math.abs(raw) <= Math.abs(dx)) {
-      returnSwipeDrag();
-      return;
-    }
-    var direction = raw < 0 ? 1 : -1;
-    var current = currentPlayerVideo();
-    if (!current) {
-      returnSwipeDrag();
-      return;
-    }
-    var clip = dragTargetClip(direction);
-    var preview = clip ? swipePreviewFor(clip, current) : null;
-    var ready = Boolean(preview && Number(preview.readyState) >= 2);
-    var available = Boolean(clip && preview);
-    var offset = swipeResistance(raw, ready, available);
-    if (dragFollow.current && dragFollow.current !== current) {
-      dragFollow.current.style.transform = '';
-    }
-    if (current.classList.contains('is-swipe-preview')) current.classList.remove('is-swipe-preview');
-    dragFollow.current = current;
-    dragFollow.active = true;
-    dragFollow.direction = direction;
-    setSwipePreview(available ? preview : null);
-    if (el.stage) el.stage.classList.add('is-dragging');
-    current.style.transform = 'translate3d(0, ' + offset.toFixed(2) + 'px, 0)';
-    if (available && preview) {
-      var enter = direction > 0 ? '100%' : '-100%';
-      preview.style.transform = 'translate3d(0, calc(' + enter + ' + ' + offset.toFixed(2) + 'px), 0)';
-    }
-  }
-
-  function scheduleSwipeDrag() {
-    if (dragFollow.raf) return;
-    if (typeof window.requestAnimationFrame === 'function') {
-      dragFollow.rafKind = 'frame';
-      dragFollow.raf = window.requestAnimationFrame(function () {
-        dragFollow.raf = 0;
-        dragFollow.rafKind = '';
-        paintSwipeDrag();
-      });
-      return;
-    }
-    dragFollow.rafKind = 'timer';
-    dragFollow.raf = window.setTimeout(function () {
-      dragFollow.raf = 0;
-      dragFollow.rafKind = '';
-      paintSwipeDrag();
-    }, 16);
-  }
-
-  function updateSwipeDrag(dx, dy) {
-    dragFollow.dy = dy;
-    dragFollow.dx = dx;
-    if (!state.inside || state.finaleOpen || state.storyActive || state.paused || prefersReducedMotion()) {
-      returnSwipeDrag();
-      return;
-    }
-    if (Math.abs(dy) <= SWIPE_DRAG_MIN || Math.abs(dy) <= Math.abs(dx)) {
-      returnSwipeDrag();
-      return;
-    }
-    scheduleSwipeDrag();
-  }
-
-  function beginSwipeCommit(direction) {
-    cancelSwipeFrame();
-    var current = dragFollow.current;
-    var preview = dragFollow.preview;
-    if (!current || !preview || current === preview) return false;
-    var height = swipeViewportHeight();
-    var out = direction > 0 ? -height : height;
-    current.style.transition = 'transform ' + SWIPE_DRAG_COMMIT_MS + 'ms cubic-bezier(0.22, 1, 0.36, 1)';
-    preview.style.transition = 'transform ' + SWIPE_DRAG_COMMIT_MS + 'ms cubic-bezier(0.22, 1, 0.36, 1), opacity ' + SWIPE_DRAG_COMMIT_MS + 'ms linear';
-    preview.style.opacity = '1';
-    current.style.transform = 'translate3d(0, ' + out + 'px, 0)';
-    preview.style.transform = 'translate3d(0, 0, 0)';
-    if (el.stage) el.stage.classList.remove('is-dragging');
-    clearSwipePreviewClasses();
-    dragFollow.active = false;
-    return true;
-  }
-
-  function scheduleSwipeCleanup() {
-    if (dragFollow.commitTimer) window.clearTimeout(dragFollow.commitTimer);
-    dragFollow.commitTimer = window.setTimeout(function () {
-      dragFollow.commitTimer = 0;
-      resetSwipeDrag();
-    }, SWIPE_DRAG_COMMIT_MS + 80);
+  function swipeTransitionLocked() {
+    return nowMs() < (Number(state.swipeLockUntil) || 0);
   }
 
   function bindGestures() {
@@ -2424,6 +2183,11 @@
       resetSwipeDrag();
       hideStageHint();
       if (!state.inside || state.finaleOpen || state.storyActive) return;
+      if (swipeTransitionLocked()) {
+        state.pointer = null;
+        endHold(false);
+        return;
+      }
       if (!event.touches || event.touches.length !== 1) {
         state.pointer = null;
         endHold(false);
@@ -2447,7 +2211,7 @@
         if (state.pointer.intent) dropSwipeIntent();
         state.pointer = null;
         endHold(false);
-        returnSwipeDrag();
+        resetSwipeDrag();
         return;
       }
       var dy = touch.clientY - state.pointer.y;
@@ -2457,7 +2221,6 @@
         endHold(false);
       }
       noteSwipeIntent(dx, dy);
-      updateSwipeDrag(dx, dy);
     }, { passive: true });
 
     on(el.stage, 'touchcancel', function () {
@@ -2465,19 +2228,19 @@
       state.pointer = null;
       state.lastStageTouch = nowMs();
       endHold(false);
-      returnSwipeDrag();
+      resetSwipeDrag();
     }, { passive: true });
 
     on(el.stage, 'touchend', function (event) {
       state.lastStageTouch = nowMs();
       if (!state.inside || state.finaleOpen) {
         state.pointer = null;
-        returnSwipeDrag();
+        resetSwipeDrag();
         return;
       }
       if (state.storyActive) {
         state.pointer = null;
-        returnSwipeDrag();
+        resetSwipeDrag();
         return;
       }
       if (!state.pointer) return;
@@ -2487,7 +2250,7 @@
       if (!end || end.identifier !== start.id) {
         if (start.intent) dropSwipeIntent();
         state.pointer = null;
-        returnSwipeDrag();
+        resetSwipeDrag();
         return;
       }
       var dy = end.clientY - start.y;
@@ -2495,30 +2258,18 @@
       if (held) {
         if (start.intent) dropSwipeIntent();
         state.pointer = null;
-        returnSwipeDrag();
+        resetSwipeDrag();
         return;
       }
-      cancelSwipeFrame();
-      dragFollow.dy = dy;
-      dragFollow.dx = dx;
-      paintSwipeDrag();
       if (!state.paused && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > SWIPE_MIN) {
-        var direction = dy < 0 ? 1 : -1;
-        var readyPreview = dragFollow.direction === direction && dragFollow.current && dragFollow.preview &&
-          Number(dragFollow.preview.readyState) >= 2 && !swipePlayerBusy() && frameStepAvailable(direction);
         if (start.control) state.swallowControlClick = nowMs();
         state.pointer = null;
-        if (readyPreview && beginSwipeCommit(direction)) {
-          commitSwipe(dy);
-          scheduleSwipeCleanup();
-        } else {
-          returnSwipeDrag();
-          commitSwipe(dy);
-        }
+        resetSwipeDrag();
+        commitSwipe(dy);
         return;
       }
       state.pointer = null;
-      returnSwipeDrag();
+      resetSwipeDrag();
       if (start.intent) dropSwipeIntent();
       if (!start.control && !start.moved && Math.abs(dx) <= SWIPE_MIN && Math.abs(dy) <= SWIPE_MIN) {
         if (PROD_ROUTE) setControls(state.paused || !el.stage.classList.contains('is-controls-visible'));
@@ -2530,6 +2281,11 @@
       if (nowMs() - state.lastStageTouch < 750) return;
       state.swallowControlClick = 0;
       if (!state.inside || state.finaleOpen || state.storyActive) return;
+      if (swipeTransitionLocked()) {
+        state.pointer = null;
+        endHold(false);
+        return;
+      }
       hideStageHint();
       var control = isStageControlTarget(event.target);
       state.pointer = { x: event.clientX, y: event.clientY, at: nowMs(), moved: false, control: control };
@@ -2572,6 +2328,7 @@
 
     on(el.stage, 'wheel', function (event) {
       if (!state.inside || state.finaleOpen || state.paused || state.storyActive) return;
+      if (swipeTransitionLocked()) return;
       hideStageHint();
       var delta = event.deltaY;
       var time = nowMs();
@@ -3696,7 +3453,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=215', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=216', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -3746,6 +3503,8 @@
     el.fateFinaleLockLabel = byId('fateFinaleLockLabel');
     el.fateFinaleLockHint = byId('fateFinaleLockHint');
     el.lang = byId('lang');
+    el.stageCounterCurrent = byId('stageCounterCurrent');
+    el.stageCounterTotal = byId('stageCounterTotal');
     el.stageArchetype = byId('stageArchetype');
     el.stageSceneMeta = byId('stageSceneMeta');
     el.stageProgress = byId('stageProgress');
