@@ -46,7 +46,7 @@ jobs:
                 const row={cpu,interval};
                 try{
                   await page.goto('http://127.0.0.1:8765/index.html',{waitUntil:'domcontentloaded'});
-                  await page.locator('#fateBtn').click();
+                  await page.waitForFunction(()=>document.body.classList.contains('is-inside'),null,{timeout:45000});
                   await page.waitForFunction(()=>{const v=document.querySelector('video.is-current');return v&&!v.paused&&v.currentTime>0.1&&(parseFloat(getComputedStyle(v).opacity)||0)>=0.98},null,{timeout:45000});
                   await page.evaluate(()=>{metrics.noFrame=0;metrics.samples=0;metrics.visibleReloads=0;});
                   const swipe=async()=>{
