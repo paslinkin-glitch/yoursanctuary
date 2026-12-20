@@ -1008,6 +1008,7 @@ check('gesture: a second finger is tracked as noise instead of cancelling the sw
   /if \(state\.pointer && findTouch\(event\.touches, state\.pointer\.id\)\) return;/.test(appSource) &&
   /var touch = findTouch\(event\.touches, state\.pointer\.id\);/.test(appSource) &&
   /var end = findTouch\(event\.changedTouches, start\.id\);\s*if \(!end\) return;/.test(appSource) &&
+  /on\(el\.stage, 'touchcancel', function \(event\) \{\s*if \(state\.pointer && event && event\.touches && findTouch\(event\.touches, state\.pointer\.id\)\) return;/.test(appSource) &&
   !/event\.touches\.length !== 1 \|\| touch\.identifier !== state\.pointer\.id/.test(appSource));
 check('gesture: a short fast flick commits while a long slow drag keeps its threshold',
   /var SWIPE_FLICK_MIN = 26;/.test(appSource) &&
@@ -6228,6 +6229,7 @@ async function auditExitPaths() {
     { clientX: 195, clientY: 620, identifier: 2 },
     { clientX: 195, clientY: 610, identifier: 3 }
   ] });
+  stage.fire('touchcancel', { touches: [{ clientX: 195, clientY: 620, identifier: 2 }] });
   stage.fire('touchend', { changedTouches: [{ clientX: 195, clientY: 610, identifier: 3 }] });
   stage.fire('touchend', { changedTouches: [{ clientX: 195, clientY: 480, identifier: 2 }] });
   await gesture.wait(10);

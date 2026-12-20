@@ -2484,7 +2484,8 @@
       updateSwipeDrag(dx, dy);
     }, { passive: true });
 
-    on(el.stage, 'touchcancel', function () {
+    on(el.stage, 'touchcancel', function (event) {
+      if (state.pointer && event && event.touches && findTouch(event.touches, state.pointer.id)) return;
       if (state.pointer && state.pointer.intent) dropSwipeIntent();
       state.pointer = null;
       state.lastStageTouch = nowMs();
