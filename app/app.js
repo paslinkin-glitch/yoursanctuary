@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v214). */
+/* Yoursanctuary — application shell (v215). */
 (function () {
   'use strict';
 
@@ -16,9 +16,6 @@
   var STAGE_HINT_KEY = 'sanctuary.hint.seen';
   var HOLD_DELAY_MS = 250;
   var SWIPE_MIN = 42;
-  var SWIPE_FLICK_MIN = 26;
-  var SWIPE_FLICK_MAX_MS = 300;
-  var SWIPE_FLICK_SPEED = 0.45;
   var SWIPE_INTENT_MIN = 16;
   var SWIPE_DRAG_MIN = 6;
   var SWIPE_DRAG_COMMIT_MS = 180;
@@ -2105,25 +2102,6 @@
     return !!touch && touch.clientY >= document.documentElement.clientHeight - 24;
   }
 
-  /* Track the one finger that started the gesture. A second contact is noise,
-     not a cancel: the primary finger keeps its preview and its pointer. */
-  function findTouch(list, id) {
-    if (!list || !list.length) return null;
-    if (id === null || typeof id === 'undefined') return list[0] || null;
-    for (var i = 0; i < list.length; i += 1) {
-      if (list[i] && list[i].identifier === id) return list[i];
-    }
-    return null;
-  }
-
-  function swipeReached(dx, dy, dt) {
-    if (Math.abs(dy) <= Math.abs(dx)) return false;
-    var distance = Math.abs(dy);
-    if (distance > SWIPE_MIN) return true;
-    if (distance < SWIPE_FLICK_MIN || dt <= 0 || dt > SWIPE_FLICK_MAX_MS) return false;
-    return distance / dt >= SWIPE_FLICK_SPEED;
-  }
-
   function isStageControlTarget(target) {
     if (!target || typeof target.closest !== 'function') return false;
     var control = target.closest('button, a, input, label, summary');
@@ -2442,13 +2420,11 @@
 
     on(el.stage, 'touchstart', function (event) {
       state.lastStageTouch = nowMs();
-      if (!event.touches || !event.touches.length) return;
-      if (state.pointer && findTouch(event.touches, state.pointer.id)) return;
       state.swallowControlClick = 0;
       resetSwipeDrag();
       hideStageHint();
       if (!state.inside || state.finaleOpen || state.storyActive) return;
-      if (event.touches.length !== 1) {
+      if (!event.touches || event.touches.length !== 1) {
         state.pointer = null;
         endHold(false);
         return;
@@ -2466,8 +2442,8 @@
 
     on(el.stage, 'touchmove', function (event) {
       if (!state.pointer || !event.touches || !event.touches.length) return;
-      var touch = findTouch(event.touches, state.pointer.id);
-      if (!touch) {
+      var touch = event.touches[0];
+      if (event.touches.length !== 1 || touch.identifier !== state.pointer.id) {
         if (state.pointer.intent) dropSwipeIntent();
         state.pointer = null;
         endHold(false);
@@ -2484,8 +2460,7 @@
       updateSwipeDrag(dx, dy);
     }, { passive: true });
 
-    on(el.stage, 'touchcancel', function (event) {
-      if (state.pointer && event && event.touches && findTouch(event.touches, state.pointer.id)) return;
+    on(el.stage, 'touchcancel', function () {
       if (state.pointer && state.pointer.intent) dropSwipeIntent();
       state.pointer = null;
       state.lastStageTouch = nowMs();
@@ -2506,13 +2481,17 @@
         return;
       }
       if (!state.pointer) return;
+      var end = event.changedTouches && event.changedTouches[0];
       var start = state.pointer;
-      var end = findTouch(event.changedTouches, start.id);
-      if (!end) return;
       var held = endHold(true);
+      if (!end || end.identifier !== start.id) {
+        if (start.intent) dropSwipeIntent();
+        state.pointer = null;
+        returnSwipeDrag();
+        return;
+      }
       var dy = end.clientY - start.y;
       var dx = end.clientX - start.x;
-      var dt = nowMs() - start.at;
       if (held) {
         if (start.intent) dropSwipeIntent();
         state.pointer = null;
@@ -2523,7 +2502,7 @@
       dragFollow.dy = dy;
       dragFollow.dx = dx;
       paintSwipeDrag();
-      if (!state.paused && swipeReached(dx, dy, dt)) {
+      if (!state.paused && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > SWIPE_MIN) {
         var direction = dy < 0 ? 1 : -1;
         var readyPreview = dragFollow.direction === direction && dragFollow.current && dragFollow.preview &&
           Number(dragFollow.preview.readyState) >= 2 && !swipePlayerBusy() && frameStepAvailable(direction);
@@ -2575,12 +2554,11 @@
       var held = endHold(true);
       var dy = event.clientY - start.y;
       var dx = event.clientX - start.x;
-      var dt = nowMs() - start.at;
       if (held) {
         if (start.intent) dropSwipeIntent();
         return;
       }
-      if (!state.paused && swipeReached(dx, dy, dt)) {
+      if (!state.paused && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > SWIPE_MIN) {
         if (start.control) state.swallowControlClick = nowMs();
         commitSwipe(dy);
         return;
@@ -3718,7 +3696,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=214', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=215', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

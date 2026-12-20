@@ -957,14 +957,14 @@ check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
 const diagnosticsSource = read('diagnostics.js');
-check('version: shell, manifest and diagnostics are synchronized at v214',
-  VERSION === '214' &&
-  /sanctuary-shell-v214/.test(swSource) &&
-  /PANEL_VERSION = '214'/.test(diagnosticsSource) &&
-  /application shell \(v214\)/.test(appSource) &&
-  manifest.icons.every((icon) => /\?v=214$/.test(icon.src)) &&
+check('version: shell, manifest and diagnostics are synchronized at v215',
+  VERSION === '215' &&
+  /sanctuary-shell-v215/.test(swSource) &&
+  /PANEL_VERSION = '215'/.test(diagnosticsSource) &&
+  /application shell \(v215\)/.test(appSource) &&
+  manifest.icons.every((icon) => /\?v=215$/.test(icon.src)) &&
   !/\.\/manifest\.json\?v=/.test(indexHtml) &&
-  !/\?v=(?:202|203|204|205|206|207|208|209|210|211|212|213)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
+  !/\?v=(?:202|203|204|205|206|207|208|209|210|211|212|213|214)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json'].forEach((file) => {
   check('shell covers ' + file, shellFiles.has(file));
 });
@@ -1003,19 +1003,17 @@ check('gesture: stage controls forward vertical drags to the stage handler',
   /if \(start\.control\) state\.swallowControlClick = nowMs\(\);/.test(appSource) &&
   /if \(!start\.control && !start\.moved/.test(appSource) &&
   /\.stage \.stage-audio, \.stage \.stage-hold-hint, \.stage \.stage-share \{ touch-action: none; \}/.test(styleSource));
-check('gesture: a second finger is tracked as noise instead of cancelling the swipe',
-  /function findTouch\(list, id\)/.test(appSource) &&
-  /if \(state\.pointer && findTouch\(event\.touches, state\.pointer\.id\)\) return;/.test(appSource) &&
-  /var touch = findTouch\(event\.touches, state\.pointer\.id\);/.test(appSource) &&
-  /var end = findTouch\(event\.changedTouches, start\.id\);\s*if \(!end\) return;/.test(appSource) &&
-  /on\(el\.stage, 'touchcancel', function \(event\) \{\s*if \(state\.pointer && event && event\.touches && findTouch\(event\.touches, state\.pointer\.id\)\) return;/.test(appSource) &&
-  !/event\.touches\.length !== 1 \|\| touch\.identifier !== state\.pointer\.id/.test(appSource));
-check('gesture: a short fast flick commits while a long slow drag keeps its threshold',
-  /var SWIPE_FLICK_MIN = 26;/.test(appSource) &&
-  /var SWIPE_FLICK_MAX_MS = 300;/.test(appSource) &&
-  /function swipeReached\(dx, dy, dt\)/.test(appSource) &&
-  /return distance \/ dt >= SWIPE_FLICK_SPEED;/.test(appSource) &&
-  /if \(!state\.paused && swipeReached\(dx, dy, dt\)\)/.test(appSource));
+check('gesture: v211 single-touch mechanics are restored',
+  !/function findTouch\(list, id\)/.test(appSource) &&
+  /if \(!event\.touches \|\| event\.touches\.length !== 1\) \{\s*state\.pointer = null;\s*endHold\(false\);\s*return;\s*\}/.test(appSource) &&
+  /var touch = event\.touches\[0\];\s*if \(event\.touches\.length !== 1 \|\| touch\.identifier !== state\.pointer\.id\) \{\s*if \(state\.pointer\.intent\) dropSwipeIntent\(\);/.test(appSource) &&
+  /on\(el\.stage, 'touchcancel', function \(\) \{\s*if \(state\.pointer && state\.pointer\.intent\) dropSwipeIntent\(\);/.test(appSource) &&
+  /var end = event\.changedTouches && event\.changedTouches\[0\];\s*var start = state\.pointer;\s*var held = endHold\(true\);\s*if \(!end \|\| end\.identifier !== start\.id\) \{/.test(appSource));
+check('gesture: the v211 42 px vertical threshold is the only swipe gate',
+  !/SWIPE_FLICK/.test(appSource) &&
+  !/function swipeReached\(dx, dy, dt\)/.test(appSource) &&
+  /if \(!state\.paused && Math\.abs\(dy\) > Math\.abs\(dx\) && Math\.abs\(dy\) > SWIPE_MIN\) \{\s*var direction = dy < 0 \? 1 : -1;/.test(appSource) &&
+  /if \(!state\.paused && Math\.abs\(dy\) > Math\.abs\(dx\) && Math\.abs\(dy\) > SWIPE_MIN\) \{\s*if \(start\.control\) state\.swallowControlClick = nowMs\(\);/.test(appSource));
 check('audio: the Fate stream exposes an explicit nextFateTrack API',
   /nextFateTrack: nextFateTrack/.test(audioSource) &&
   /function nextFateTrack\(\) \{\s*if \(!ctx \|\| activeRoute !== 'fate' \|\| stopped \|\| muted\) return false;/.test(audioSource) &&
@@ -6233,21 +6231,21 @@ async function auditExitPaths() {
   stage.fire('touchend', { changedTouches: [{ clientX: 195, clientY: 610, identifier: 3 }] });
   stage.fire('touchend', { changedTouches: [{ clientX: 195, clientY: 480, identifier: 2 }] });
   await gesture.wait(10);
-  check('gesture: an extra finger never cancels an active swipe',
-    gesture.state().index === 1, String(gesture.state().index));
+  check('gesture: a second finger cancels the active swipe, as in v211',
+    gesture.state().index === 0, String(gesture.state().index));
   stage.fire('touchstart', { touches: [{ clientX: 195, clientY: 640, identifier: 4 }] });
   stage.fire('touchmove', { touches: [{ clientX: 195, clientY: 610, identifier: 4 }] });
   stage.fire('touchend', { changedTouches: [{ clientX: 195, clientY: 470, identifier: 4 }] });
   await gesture.wait(10);
   check('gesture: a clean swipe still works after a multi-touch gesture',
-    gesture.state().index === 2, String(gesture.state().index));
+    gesture.state().index === 1, String(gesture.state().index));
   stage.fire('touchstart', { touches: [{ clientX: 195, clientY: 600, identifier: 5 }] });
   await gesture.wait(16);
   stage.fire('touchmove', { touches: [{ clientX: 195, clientY: 580, identifier: 5 }] });
   stage.fire('touchend', { changedTouches: [{ clientX: 195, clientY: 568, identifier: 5 }] });
   await gesture.wait(10);
-  check('gesture: a short fast flick advances before the 42 px distance threshold',
-    gesture.state().index === 3, String(gesture.state().index));
+  check('gesture: a short fast flick stays below the v211 42 px threshold',
+    gesture.state().index === 1, String(gesture.state().index));
   gesture.cleanup();
 }
 

@@ -87,6 +87,14 @@ async function flick(x, fromY, toY) {
   await touch('touchEnd', []);
   await delay(220);
 }
+async function quickSwipe(width, fromY, toY) {
+  const point = y => ({ x: Math.round(width / 2), y, id: 1, radiusX: 1, radiusY: 1, force: 1 });
+  await touch('touchStart', [point(fromY)]);
+  await touch('touchMove', [point((fromY + toY) / 2)]);
+  await touch('touchMove', [point(toY)]);
+  await touch('touchEnd', []);
+  await delay(90);
+}
 
 function appSnapshot() {
   return `(async () => {
@@ -535,11 +543,8 @@ async function run() {
     const flickBefore = await evaluate('window.SanctuaryPlayer.snapshot().clip');
     await flick(width / 2, Math.round(height * 0.6), Math.round(height * 0.6) - 38);
     const flickAfter = await evaluate('window.SanctuaryPlayer.snapshot().clip');
-    assert.notEqual(flickAfter, flickBefore, width + ': a short fast flick did not change the frame');
-    await swipe(width, Math.round(height * 0.36), Math.round(height * 0.62));
-    const flickRestored = await evaluate('window.SanctuaryPlayer.snapshot().clip');
-    assert.equal(flickRestored, flickBefore, width + ': the reverse swipe did not return after the short flick');
-    console.log('FLICK_PASS', width, flickBefore, '->', flickAfter, '->', flickRestored);
+    assert.equal(flickAfter, flickBefore, width + ': a sub-42 px flick changed the frame, v211 threshold was lost');
+    console.log('FLICK_IGNORED_PASS', width, flickBefore, '->', flickAfter);
 
     for (const [name, selector, action] of [
       ['audio', '#stageAudioBtn', 'audio'],
@@ -581,6 +586,17 @@ async function run() {
       }
       console.log('CONTROL_TAP_PASS', width, name, JSON.stringify(tapped));
     }
+
+    const burstClips = [await evaluate('window.SanctuaryPlayer.snapshot().clip')];
+    for (let step = 0; step < 3; step += 1) {
+      await quickSwipe(width, Math.round(height * 0.62), Math.round(height * 0.36));
+      burstClips.push(await evaluate('window.SanctuaryPlayer.snapshot().clip'));
+    }
+    for (let step = 1; step < burstClips.length; step += 1) {
+      assert.notEqual(burstClips[step], burstClips[step - 1],
+        width + ': rapid swipe ' + step + ' did not change the frame');
+    }
+    console.log('RAPID_SWIPE_PASS', width, JSON.stringify(burstClips));
 
     await evaluate('localStorage.setItem("sanctuary.muted", "0")');
     await openApp(origin + '/?route=journey');
