@@ -941,18 +941,18 @@ check('manifest: the unlinked identity stays fullscreen portrait starting at the
   manifest.start_url === './?app=1' && manifest.scope === '/');
 check('manifest: the project name is «Твое пространство»',
   manifest.name === 'Твое пространство' && manifest.short_name === 'Твое пространство' &&
-  /<span class="stage-brand">Твое пространство<\/span>/.test(indexHtml) &&
+  /<span class="stage-brand"><img class="stage-brand-mark"[^>]*><span>YOURSANCTUARY<\/span>/.test(indexHtml) &&
   /brand: 'Твое пространство'/.test(appSource));
 check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
 const diagnosticsSource = read('diagnostics.js');
-check('version: shell, manifest and diagnostics are synchronized at v211',
-  VERSION === '211' &&
-  /sanctuary-shell-v211/.test(swSource) &&
-  /PANEL_VERSION = '211'/.test(diagnosticsSource) &&
-  /application shell \(v211\)/.test(appSource) &&
-  manifest.icons.every((icon) => /\?v=211$/.test(icon.src)) &&
+check('version: shell, manifest and diagnostics are synchronized at v212',
+  VERSION === '212' &&
+  /sanctuary-shell-v212/.test(swSource) &&
+  /PANEL_VERSION = '212'/.test(diagnosticsSource) &&
+  /application shell \(v212\)/.test(appSource) &&
+  manifest.icons.every((icon) => /\?v=212$/.test(icon.src)) &&
   !/\.\/manifest\.json\?v=/.test(indexHtml) &&
   !/\?v=(?:202|203|204|205|206|207|208|209|210)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json'].forEach((file) => {
@@ -961,7 +961,7 @@ check('version: shell, manifest and diagnostics are synchronized at v211',
 check('service worker: the remote brand loop is never part of the shell',
   !/branding-loop|branding\//.test(swSource) && !SHELL.some((entry) => /\.mp4(?:\?|$)/i.test(entry)));
 
-/* v211 — the share control and the route-aware audio control. */
+/* v212 — the share control and the route-aware audio control. */
 check('share: the stage overlay carries a share button and a copied-link notice',
   /id="stageShareBtn"/.test(indexHtml) && /id="stageShareLabel"/.test(indexHtml) &&
   /id="stageShareNote"/.test(indexHtml) &&
@@ -986,11 +986,14 @@ check('audio: the stage button switches behaviour by the route',
   /function stageAudioAction\(\) \{\s*if \(state\.route === 'fate'\) \{\s*nextFateMusic\(\);\s*return;\s*\}\s*toggleMute\(\);/.test(appSource) &&
   /function nextFateMusic\(\)[\s\S]{0,500}changed = Boolean\(engine\.nextFateTrack\(\)\)/.test(appSource) &&
   !/function nextFateMusic\(\)[\s\S]{0,420}state\.muted\s*=/.test(appSource));
-check('audio: the Fate control swaps the equaliser icon for a next-track icon',
-  /class="stage-next-icon"/.test(indexHtml) &&
-  /\.stage-audio\.is-next-track \.eq-bars\s*\{\s*display:none;\s*\}/.test(styleSource) &&
-  /\.stage-audio\.is-next-track \.stage-next-icon\s*\{\s*display:block;\s*\}/.test(styleSource) &&
+check('audio: the HUD uses the approved sound icon and retains route-aware behavior',
+  /class="stage-sound-icon stage-control-icon"/.test(indexHtml) &&
+  /class="stage-sound-waves"/.test(indexHtml) &&
+  /class="stage-sound-muted"/.test(indexHtml) &&
   /nextMusicLabel/.test(appSource) && /nextMusic: 'Сменить музыку'/.test(appSource));
+check('HUD: the counter is removed and share is in the bottom bar',
+  !/id="stageCounter(?:Current|Total)?"/.test(indexHtml) &&
+  /class="stage-bottom-bar"[\s\S]*?id="stageShareBtn"/.test(indexHtml));
 
 /* local references in html */
 const refs = Array.from(indexHtml.matchAll(/(?:src|href)="([^"]+)"/g), (match) => match[1])
