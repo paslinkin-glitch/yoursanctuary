@@ -967,14 +967,14 @@ check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
 const diagnosticsSource = read('diagnostics.js');
-check('version: shell, manifest and diagnostics are synchronized at v216',
-  VERSION === '216' &&
-  /sanctuary-shell-v216/.test(swSource) &&
-  /PANEL_VERSION = '216'/.test(diagnosticsSource) &&
-  /application shell \(v216\)/.test(appSource) &&
-  manifest.icons.every((icon) => /\?v=216$/.test(icon.src)) &&
+check('version: shell, manifest and diagnostics are synchronized at v217',
+  VERSION === '217' &&
+  /sanctuary-shell-v217/.test(swSource) &&
+  /PANEL_VERSION = '217'/.test(diagnosticsSource) &&
+  /application shell \(v217\)/.test(appSource) &&
+  manifest.icons.every((icon) => /\?v=217$/.test(icon.src)) &&
   !/\.\/manifest\.json\?v=/.test(indexHtml) &&
-  !/\?v=(?:202|203|204|205|206|207|208|209|210|211|212|213|214|215)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
+  !/\?v=(?:202|203|204|205|206|207|208|209|210|211|212|213|214|215|216)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json'].forEach((file) => {
   check('shell covers ' + file, shellFiles.has(file));
 });
@@ -984,8 +984,9 @@ check('service worker: the entrance photograph is precached with the shell',
   SHELL.indexOf('./assets/main-bg.webp?v=' + VERSION) !== -1);
 
 /* v212 — the share control and the route-aware audio control. */
-check('share: the stage overlay carries a share button and a copied-link notice',
-  /id="stageShareBtn"/.test(indexHtml) && /id="stageShareLabel"/.test(indexHtml) &&
+check('share: the stage overlay carries an icon-only share button and a copied-link notice',
+  /id="stageShareBtn"/.test(indexHtml) && !/id="stageShareLabel"/.test(indexHtml) &&
+  !/stage-share-label/.test(indexHtml) &&
   /id="stageShareNote"/.test(indexHtml) &&
   /class="stage-share"/.test(indexHtml) && /role="status"/.test(indexHtml));
 check('share: the player uses the system share sheet and copies the canonical link as fallback',
@@ -1032,17 +1033,51 @@ check('audio: the stage button switches behaviour by the route',
   /function stageAudioAction\(\) \{\s*if \(state\.route === 'fate'\) \{\s*nextFateMusic\(\);\s*return;\s*\}\s*toggleMute\(\);/.test(appSource) &&
   /function nextFateMusic\(\)[\s\S]{0,500}changed = Boolean\(engine\.nextFateTrack\(\)\)/.test(appSource) &&
   !/function nextFateMusic\(\)[\s\S]{0,420}state\.muted\s*=/.test(appSource));
-check('audio: the HUD uses the v211 equalizer and next-track icon with route-aware behavior',
-  /class="eq-bars"/.test(indexHtml) &&
-  /class="stage-next-icon"/.test(indexHtml) &&
-  !/stage-sound-icon/.test(indexHtml) &&
-  /\.stage-audio\.is-next-track \.stage-next-icon\{display:block;\}/.test(styleSource) &&
+check('icons: the HUD uses three 24 px line icons with the v217 stroke',
+  /<button class="stage-audio" id="stageAudioBtn" type="button" aria-label="[^"]+" aria-pressed="false">/.test(indexHtml) &&
+  /<button class="stage-hold-hint" id="stageHoldHint" type="button" aria-label="[^"]+" aria-pressed="false">/.test(indexHtml) &&
+  /<button class="stage-share" id="stageShareBtn" type="button" aria-label="[^"]+">/.test(indexHtml) &&
+  /class="stage-icon stage-sound-icon"/.test(indexHtml) &&
+  /class="stage-icon stage-pause-icon"/.test(indexHtml) &&
+  /class="stage-icon stage-share-icon"/.test(indexHtml) &&
+  /class="stage-sound-wave"/.test(indexHtml) &&
+  /class="stage-pause-bars"/.test(indexHtml) && /class="stage-pause-play"/.test(indexHtml) &&
+  !/class="eq-bars"/.test(indexHtml) && !/class="stage-next-icon"/.test(indexHtml) &&
+  (indexHtml.match(/<svg class="stage-icon/g) || []).length === 3 &&
+  (indexHtml.match(/viewBox="0 0 24 24"/g) || []).length >= 3 &&
+  (indexHtml.match(/fill="none"/g) || []).length >= 3 &&
+  (indexHtml.match(/stroke="currentColor"/g) || []).length >= 3 &&
+  (indexHtml.match(/stroke-width="1\.6"/g) || []).length >= 3 &&
+  (indexHtml.match(/stroke-linecap="round"/g) || []).length >= 3 &&
+  (indexHtml.match(/stroke-linejoin="round"/g) || []).length >= 3 &&
   /nextMusicLabel/.test(appSource) && /nextMusic: 'Сменить музыку'/.test(appSource));
-check('HUD: the v211 counter and top share button are restored',
+const bottomBarHtml = (indexHtml.match(/<div class="stage-bottom-bar">[\s\S]*?<\/div>/) || [''])[0];
+const stageTopHtml = (indexHtml.match(/<header class="stage-top">[\s\S]*?<\/header>/) || [''])[0];
+check('HUD: the counter stays above the three-control row and the header has only the brand',
   /id="stageCounterCurrent"/.test(indexHtml) && /id="stageCounterTotal"/.test(indexHtml) &&
-  /<header class="stage-top">[\s\S]*?id="stageShareBtn"/.test(indexHtml) &&
-  !/class="stage-bottom-bar"[\s\S]*?id="stageShareBtn"/.test(indexHtml) &&
-  /el\.stageCounterCurrent = byId\('stageCounterCurrent'\)/.test(appSource));
+  /el\.stageCounterCurrent = byId\('stageCounterCurrent'\)/.test(appSource) &&
+  /<span class="stage-brand">Твое пространство<\/span>/.test(stageTopHtml) &&
+  !/<button\b/.test(stageTopHtml) && !/stageShareBtn/.test(stageTopHtml) &&
+  /id="stageCounter"[\s\S]*?<\/div>/.test(bottomBarHtml) &&
+  !/id="stageShareBtn"/.test(bottomBarHtml) &&
+  indexHtml.indexOf('id="stageProgress"') < indexHtml.indexOf('class="stage-controls"') &&
+  indexHtml.indexOf('class="stage-bottom-bar"') < indexHtml.indexOf('class="stage-controls"') &&
+  /<div class="stage-controls">[\s\S]*?id="stageAudioBtn"[\s\S]*?id="stageHoldHint"[\s\S]*?id="stageShareBtn"[\s\S]*?<\/div>/.test(indexHtml));
+check('HUD: the three controls are centred, 44 px touch targets in one flex row',
+  /\.stage-controls \{[\s\S]*?display:\s*flex;[\s\S]*?align-items:\s*center;[\s\S]*?justify-content:\s*center;[\s\S]*?gap:\s*clamp\(20px,8vw,40px\);/.test(styleSource) &&
+  /\.stage-controls \.stage-audio,\s*\.stage-controls \.stage-hold-hint,\s*\.stage-controls \.stage-share \{[\s\S]*?width:\s*44px;[\s\S]*?height:\s*44px;[\s\S]*?background:\s*transparent;[\s\S]*?border:\s*0;[\s\S]*?box-shadow:\s*none;/.test(styleSource) &&
+  /\.stage-controls \.stage-icon \{[\s\S]*?width:\s*24px;[\s\S]*?height:\s*24px;/.test(styleSource) &&
+  /rgba\(255,255,255,\.92\)/.test(styleSource) &&
+  /\.stage \.stage-bottom \{ padding-bottom:max\(12px,env\(safe-area-inset-bottom\)\); \}/.test(styleSource));
+check('HUD: the icon row is pointer-transparent except for its buttons',
+  /\.stage \.stage-controls \{ pointer-events:none; \}/.test(styleSource) &&
+  /\.stage-controls \.stage-audio,\s*\.stage-controls \.stage-hold-hint,\s*\.stage-controls \.stage-share \{[\s\S]*?pointer-events:\s*auto;[\s\S]*?touch-action:\s*none;/.test(styleSource) &&
+  /\.stage-controls \.stage-audio\.is-muted \{ opacity:\.45; \}/.test(styleSource) &&
+  /\.stage-controls \.stage-audio\.is-muted \.stage-sound-wave \{ opacity:0; \}/.test(styleSource) &&
+  /\.stage-controls \.stage-hold-hint\.is-paused \.stage-pause-bars \{ display:none; \}/.test(styleSource) &&
+  /\.stage-controls \.stage-hold-hint\.is-paused \.stage-pause-play \{ display:block; \}/.test(styleSource) &&
+  /\.stage-controls \.stage-audio:active,[\s\S]*?opacity:\.6; transform:none;/.test(styleSource) &&
+  /\.stage-controls \.stage-audio:focus-visible,[\s\S]*?outline:1px solid var\(--control-active-line\);/.test(styleSource));
 
 /* local references in html */
 const refs = Array.from(indexHtml.matchAll(/(?:src|href)="([^"]+)"/g), (match) => match[1])

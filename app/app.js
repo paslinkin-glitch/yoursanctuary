@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v216). */
+/* Yoursanctuary — application shell (v217). */
 (function () {
   'use strict';
 
@@ -484,9 +484,9 @@
   }
 
   function pulse(pattern) {
-    if (navigator.vibrate) {
-      try { navigator.vibrate(pattern); } catch (_) {}
-    }
+    if (!navigator.vibrate) return;
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+    try { navigator.vibrate(pattern); } catch (_) {}
   }
 
   function readLangParam() {
@@ -806,7 +806,6 @@
 
   function applyShareCopy() {
     var pack = I18N[state.lang] || I18N.en;
-    if (el.stageShareLabel) el.stageShareLabel.textContent = pack.share || 'Share';
     if (el.stageShareBtn) el.stageShareBtn.setAttribute('aria-label', pack.shareAria || 'Share');
   }
 
@@ -814,7 +813,6 @@
     if (el.stage) el.stage.classList.toggle('is-paused', state.paused);
     if (el.stageAudioBtn) el.stageAudioBtn.classList.toggle('is-paused', state.paused);
     if (el.stageHoldHint) {
-      el.stageHoldHint.textContent = state.paused ? t('stagePaused') : t('stageHold');
       el.stageHoldHint.setAttribute('aria-label', state.paused ? t('stagePaused') : (state.lang === 'ru' ? 'Пауза' : 'Pause'));
       el.stageHoldHint.classList.toggle('is-paused', state.paused);
       el.stageHoldHint.setAttribute('aria-pressed', state.paused ? 'true' : 'false');
@@ -3453,7 +3451,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=216', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=217', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -3511,7 +3509,6 @@
     el.stageAudioBtn = byId('stageAudioBtn');
     el.stageAudioLabel = byId('stageAudioLabel');
     el.stageShareBtn = byId('stageShareBtn');
-    el.stageShareLabel = byId('stageShareLabel');
     el.stageShareNote = byId('stageShareNote');
     el.stageHoldHint = byId('stageHoldHint');
     el.stageReticle = byId('stageReticle');

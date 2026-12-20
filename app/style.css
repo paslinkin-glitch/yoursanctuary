@@ -2026,24 +2026,10 @@ body.is-stars-finale .finale {
 .fate-finale-kicker { display:none !important; }
 @media(prefers-reduced-motion:reduce) { .stage .stage-progress-tick.is-active { animation:none; } }
 
-/* v211 — share entry in the stage HUD and the route-aware audio control. */
-.stage-share{display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:0 0 auto;height:36px;min-height:36px;margin:0;padding:0 13px;color:var(--silk);font-family:var(--sans);font-weight:400;font-size:10.5px;line-height:1;letter-spacing:.09em;text-transform:uppercase;white-space:nowrap;background:rgba(22,23,21,.32);border:1px solid rgba(245,242,235,.22);border-radius:999px;pointer-events:auto;touch-action:manipulation;-webkit-user-select:none;user-select:none;opacity:.92;cursor:pointer;transition:color 200ms ease-out,opacity 200ms ease-out,border-color 200ms ease-out,transform 160ms ease;}
-.stage-share:hover,.stage-share:focus-visible{color:var(--champagne);border-color:rgba(214,199,178,.4);opacity:1;}
-.stage-share:active{transform:scale(.96);}
-.stage-share:focus-visible{outline:1px solid var(--control-active-line);outline-offset:2px;}
-.stage-share-icon{flex:0 0 auto;width:15px;height:15px;}
-.stage-share-label{display:inline-block;}
-.stage-share[hidden]{display:none!important;}
-.stage.is-story-active .stage-share{opacity:0;pointer-events:none;}
-body:not(.is-inside) .stage-share{visibility:hidden;pointer-events:none;}
-@media(max-width:359px){.stage-share{padding:0 10px;gap:5px;font-size:10px;letter-spacing:.06em;}.stage-share-icon{width:13px;height:13px;}}
+/* v211 — copied-link notice and the route-aware audio class hooks. */
 .stage-share-note{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 66px);z-index:8;margin:0;padding:9px 16px;border:1px solid rgba(245,242,235,.18);border-radius:999px;background:rgba(22,23,21,.82);color:var(--silk);font-family:var(--sans);font-weight:400;font-size:11px;line-height:1;letter-spacing:.08em;text-align:center;text-transform:uppercase;white-space:nowrap;transform:translateX(-50%);opacity:1;pointer-events:none;transition:opacity 260ms ease;}
 .stage-share-note[hidden]{display:none!important;}
 body:not(.is-inside) .stage-share-note{display:none!important;}
-.stage-next-icon{display:none;flex:0 0 auto;width:20px;height:18px;color:currentColor;}
-.stage-audio.is-next-track .eq-bars{display:none;}
-.stage-audio.is-next-track .stage-next-icon{display:block;}
-.stage-audio.is-next-track{opacity:1;}
 
 /* v163 — the choice screen: two identical liquid-glass cards, an airy serif
    title, a hairline close icon and safe-area rhythm on every edge. */
@@ -2401,3 +2387,91 @@ body:not(.is-inside) .stage-hint{display:none!important}
   background-size:cover,cover;
   background-repeat:no-repeat,no-repeat;
 }
+
+/* v217 — the three line controls live in one centred row under the counter.
+   The row itself never receives a touch; only its 44 px buttons do. */
+.stage .stage-bottom { padding-bottom:max(12px,env(safe-area-inset-bottom)); }
+.stage .stage-bottom-bar,
+.stage.is-zero-ui:not(.is-story-active,.is-error) .stage-bottom-bar {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:0;
+  min-height:0;
+  padding:0;
+}
+.stage-controls {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:clamp(20px,8vw,40px);
+  width:100%;
+  margin-top:6px;
+  pointer-events:none;
+}
+.stage .stage-controls { pointer-events:none; }
+.stage-controls .stage-audio,
+.stage-controls .stage-hold-hint,
+.stage-controls .stage-share {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:44px;
+  height:44px;
+  min-width:44px;
+  min-height:44px;
+  flex:0 0 auto;
+  margin:0;
+  padding:0;
+  color:rgba(255,255,255,.92);
+  background:transparent;
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+  font-size:0;
+  line-height:0;
+  letter-spacing:0;
+  text-transform:none;
+  opacity:1;
+  pointer-events:auto;
+  touch-action:none;
+  -webkit-user-select:none;
+  user-select:none;
+  transition:opacity 160ms ease-out;
+}
+.stage-controls .stage-icon {
+  display:block;
+  width:24px;
+  height:24px;
+  flex:0 0 auto;
+  overflow:visible;
+  pointer-events:none;
+}
+.stage-controls .stage-hold-hint::before,
+.stage-controls .stage-hold-hint::after,
+.stage-controls .stage-audio.is-muted::after {
+  content:none;
+  display:none;
+}
+.stage-controls .stage-pause-bars { display:block; }
+.stage-controls .stage-pause-play { display:none; }
+.stage-controls .stage-hold-hint.is-paused .stage-pause-bars { display:none; }
+.stage-controls .stage-hold-hint.is-paused .stage-pause-play { display:block; }
+.stage-controls .stage-audio.is-muted { opacity:.45; }
+.stage-controls .stage-audio.is-muted .stage-sound-wave { opacity:0; }
+.stage-controls .stage-audio:active,
+.stage-controls .stage-hold-hint:active,
+.stage-controls .stage-share:active { opacity:.6; transform:none; }
+.stage-controls .stage-audio:hover,
+.stage-controls .stage-hold-hint:hover,
+.stage-controls .stage-share:hover,
+.stage-controls .stage-audio.is-paused,
+.stage-controls .stage-hold-hint.is-paused { color:rgba(255,255,255,.92); }
+.stage-controls .stage-audio:focus-visible,
+.stage-controls .stage-hold-hint:focus-visible,
+.stage-controls .stage-share:focus-visible {
+  outline:1px solid var(--control-active-line);
+  outline-offset:2px;
+}
+.stage.is-story-active .stage-controls { display:none !important; }
+body:not(.is-inside) .stage-controls { visibility:hidden; pointer-events:none; }

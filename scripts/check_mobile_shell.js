@@ -139,7 +139,51 @@ function appSnapshot() {
       };
     });
     const bar = document.querySelector('.stage-bottom-bar');
+    const controls = document.querySelector('.stage-controls');
     const top = document.querySelector('.stage-top');
+    const shareButton = document.getElementById('stageShareBtn');
+    const buttonInfo = (id) => {
+      const element = document.getElementById(id);
+      if (!element) return null;
+      const rect = element.getBoundingClientRect();
+      const computed = getComputedStyle(element);
+      const icon = element.querySelector('svg.stage-icon');
+      const iconComputed = icon ? getComputedStyle(icon) : null;
+      const bars = element.querySelector('.stage-pause-bars');
+      const play = element.querySelector('.stage-pause-play');
+      return {
+        id, left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom,
+        width: rect.width, height: rect.height,
+        display: computed.display, visibility: computed.visibility, opacity: computed.opacity,
+        pointerEvents: computed.pointerEvents, touchAction: computed.touchAction,
+        backgroundColor: computed.backgroundColor, borderTopWidth: computed.borderTopWidth,
+        borderRadius: computed.borderRadius, boxShadow: computed.boxShadow,
+        ariaLabel: element.getAttribute('aria-label'), ariaPressed: element.getAttribute('aria-pressed'),
+        text: element.textContent.replace(/\s+/g, ' ').trim(),
+        icon: icon ? {
+          width: iconComputed.width, height: iconComputed.height,
+          strokeWidth: icon.getAttribute('stroke-width'), linecap: icon.getAttribute('stroke-linecap'),
+          linejoin: icon.getAttribute('stroke-linejoin'), fill: icon.getAttribute('fill')
+        } : null,
+        pauseBars: bars ? getComputedStyle(bars).display : null,
+        pausePlay: play ? getComputedStyle(play).display : null,
+        waveOpacity: Array.from(element.querySelectorAll('.stage-sound-wave')).map((wave) => getComputedStyle(wave).opacity)
+      };
+    };
+    const controlRow = controls ? {
+      display: getComputedStyle(controls).display,
+      alignItems: getComputedStyle(controls).alignItems,
+      justifyContent: getComputedStyle(controls).justifyContent,
+      gap: parseFloat(getComputedStyle(controls).gap) || 0,
+      pointerEvents: getComputedStyle(controls).pointerEvents,
+      rect: rectOf(controls),
+      items: ['stageAudioBtn', 'stageHoldHint', 'stageShareBtn'].map(buttonInfo)
+    } : null;
+    const topVisible = top ? Array.from(top.children).filter((node) => {
+      const style = getComputedStyle(node);
+      const box = node.getBoundingClientRect();
+      return style.display !== 'none' && style.visibility !== 'hidden' && box.width > 0 && box.height > 0;
+    }).map((node) => node.className) : [];
     const snapshot = window.SanctuaryPlayer && typeof window.SanctuaryPlayer.snapshot === 'function'
       ? window.SanctuaryPlayer.snapshot() : null;
     const sceneMeta = document.getElementById('stageSceneMeta');
@@ -179,15 +223,22 @@ function appSnapshot() {
       videoObjectFit: getComputedStyle(video).objectFit,
       videos,
       barPointerEvents: bar ? getComputedStyle(bar).pointerEvents : null,
+      controlsPointerEvents: controls ? getComputedStyle(controls).pointerEvents : null,
+      controlRow,
+      topVisible,
       topShare: Boolean(top && top.querySelector('#stageShareBtn')),
-      bottomShare: Boolean(bar && bar.querySelector('#stageShareBtn')),
+      bottomShare: Boolean(controls && shareButton && controls.contains(shareButton)),
       counter: Boolean(document.getElementById('stageCounterCurrent') && document.getElementById('stageCounterTotal')),
+      progressRect: rectOf(document.querySelector('.stage-progress')),
+      counterRect: rectOf(document.querySelector('.stage-counter')),
+      bottomBarRect: rectOf(bar),
       hud: style('#hud'),
       audio: style('#stageAudioBtn'),
       menu: {
         top: style('.stage-top'),
         progress: style('.stage-progress'),
         bottom: style('.stage-bottom-bar'),
+        controls: style('.stage-controls'),
         audio: style('#stageAudioBtn'),
         hold: style('#stageHoldHint'),
         share: style('#stageShareBtn')
@@ -268,9 +319,57 @@ function checkDirectEntry(result, width, label) {
     label + ': a swipe preview state is still applied at rest: ' + result.stageClass);
   assert(result.barPointerEvents === 'none',
     label + ': the bottom bar strip intercepts touches: ' + result.barPointerEvents);
-  assert(result.topShare === true && result.bottomShare === false,
-    label + ': share is not back in the top panel: ' + JSON.stringify({ top: result.topShare, bottom: result.bottomShare }));
-  assert(result.counter === true, label + ': the v211 scene counter is missing');
+  assert(result.controlsPointerEvents === 'none',
+    label + ': the icon row intercepts touches outside its buttons: ' + result.controlsPointerEvents);
+  assert(result.topShare === false && result.bottomShare === true,
+    label + ': share is not in the bottom control row: ' + JSON.stringify({ top: result.topShare, bottom: result.bottomShare }));
+  assert(Array.isArray(result.topVisible) && result.topVisible.length === 1 && result.topVisible[0] === 'stage-brand',
+    label + ': the header still shows something besides the brand: ' + JSON.stringify(result.topVisible));
+  assert(result.counter === true, label + ': the scene counter is missing');
+  const row = result.controlRow;
+  assert(row && row.display === 'flex' && row.alignItems === 'center' && row.justifyContent === 'center',
+    label + ': the three controls are not one centred flex row: ' + JSON.stringify(row));
+  assert(row.pointerEvents === 'none',
+    label + ': the control row is not pointer-transparent: ' + row.pointerEvents);
+  assert(row.gap >= 19.9 && row.gap <= 40.1,
+    label + ': the control gap is outside clamp(20px, 8vw, 40px): ' + row.gap);
+  assert(Array.isArray(row.items) && row.items.length === 3,
+    label + ': the control row does not hold exactly three buttons: ' + JSON.stringify(row.items));
+  const [sound, pause, share] = row.items;
+  for (const [name, item] of [['sound', sound], ['pause', pause], ['share', share]]) {
+    assert(item, label + ': missing ' + name + ' control');
+    assert(item.display !== 'none' && item.visibility === 'visible' && Number(item.opacity) > 0.8,
+      label + ': ' + name + ' control is hidden: ' + JSON.stringify(item));
+    assert(item.width >= 44 && item.height >= 44,
+      label + ': ' + name + ' control is smaller than 44x44: ' + JSON.stringify(item));
+    assert(Math.abs(item.top - sound.top) <= 0.75,
+      label + ': ' + name + ' control is off the horizontal axis');
+    assert(item.pointerEvents === 'auto' && item.touchAction === 'none',
+      label + ': ' + name + ' control does not own its touch: ' + JSON.stringify(item));
+    assert(item.backgroundColor === 'rgba(0, 0, 0, 0)' && item.borderTopWidth === '0px' &&
+      item.boxShadow === 'none' && item.borderRadius === '0px',
+      label + ': ' + name + ' control carries a fill, frame or shadow: ' + JSON.stringify(item));
+    assert(Boolean(item.ariaLabel), label + ': ' + name + ' control has no aria-label');
+    assert(item.icon && item.icon.width === '24px' && item.icon.height === '24px' &&
+      item.icon.strokeWidth === '1.6' && item.icon.linecap === 'round' &&
+      item.icon.linejoin === 'round' && item.icon.fill === 'none',
+      label + ': ' + name + ' icon is not a 24 px line icon: ' + JSON.stringify(item.icon));
+  }
+  assert(sound.right < pause.left && pause.right < share.left,
+    label + ': the control order is not sound -> pause -> share: ' + JSON.stringify(row.items.map((item) => item.id)));
+  assert(share.text === '', label + ': the share control still carries a visible text label');
+  assert(sound.ariaPressed === 'false' && pause.ariaPressed === 'false' && share.ariaPressed === null,
+    label + ': the control pressed states are not set');
+  assert(sound.icon && sound.waveOpacity.length === 2 && sound.waveOpacity.every((value) => Number(value) === 1),
+    label + ': the sound icon lost its sound waves');
+  assert(pause.pauseBars === 'block' && pause.pausePlay === 'none',
+    label + ': the pause control does not show two bars at rest');
+  assert(result.progressRect && result.counterRect && result.bottomBarRect &&
+    result.progressRect.bottom <= result.counterRect.top + 0.5 &&
+    result.counterRect.bottom <= row.rect.top + 0.5 &&
+    result.bottomBarRect.bottom <= row.rect.top + 0.5,
+    label + ': the control row is not directly under the progress and counter: ' +
+      JSON.stringify({ progress: result.progressRect, counter: result.counterRect, row: row.rect }));
   assert(result.hud.position === 'absolute' && result.hud.pointerEvents === 'none' &&
     result.hud.visibility === 'visible' && Number(result.hud.opacity) > 0.99,
     label + ': the menu is not an overlay outside the layout: ' + JSON.stringify(result.hud));
@@ -336,7 +435,7 @@ async function run() {
   await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   await send('Emulation.setCPUThrottlingRate', { rate: 4 });
 
-  for (const [width, height] of [[320, 640], [390, 844]]) {
+  for (const [width, height] of [[320, 640], [390, 844], [844, 390]]) {
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true });
     await openApp(origin + '/');
     const first = await evaluate(appSnapshot());
@@ -456,8 +555,8 @@ async function run() {
     await openApp(origin + '/?route=fate');
     const fateAudio = await evaluate(`(() => {
       const button = document.getElementById('stageAudioBtn');
-      const equalizer = button.querySelector('.eq-bars');
-      const nextIcon = button.querySelector('.stage-next-icon');
+      const soundIcon = button.querySelector('.stage-sound-icon');
+      const waves = Array.from(button.querySelectorAll('.stage-sound-wave'));
       const calls = [];
       const originalSetMuted = window.SanctuaryAudio.setMuted;
       const originalNext = window.SanctuaryAudio.nextFateTrack;
@@ -475,10 +574,10 @@ async function run() {
         label: button.getAttribute('aria-label'),
         next: button.classList.contains('is-next-track'),
         muted: button.classList.contains('is-muted'),
-        hasEqualizer: Boolean(equalizer),
-        equalizer: equalizer ? getComputedStyle(equalizer).display : 'missing',
-        hasNextIcon: Boolean(nextIcon),
-        nextIcon: nextIcon ? getComputedStyle(nextIcon).display : 'missing',
+        hasSoundIcon: Boolean(soundIcon),
+        soundIcon: soundIcon ? getComputedStyle(soundIcon).display : 'missing',
+        waveCount: waves.length,
+        waves: waves.map((wave) => getComputedStyle(wave).opacity),
         stored: localStorage.getItem('sanctuary.muted')
       };
       button.click();
@@ -497,10 +596,10 @@ async function run() {
     assert.equal(fateAudio.before.action, 'next-track', 'Fate audio button is not the track switch');
     assert.equal(fateAudio.before.label, 'Сменить музыку', 'Fate audio button has no next-track label');
     assert.equal(fateAudio.before.muted, false, 'Fate audio button is shown as a mute control');
-    assert.equal(fateAudio.before.hasEqualizer, true, 'Fate audio button lost the equalizer');
-    assert.equal(fateAudio.before.equalizer, 'none', 'Fate audio button shows the equalizer');
-    assert.equal(fateAudio.before.hasNextIcon, true, 'Fate audio button lost the next-track icon');
-    assert.equal(fateAudio.before.nextIcon, 'block', 'Fate audio button hides its next-track icon');
+    assert.equal(fateAudio.before.hasSoundIcon, true, 'Fate audio button lost the speaker icon');
+    assert.equal(fateAudio.before.soundIcon, 'block', 'Fate audio button hides the speaker icon');
+    assert.equal(fateAudio.before.waveCount, 2, 'Fate audio button lost its sound waves');
+    assert.deepEqual(fateAudio.before.waves, ['1', '1'], 'Fate audio button dims its sound waves');
     assert.deepEqual(fateAudio.calls, ['next'], 'Fate button muted/unmuted instead of switching tracks');
     assert.equal(fateAudio.after.next, true, 'Fate button lost the next-track state');
     assert.equal(fateAudio.after.muted, false, 'Fate button turned mute on after the tap');
@@ -625,6 +724,41 @@ async function run() {
     assert.equal(panelRestored, panelBefore, width + ': the reverse swipe did not restore the scene after the bottom-panel drag');
     console.log('PANEL_SWIPE_PASS', width, panelPoint, panelBefore, '->', panelAfter, '->', panelRestored);
 
+    const gapPoint = await evaluate(`(() => {
+      const row = document.querySelector('.stage-controls');
+      const rowRect = row.getBoundingClientRect();
+      const buttons = Array.from(row.querySelectorAll('button')).map((button) => button.getBoundingClientRect());
+      const y = rowRect.top + rowRect.height / 2;
+      for (let i = 0; i < buttons.length - 1; i += 1) {
+        const left = buttons[i];
+        const right = buttons[i + 1];
+        const gap = right.left - left.right;
+        if (gap < 4) continue;
+        const x = (left.right + right.left) / 2;
+        const hit = document.elementFromPoint(x, y);
+        return {
+          x: Math.round(x), y: Math.round(y), hitId: hit && hit.id,
+          hitClass: hit && String(hit.className || ''),
+          inRow: Boolean(hit && hit.closest && hit.closest('.stage-controls')),
+          pointerEvents: getComputedStyle(row).pointerEvents
+        };
+      }
+      return null;
+    })()`);
+    assert(gapPoint && !gapPoint.inRow && gapPoint.pointerEvents === 'none',
+      width + ': the gap between the three controls is intercepted: ' + JSON.stringify(gapPoint));
+    console.log('CONTROL_GAP_HIT_PASS', width, JSON.stringify(gapPoint));
+    const gapBefore = await evaluate('window.SanctuaryPlayer.snapshot().clip');
+    await drag(gapPoint.x, gapPoint.y, gapPoint.y - 150);
+    const gapAfter = await evaluate('window.SanctuaryPlayer.snapshot().clip');
+    assert.notEqual(gapAfter, gapBefore,
+      width + ': a drag starting between the controls did not change the frame');
+    await swipe(width, Math.round(height * 0.36), Math.round(height * 0.62));
+    const gapRestored = await evaluate('window.SanctuaryPlayer.snapshot().clip');
+    assert.equal(gapRestored, gapBefore,
+      width + ': the reverse swipe did not restore the scene after the gap drag');
+    console.log('CONTROL_GAP_SWIPE_PASS', width, gapPoint, gapBefore, '->', gapAfter, '->', gapRestored);
+
     const flickBefore = await evaluate('window.SanctuaryPlayer.snapshot().clip');
     await flick(width / 2, Math.round(height * 0.6), Math.round(height * 0.6) - 38);
     const flickAfter = await evaluate('window.SanctuaryPlayer.snapshot().clip');
@@ -727,11 +861,10 @@ async function run() {
       const button = document.getElementById('stageShareBtn');
       const rect = button.getBoundingClientRect();
       const style = getComputedStyle(button);
-      const brand = document.querySelector('.stage-brand').getBoundingClientRect();
       return {
         x: rect.left + rect.width / 2, y: rect.top + rect.height / 2,
         width: rect.width, height: rect.height, left: rect.left, right: rect.right, top: rect.top,
-        brandRight: brand.right, display: style.display, visibility: style.visibility,
+        display: style.display, visibility: style.visibility,
         opacity: style.opacity, pointerEvents: style.pointerEvents,
         label: button.textContent.replace(/\\s+/g, ' ').trim()
       };
@@ -741,9 +874,8 @@ async function run() {
     assert.equal(shareBox.visibility, 'visible', 'The share button is not visible: ' + JSON.stringify(shareBox));
     assert.ok(Number(shareBox.opacity) > 0.5, 'The share button is transparent: ' + JSON.stringify(shareBox));
     assert.equal(shareBox.pointerEvents, 'auto', 'The share button does not receive taps: ' + JSON.stringify(shareBox));
-    assert.ok(shareBox.left >= shareBox.brandRight - 1,
-      'The share button overlaps the brand: ' + JSON.stringify(shareBox));
-    assert.equal(shareBox.label, 'Поделиться', 'The share button lost its label');
+    assert.ok(shareBox.top > height / 2, 'The share button is not in the lower panel: ' + JSON.stringify(shareBox));
+    assert.equal(shareBox.label, '', 'The share button still has a visible text label');
     const shareRouteBefore = await evaluate(`({ route: window.SanctuaryAudio.route(),
       clip: window.SanctuaryPlayer.snapshot().clip })`);
     await tap(Math.round(shareBox.x), Math.round(shareBox.y));
@@ -814,6 +946,10 @@ async function run() {
     return document.querySelector('[data-lang="ru"]').getAttribute('aria-pressed');
   })()`);
   assert.equal(lang, 'true', 'Russian language switch failed');
+
+  // The landing keeps its own portrait target; the app loop above has already
+  // covered the 844x390 landscape viewport.
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
 
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
     window.__frameFsRequests = [];
