@@ -437,8 +437,13 @@ const visibleLandingCtas = (source) => {
 const landingCtaCheck = (source) => {
   const ctas = visibleLandingCtas(source);
   const watch = ctas.find((tag) => tag.indexOf('id="watch-now"') !== -1) || '';
-  const store = ctas.find((tag) => tag.indexOf('id="install-rustore"') !== -1) || '';
-  return ctas.length === 2 &&
+  const menu = (source.match(/<nav class="menu-nav"[\s\S]*?<\/nav>/) || [''])[0];
+  const menuLinks = Array.from(menu.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g), (match) => match[0]);
+  const storeLinks = menuLinks.filter((tag) => tag.indexOf('href="' + RUSTORE_URL + '"') !== -1);
+  const store = storeLinks[0] || '';
+  return ctas.length === 1 &&
+    source.split(RUSTORE_URL).length - 1 === 1 &&
+    storeLinks.length === 1 &&
     ctas.every((tag) => /^<a\b/.test(tag)) &&
     watch.indexOf('href="' + LIVE_APP_URL + '?app=1"') !== -1 &&
     /Войти в пространство/.test(watch) &&
@@ -457,8 +462,8 @@ const landingCtaCheck = (source) => {
     source.indexOf('href="https://yoursanctuary.ru/privacy.html"') !== -1 &&
     source.indexOf('https://paslinkin-glitch.github.io/yoursanctuary-feedback/') !== -1;
 };
-check('links: the main-domain landing offers exactly two CTAs, watch and install', landingCtaCheck(rootLandingSource));
-check('links: the landing source offers exactly two CTAs, watch and install', landingCtaCheck(landingDirSource));
+check('links: the main-domain landing offers one watch CTA and an install link in the menu', landingCtaCheck(rootLandingSource));
+check('links: the landing source offers one watch CTA and an install link in the menu', landingCtaCheck(landingDirSource));
 const landingFullscreenCheck = (source) =>
   source.indexOf("getElementById('watch-now')") !== -1 &&
   source.indexOf("createElement('iframe')") !== -1 &&

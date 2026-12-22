@@ -678,6 +678,8 @@ async function run() {
   await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   await send('Emulation.setCPUThrottlingRate', { rate: 4 });
 
+  const landingOnly = process.argv.includes('--landing-only');
+  if (!landingOnly) {
   for (const [width, height] of [[320, 640], [390, 844], [844, 390]]) {
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true });
     await openApp(origin + '/');
@@ -1191,9 +1193,10 @@ async function run() {
     return document.querySelector('[data-lang="ru"]').getAttribute('aria-pressed');
   })()`);
   assert.equal(lang, 'true', 'Russian language switch failed');
+  }
 
-  // The landing keeps its own portrait target; the app loop above has already
-  // covered the 844x390 landscape viewport.
+  // The landing can also be checked independently; the default still runs all app regressions.
+  // Reset to the portrait entry viewport before checking landing layouts.
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
 
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
@@ -1338,10 +1341,10 @@ async function run() {
   assert(landing.menu && landing.menu.hidden === 'true' && landing.menu.inert === true &&
     landing.menu.expanded === 'false', 'Menu is not initially closed: ' + JSON.stringify(landing.menu));
 
-  const landingSizes = [[320, 640], [360, 800], [390, 844], [430, 932]];
+  const landingSizes = [[320, 640], [360, 800], [390, 844], [430, 932], [768, 1024], [1440, 900]];
   for (const [width, height] of landingSizes) {
     await send('Emulation.setDeviceMetricsOverride', {
-      width, height, deviceScaleFactor: 2, mobile: true
+      width, height, deviceScaleFactor: width < 760 ? 2 : 1, mobile: width < 760
     });
     await evaluate('window.scrollTo(0, 0)');
     await delay(160);
@@ -1362,7 +1365,8 @@ async function run() {
       return {
         width: innerWidth, height: innerHeight, scrollWidth: document.documentElement.scrollWidth,
         hero: rectOf('#hero'), header: rectOf('.site-header'), headerActions: rectOf('.header-actions'),
-        brand: rectOf('.brand'), counter: rectOf('#counter'),
+        brand: rectOf('.brand'), counter: rectOf('#counter'), headline: rectOf('#headline'),
+        description: rectOf('#desc'), plotHeading: rectOf('.plot-heading'), actionNote: rectOf('.action-note'),
         actions: rectOf('.actions'), tabs: rects('.slide-tab'),
         buttons: rects('.brand, #moment-open, #menu-toggle, .slide-tab, #watch-now'),
         ctas: rects('.actions > a'),
@@ -1394,10 +1398,19 @@ async function run() {
     assert(layout.buttons.every(item => item.height >= 44 && item.width >= 44 &&
       item.left >= -1 && item.right <= width + 1),
       width + 'x' + height + ': a landing touch target is smaller than 44px: ' + JSON.stringify(layout.buttons));
-    assert(layout.counter && layout.counter.top >= layout.header.bottom - 0.5,
-      width + 'x' + height + ': hero copy overlaps the header: ' + JSON.stringify(layout.counter));
-    assert(layout.counter.top <= height * 0.4,
-      width + 'x' + height + ': hero copy leaves too much empty space above: ' + JSON.stringify(layout.counter));
+    // Editorial layout intentionally gives the photo the upper part of the screen.
+    // Test the actual reading order and safe area, not the old top-aligned counter position.
+    assert(layout.headline && layout.headline.top >= layout.header.bottom - 0.5 &&
+      layout.headline.top <= height * 0.65,
+      width + 'x' + height + ': headline is obscured or placed too far down: ' + JSON.stringify(layout.headline));
+    assert(layout.description && layout.plotHeading && layout.counter &&
+      layout.headline.bottom <= layout.description.top + 0.5 &&
+      layout.description.bottom <= layout.plotHeading.top + 0.5 &&
+      layout.plotHeading.bottom <= layout.tabs[0].top + 0.5,
+      width + 'x' + height + ': editorial reading order is broken: ' + JSON.stringify(layout));
+    assert(layout.actionNote && layout.actionNote.top >= layout.ctas[0].bottom - 0.5 &&
+      layout.actionNote.bottom <= height + 0.5,
+      width + 'x' + height + ': registration/install clarification is outside the first screen');
     assert(layout.tabs.length === 3 && layout.tabs.every(item => item.top >= layout.hero.top &&
       item.bottom <= layout.hero.bottom + 0.5 && item.left >= -1 && item.right <= width + 1),
       width + 'x' + height + ': slide tabs are outside the hero: ' + JSON.stringify(layout.tabs));
@@ -1411,6 +1424,27 @@ async function run() {
     assert.equal(layout.footerLinkCount, 0, width + 'x' + height + ': landing footer gained links');
     assert(layout.menuClosed, width + 'x' + height + ': menu is not closed on load');
     assert(layout.imageLoaded, width + 'x' + height + ': hero photograph did not load');
+
+    const expectedRoutes = ['', '&route=journey', '&route=stars'];
+    for (let story = 0; story < 3; story += 1) {
+      await evaluate('document.querySelectorAll(".slide-tab")[' + story + '].click()');
+      await delay(160);
+      const slideFit = await evaluate(`(() => {
+        const cta = document.getElementById('watch-now'), rect = cta.getBoundingClientRect();
+        return { top: rect.top, bottom: rect.bottom, href: cta.getAttribute('href'),
+          selected: [...document.querySelectorAll('.slide-tab')].map(tab => tab.getAttribute('aria-pressed')),
+          scrollWidth: document.documentElement.scrollWidth,
+          headlineTop: document.getElementById('headline').getBoundingClientRect().top };
+      })()`);
+      assert.equal(slideFit.href, LIVE_APP_URL + '?app=1' + expectedRoutes[story]);
+      assert.equal(slideFit.selected.filter(value => value === 'true').length, 1);
+      assert.equal(slideFit.selected[story], 'true');
+      assert(slideFit.scrollWidth <= width + 1 && slideFit.bottom <= height + 1 &&
+        Math.abs(slideFit.top - layout.ctas[0].top) <= 1 &&
+        slideFit.headlineTop >= layout.header.bottom - 0.5,
+        width + 'x' + height + ': story switch moved CTA or clipped content: ' + JSON.stringify(slideFit));
+    }
+    await evaluate('document.querySelectorAll(".slide-tab")[0].click()');
 
     await evaluate('document.getElementById("menu-toggle").click()');
     await delay(420);
@@ -1814,7 +1848,7 @@ async function run() {
   console.log('LANDING_SHELL_PASS', JSON.stringify(landing));
 
   assert.deepEqual(errors, [], 'Uncaught browser exceptions');
-  console.log('MOBILE_SHELL_OK (emulated viewport, 4x CPU throttle, external requests held)');
+  console.log((landingOnly ? 'LANDING_ONLY_OK' : 'MOBILE_SHELL_OK') + ' (emulated viewport, 4x CPU throttle, external requests held)');
 }
 run().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {
   if (socket) socket.close();
