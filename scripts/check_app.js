@@ -445,7 +445,10 @@ const landingCtaCheck = (source) => {
     source.split(RUSTORE_URL).length - 1 === 1 &&
     storeLinks.length === 1 &&
     ctas.every((tag) => /^<a\b/.test(tag)) &&
-    watch.indexOf('href="' + LIVE_APP_URL + '?app=1"') !== -1 &&
+    watch.indexOf(' href="#entry-preview"') !== -1 &&
+    watch.indexOf('data-app-href="' + LIVE_APP_URL + '?app=1"') !== -1 &&
+    /data-entry-mode="(?:preview|live)"/.test(source) &&
+    source.includes('id="entry-preview"') &&
     /Войти в пространство/.test(watch) &&
     store.indexOf('href="' + RUSTORE_URL + '"') !== -1 &&
     /target="_blank"/.test(store) &&

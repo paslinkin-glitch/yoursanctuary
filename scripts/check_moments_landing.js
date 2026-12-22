@@ -95,12 +95,17 @@ for (const [name, html] of Object.entries(copies)) {
     /\.photo img\{[^}]*object-fit:cover/.test(html) &&
     /\.photo img\{[^}]*mask-image:linear-gradient/.test(html));
 
-  check(name + ': the primary CTA uses the working app target',
+  check(name + ': the primary CTA preserves the real app address and temporary safe placeholder',
     (() => {
       const actions = (html.match(/<div class="actions">([\s\S]*?)<\/div>/) || ['', ''])[1];
       const links = actions.match(/<a\b/g) || [];
       return links.length === 1 &&
-        /id="watch-now"[^>]*href="https:\/\/digital-sanctuary\.website\.twcstorage\.ru\/\?app=1"/.test(actions) &&
+        /data-entry-mode="(?:preview|live)"/.test(html) &&
+        /id="watch-now"[^>]*\shref="#entry-preview"/.test(actions) &&
+        /id="watch-now"[^>]*data-app-href="https:\/\/digital-sanctuary\.website\.twcstorage\.ru\/\?app=1"/.test(actions) &&
+        html.includes('id="entry-preview"') &&
+        html.includes("watch.addEventListener('click'") &&
+        html.includes("getAttribute('data-entry-mode') === 'preview'") &&
         /id="watch-now"[^>]*aria-label="Войти в пространство"/.test(actions);
     })());
 
@@ -171,7 +176,9 @@ for (const [name, html] of Object.entries(copies)) {
     html.includes('aria-pressed="true"') &&
     html.includes('ArrowLeft') && html.includes('ArrowRight') &&
     html.includes("tab.setAttribute('aria-pressed', String(active))") &&
-    html.includes("watch.href = APP_BASE + item.route") &&
+    html.includes("var appHref = APP_BASE + item.route") &&
+    html.includes("watch.setAttribute('data-app-href', appHref)") &&
+    html.includes("watch.href = preview ? '#entry-preview' : appHref") &&
     html.includes("hero.addEventListener('touchstart'") &&
     html.includes("hero.addEventListener('touchend'") &&
     html.includes("event.key === 'ArrowLeft'") &&

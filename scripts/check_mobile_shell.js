@@ -1263,7 +1263,7 @@ async function run() {
       const rect = element.getBoundingClientRect();
       const style = getComputedStyle(element);
       return { tag: element.tagName, id: element.id, text: element.textContent.replace(/\\s+/g, ' ').trim(),
-        href: element.getAttribute('href'), target: element.getAttribute('target'), rel: element.getAttribute('rel'),
+        href: element.getAttribute('href'), appHref: element.getAttribute('data-app-href'), target: element.getAttribute('target'), rel: element.getAttribute('rel'),
         visible: style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity) > 0.99 &&
           rect.width > 0 && rect.height > 0 && rect.top >= 0 && rect.bottom <= innerHeight + 1 &&
           rect.left >= -1 && rect.right <= innerWidth + 1 };
@@ -1276,7 +1276,7 @@ async function run() {
     const privacy = menuItems.find(link => /Политика/.test(link.text));
     const resources = performance.getEntriesByType('resource').map(entry => entry.name);
     return {
-      ctas, width: innerWidth, scrollWidth: document.documentElement.scrollWidth,
+      ctas, entryMode: document.documentElement.getAttribute('data-entry-mode'), width: innerWidth, scrollWidth: document.documentElement.scrollWidth,
       heroVideoCount: document.querySelectorAll('#hero video').length,
       hasFeed: !!document.querySelector('#moments-feed'),
       hasMomentsSection: !!document.querySelector('#moments'),
@@ -1323,7 +1323,9 @@ async function run() {
   const watch = landing.ctas[0];
   assert(watch && watch.tag === 'A' && watch.visible, 'Landing watch CTA is not a visible link');
   assert.equal(watch.text, 'Войти в пространство', 'Watch CTA label changed');
-  assert.equal(watch.href, LIVE_APP_URL + '?app=1', 'Watch CTA target changed');
+  assert(['preview','live'].includes(landing.entryMode), 'Unknown landing entry mode');
+  assert.equal(watch.appHref, LIVE_APP_URL + '?app=1', 'Stored app CTA target changed');
+  assert.equal(watch.href, landing.entryMode === 'preview' ? '#entry-preview' : watch.appHref, 'Watch CTA uses wrong entry mode');
   assert.equal(landing.footerCount, 1, 'Landing must expose exactly one shared footer');
   assert.equal(landing.footerLinkCount, 0, 'Landing footer must stay minimal and link-free');
   assert(landing.footerText.indexOf('© Твое пространство') === 0, 'Landing footer copy changed: ' + landing.footerText);
@@ -1431,18 +1433,37 @@ async function run() {
       await delay(160);
       const slideFit = await evaluate(`(() => {
         const cta = document.getElementById('watch-now'), rect = cta.getBoundingClientRect();
-        return { top: rect.top, bottom: rect.bottom, href: cta.getAttribute('href'),
+        return { top: rect.top, bottom: rect.bottom, href: cta.getAttribute('href'), appHref: cta.getAttribute('data-app-href'),
           selected: [...document.querySelectorAll('.slide-tab')].map(tab => tab.getAttribute('aria-pressed')),
           scrollWidth: document.documentElement.scrollWidth,
           headlineTop: document.getElementById('headline').getBoundingClientRect().top };
       })()`);
-      assert.equal(slideFit.href, LIVE_APP_URL + '?app=1' + expectedRoutes[story]);
+      assert.equal(slideFit.appHref, LIVE_APP_URL + '?app=1' + expectedRoutes[story]);
+      assert.equal(slideFit.href, landing.entryMode === 'preview' ? '#entry-preview' : slideFit.appHref);
       assert.equal(slideFit.selected.filter(value => value === 'true').length, 1);
       assert.equal(slideFit.selected[story], 'true');
       assert(slideFit.scrollWidth <= width + 1 && slideFit.bottom <= height + 1 &&
         Math.abs(slideFit.top - layout.ctas[0].top) <= 1 &&
         slideFit.headlineTop >= layout.header.bottom - 0.5,
         width + 'x' + height + ': story switch moved CTA or clipped content: ' + JSON.stringify(slideFit));
+      if (landing.entryMode === 'preview') {
+        const placeholder = await evaluate(`(() => {
+          document.getElementById('watch-now').click();
+          return { opened: document.getElementById('entry-preview').open,
+            title: document.getElementById('entry-preview-title').textContent,
+            url: location.href, frame: !!document.getElementById('sanctuary-app'),
+            seen: localStorage.getItem('sanctuary.launch.seen') };
+        })()`);
+        assert(placeholder.opened && placeholder.title.includes(['Свобода','Путь','К звёздам'][story]),
+          'Wrong temporary plot dialog: ' + JSON.stringify(placeholder));
+        assert.equal(placeholder.url, landingOrigin + '/', 'Placeholder navigated away');
+        assert.equal(placeholder.frame, false, 'Placeholder created a player iframe');
+        assert.equal(placeholder.seen, null, 'Placeholder falsely remembered an app launch');
+        await evaluate('document.querySelector("#entry-preview [data-dialog-close]").click()');
+        await delay(60);
+        assert(await evaluate('!document.getElementById("entry-preview").open && document.activeElement.id === "watch-now"'),
+          'Placeholder did not close or restore focus');
+      }
     }
     await evaluate('document.querySelectorAll(".slide-tab")[0].click()');
 
@@ -1774,6 +1795,7 @@ async function run() {
     await delay(150);
     const selected = await evaluate(`(() => ({
       watch: document.getElementById('watch-now').getAttribute('href'),
+      appHref: document.getElementById('watch-now').getAttribute('data-app-href'),
       image: document.querySelector('.scene-image').getAttribute('src'),
       active: Array.from(document.querySelectorAll('.slide-tab'))
         .filter(item => item.getAttribute('aria-pressed') === 'true')
@@ -1781,8 +1803,9 @@ async function run() {
       activeClass: Array.from(document.querySelectorAll('.slide-tab.active'))
         .map(item => item.getAttribute('data-slide'))
     }))()`);
-    assert.equal(selected.watch, LIVE_APP_URL + '?app=1&route=' + route,
-      'Slide ' + route + ' did not synchronize the main CTA: ' + JSON.stringify(selected));
+    assert.equal(selected.appHref, LIVE_APP_URL + '?app=1&route=' + route,
+      'Slide ' + route + ' did not preserve app address: ' + JSON.stringify(selected));
+    assert.equal(selected.watch, landing.entryMode === 'preview' ? '#entry-preview' : selected.appHref);
     assert(selected.image.endsWith(file), 'Slide ' + route + ' did not switch to its local image: ' + selected.image);
     assert.deepEqual(selected.active, [String(index)], 'Slide ' + route + ' did not mark its tab');
     assert.deepEqual(selected.activeClass, [String(index)], 'Slide ' + route + ' did not highlight its tab');
@@ -1791,6 +1814,10 @@ async function run() {
   await delay(120);
   assert.equal(await evaluate('document.querySelectorAll(".slide-tab")[0].getAttribute("aria-pressed")'), 'true',
     'The first slide tab did not return to its active state');
+  // Test the preserved real entry flow independently by restoring live mode only in this local test page.
+  await evaluate('document.documentElement.setAttribute("data-entry-mode","live"); document.querySelectorAll(".slide-tab")[0].click()');
+  assert.equal(await evaluate('document.getElementById("watch-now").getAttribute("href")'), LIVE_APP_URL + '?app=1');
+  assert.equal(await evaluate('document.getElementById("entry-note").textContent'), 'Без регистрации и установки');
   await evaluate('document.getElementById("watch-now").href = ' + JSON.stringify(origin + '/?app=1'));
   const watchBox = await evaluate(`(() => {
     const rect = document.getElementById('watch-now').getBoundingClientRect();

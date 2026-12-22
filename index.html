@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-entry-mode="preview">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -272,8 +272,8 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
         <button class="slide-tab" type="button" data-slide="2" aria-pressed="false">К звёздам</button>
       </div>
       <div class="actions">
-        <a class="primary" id="watch-now" href="https://digital-sanctuary.website.twcstorage.ru/?app=1" aria-label="Войти в пространство"><span>Войти в пространство</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
-        <p class="action-note">Без регистрации и установки</p>
+        <a class="primary" id="watch-now" href="#entry-preview" data-app-href="https://digital-sanctuary.website.twcstorage.ru/?app=1" aria-label="Войти в пространство" aria-haspopup="dialog" aria-controls="entry-preview"><span>Войти в пространство</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <p class="action-note" id="entry-note">Сюжеты скоро будут доступны</p>
       </div>
     </div>
   </section>
@@ -308,6 +308,11 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
 <p>Твое пространство — это короткие визуальные истории, музыка и природа для нескольких минут тишины. Здесь нет лент, лайков и бесконечной прокрутки: только вертикальные сцены, которые сменяются одним свайпом.</p>
 <p>Приложение можно установить на телефон или открыть в браузере. Оно работает без регистрации и не просит лишних данных.</p>
 <button type="button" data-dialog-close>Закрыть</button>
+</dialog>
+<dialog id="entry-preview" aria-labelledby="entry-preview-title" aria-describedby="entry-preview-text">
+  <h2 id="entry-preview-title">Сюжет скоро будет доступен</h2>
+  <p id="entry-preview-text">Мы готовим это пространство. Загляните немного позже.</p>
+  <button type="button" data-dialog-close autofocus>Вернуться к сюжетам</button>
 </dialog>
 <dialog id="info" aria-labelledby="info-title">
 <h2 id="info-title"></h2>
@@ -371,6 +376,9 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
   var photoImage = document.querySelector('.scene-image');
   var counter = document.getElementById('counter');
   var watch = document.getElementById('watch-now');
+  var entryNote = document.getElementById('entry-note');
+  var entryPreview = document.getElementById('entry-preview');
+  var entryPreviewTitle = document.getElementById('entry-preview-title');
   var info = document.getElementById('info');
   var infoTitle = document.getElementById('info-title');
   var infoText = document.getElementById('info-text');
@@ -422,8 +430,19 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
     desc.textContent = item.desc;
     counter.textContent = String(current + 1).padStart(2, '0') + ' / 03';
     if (watch) {
-      watch.href = APP_BASE + item.route;
+      var appHref = APP_BASE + item.route;
+      var preview = document.documentElement.getAttribute('data-entry-mode') === 'preview';
+      watch.setAttribute('data-app-href', appHref);
+      watch.href = preview ? '#entry-preview' : appHref;
       watch.setAttribute('aria-label', 'Войти в пространство — ' + item.label);
+      if (preview) {
+        watch.setAttribute('aria-haspopup', 'dialog');
+        watch.setAttribute('aria-controls', 'entry-preview');
+      } else {
+        watch.removeAttribute('aria-haspopup');
+        watch.removeAttribute('aria-controls');
+      }
+      if (entryNote) entryNote.textContent = preview ? 'Сюжеты скоро будут доступны' : 'Без регистрации и установки';
     }
     if (photoImage) {
       var nextImage = item.image;
@@ -446,6 +465,21 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
       slide(Number(tab.getAttribute('data-slide')));
     });
   });
+
+  // The temporary placeholder never enters the app or remembers a launch.
+  // Restore data-entry-mode="live" only after verifying the real origin.
+  if (watch) {
+    watch.addEventListener('click', function (event) {
+      if (document.documentElement.getAttribute('data-entry-mode') !== 'preview') return;
+      event.preventDefault();
+      if (entryPreviewTitle) entryPreviewTitle.textContent = 'Сюжет «' + slides[current].label + '» скоро будет доступен';
+      openDialog(entryPreview);
+    });
+  }
+  if (entryPreview) entryPreview.addEventListener('close', function () {
+    if (watch) watch.focus();
+  });
+
 
   function menuFocusable() {
     if (!menuLayer) return [];
@@ -482,9 +516,9 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
 
   function openMenu() {
     if (menuOpen || !menuLayer || !menuToggle) return;
-    var opener = document.activeElement;
-    lastMenuFocus = opener && opener !== document.body && opener !== document.documentElement
-      ? opener : menuToggle;
+    // The burger is the only menu opener; on touch browsers a tap may not
+    // update document.activeElement, so restore focus to the actual opener.
+    lastMenuFocus = menuToggle;
     menuOpen = true;
     menuLayer.classList.add('is-open');
     menuLayer.removeAttribute('inert');
@@ -552,7 +586,7 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
     });
   });
 
-  [about, info].forEach(function (dialog) {
+  [about, info, entryPreview].forEach(function (dialog) {
     if (!dialog) return;
     dialog.addEventListener('click', function (event) {
       if (event.target === dialog) closeDialog(dialog);
@@ -682,6 +716,7 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
     window.location.href = appUrl(Boolean(suppressHint));
   }
   link.addEventListener('click', function (event) {
+    if (document.documentElement.getAttribute('data-entry-mode') === 'preview') return;
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (!canFullscreen()) return;
     event.preventDefault();
