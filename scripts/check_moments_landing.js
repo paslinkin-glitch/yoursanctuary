@@ -40,10 +40,25 @@ for (const [name, html] of Object.entries(copies)) {
     /<img class="scene-image" src="assets\/slide-freedom\.webp"/.test(html) &&
     html.includes('assets/slide-journey.webp') &&
     html.includes('assets/slide-stars.webp') &&
+    html.includes('src="main-bg.webp"') &&
     !/images\.unsplash\.com/.test(html) &&
     !/fonts\.(?:googleapis|gstatic)\.com/.test(html) &&
     !/<img[^>]+src="https?:/.test(html) &&
     /@font-face\{[^}]*url\("assets\/manrope-400\.woff2"\)/.test(html));
+  check(name + ': the landing keeps the warm graphite, stone and cream palette',
+    html.includes('--graphite:#100f0e') &&
+    html.includes('--stone:#332f29') &&
+    html.includes('--cream:#f5f2eb') &&
+    !/#c9a96e|#d6c7b2|201,169,110|214,199,178|#e3a7a0/i.test(html));
+  check(name + ': the hero carries its own controls and full-screen safe areas',
+    (() => {
+      const hero = (html.match(/<section class="hero"[\s\S]*?<\/section>/) || [''])[0];
+      return hero.includes('id="prev-slide"') && hero.includes('id="next-slide"') &&
+        hero.includes('id="counter"') && hero.includes('id="share-site"') &&
+        hero.includes('aria-label="Обратная связь"') && hero.includes('id="chooser-open"') &&
+        html.includes('min-height:100svh') && html.includes('min-height:100dvh') &&
+        html.includes('env(safe-area-inset-top)') && html.includes('env(safe-area-inset-bottom)');
+    })());
   check(name + ': the scene photograph keeps its cover styling',
     /\.scene img\{width:100%;height:100%;display:block;object-fit:cover/.test(html));
   check(name + ': both primary CTAs are visible and use the agreed targets',
@@ -56,8 +71,17 @@ for (const [name, html] of Object.entries(copies)) {
         /target="_blank"/.test(actions[1]) && /rel="noopener"/.test(actions[1]) &&
         actions[1].includes('Установить приложение');
     })());
-  check(name + ': the install CTA is repeated in the footer',
-    html.includes('href="' + rustoreUrl + '" target="_blank" rel="noopener">Установить приложение</a>'));
+  check(name + ': there is one shared footer and no duplicated install link',
+    (() => {
+      const footers = html.match(/<footer\b/g) || [];
+      const footer = (html.match(/<footer\b[\s\S]*?<\/footer>/) || [''])[0];
+      return footers.length === 1 &&
+        footer.includes('Политика конфиденциальности') &&
+        !footer.includes(feedbackUrl) &&
+        !footer.includes('rustore.ru') &&
+        html.split(feedbackUrl).length - 1 === 1 &&
+        !html.includes('class="bottom"');
+    })());
   check(name + ': route links and the slide switcher use the working app routes',
     html.includes('href="' + appUrl + '?app=1&amp;route=journey"') &&
     html.includes('href="' + appUrl + '?app=1&amp;route=stars"') &&
@@ -72,9 +96,14 @@ for (const [name, html] of Object.entries(copies)) {
   check(name + ': accessibility and touch targets are kept',
     html.includes('aria-live="polite"') && html.includes('aria-current="page"') &&
     html.includes('aria-label="Войти в пространство"') &&
-    html.includes('min-height:44px') && html.includes('width:44px;height:44px'));
+    html.includes('min-height:44px') && html.includes('width:44px;height:44px') &&
+    html.includes('overflow-x:hidden') && html.includes('prefers-reduced-motion:reduce'));
+  check(name + ': the hero slides respond to swipe and keyboard input',
+    html.includes("hero.addEventListener('touchstart'") &&
+    html.includes("hero.addEventListener('touchend'") &&
+    html.includes("event.key === 'ArrowLeft'") && html.includes("event.key === 'ArrowRight'"));
   check(name + ': the upload buttons open the working moments form',
-    /id="moment-open"[^>]*>Прислать своё видео/.test(html) &&
+    /id="moment-open"[^>]*>[\s\S]{0,500}Прислать своё видео/.test(html) &&
     /data-moment-open[^>]*>Поделиться своим моментом/.test(html) &&
     html.includes('id="moment-upload-layer"') &&
     html.includes('id="moment-viewer-layer"') &&

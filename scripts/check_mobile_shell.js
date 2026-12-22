@@ -1202,6 +1202,22 @@ async function run() {
       window.__frameFsRequests.push(this.tagName + '#' + (this.id || ''));
       return Promise.resolve();
     };
+    var originalFetch = window.fetch;
+    window.fetch = function (input, init) {
+      var url = typeof input === 'string' ? input : (input && input.url) || '';
+      if (url.slice(-12) === '/api/moments') {
+        return Promise.resolve(new Response(JSON.stringify({
+          ok: true,
+          moments: [{
+            id: 'testmoment01',
+            caption: 'Тихий момент у воды',
+            video_url: 'https://digital-sanctuary.website.twcstorage.ru/landing-test.mp4',
+            share_url: 'https://yoursanctuary.ru/#moment=testmoment01'
+          }]
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+      }
+      return originalFetch.call(window, input, init);
+    };
   })();` });
   await send('Page.navigate', { url: landingOrigin + '/' });
   let landingReady = false;
@@ -1213,6 +1229,8 @@ async function run() {
     await delay(150);
   }
   assert(landingReady, 'Landing did not initialize');
+  await waitFor("document.querySelectorAll('.moment-card-feed').length === 1", 5000,
+    'Landing moments feed did not render');
   await evaluate(`(async () => {
     const img = document.querySelector('.scene-image');
     if (!img || img.complete) return;
@@ -1239,8 +1257,10 @@ async function run() {
     const resources = performance.getEntriesByType('resource').map(entry => entry.name);
     return {
       ctas, width: innerWidth, scrollWidth: document.documentElement.scrollWidth,
-      heroVideoCount: document.querySelectorAll('.screen video').length,
+      heroVideoCount: document.querySelectorAll('#hero video').length,
       hasFeed: !!document.querySelector('#moments-feed'),
+      footerCount: document.querySelectorAll('footer').length,
+      footerHasInstall: !!document.querySelector('.site-footer a[href*="rustore.ru"]'),
       title: document.title, brand: (document.querySelector('.brand span') || {}).textContent || '',
       externalAssets: resources.filter(url => /^https?:/.test(url) &&
         url.indexOf(location.origin) !== 0 &&
@@ -1254,12 +1274,31 @@ async function run() {
       } : null,
       privacy: privacy ? { href: privacy.getAttribute('href'), className: privacy.className,
         tag: privacy.tagName } : null,
-      canonical: (document.querySelector('link[rel="canonical"]') || {}).href || ''
+      canonical: (document.querySelector('link[rel="canonical"]') || {}).href || '',
+      feed: (() => {
+        const card = document.querySelector('.moment-card-feed');
+        const share = card && card.querySelector('.moment-card-share');
+        return {
+          cards: document.querySelectorAll('.moment-card-feed').length,
+          caption: card ? ((card.querySelector('.moment-card-caption') || {}).textContent || '') : '',
+          hasVideo: !!(card && card.querySelector('video')),
+          shareHeight: share ? share.getBoundingClientRect().height : 0,
+          shareText: share ? share.textContent.trim() : '',
+          emptyHidden: !!document.getElementById('moments-empty').hidden
+        };
+      })()
     };
   })()`);
   assert(landing.scrollWidth <= landing.width + 1, 'Landing horizontal overflow: ' + JSON.stringify(landing));
   assert.equal(landing.heroVideoCount, 0, 'Landing still loads a background video');
   assert(landing.hasFeed, 'Landing lost the public moments feed');
+  assert.equal(landing.feed.cards, 1, 'Landing did not render the approved moments feed');
+  assert(landing.feed.caption.indexOf('Тихий момент у воды') !== -1,
+    'Landing moment caption did not render: ' + JSON.stringify(landing.feed));
+  assert(landing.feed.hasVideo, 'Landing moment card has no video player');
+  assert(landing.feed.shareText === 'Поделиться' && landing.feed.shareHeight >= 44,
+    'Landing moment share control is missing or too small: ' + JSON.stringify(landing.feed));
+  assert(landing.feed.emptyHidden, 'Landing empty state still shows with an approved moment');
   assert(landing.title.indexOf('Твое пространство') === 0, 'Landing title changed: ' + landing.title);
   assert.equal(landing.brand, 'Твое пространство', 'Landing brand changed: ' + landing.brand);
   assert.equal(landing.externalAssets.length, 0, 'Landing fetched external images or fonts: ' + JSON.stringify(landing.externalAssets));
@@ -1282,14 +1321,221 @@ async function run() {
     landing.privacy.className.indexOf('install') === -1 &&
     landing.privacy.href === 'https://yoursanctuary.ru/privacy.html', 'Privacy is not a plain text link');
   assert.equal(landing.canonical, 'https://yoursanctuary.ru/', 'Landing canonical changed');
+  assert.equal(landing.footerCount, 1, 'Landing must expose exactly one shared footer');
+  assert.equal(landing.footerHasInstall, false, 'The install CTA is duplicated in the landing footer');
+
+  const landingSizes = [[320, 640], [360, 800], [390, 844], [430, 932]];
+  for (const [width, height] of landingSizes) {
+    await send('Emulation.setDeviceMetricsOverride', {
+      width, height, deviceScaleFactor: 2, mobile: true
+    });
+    await evaluate('window.scrollTo(0, 0)');
+    await delay(160);
+    const layout = await evaluate(`(() => {
+      const rectOf = (selector) => {
+        const node = document.querySelector(selector);
+        if (!node) return null;
+        const box = node.getBoundingClientRect();
+        return { top: box.top, left: box.left, right: box.right, bottom: box.bottom,
+          width: box.width, height: box.height };
+      };
+      const rects = (selector) => Array.from(document.querySelectorAll(selector)).map((node) => {
+        const box = node.getBoundingClientRect();
+        return { top: box.top, left: box.left, right: box.right, bottom: box.bottom,
+          width: box.width, height: box.height };
+      });
+      return {
+        width: innerWidth, height: innerHeight, scrollWidth: document.documentElement.scrollWidth,
+        hero: rectOf('#hero'), header: rectOf('.site-header'), eyebrow: rectOf('#eyebrow'),
+        actions: rectOf('.actions'), controls: rectOf('.hero-controls'), counter: rectOf('#counter'),
+        controlsBox: rectOf('.hero-controls'),
+        buttons: rects('.site-header nav a, .site-header nav button, #moment-open, ' +
+          '.eyebrow-button, .hero-tools button, .hero-tools a, .arrows button, .footer-links a, .actions > a'),
+        ctas: rects('.actions > a'), arrows: rects('.arrows button'),
+        footerCount: document.querySelectorAll('footer').length,
+        footerHasInstall: !!document.querySelector('.site-footer a[href*="rustore.ru"]'),
+        imageLoaded: (() => {
+          const image = document.querySelector('.scene-image');
+          return !!image && image.complete && image.naturalWidth > 0;
+        })()
+      };
+    })()`);
+    assert(layout.width === width && layout.height === height,
+      width + 'x' + height + ': viewport emulation failed: ' + JSON.stringify(layout));
+    assert(layout.scrollWidth <= width + 1,
+      width + 'x' + height + ': landing horizontal overflow: ' + JSON.stringify(layout));
+    assert(layout.hero && Math.abs(layout.hero.height - height) <= 1,
+      width + 'x' + height + ': hero is not full-screen: ' + JSON.stringify(layout.hero));
+    assert(layout.header && layout.header.left >= -1 && layout.header.right <= width + 1,
+      width + 'x' + height + ': landing header overflows: ' + JSON.stringify(layout.header));
+    assert(layout.buttons.length >= 9,
+      width + 'x' + height + ': landing controls are missing: ' + JSON.stringify(layout.buttons));
+    assert(layout.buttons.every(item => item.height >= 44 && item.width >= 44 &&
+      item.left >= -1 && item.right <= width + 1),
+      width + 'x' + height + ': a landing touch target is smaller than 44px: ' + JSON.stringify(layout.buttons));
+    assert(layout.eyebrow && layout.eyebrow.top >= layout.header.bottom - 0.5,
+      width + 'x' + height + ': hero copy overlaps the header: ' + JSON.stringify(layout.eyebrow));
+    assert(layout.actions && layout.controls && layout.actions.bottom <= layout.controls.top + 0.5,
+      width + 'x' + height + ': hero actions overlap the control row');
+    assert(layout.controls && layout.controls.top >= layout.hero.top &&
+      layout.controls.bottom <= layout.hero.bottom + 0.5,
+      width + 'x' + height + ': hero controls left the hero: ' + JSON.stringify(layout.controls));
+    assert(layout.arrows.length === 2 && layout.arrows.every(item => item.top >= layout.hero.top &&
+      item.bottom <= layout.hero.bottom + 0.5 && item.left >= -1 && item.right <= width + 1),
+      width + 'x' + height + ': slide arrows are outside the hero');
+    assert(layout.counter && layout.counter.top >= layout.hero.top &&
+      layout.counter.bottom <= layout.hero.bottom + 0.5 && layout.counter.left >= -1 &&
+      layout.counter.right <= width + 1, width + 'x' + height + ': slide counter is outside the hero');
+    assert(layout.ctas.length === 2 && layout.ctas.every(item => item.top >= 0 &&
+      item.bottom <= height + 1 && item.left >= -1 && item.right <= width + 1),
+      width + 'x' + height + ': a hero CTA is outside the first screen');
+    assert.equal(layout.footerCount, 1, width + 'x' + height + ': landing footer was duplicated');
+    assert.equal(layout.footerHasInstall, false, width + 'x' + height + ': install link was duplicated in the footer');
+    assert(layout.imageLoaded, width + 'x' + height + ': hero photograph did not load');
+    console.log('LANDING_LAYOUT_PASS', width + 'x' + height);
+  }
+  await send('Emulation.setDeviceMetricsOverride', {
+    width: 390, height: 844, deviceScaleFactor: 2, mobile: true
+  });
+  await evaluate('window.scrollTo(0, 0)');
+  await delay(140);
+
+  const landingTouchPoint = (x, y) => ({ x, y, id: 1, radiusX: 1, radiusY: 1, force: 1 });
+  async function landingSwipe(fromX, toX) {
+    await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [landingTouchPoint(fromX, 300)] });
+    await delay(25);
+    await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [landingTouchPoint((fromX + toX) / 2, 300)] });
+    await delay(25);
+    await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [landingTouchPoint(toX, 300)] });
+    await delay(25);
+    await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await delay(260);
+  }
+  await landingSwipe(320, 110);
+  const afterLandingSwipe = await evaluate(`(() => ({
+    counter: document.getElementById('counter').textContent,
+    headline: document.getElementById('headline').textContent,
+    image: document.querySelector('.scene-image').getAttribute('src')
+  }))()`);
+  assert.equal(afterLandingSwipe.counter, '02 / 03', 'Landing swipe did not advance the slide');
+  assert.equal(afterLandingSwipe.headline, 'Своя дорога.', 'Landing swipe did not update the copy');
+  assert(afterLandingSwipe.image.endsWith('slide-journey.webp'), 'Landing swipe did not update the photograph');
+  await landingSwipe(70, 280);
+  const afterLandingSwipeBack = await evaluate('document.getElementById("counter").textContent');
+  assert.equal(afterLandingSwipeBack, '01 / 03', 'Landing swipe back did not return to the first slide');
+
+  await send('Input.dispatchKeyEvent', {
+    type: 'keyDown', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39, nativeVirtualKeyCode: 39
+  });
+  await send('Input.dispatchKeyEvent', {
+    type: 'keyUp', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39, nativeVirtualKeyCode: 39
+  });
+  await delay(160);
+  assert.equal(await evaluate('document.getElementById("counter").textContent'), '02 / 03',
+    'Landing keyboard ArrowRight did not advance the slide');
+  await send('Input.dispatchKeyEvent', {
+    type: 'keyDown', key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37, nativeVirtualKeyCode: 37
+  });
+  await send('Input.dispatchKeyEvent', {
+    type: 'keyUp', key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37, nativeVirtualKeyCode: 37
+  });
+  await delay(160);
+  assert.equal(await evaluate('document.getElementById("counter").textContent'), '01 / 03',
+    'Landing keyboard ArrowLeft did not return to the first slide');
+
+  await evaluate('document.getElementById("moment-open").click()');
+  await delay(160);
+  const momentForm = await evaluate(`(() => {
+    const layer = document.getElementById('moment-upload-layer');
+    const submit = document.getElementById('moment-submit');
+    const file = document.getElementById('moment-file');
+    const rights = document.getElementById('moment-rights');
+    const caption = document.getElementById('moment-caption');
+    return {
+      open: !!layer && !layer.hidden,
+      fileAccept: file ? file.getAttribute('accept') : '',
+      captionMax: caption ? caption.getAttribute('maxlength') : '',
+      hasRights: !!rights,
+      submitHeight: submit ? submit.getBoundingClientRect().height : 0,
+      bodyLocked: document.documentElement.classList.contains('moment-modal-open')
+    };
+  })()`);
+  assert(momentForm.open && momentForm.bodyLocked,
+    'Landing upload form did not open from the header action: ' + JSON.stringify(momentForm));
+  assert.equal(momentForm.fileAccept, 'video/mp4,video/webm', 'Landing file input accepts the wrong formats');
+  assert.equal(momentForm.captionMax, '120', 'Landing caption limit changed');
+  assert(momentForm.hasRights && momentForm.submitHeight >= 44,
+    'Landing rights control or submit button is missing: ' + JSON.stringify(momentForm));
+  await evaluate('document.getElementById("moment-submit").click()');
+  await delay(100);
+  assert.equal(await evaluate('document.getElementById("moment-status").textContent'), 'Выберите видео.',
+    'Landing upload form did not validate the missing file');
+  await evaluate(`(() => {
+    const caption = document.getElementById('moment-caption');
+    caption.value = 'Тихий вечер';
+    caption.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  assert.equal(await evaluate('document.getElementById("moment-counter").textContent'), '11 / 120',
+    'Landing caption counter did not update');
+  await send('Input.dispatchKeyEvent', {
+    type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27
+  });
+  await send('Input.dispatchKeyEvent', {
+    type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27
+  });
+  await delay(160);
+  assert(await evaluate('document.getElementById("moment-upload-layer").hidden'),
+    'Landing upload form did not close with Escape');
+  await evaluate('document.querySelector("[data-moment-open]").click()');
+  await delay(160);
+  assert(await evaluate('!document.getElementById("moment-upload-layer").hidden'),
+    'The moments section upload button did not open the form');
+  await evaluate('document.querySelector("#moment-upload-layer .moment-x").click()');
+  await delay(160);
+  assert(await evaluate('document.getElementById("moment-upload-layer").hidden'),
+    'Landing upload form did not close from its close control');
+
+  await evaluate('document.getElementById("chooser-open").click()');
+  await delay(160);
+  assert(await evaluate('document.getElementById("chooser").open'),
+    'Landing slide chooser did not open from the eyebrow control');
+  await evaluate('document.querySelector("#chooser [data-choice=\\"1\\"]").click()');
+  await delay(160);
+  const chooserResult = await evaluate(`(() => ({
+    open: document.getElementById('chooser').open,
+    counter: document.getElementById('counter').textContent
+  }))()`);
+  assert(chooserResult.open === false && chooserResult.counter === '02 / 03',
+    'Landing slide chooser did not select the second slide: ' + JSON.stringify(chooserResult));
+  await evaluate('document.querySelectorAll(".nav-slide")[0].click()');
+  await delay(160);
+
+  await evaluate(`(() => {
+    Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: function (text) { window.__landingCopied = text; return Promise.resolve(); } },
+      configurable: true
+    });
+  })()`);
+  await evaluate('document.getElementById("share-site").click()');
+  await delay(200);
+  const shareResult = await evaluate(`(() => ({
+    open: document.getElementById('info').open,
+    copied: window.__landingCopied,
+    text: document.getElementById('info-text').textContent
+  }))()`);
+  assert(shareResult.open && shareResult.copied === 'https://yoursanctuary.ru/' &&
+    shareResult.text.indexOf('Ссылка скопирована') === 0,
+    'Landing share control did not fall back to the clipboard: ' + JSON.stringify(shareResult));
+  await evaluate('document.getElementById("info").close()');
 
   for (const [index, route, file] of [[1, 'journey', 'slide-journey.webp'], [2, 'stars', 'slide-stars.webp']]) {
-    await evaluate('document.querySelectorAll("[data-slide]")[' + index + '].click()');
+    await evaluate('document.querySelectorAll(".nav-slide")[' + index + '].click()');
     await delay(150);
     const selected = await evaluate(`(() => ({
       watch: document.getElementById('watch-now').getAttribute('href'),
       image: document.querySelector('.scene-image').getAttribute('src'),
-      active: Array.from(document.querySelectorAll('[data-slide]'))
+      active: Array.from(document.querySelectorAll('.nav-slide'))
         .filter(item => item.getAttribute('aria-current') === 'page')
         .map(item => item.getAttribute('data-slide'))
     }))()`);
@@ -1298,7 +1544,7 @@ async function run() {
     assert(selected.image.endsWith(file), 'Slide ' + route + ' did not switch to its local image: ' + selected.image);
     assert.deepEqual(selected.active, [String(index)], 'Slide ' + route + ' did not mark its navigation item');
   }
-  await evaluate('document.querySelectorAll("[data-slide]")[0].click()');
+  await evaluate('document.querySelectorAll(".nav-slide")[0].click()');
   await delay(120);
   await evaluate('document.getElementById("watch-now").href = ' + JSON.stringify(origin + '/?app=1'));
   const watchBox = await evaluate(`(() => {

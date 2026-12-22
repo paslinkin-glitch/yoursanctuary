@@ -23,6 +23,8 @@ jobs:
           done
       - name: Run application regression checks
         run: node scripts/check_app.js
+      - name: Run landing and people-moments checks
+        run: node scripts/check_moments_landing.js
       - name: Run buffering veil checks
         run: node scripts/check_buffer.js
       - name: Run cellular playback audit
