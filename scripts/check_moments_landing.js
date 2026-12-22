@@ -1,6 +1,6 @@
 'use strict';
 
-/* Static contract for the landing "moments" form and its two mirrors. */
+/* Static contract for the landing, its two mirrors, and the people-moments flow. */
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -14,6 +14,8 @@ const scriptFiles = {
   root: fs.readFileSync(path.join(root, 'moments.js'), 'utf8')
 };
 const appUrl = 'https://digital-sanctuary.website.twcstorage.ru/';
+const rustoreUrl = 'https://www.rustore.ru/catalog/app/ru.yoursanctuary.android';
+const feedbackUrl = 'https://paslinkin-glitch.github.io/yoursanctuary-feedback/';
 const failures = [];
 let count = 0;
 
@@ -21,29 +23,59 @@ function check(name, value) {
   count += 1;
   if (!value) failures.push(name);
 }
-function countMatches(text, pattern) {
-  return (text.match(pattern) || []).length;
+function isWebp(file) {
+  if (!fs.existsSync(file)) return false;
+  const bytes = fs.readFileSync(file);
+  return bytes.length > 1024 && bytes.toString('ascii', 0, 4) === 'RIFF' &&
+    bytes.toString('ascii', 8, 12) === 'WEBP';
 }
 
 for (const [name, html] of Object.entries(copies)) {
-  const isRoot = name === 'root';
-  check(name + ': title, description, background and scene are intact',
-    html.includes('<title>YOURSANCTUARY') &&
+  check(name + ': brand, title, description and canonical are intact',
+    html.includes('<title>Твое пространство') &&
     html.includes('name="description"') &&
-    /<img class="scene-image" src="main-bg\.webp"/.test(html) &&
-    /\.scene\{position:absolute;inset:0 0 auto;height:73%/.test(html));
-  check(name + ': original watch and RuStore CTAs are intact',
-    html.includes('<a class="install install--primary" id="watch-now" href="' + appUrl + '?app=1"') &&
-    html.includes('<a class="install install--store" id="install-rustore" href="https://www.rustore.ru/catalog/app/ru.yoursanctuary.android"') &&
-    countMatches(html, /class="[^"]*\binstall\b[^"]*"/g) === 2);
-  check(name + ': privacy footer and feedback are intact',
-    html.includes('<footer><a href="https://yoursanctuary.ru/privacy.html">Политика конфиденциальности</a>') &&
-    (!isRoot || html.includes('https://paslinkin-glitch.github.io/yoursanctuary-feedback/')));
-  check(name + ': journey and stars links use the working app routes',
+    html.includes('rel="canonical" href="https://yoursanctuary.ru/"') &&
+    html.includes('<span>Твое пространство</span>'));
+  check(name + ': the scene uses a local slide photograph and no external image or font',
+    /<img class="scene-image" src="assets\/slide-freedom\.webp"/.test(html) &&
+    html.includes('assets/slide-journey.webp') &&
+    html.includes('assets/slide-stars.webp') &&
+    !/images\.unsplash\.com/.test(html) &&
+    !/fonts\.(?:googleapis|gstatic)\.com/.test(html) &&
+    !/<img[^>]+src="https?:/.test(html) &&
+    /@font-face\{[^}]*url\("assets\/manrope-400\.woff2"\)/.test(html));
+  check(name + ': the scene photograph keeps its cover styling',
+    /\.scene img\{width:100%;height:100%;display:block;object-fit:cover/.test(html));
+  check(name + ': both primary CTAs are visible and use the agreed targets',
+    (() => {
+      const actions = html.match(/<div class="actions">([\s\S]*?)<\/div>/);
+      if (!actions) return false;
+      return /id="watch-now"[^>]*href="https:\/\/digital-sanctuary\.website\.twcstorage\.ru\/\?app=1"/.test(actions[1]) &&
+        actions[1].includes('Войти в пространство') &&
+        /id="install-rustore"[^>]*href="https:\/\/www\.rustore\.ru\/catalog\/app\/ru\.yoursanctuary\.android"/.test(actions[1]) &&
+        /target="_blank"/.test(actions[1]) && /rel="noopener"/.test(actions[1]) &&
+        actions[1].includes('Установить приложение');
+    })());
+  check(name + ': the install CTA is repeated in the footer',
+    html.includes('href="' + rustoreUrl + '" target="_blank" rel="noopener">Установить приложение</a>'));
+  check(name + ': route links and the slide switcher use the working app routes',
     html.includes('href="' + appUrl + '?app=1&amp;route=journey"') &&
-    html.includes('href="' + appUrl + '?app=1&amp;route=stars"'));
-  check(name + ': the share button opens the landing form',
-    html.includes('<button class="moment-open" id="moment-open" type="button">Поделиться своим моментом</button>') &&
+    html.includes('href="' + appUrl + '?app=1&amp;route=stars"') &&
+    html.includes('data-slide="0"') && html.includes('data-slide="1"') && html.includes('data-slide="2"') &&
+    html.includes("route: '&route=journey'") && html.includes("route: '&route=stars'") &&
+    html.includes('ArrowLeft') && html.includes('ArrowRight'));
+  check(name + ': privacy, feedback and project information are real destinations',
+    html.includes('href="https://yoursanctuary.ru/privacy.html"') &&
+    html.includes('href="' + feedbackUrl + '"') &&
+    html.includes('Твое пространство — это короткие визуальные истории') &&
+    !/будет подключена|не подключена|Демонстрационная|заглушк/i.test(html));
+  check(name + ': accessibility and touch targets are kept',
+    html.includes('aria-live="polite"') && html.includes('aria-current="page"') &&
+    html.includes('aria-label="Войти в пространство"') &&
+    html.includes('min-height:44px') && html.includes('width:44px;height:44px'));
+  check(name + ': the upload buttons open the working moments form',
+    /id="moment-open"[^>]*>Прислать своё видео/.test(html) &&
+    /data-moment-open[^>]*>Поделиться своим моментом/.test(html) &&
     html.includes('id="moment-upload-layer"') &&
     html.includes('id="moment-viewer-layer"') &&
     !html.includes('id="moment-manage-layer"') &&
@@ -54,22 +86,37 @@ for (const [name, html] of Object.entries(copies)) {
     html.includes('id="moment-rights"') && html.includes('type="checkbox"') &&
     html.includes('id="moment-submit"'));
   check(name + ': upload success is public and shows no personal link or code',
-    html.includes('Видео отправлено на проверку. Если оно пройдёт проверку, то появится в разделе „Моменты людей“.') &&
+    html.includes('Видео отправлено на проверку. Если пройдёт проверку — появится в разделе „Моменты людей“.') &&
     html.includes('id="moment-done"') &&
     !html.includes('id="moment-manage-link"') &&
     !html.includes('id="moment-code"') &&
     !html.includes('id="moment-copy"') &&
     !html.includes('id="moment-delete"'));
-  check(name + ': no separate page, player or video tag is added to the landing',
+  check(name + ': the public moments feed has markup and an empty state',
+    html.includes('id="moments"') && html.includes('id="moments-title"') &&
+    html.includes('>Моменты людей</h2>') && html.includes('id="moments-feed"') &&
+    html.includes('id="moments-empty"') && html.includes('id="moments-status"') &&
+    html.includes('Пока здесь тихо. Одобренные моменты появятся здесь после проверки.'));
+  check(name + ': no static video or app-shell dependency is added to the landing',
     !/<video\b/i.test(html) && !/background\.webm|scene-video/.test(html) &&
     !/app\.yoursanctuary\.ru/.test(html));
-  check(name + ': the modal copy stays inside the page and uses no inline handlers',
+  check(name + ': the landing uses no inline event handlers',
     !/\son(?:click|submit|change)=/i.test(html));
   check(name + ': public moment links are captured and personal manage links are stripped',
     html.includes('window.__YS_MOMENTS_LINK') &&
     html.indexOf('window.__YS_MOMENTS_LINK') < html.indexOf('Yandex Metrika') &&
     html.includes("params.has('manage')") &&
     !html.includes('link.manage'));
+}
+
+for (const [name, assetRoot] of [['root', root], ['landing', path.join(root, 'landing')]]) {
+  check(name + ': the three local slide photographs are present as WebP',
+    ['slide-freedom.webp', 'slide-journey.webp', 'slide-stars.webp'].every((file) =>
+      isWebp(path.join(assetRoot, 'assets', file))));
+  check(name + ': the local Manrope font and logo are present',
+    fs.existsSync(path.join(assetRoot, 'assets', 'manrope-400.woff2')) &&
+    fs.statSync(path.join(assetRoot, 'assets', 'manrope-400.woff2')).size > 8000 &&
+    fs.existsSync(path.join(assetRoot, 'assets', 'sanctuary-mark.svg')));
 }
 
 check('landing and root scripts are identical', scriptFiles.landing === scriptFiles.root);
@@ -89,6 +136,13 @@ for (const [name, source] of Object.entries(scriptFiles)) {
     source.includes("form.append('device_id'") &&
     source.includes("form.append('duration'") &&
     source.includes("form.append('width'"));
+  check(name + ': the public feed reads approved moments without a token',
+    source.includes('async function loadFeed') &&
+    source.includes("fetch(API_BASE + '/api/moments'") &&
+    source.includes('Array.isArray(data.moments)') &&
+    source.includes('moment-card-feed') &&
+    source.includes('Поделиться') &&
+    source.includes('navigator.share') && source.includes('navigator.clipboard'));
   check(name + ': public moment viewer remains available',
     source.includes('async function loadViewer') &&
     source.includes('moment-viewer-layer'));

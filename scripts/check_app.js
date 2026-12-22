@@ -430,24 +430,22 @@ check('seo: the parameterized app entry is noindex and install is not a paramete
   !/params\.get\('install'\)/.test(indexHtml));
 check('seo: the main-domain landing keeps its self-canonical',
   rootLandingSource.indexOf('<link rel="canonical" href="https://yoursanctuary.ru/">') !== -1);
-const visibleLandingCtas = (source) => Array.from(
-  source.matchAll(/<(?:a|button)\b[^>]*class="[^"]*\binstall\b[^"]*"[^>]*>/g), (match) => match[0]);
+const visibleLandingCtas = (source) => {
+  const actions = (source.match(/<div class="actions">([\s\S]*?)<\/div>/) || [])[1] || '';
+  return Array.from(actions.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g), (match) => match[0]);
+};
 const landingCtaCheck = (source) => {
   const ctas = visibleLandingCtas(source);
   const watch = ctas.find((tag) => tag.indexOf('id="watch-now"') !== -1) || '';
   const store = ctas.find((tag) => tag.indexOf('id="install-rustore"') !== -1) || '';
-  const watchBlock = (source.match(/<a[^>]*id="watch-now"[\s\S]*?<\/a>/) || [''])[0];
-  const storeBlock = (source.match(/<a[^>]*id="install-rustore"[\s\S]*?<\/a>/) || [''])[0];
-  const actions = (source.match(/<div class="actions">([\s\S]*?)<\/div>/) || [])[1] || '';
   return ctas.length === 2 &&
-    (actions.match(/<(?:a|button)\b/g) || []).length === 2 &&
     ctas.every((tag) => /^<a\b/.test(tag)) &&
     watch.indexOf('href="' + LIVE_APP_URL + '?app=1"') !== -1 &&
-    /<strong>Смотреть сейчас<\/strong>/.test(watchBlock) &&
+    /Войти в пространство/.test(watch) &&
     store.indexOf('href="' + RUSTORE_URL + '"') !== -1 &&
     /target="_blank"/.test(store) &&
     /rel="noopener"/.test(store) &&
-    /<strong>Установить приложение<\/strong>/.test(storeBlock) &&
+    /Установить приложение/.test(store) &&
     source.indexOf('install-pwa') === -1 &&
     source.indexOf('data-href=') === -1 &&
     source.indexOf('Скачать из') === -1 &&
@@ -456,7 +454,8 @@ const landingCtaCheck = (source) => {
     source.indexOf('Смотреть в браузере') === -1 &&
     source.indexOf('app.yoursanctuary.ru') === -1 &&
     source.indexOf('<link rel="canonical" href="https://yoursanctuary.ru/">') !== -1 &&
-    /<footer><a href="https:\/\/yoursanctuary\.ru\/privacy\.html">Политика конфиденциальности<\/a>(?:<span aria-hidden="true"> · <\/span><a href="https:\/\/paslinkin-glitch\.github\.io\/yoursanctuary-feedback\/" target="_blank" rel="noopener noreferrer">Обратная связь<\/a>)?<\/footer>/.test(source);
+    source.indexOf('href="https://yoursanctuary.ru/privacy.html"') !== -1 &&
+    source.indexOf('https://paslinkin-glitch.github.io/yoursanctuary-feedback/') !== -1;
 };
 check('links: the main-domain landing offers exactly two CTAs, watch and install', landingCtaCheck(rootLandingSource));
 check('links: the landing source offers exactly two CTAs, watch and install', landingCtaCheck(landingDirSource));
@@ -939,11 +938,17 @@ check('background: the entrance uses the local WebP photograph, not a brand loop
   !/brand-video\.js/.test(indexHtml));
 const landingHtml = fs.readFileSync(path.join(ROOT, 'landing', 'index.html'), 'utf8');
 const rootLandingHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-check('background: both landing mirrors replace the background video with the photograph',
-  /<img class="scene-image" src="main-bg\.webp"/.test(landingHtml) &&
-  /<img class="scene-image" src="main-bg\.webp"/.test(rootLandingHtml) &&
+check('background: both landing mirrors use local slide photographs and no background video',
+  /<img class="scene-image" src="assets\/slide-freedom\.webp"/.test(landingHtml) &&
+  /<img class="scene-image" src="assets\/slide-freedom\.webp"/.test(rootLandingHtml) &&
+  /assets\/slide-journey\.webp/.test(landingHtml) &&
+  /assets\/slide-journey\.webp/.test(rootLandingHtml) &&
+  /assets\/slide-stars\.webp/.test(landingHtml) &&
+  /assets\/slide-stars\.webp/.test(rootLandingHtml) &&
   !/<video\b|background\.webm|scene-video/.test(landingHtml) &&
   !/<video\b|background\.webm|scene-video/.test(rootLandingHtml) &&
+  !/images\.unsplash\.com|fonts\.(?:googleapis|gstatic)\.com/.test(landingHtml) &&
+  !/images\.unsplash\.com|fonts\.(?:googleapis|gstatic)\.com/.test(rootLandingHtml) &&
   /\.scene img\{width:100%;height:100%;display:block;object-fit:cover/.test(landingHtml) &&
   /\.scene img\{width:100%;height:100%;display:block;object-fit:cover/.test(rootLandingHtml));
 check('background: the entrance photograph is a web-sized WebP',

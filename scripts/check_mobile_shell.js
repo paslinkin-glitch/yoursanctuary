@@ -13,7 +13,8 @@ const landingRoot = path.resolve(__dirname, '..', 'landing');
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'ys-mobile-'));
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css',
   '.json': 'application/json', '.woff2': 'font/woff2', '.webm': 'video/webm',
-  '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.ico': 'image/x-icon' };
+  '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.ico': 'image/x-icon',
+  '.svg': 'image/svg+xml' };
 
 function serve(root) {
   return http.createServer((req, res) => {
@@ -1235,9 +1236,17 @@ async function run() {
           rect.left >= -1 && rect.right <= innerWidth + 1 };
     });
     const privacy = Array.from(document.querySelectorAll('footer a')).find(link => /Политика/.test(link.textContent));
+    const resources = performance.getEntriesByType('resource').map(entry => entry.name);
     return {
       ctas, width: innerWidth, scrollWidth: document.documentElement.scrollWidth,
-      videoCount: document.querySelectorAll('video').length,
+      heroVideoCount: document.querySelectorAll('.screen video').length,
+      hasFeed: !!document.querySelector('#moments-feed'),
+      title: document.title, brand: (document.querySelector('.brand span') || {}).textContent || '',
+      externalAssets: resources.filter(url => /^https?:/.test(url) &&
+        url.indexOf(location.origin) !== 0 &&
+        (url.indexOf('images.unsplash.com') !== -1 || url.indexOf('fonts.googleapis.com') !== -1 ||
+          url.indexOf('fonts.gstatic.com') !== -1 || url.indexOf('.webp') !== -1 ||
+          url.indexOf('.woff2') !== -1 || url.indexOf('.svg') !== -1)),
       sceneImage: sceneImg ? {
         src: sceneImg.currentSrc || sceneImg.src, naturalWidth: sceneImg.naturalWidth, naturalHeight: sceneImg.naturalHeight,
         objectFit: sceneStyle.objectFit, objectPosition: sceneStyle.objectPosition,
@@ -1249,7 +1258,11 @@ async function run() {
     };
   })()`);
   assert(landing.scrollWidth <= landing.width + 1, 'Landing horizontal overflow: ' + JSON.stringify(landing));
-  assert.equal(landing.videoCount, 0, 'Landing still loads a background video');
+  assert.equal(landing.heroVideoCount, 0, 'Landing still loads a background video');
+  assert(landing.hasFeed, 'Landing lost the public moments feed');
+  assert(landing.title.indexOf('Твое пространство') === 0, 'Landing title changed: ' + landing.title);
+  assert.equal(landing.brand, 'Твое пространство', 'Landing brand changed: ' + landing.brand);
+  assert.equal(landing.externalAssets.length, 0, 'Landing fetched external images or fonts: ' + JSON.stringify(landing.externalAssets));
   assert(landing.sceneImage && landing.sceneImage.naturalWidth > 0,
     'Landing background photograph did not load: ' + JSON.stringify(landing.sceneImage));
   assert.equal(landing.sceneImage.objectFit, 'cover',
@@ -1259,7 +1272,7 @@ async function run() {
   const store = landing.ctas.find(cta => cta.id === 'install-rustore');
   assert(watch && store, 'Landing CTAs were not found: ' + JSON.stringify(landing.ctas));
   assert(landing.ctas.every(cta => cta.tag === 'A' && cta.visible), 'Landing CTA is not a visible button-like link');
-  assert.equal(watch.text, 'Смотреть сейчас', 'Watch CTA label changed');
+  assert.equal(watch.text, 'Войти в пространство', 'Watch CTA label changed');
   assert.equal(watch.href, LIVE_APP_URL + '?app=1', 'Watch CTA target changed');
   assert.equal(store.text, 'Установить приложение', 'Install CTA label changed');
   assert.equal(store.href, RUSTORE_URL, 'Install CTA does not lead to RuStore');
@@ -1270,6 +1283,23 @@ async function run() {
     landing.privacy.href === 'https://yoursanctuary.ru/privacy.html', 'Privacy is not a plain text link');
   assert.equal(landing.canonical, 'https://yoursanctuary.ru/', 'Landing canonical changed');
 
+  for (const [index, route, file] of [[1, 'journey', 'slide-journey.webp'], [2, 'stars', 'slide-stars.webp']]) {
+    await evaluate('document.querySelectorAll("[data-slide]")[' + index + '].click()');
+    await delay(150);
+    const selected = await evaluate(`(() => ({
+      watch: document.getElementById('watch-now').getAttribute('href'),
+      image: document.querySelector('.scene-image').getAttribute('src'),
+      active: Array.from(document.querySelectorAll('[data-slide]'))
+        .filter(item => item.getAttribute('aria-current') === 'page')
+        .map(item => item.getAttribute('data-slide'))
+    }))()`);
+    assert.equal(selected.watch, LIVE_APP_URL + '?app=1&route=' + route,
+      'Slide ' + route + ' did not synchronize the main CTA: ' + JSON.stringify(selected));
+    assert(selected.image.endsWith(file), 'Slide ' + route + ' did not switch to its local image: ' + selected.image);
+    assert.deepEqual(selected.active, [String(index)], 'Slide ' + route + ' did not mark its navigation item');
+  }
+  await evaluate('document.querySelectorAll("[data-slide]")[0].click()');
+  await delay(120);
   await evaluate('document.getElementById("watch-now").href = ' + JSON.stringify(origin + '/?app=1'));
   const watchBox = await evaluate(`(() => {
     const rect = document.getElementById('watch-now').getBoundingClientRect();

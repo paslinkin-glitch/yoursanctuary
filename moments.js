@@ -12,6 +12,7 @@
   var AUDIO_BITS_PER_SECOND = 96000;
   var DEVICE_STORAGE_KEY = 'sanctuary.moment.device';
   var ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
+  var EMPTY_FEED_TEXT = 'Пока здесь тихо. Одобренные моменты появятся здесь после проверки.';
   var busy = false;
   var pendingFile = null;
   var elements = {};
@@ -22,6 +23,33 @@
   function userError(message) { var error = new Error(message); error.userMessage = message; return error; }
   function messageFor(error) {
     return error && error.userMessage ? error.userMessage : 'Не удалось выполнить действие. Попробуйте ещё раз.';
+  }
+
+  function feedShareUrl(moment) {
+    if (typeof moment.share_url === 'string' && /^https:\/\//.test(moment.share_url)) return moment.share_url;
+    if (typeof moment.id === 'string' && ID_PATTERN.test(moment.id)) {
+      return window.location.origin + '/#moment=' + encodeURIComponent(moment.id);
+    }
+    return '';
+  }
+
+  async function shareLink(url, title) {
+    if (!url) return false;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: title || 'Твое пространство', url: url });
+        return true;
+      }
+    } catch (error) {
+      if (error && error.name === 'AbortError') return true;
+    }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(url);
+        return true;
+      }
+    } catch (_) {}
+    return false;
   }
 
   function setStatus(element, text, isError) {
@@ -466,6 +494,68 @@
     }
   }
 
+  async function loadFeed() {
+    if (!elements.feed) return;
+    try {
+      var response = await fetch(API_BASE + '/api/moments', {
+        headers: { Accept: 'application/json' }
+      });
+      var data = null;
+      try { data = await response.json(); } catch (_) {}
+      if (!response.ok || !data || data.ok !== true || !Array.isArray(data.moments)) {
+        throw new Error('feed');
+      }
+      elements.feed.textContent = '';
+      var shown = 0;
+      data.moments.forEach(function (moment, index) {
+        if (!moment || typeof moment !== 'object') return;
+        var id = String(moment.id || '');
+        var videoUrl = typeof moment.video_url === 'string' ? moment.video_url : '';
+        if (!ID_PATTERN.test(id) || !/^https:\/\//.test(videoUrl)) return;
+        var card = document.createElement('article');
+        card.className = 'moment-card-feed';
+        var videoHost = document.createElement('div');
+        videoHost.className = 'moment-card-video';
+        createVideo(videoHost, 'moment-feed-video-' + index, videoUrl);
+        var caption = document.createElement('p');
+        caption.className = 'moment-card-caption';
+        caption.textContent = typeof moment.caption === 'string' && moment.caption.trim()
+          ? moment.caption.trim()
+          : 'Без подписи';
+        var share = document.createElement('button');
+        share.type = 'button';
+        share.className = 'moment-card-share';
+        share.textContent = 'Поделиться';
+        share.setAttribute('aria-label', 'Поделиться моментом');
+        var shareUrl = feedShareUrl(moment);
+        share.addEventListener('click', async function () {
+          if (!shareUrl) return;
+          var shared = await shareLink(shareUrl, 'Твое пространство');
+          if (shared) setStatus(elements.momentsStatus, 'Ссылка на момент готова.');
+          else setStatus(elements.momentsStatus, shareUrl, false);
+        });
+        card.appendChild(videoHost);
+        card.appendChild(caption);
+        card.appendChild(share);
+        elements.feed.appendChild(card);
+        shown += 1;
+      });
+      if (shown > 0) {
+        if (elements.feedEmpty) elements.feedEmpty.hidden = true;
+      } else if (elements.feedEmpty) {
+        elements.feedEmpty.hidden = false;
+        elements.feedEmpty.classList.remove('is-error');
+        elements.feedEmpty.textContent = EMPTY_FEED_TEXT;
+      }
+    } catch (_) {
+      if (elements.feedEmpty) {
+        elements.feedEmpty.hidden = false;
+        elements.feedEmpty.classList.add('is-error');
+        elements.feedEmpty.textContent = 'Не удалось загрузить моменты. Попробуйте обновить страницу.';
+      }
+    }
+  }
+
   async function loadViewer(id) {
     elements.viewerCaption.textContent = '';
     clearHost(elements.viewerVideoHost);
@@ -608,9 +698,13 @@
     elements.viewerVideoHost = byId('moment-viewer-video');
     elements.viewerCaption = byId('moment-viewer-caption');
     elements.viewerStatus = byId('moment-viewer-status');
+    elements.feed = byId('moments-feed');
+    elements.feedEmpty = byId('moments-empty');
+    elements.momentsStatus = byId('moments-status');
 
-    if (elements.open) {
-      elements.open.addEventListener('click', function () {
+    var openers = document.querySelectorAll('[data-moment-open], #moment-open');
+    for (var openerIndex = 0; openerIndex < openers.length; openerIndex += 1) {
+      openers[openerIndex].addEventListener('click', function () {
         resetUpload();
         openLayer(elements.uploadLayer, elements.file);
       });
@@ -660,6 +754,7 @@
     }
     cleanQuery();
     if (momentId) loadViewer(momentId);
+    loadFeed();
   }
 
   if (document.readyState === 'loading') {
