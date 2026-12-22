@@ -1,0 +1,34 @@
+[
+  {
+    "size": "320x640",
+    "scrollWidth": 320,
+    "heroHeight": 640,
+    "minButton": 44,
+    "footerCount": 1,
+    "errors": []
+  },
+  {
+    "size": "360x800",
+    "scrollWidth": 360,
+    "heroHeight": 800,
+    "minButton": 44,
+    "footerCount": 1,
+    "errors": []
+  },
+  {
+    "size": "390x844",
+    "scrollWidth": 390,
+    "heroHeight": 844,
+    "minButton": 44,
+    "footerCount": 1,
+    "errors": []
+  },
+  {
+    "size": "430x932",
+    "scrollWidth": 430,
+    "heroHeight": 932,
+    "minButton": 44,
+    "footerCount": 1,
+    "errors": []
+  }
+]
