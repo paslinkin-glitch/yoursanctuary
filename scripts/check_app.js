@@ -445,7 +445,10 @@ const landingCtaCheck = (source) => {
     source.split(RUSTORE_URL).length - 1 === 1 &&
     storeLinks.length === 1 &&
     ctas.every((tag) => /^<a\b/.test(tag)) &&
-    watch.indexOf(' href="#entry-preview"') !== -1 &&
+    (source.includes('data-entry-mode="preview"')
+      ? watch.indexOf(' href="#entry-preview"') !== -1
+      : source.includes('data-entry-mode="live"') &&
+        watch.indexOf(' href="' + LIVE_APP_URL + '?app=1"') !== -1) &&
     watch.indexOf('data-app-href="' + LIVE_APP_URL + '?app=1"') !== -1 &&
     /data-entry-mode="(?:preview|live)"/.test(source) &&
     source.includes('id="entry-preview"') &&
@@ -939,11 +942,10 @@ check('index: two playback slots plus one hidden loop ghost and no background vi
   (indexHtml.match(/<video\b/g) || []).length === 3 &&
   /<video id="loopGhostVideo" class="loop-ghost-video" muted playsinline webkit-playsinline disablepictureinpicture preload="none" aria-hidden="true"/.test(indexHtml));
 check('index: both slots are named', indexHtml.indexOf('id="playerCurrent"') !== -1 && indexHtml.indexOf('id="playerNext"') !== -1);
-check('background: the entrance uses the local WebP photograph, not a brand loop',
-  new RegExp('<img id="entryBgImage" class="entry-bg-image" src="\\.\\/assets\\/main-bg\\.webp\\?v=' + VERSION + '"').test(indexHtml) &&
-  /\bdecoding="async"/.test(indexHtml) && /\bfetchpriority="high"/.test(indexHtml) &&
-  !/brandVideo|branding-loop|branding\/brand-video/.test(indexHtml) &&
-  !/brand-video\.js/.test(indexHtml));
+check('background: internal entrance is a solid dark placeholder with no image or video',
+  /<div class="entry-bg" aria-hidden="true"><\/div>/.test(indexHtml) &&
+  !/entryBgImage|main-bg\.webp|brandVideo|branding-loop|branding\/brand-video|brand-video\.js/.test(indexHtml) &&
+  /#entry \.entry-bg \{\s*background:#101110 !important;/.test(styleSource));
 const landingHtml = fs.readFileSync(path.join(ROOT, 'landing', 'index.html'), 'utf8');
 const rootLandingHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 check('background: both landing mirrors use local slide photographs and no background video',
@@ -964,10 +966,12 @@ check('background: the entrance photograph is a web-sized WebP',
     const bytes = fs.statSync(path.join(ROOT, file)).size;
     return bytes >= 250 * 1024 && bytes <= 550 * 1024;
   }));
-check('background: the boot splash and the entrance share the photograph',
-  /\/\* v214[\s\S]{0,160}\.boot-splash \{[\s\S]*?main-bg\.webp/.test(styleSource) &&
-  /\.entry \.entry-bg \{[\s\S]*?main-bg\.webp/.test(styleSource) &&
-  /\.entry-bg-image\{[^}]*object-fit:cover/.test(styleSource));
+check('background: boot splash uses dark placeholder with restrained logo animation',
+  /\.boot-splash \{\s*background:#101110;/.test(styleSource) &&
+  !/main-bg\.webp/.test(styleSource) &&
+  /ysBootMarkIn/.test(styleSource) && /ysBootMarkGlow/.test(styleSource) &&
+  /filter:drop-shadow/.test(styleSource) &&
+  /@media\(prefers-reduced-motion:reduce\) \{\s*\.boot-splash \.boot-mark \{ animation:none!important;/.test(styleSource));
 check('player: the surplus-slot reaper keeps its brandVideo and loop ghost guards',
   /if \(node\.id === 'brandVideo' \|\| node\.id === 'loopGhostVideo'\) continue;/.test(playerSource));
 
@@ -1002,21 +1006,21 @@ check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
 const diagnosticsSource = read('diagnostics.js');
-check('version: shell, manifest and diagnostics are synchronized at v218',
-  VERSION === '218' &&
-  /sanctuary-shell-v218/.test(swSource) &&
-  /PANEL_VERSION = '218'/.test(diagnosticsSource) &&
-  /application shell \(v218\)/.test(appSource) &&
-  manifest.icons.every((icon) => /\?v=218$/.test(icon.src)) &&
+check('version: shell, manifest and diagnostics are synchronized at v219',
+  VERSION === '219' &&
+  /sanctuary-shell-v219/.test(swSource) &&
+  /PANEL_VERSION = '219'/.test(diagnosticsSource) &&
+  /application shell \(v219\)/.test(appSource) &&
+  manifest.icons.every((icon) => /\?v=219$/.test(icon.src)) &&
   !/\.\/manifest\.json\?v=/.test(indexHtml) &&
-  !/\?v=(?:202|203|204|205|206|207|208|209|210|211|212|213|214|215|216|217)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
+  !/\?v=(?:202|203|204|205|206|207|208|209|210|211|212|213|214|215|216|217|218)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json'].forEach((file) => {
   check('shell covers ' + file, shellFiles.has(file));
 });
 check('service worker: no background media is part of the shell',
   !/branding-loop|branding\/|brand-video\.js/.test(swSource) && !SHELL.some((entry) => /\.(?:mp4|webm)(?:\?|$)/i.test(entry)));
-check('service worker: the entrance photograph is precached with the shell',
-  SHELL.indexOf('./assets/main-bg.webp?v=' + VERSION) !== -1);
+check('service worker: no unused entrance photograph is precached',
+  !SHELL.some((entry) => /main-bg\.webp/.test(entry)));
 
 /* v212 — the share control and the route-aware audio control. */
 check('share: the stage overlay carries an icon-only share button and a copied-link notice',
@@ -1380,11 +1384,10 @@ check('entry: two scene slots plus the loop ghost remain and no brand video is l
   !/function previewFirstFrame/.test(appSource) &&
   (indexHtml.match(/<video\b[^>]*class="player-video"/g) || []).length === 2 &&
   (indexHtml.match(/<video\b/g) || []).length === 3);
-check('video: the entrance opens on the local still photograph, never on a grey plate',
-  /id="entryBgImage" class="entry-bg-image" src="\.\/assets\/main-bg\.webp/.test(indexHtml) &&
-  /\.entry \.entry-bg\s*\{[\s\S]*?background-image:url\('\.\/assets\/main-bg\.webp'\)/.test(styleSource) &&
-  /\.entry-bg-image\{[^}]*object-fit:cover/.test(styleSource) &&
-  /@media\(min-aspect-ratio:1\/1\)\{\.entry-bg-image\{object-position:center 46%\}\}/.test(styleSource));
+check('entry: the dark internal placeholder does not affect playback layers',
+  /#entry \.entry-bg \{\s*background:#101110 !important;/.test(styleSource) &&
+  !/entryBgImage|main-bg\.webp/.test(indexHtml) &&
+  /<video id="playerCurrent"/.test(indexHtml) && /<video id="playerNext"/.test(indexHtml));
 check('cta: the entrance button is liquid glass with a 12 px blur and a compressed press',
   /\.entry #fateBtn\{[\s\S]*?backdrop-filter:blur\(12px\)/.test(styleSource) &&
   /background:rgba\(255,255,255,\.10\)!important/.test(styleSource) &&

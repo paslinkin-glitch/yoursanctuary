@@ -232,7 +232,7 @@ function appSnapshot() {
     const snapshot = window.SanctuaryPlayer && typeof window.SanctuaryPlayer.snapshot === 'function'
       ? window.SanctuaryPlayer.snapshot() : null;
     const sceneMeta = document.getElementById('stageSceneMeta');
-    const entryBg = document.getElementById('entryBgImage');
+    const entryBg = document.querySelector('#entry .entry-bg');
     const entryBgStyle = entryBg ? getComputedStyle(entryBg) : null;
     return {
       width: innerWidth, height: innerHeight, scrollWidth: document.documentElement.scrollWidth,
@@ -251,8 +251,8 @@ function appSnapshot() {
       videoCount: document.querySelectorAll('video').length,
       loopGhost: videos.find((layer) => layer.id === 'loopGhostVideo') || null,
       entryBg: entryBg ? {
-        src: entryBg.currentSrc || entryBg.src, naturalWidth: entryBg.naturalWidth, naturalHeight: entryBg.naturalHeight,
-        objectFit: entryBgStyle.objectFit, objectPosition: entryBgStyle.objectPosition,
+        backgroundColor: entryBgStyle.backgroundColor, backgroundImage: entryBgStyle.backgroundImage,
+        imageCount: entryBg.querySelectorAll('img,video').length,
         width: entryBg.getBoundingClientRect().width, height: entryBg.getBoundingClientRect().height
       } : null,
       controlsVisible: stage.classList.contains('is-controls-visible'),
@@ -332,10 +332,9 @@ function checkDirectEntry(result, width, label) {
   assert(result.manifestLink === false, label + ': the manifest is still linked');
   assert(result.pwaMeta === false, label + ': installable PWA meta is still present');
   assert(result.videoCount === 3, label + ': expected two slots plus the loop ghost: ' + JSON.stringify(result.videos));
-  assert(result.entryBg && result.entryBg.naturalWidth > 0,
-    label + ': the entrance photograph did not load: ' + JSON.stringify(result.entryBg));
-  assert(result.entryBg.objectFit === 'cover',
-    label + ': the entrance photograph is not cover: ' + JSON.stringify(result.entryBg));
+  assert(result.entryBg && result.entryBg.backgroundColor === 'rgb(16, 17, 16)' &&
+    result.entryBg.backgroundImage === 'none' && result.entryBg.imageCount === 0,
+    label + ': the internal entrance must have a solid dark placeholder: ' + JSON.stringify(result.entryBg));
   assert(result.scrollHeight <= result.height + 1 && result.bodyScrollHeight <= result.height + 1,
     label + ': the feed scrolls the page: ' + JSON.stringify({ scrollHeight: result.scrollHeight, height: result.height }));
   assert(result.stageRect && Math.abs(result.stageRect.top) <= 0.5 && Math.abs(result.stageRect.left) <= 0.5 &&

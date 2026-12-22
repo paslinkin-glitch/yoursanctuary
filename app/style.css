@@ -2372,17 +2372,12 @@ body.is-pwa.is-hint-gone .entry-swipe-hint{display:none!important}
   .video-buffer-veil,.video-buffer-note { transition:none; }
 }
 
-/* v214 — the entrance opens on the same photograph as the boot splash and
-   the landing. The image is full-bleed on every aspect ratio; the local file
-   is the only background asset. */
-.entry .entry-bg {
-  background-image:url('./assets/main-bg.webp');
-  background-position:55% 46%;
-  background-size:cover;
-  background-repeat:no-repeat;
+/* Internal entrance — solid dark placeholder, without a scene photograph. */
+#entry .entry-bg {
+  background:#101110 !important;
 }
-@media(min-aspect-ratio:1/1) {
-  .entry .entry-bg { background-position:center 46%; }
+#entry .entry-bg::after {
+  display:none;
 }
 
 
@@ -2403,13 +2398,31 @@ body:not(.is-inside) .stage-hint{display:none!important}
 .stage .stage-actions, .stage .stage-caption-row, .stage .stage-progress { pointer-events: none; }
 .stage .stage-audio, .stage .stage-hold-hint, .stage .stage-share { pointer-events: auto; touch-action: none; }
 
-/* v214 — the boot splash and the entrance share the same still photograph. */
+/* Brand loading screen — plain dark placeholder; no scene photo. */
 .boot-splash {
-  background-color:#161715;
-  background-image:linear-gradient(180deg,rgba(10,12,12,.50),rgba(10,12,12,.66)),url('./assets/main-bg.webp');
-  background-position:center,55% 46%;
-  background-size:cover,cover;
-  background-repeat:no-repeat,no-repeat;
+  background:#101110;
+  color:#f1ede3;
+  gap:23px;
+}
+.boot-splash .boot-mark {
+  width:clamp(72px,24vw,96px);
+  height:auto;
+  aspect-ratio:112 / 124;
+  object-fit:contain;
+  filter:drop-shadow(0 0 8px rgba(241,237,227,.18));
+  animation:ysBootMarkIn 720ms cubic-bezier(.22,.78,.23,1) both,
+            ysBootMarkGlow 2200ms ease-in-out 720ms infinite alternate;
+}
+@keyframes ysBootMarkIn {
+  from { opacity:0; transform:scale(.94); }
+  to { opacity:.96; transform:scale(1); }
+}
+@keyframes ysBootMarkGlow {
+  from { filter:drop-shadow(0 0 5px rgba(241,237,227,.13)); }
+  to { filter:drop-shadow(0 0 10px rgba(241,237,227,.24)); }
+}
+@media(prefers-reduced-motion:reduce) {
+  .boot-splash .boot-mark { animation:none!important; }
 }
 
 /* v217 — the three line controls live in one centred row under the counter.
