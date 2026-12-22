@@ -18,11 +18,40 @@ const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
 function serve(root) {
   return http.createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost');
-    const file = path.resolve(root, '.' + (url.pathname === '/' ? '/index.html' : url.pathname));
-    if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+    const testVideo = url.pathname === '/__loop.webm';
+    const file = testVideo
+      ? path.join(landingRoot, 'background.webm')
+      : path.resolve(root, '.' + (url.pathname === '/' ? '/index.html' : url.pathname));
+    if (!testVideo && !file.startsWith(root + path.sep)) {
       res.writeHead(404).end(); return;
     }
-    res.setHeader('Content-Type', mime[path.extname(file)] || 'application/octet-stream');
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
+      res.writeHead(404).end(); return;
+    }
+    const type = mime[path.extname(file)] || 'application/octet-stream';
+    const size = fs.statSync(file).size;
+    const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    if (range && (range[1] !== '' || range[2] !== '')) {
+      let start = range[1] === '' ? Math.max(0, size - Number(range[2])) : Number(range[1]);
+      let end = range[1] === '' || range[2] === '' ? size - 1 : Number(range[2]);
+      if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || start >= size) {
+        res.writeHead(416, { 'Content-Range': 'bytes */' + size }).end(); return;
+      }
+      end = Math.min(end, size - 1);
+      res.writeHead(206, {
+        'Content-Type': type,
+        'Content-Length': end - start + 1,
+        'Content-Range': 'bytes ' + start + '-' + end + '/' + size,
+        'Accept-Ranges': 'bytes'
+      });
+      fs.createReadStream(file, { start, end }).pipe(res);
+      return;
+    }
+    res.writeHead(200, {
+      'Content-Type': type,
+      'Content-Length': size,
+      'Accept-Ranges': 'bytes'
+    });
     fs.createReadStream(file).pipe(res);
   });
 }
@@ -33,6 +62,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const LIVE_APP_URL = 'https://digital-sanctuary.website.twcstorage.ru/';
 const RUSTORE_URL = 'https://www.rustore.ru/catalog/app/ru.yoursanctuary.android';
 let chrome, socket, seq = 0;
+let serveVideo = false;
 const pending = new Map();
 const errors = [];
 
@@ -107,6 +137,17 @@ async function quickSwipe(width, fromY, toY) {
   await delay(90);
 }
 
+async function waitFor(expression, timeoutMs, label) {
+  const deadline = Date.now() + timeoutMs;
+  let last;
+  while (Date.now() < deadline) {
+    try { last = await evaluate(expression); } catch (error) { last = null; }
+    if (last) return last;
+    await delay(50);
+  }
+  throw new Error(label + ': ' + JSON.stringify(last));
+}
+
 function appSnapshot() {
   return `(async () => {
     await document.fonts.ready;
@@ -135,7 +176,10 @@ function appSnapshot() {
         id: node.id, className: node.className,
         top: rect.top, left: rect.left, width: rect.width, height: rect.height,
         position: computed.position, objectFit: computed.objectFit,
-        opacity: computed.opacity, transform: computed.transform
+        opacity: computed.opacity, transform: computed.transform,
+        pointerEvents: computed.pointerEvents, zIndex: computed.zIndex,
+        ariaHidden: node.getAttribute('aria-hidden'), hidden: node.hidden,
+        paused: node.paused
       };
     });
     const bar = document.querySelector('.stage-bottom-bar');
@@ -204,6 +248,7 @@ function appSnapshot() {
       manifestLink: !!document.querySelector('link[rel="manifest"]'),
       pwaMeta: !!document.querySelector('meta[name="mobile-web-app-capable"],meta[name="apple-mobile-web-app-capable"]'),
       videoCount: document.querySelectorAll('video').length,
+      loopGhost: videos.find((layer) => layer.id === 'loopGhostVideo') || null,
       entryBg: entryBg ? {
         src: entryBg.currentSrc || entryBg.src, naturalWidth: entryBg.naturalWidth, naturalHeight: entryBg.naturalHeight,
         objectFit: entryBgStyle.objectFit, objectPosition: entryBgStyle.objectPosition,
@@ -285,7 +330,7 @@ function checkDirectEntry(result, width, label) {
   assert(result.installUi === false, label + ': an install offer is still in the DOM');
   assert(result.manifestLink === false, label + ': the manifest is still linked');
   assert(result.pwaMeta === false, label + ': installable PWA meta is still present');
-  assert(result.videoCount === 2, label + ': an extra background video is still in the DOM');
+  assert(result.videoCount === 3, label + ': expected two slots plus the loop ghost: ' + JSON.stringify(result.videos));
   assert(result.entryBg && result.entryBg.naturalWidth > 0,
     label + ': the entrance photograph did not load: ' + JSON.stringify(result.entryBg));
   assert(result.entryBg.objectFit === 'cover',
@@ -304,8 +349,8 @@ function checkDirectEntry(result, width, label) {
     label + ': the stage is not a fixed clipped surface');
   assert(result.videoPosition === 'absolute' && result.videoObjectFit === 'cover',
     label + ': the first video is not absolute cover: ' + JSON.stringify({ position: result.videoPosition, fit: result.videoObjectFit }));
-  assert(Array.isArray(result.videos) && result.videos.length === 2,
-    label + ': expected both video layers: ' + JSON.stringify(result.videos));
+  assert(Array.isArray(result.videos) && result.videos.length === 3,
+    label + ': expected two slots and the loop ghost: ' + JSON.stringify(result.videos));
   for (const layer of result.videos) {
     assert(layer.position === 'absolute' && layer.objectFit === 'cover',
       label + ': video ' + layer.id + ' is not an absolute cover layer: ' + JSON.stringify(layer));
@@ -315,6 +360,14 @@ function checkDirectEntry(result, width, label) {
     assert(layer.transform === 'none',
       label + ': video ' + layer.id + ' carries a swipe offset: ' + layer.transform);
   }
+  const ghostLayer = result.loopGhost;
+  assert(ghostLayer && ghostLayer.position === 'absolute' && ghostLayer.objectFit === 'cover' &&
+    Math.abs(ghostLayer.top) <= 0.5 && Math.abs(ghostLayer.left) <= 0.5 &&
+    Math.abs(ghostLayer.width - width) <= 0.5 && Math.abs(ghostLayer.height - result.height) <= 0.5,
+    label + ': the loop ghost is not a full-viewport absolute layer: ' + JSON.stringify(ghostLayer));
+  assert(ghostLayer.opacity === '0' && ghostLayer.paused === true &&
+    ghostLayer.pointerEvents === 'none' && ghostLayer.ariaHidden === 'true',
+    label + ': the loop ghost is not hidden at rest: ' + JSON.stringify(ghostLayer));
   assert(!/is-dragging|is-swipe-preview/.test(result.stageClass + ' ' + result.videos.map((layer) => layer.className).join(' ')),
     label + ': a swipe preview state is still applied at rest: ' + result.stageClass);
   assert(result.barPointerEvents === 'none',
@@ -384,6 +437,184 @@ function checkDirectEntry(result, width, label) {
   }
 }
 
+async function checkLoopCrossfade(origin, width, height) {
+  serveVideo = true;
+  await send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }]
+  });
+  await send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  try {
+    await openApp(origin + '/?route=journey');
+    const started = await waitFor(`(() => {
+      const player = window.SanctuaryPlayer;
+      const video = player && typeof player.active === 'function' ? player.active() : null;
+      if (!video || video.readyState < 3 || video.paused || video.currentTime <= 0.2 || video.duration <= 1) return null;
+      return { clip: player.snapshot().clip, duration: video.duration, loop: video.loop,
+        videoCount: document.querySelectorAll('video').length };
+    })()`, 15000, 'real video playback did not start');
+    assert.equal(started.videoCount, 3, 'the loop pass did not have the ghost layer');
+    assert.equal(started.loop, true, 'an ordinary frame lost its native loop');
+    assert.equal(await evaluate(`document.getElementById('loopGhostVideo').getAttribute('src') ===
+      window.SanctuaryPlayer.active().getAttribute('src')`), true,
+      'the loop ghost does not carry the current clip at rest');
+
+    await evaluate(`(() => {
+      const ghost = document.getElementById('loopGhostVideo');
+      window.__ysLoopSnaps = [];
+      window.__ysLoopSeen = false;
+      window.__ysLoopRunning = false;
+      const snap = () => {
+        const player = window.SanctuaryPlayer;
+        const current = player && typeof player.active === 'function' ? player.active() : null;
+        const videos = Array.from(document.querySelectorAll('video')).map((video) => {
+          const rect = video.getBoundingClientRect();
+          const computed = getComputedStyle(video);
+          return { id: video.id, className: video.className, opacity: computed.opacity,
+            position: computed.position, objectFit: computed.objectFit, transform: computed.transform,
+            top: rect.top, left: rect.left, width: rect.width, height: rect.height, paused: video.paused };
+        });
+        window.__ysLoopSnaps.push({
+          width: innerWidth, height: innerHeight, videos,
+          current: current ? { className: current.className, opacity: getComputedStyle(current).opacity,
+            time: current.currentTime, loop: current.loop } : null,
+          ghost: { className: ghost.className, opacity: getComputedStyle(ghost).opacity,
+            paused: ghost.paused, muted: ghost.muted, time: ghost.currentTime,
+            src: ghost.getAttribute('src'), ariaHidden: ghost.getAttribute('aria-hidden') }
+        });
+      };
+      if (window.__ysLoopObserver) window.__ysLoopObserver.disconnect();
+      if (window.__ysLoopTimer) clearInterval(window.__ysLoopTimer);
+      const observer = new MutationObserver(() => {
+        if (!ghost.classList.contains('is-loop-visible')) {
+          if (window.__ysLoopTimer) { clearInterval(window.__ysLoopTimer); window.__ysLoopTimer = 0; }
+          window.__ysLoopRunning = false;
+          return;
+        }
+        if (window.__ysLoopRunning) return;
+        window.__ysLoopSeen = true;
+        window.__ysLoopRunning = true;
+        snap();
+        let ticks = 0;
+        window.__ysLoopTimer = setInterval(() => {
+          snap();
+          ticks += 1;
+          if (ticks > 35) {
+            clearInterval(window.__ysLoopTimer);
+            window.__ysLoopTimer = 0;
+            window.__ysLoopRunning = false;
+          }
+        }, 40);
+      });
+      observer.observe(ghost, { attributes: true, attributeFilter: ['class'] });
+      window.__ysLoopObserver = observer;
+    })()`);
+
+    const seekNearEnd = async () => evaluate(`(() => {
+      const player = window.SanctuaryPlayer;
+      const video = player.active();
+      window.__ysLoopSeen = false;
+      video.currentTime = Math.max(0, video.duration - 1.7);
+      return { clip: player.snapshot().clip, time: video.currentTime, duration: video.duration };
+    })()`);
+    const waitFadeStart = () => waitFor('window.__ysLoopSeen === true', 6000,
+      'loop crossfade did not start');
+    const waitFadeEnd = () => waitFor(`(() => {
+      const ghost = document.getElementById('loopGhostVideo');
+      const video = window.SanctuaryPlayer.active();
+      return !ghost.classList.contains('is-loop-visible') && ghost.paused &&
+        video && video.classList.contains('is-current') && !video.classList.contains('is-loop-fading') &&
+        video.loop === true;
+    })()`, 6000, 'loop crossfade did not finish');
+
+    const firstSeek = await seekNearEnd();
+    await waitFadeStart();
+    await waitFadeEnd();
+    const snapshots = await evaluate('window.__ysLoopSnaps');
+    assert(Array.isArray(snapshots) && snapshots.length >= 3,
+      'no loop crossfade frames were captured: ' + JSON.stringify(snapshots));
+    const blended = snapshots.filter((sample) =>
+      Number(sample.current.opacity) > 0.05 && Number(sample.current.opacity) < 0.95 &&
+      Number(sample.ghost.opacity) > 0.05 && Number(sample.ghost.opacity) < 0.95);
+    assert(blended.length > 0, 'the loop seam never showed two blended full-screen layers: ' +
+      JSON.stringify(snapshots.map((sample) => ({
+        current: sample.current.opacity, ghost: sample.ghost.opacity
+      }))));
+    for (const sample of snapshots) {
+      assert.equal(sample.videos.length, 3, 'loop crossfade changed the video layer count');
+      for (const layer of sample.videos) {
+        assert(layer.position === 'absolute' && layer.objectFit === 'cover' && layer.transform === 'none',
+          'loop crossfade put a video layer into the document flow or moved it: ' + JSON.stringify(layer));
+        assert(Math.abs(layer.top) <= 0.5 && Math.abs(layer.left) <= 0.5 &&
+          Math.abs(layer.width - sample.width) <= 0.5 && Math.abs(layer.height - sample.height) <= 0.5,
+          'loop crossfade split or offset a video layer: ' +
+            JSON.stringify({ layer, width: sample.width, height: sample.height }));
+      }
+      const lit = sample.videos.filter((layer) => Number(layer.opacity) > 0.05);
+      assert(lit.length <= 2, 'loop crossfade exposed more than two full-screen layers at once: ' +
+        JSON.stringify(lit));
+      assert(sample.ghost.ariaHidden === 'true' && sample.ghost.muted === true,
+        'the loop ghost is not muted and aria-hidden: ' + JSON.stringify(sample.ghost));
+    }
+    console.log('LOOP_CROSSFADE_PASS', width, JSON.stringify({
+      clip: firstSeek.clip, duration: firstSeek.duration,
+      frames: snapshots.length, blended: blended.length
+    }));
+
+    const secondSeek = await seekNearEnd();
+    await waitFadeStart();
+    await waitFadeEnd();
+    const afterTwo = await evaluate(`(() => {
+      const player = window.SanctuaryPlayer;
+      const video = player.active();
+      const ghost = document.getElementById('loopGhostVideo');
+      return { clip: player.snapshot().clip, paused: video.paused, loop: video.loop,
+        ghostVisible: ghost.classList.contains('is-loop-visible'), ghostPaused: ghost.paused,
+        ghostOpacity: getComputedStyle(ghost).opacity, time: video.currentTime };
+    })()`);
+    assert.equal(afterTwo.clip, firstSeek.clip, 'the second loop changed the scene');
+    assert.equal(afterTwo.paused, false, 'the second loop left the stage paused');
+    assert.equal(afterTwo.loop, true, 'the second loop did not restore the native loop');
+    assert.equal(afterTwo.ghostVisible, false, 'the second loop left the ghost visible');
+    assert.equal(afterTwo.ghostPaused, true, 'the second loop left the ghost playing');
+    assert.equal(afterTwo.ghostOpacity, '0', 'the second loop left the ghost on screen');
+    assert.equal(secondSeek.clip, firstSeek.clip, 'the loop target changed between passes');
+    console.log('LOOP_SECOND_PASS', width, JSON.stringify(afterTwo));
+
+    await seekNearEnd();
+    await waitFadeStart();
+    const swipeStart = await evaluate('window.SanctuaryPlayer.snapshot().clip');
+    await swipe(width, Math.round(height * 0.62), Math.round(height * 0.36));
+    const swiped = await waitFor(`(() => {
+      const player = window.SanctuaryPlayer;
+      const video = player.active();
+      const ghost = document.getElementById('loopGhostVideo');
+      if (!video || video.paused || video.readyState < 2) return null;
+      const clip = player.snapshot().clip;
+      if (clip === ${JSON.stringify(firstSeek.clip)}) return null;
+      return { clip, ghostVisible: ghost.classList.contains('is-loop-visible'),
+        ghostPaused: ghost.paused, className: video.className, loop: video.loop };
+    })()`, 7000, 'a swipe during the loop crossfade did not advance');
+    assert.equal(swiped.ghostVisible, false, 'the swipe left the loop ghost visible');
+    assert.equal(swiped.ghostPaused, true, 'the swipe left the loop ghost playing');
+    await delay(350);
+    const rest = await evaluate(appSnapshot());
+    checkDirectEntry(rest, width, 'after loop swipe ' + width);
+    assert.notEqual(rest.clip, swipeStart, 'the loop crossfade swallowed the swipe');
+    console.log('LOOP_SWIPE_PASS', width, JSON.stringify({ from: swipeStart, to: swiped.clip }));
+  } finally {
+    try {
+      await evaluate(`(() => {
+        if (window.__ysLoopObserver) window.__ysLoopObserver.disconnect();
+        if (window.__ysLoopTimer) clearInterval(window.__ysLoopTimer);
+        window.__ysLoopTimer = 0;
+        window.__ysLoopObserver = null;
+      })()`);
+    } catch (_) {}
+    serveVideo = false;
+    await send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  }
+}
+
 async function run() {
   await new Promise(resolve => appServer.listen(0, '127.0.0.1', resolve));
   await new Promise(resolve => landingServer.listen(0, '127.0.0.1', resolve));
@@ -422,6 +653,17 @@ async function run() {
     if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') {
       const text = (msg.params.args || []).map(arg => arg.value || arg.description || '').join(' ');
       errors.push('console.error: ' + text);
+    }
+    if (msg.method === 'Fetch.requestPaused') {
+      const request = msg.params.request || {};
+      if (serveVideo && /\.mp4(?:$|[?#])/i.test(request.url || '')) {
+        /* A real tracked WebM stands in for every catalogue MP4 during the
+           loop pass; the same-origin URL keeps the session single-origin. */
+        send('Fetch.continueRequest', {
+          requestId: msg.params.requestId,
+          url: origin + '/__loop.webm'
+        }).catch(() => {});
+      }
     }
   });
   await send('Runtime.enable'); await send('Page.enable'); await send('Network.enable');
@@ -939,6 +1181,8 @@ async function run() {
     assert.equal(shareAbsent.noteHidden, false, 'The absent-share fallback hid the notice');
     assert.equal(shareAbsent.noteText, 'Ссылка скопирована', 'The absent-share notice text changed');
     console.log('SHARE_ABSENT_PASS', width, JSON.stringify(shareAbsent));
+
+    if (width !== 844) await checkLoopCrossfade(origin, width, height);
   }
 
   const lang = await evaluate(`(() => {

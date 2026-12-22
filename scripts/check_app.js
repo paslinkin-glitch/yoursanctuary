@@ -505,6 +505,26 @@ check('stars: the final frame holds and opens the Return screen',
   /function handlePlayerEnd/.test(appSource) && /function openStarsFinale/.test(appSource));
 check('stars: scene 20 start offset is applied by the player',
   /startTimeFor/.test(playerSource) && /incoming\.currentTime = startAt/.test(playerSource));
+check('loop crossfade: a dedicated hidden ghost layer owns the repeat',
+  /id="loopGhostVideo"/.test(indexHtml) &&
+  /class="loop-ghost-video"/.test(indexHtml) &&
+  /getElementById\('loopGhostVideo'\)/.test(playerSource) &&
+  /var LOOP_XFADE_S = 0\.5;/.test(playerSource) &&
+  /function armLoopCrossfade/.test(playerSource) &&
+  /function beginLoopCrossfade/.test(playerSource) &&
+  /function finishLoopHandback/.test(playerSource) &&
+  /node\.id === 'loopGhostVideo'/.test(playerSource));
+check('loop crossfade: the ghost is a full-bleed absolute layer under the stage tint',
+  /\.loop-ghost-video \{[^}]*position: absolute;[^}]*inset: 0;[^}]*width: 100%;[^}]*height: 100%;[^}]*object-fit: cover;/s.test(styleSource) &&
+  /\.loop-ghost-video \{[^}]*opacity: 0;[^}]*pointer-events: none;/s.test(styleSource) &&
+  /\.loop-ghost-video\.is-loop-visible \{[^}]*opacity: 1;/s.test(styleSource) &&
+  /\.player-video\.is-loop-fading \{[^}]*opacity: 0;/s.test(styleSource));
+check('loop crossfade: calm viewing only, and any pointer cancels it',
+  /function onLoopPointerStart/.test(playerSource) &&
+  /function cancelLoopCrossfade/.test(playerSource) &&
+  /if \(reducedMotion\(\)\) return false;/.test(playerSource) &&
+  /if \(stallTimer \|\| stallRescue \|\| stallPending \|\| stormActive \|\| rapidTempo\) return false;/.test(playerSource) &&
+  /if \(loopPointerDown \|\| Date\.now\(\) - loopPointerAt < LOOP_XFADE_POINTER_MS\) return false;/.test(playerSource));
 check('loop seam: the repeat is a CSS veil over the video, never a second pipeline',
   /id="videoLoopVeil"/.test(indexHtml) &&
   /\.video-loop-veil\s*\{/.test(styleSource) &&
@@ -534,7 +554,8 @@ check('loop seam: any scene handover or pause clears the veil',
   /function clearLoopSeam\(quick\)/.test(playerSource) &&
   /clearLoopSeam\(true\);/.test(playerSource) &&
   /clearLoopSeam\(false\);/.test(playerSource) &&
-  /if \(video === current && !atEnd\(video\)\) clearLoopSeam\(false\);/.test(playerSource));
+  /if \(video === current && !atEnd\(video\) && !loopXfadeActive && !loopXfadeHandback\)/.test(playerSource) &&
+  /clearLoopSeam\(false\);[\s\S]{0,40}\}/.test(playerSource));
 check('stars: the route uses the seven episode tracks in order',
   storyEpisodeTableSource('stars', 'STARS_MUSIC'));
 check('journey: the route uses the seven episode tracks in order',
@@ -906,9 +927,10 @@ check('player: the full menu is always visible and zero-ui no longer hides it',
   !/\.stage\.is-zero-ui \.stage-top,/.test(styleSource) &&
   !/\.stage\.is-zero-ui \.stage-counter \{ display: none/.test(styleSource) &&
   /\.stage \.stage-progress,\s*\.stage \.stage-bottom-bar \{ opacity:1; visibility:visible; \}/.test(styleSource));
-check('index: two playback slots and no background video',
+check('index: two playback slots plus one hidden loop ghost and no background video',
   (indexHtml.match(/<video\b[^>]*class="player-video"/g) || []).length === 2 &&
-  (indexHtml.match(/<video\b/g) || []).length === 2);
+  (indexHtml.match(/<video\b/g) || []).length === 3 &&
+  /<video id="loopGhostVideo" class="loop-ghost-video" muted playsinline webkit-playsinline disablepictureinpicture preload="none" aria-hidden="true"/.test(indexHtml));
 check('index: both slots are named', indexHtml.indexOf('id="playerCurrent"') !== -1 && indexHtml.indexOf('id="playerNext"') !== -1);
 check('background: the entrance uses the local WebP photograph, not a brand loop',
   new RegExp('<img id="entryBgImage" class="entry-bg-image" src="\\.\\/assets\\/main-bg\\.webp\\?v=' + VERSION + '"').test(indexHtml) &&
@@ -933,8 +955,8 @@ check('background: the boot splash and the entrance share the photograph',
   /\/\* v214[\s\S]{0,160}\.boot-splash \{[\s\S]*?main-bg\.webp/.test(styleSource) &&
   /\.entry \.entry-bg \{[\s\S]*?main-bg\.webp/.test(styleSource) &&
   /\.entry-bg-image\{[^}]*object-fit:cover/.test(styleSource));
-check('player: the surplus-slot reaper keeps its brandVideo guard',
-  /if \(node\.id === 'brandVideo'\) continue;/.test(playerSource));
+check('player: the surplus-slot reaper keeps its brandVideo and loop ghost guards',
+  /if \(node\.id === 'brandVideo' \|\| node\.id === 'loopGhostVideo'\) continue;/.test(playerSource));
 
 const versionHits = new Set();
 [['index.html', indexHtml], ['sw.js', swSource], ['style.css', styleSource], ['app.js', appSource]].forEach(([file, text]) => {
@@ -967,14 +989,14 @@ check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
 const diagnosticsSource = read('diagnostics.js');
-check('version: shell, manifest and diagnostics are synchronized at v217',
-  VERSION === '217' &&
-  /sanctuary-shell-v217/.test(swSource) &&
-  /PANEL_VERSION = '217'/.test(diagnosticsSource) &&
-  /application shell \(v217\)/.test(appSource) &&
-  manifest.icons.every((icon) => /\?v=217$/.test(icon.src)) &&
+check('version: shell, manifest and diagnostics are synchronized at v218',
+  VERSION === '218' &&
+  /sanctuary-shell-v218/.test(swSource) &&
+  /PANEL_VERSION = '218'/.test(diagnosticsSource) &&
+  /application shell \(v218\)/.test(appSource) &&
+  manifest.icons.every((icon) => /\?v=218$/.test(icon.src)) &&
   !/\.\/manifest\.json\?v=/.test(indexHtml) &&
-  !/\?v=(?:202|203|204|205|206|207|208|209|210|211|212|213|214|215|216)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
+  !/\?v=(?:202|203|204|205|206|207|208|209|210|211|212|213|214|215|216|217)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json'].forEach((file) => {
   check('shell covers ' + file, shellFiles.has(file));
 });
@@ -1341,10 +1363,10 @@ check('entry: the bilingual subtitle is wired through I18N',
   /el\.entrySubtitle\.textContent = pack\.subtitle/.test(appSource) &&
   /subtitle: 'Change your world with a swipe'/.test(appSource) &&
   /subtitle: 'Смени мир свайпом'/.test(appSource));
-check('entry: two scene slots remain and no brand video is loaded',
+check('entry: two scene slots plus the loop ghost remain and no brand video is loaded',
   !/function previewFirstFrame/.test(appSource) &&
   (indexHtml.match(/<video\b[^>]*class="player-video"/g) || []).length === 2 &&
-  (indexHtml.match(/<video\b/g) || []).length === 2);
+  (indexHtml.match(/<video\b/g) || []).length === 3);
 check('video: the entrance opens on the local still photograph, never on a grey plate',
   /id="entryBgImage" class="entry-bg-image" src="\.\/assets\/main-bg\.webp/.test(indexHtml) &&
   /\.entry \.entry-bg\s*\{[\s\S]*?background-image:url\('\.\/assets\/main-bg\.webp'\)/.test(styleSource) &&
@@ -1768,6 +1790,7 @@ function createPlaybackHarness(options) {
   const plans = new Map();
   const timers = new Set();
   const documentListeners = {};
+  const windowListeners = {};
 
   function later(fn, ms) {
     const id = setTimeout(() => {
@@ -1808,6 +1831,8 @@ function createPlaybackHarness(options) {
     playerCurrent: new PlaybackVideo('playerCurrent', harness),
     playerNext: new PlaybackVideo('playerNext', harness)
   };
+  const ghost = new PlaybackVideo('loopGhostVideo', harness);
+  ghost.classList.add('loop-ghost-video');
   const veil = {
     id: 'videoLoopVeil',
     classList: new FakeClassList(),
@@ -1827,11 +1852,12 @@ function createPlaybackHarness(options) {
     removeEventListener() {},
     getElementById(id) {
       if (opts.veil && id === 'videoLoopVeil') return veil;
+      if (id === 'loopGhostVideo') return ghost;
       return videos[id] || null;
     },
     querySelectorAll(selector) {
       if (!/^video$/i.test(String(selector))) return [];
-      return Object.keys(videos).map((id) => videos[id]).concat(harness.extraVideos);
+      return Object.keys(videos).map((id) => videos[id]).concat([ghost], harness.extraVideos);
     }
   };
 
@@ -1855,7 +1881,9 @@ function createPlaybackHarness(options) {
     matchMedia(query) {
       return { matches: Boolean(opts.reducedMotion) && /prefers-reduced-motion/.test(String(query)) };
     },
-    addEventListener() {},
+    addEventListener(type, handler) {
+      (windowListeners[type] = windowListeners[type] || []).push(handler);
+    },
     removeEventListener() {}
   };
   sandbox.window = sandbox;
@@ -1865,7 +1893,14 @@ function createPlaybackHarness(options) {
   return Object.assign(harness, {
     player: sandbox.SanctuaryPlayer,
     videos,
+    ghost,
     veil,
+    fireDocument(type, event) {
+      (documentListeners[type] || []).slice().forEach((handler) => handler(event || { type }));
+    },
+    fireWindow(type, event) {
+      (windowListeners[type] || []).slice().forEach((handler) => handler(event || { type }));
+    },
     current() {
       return Object.keys(videos).map((id) => videos[id])
         .filter((video) => video.classList.contains('is-current'))[0] || null;
@@ -2145,6 +2180,82 @@ async function auditPlaybackResilience() {
   seamStillVideo.fire('timeupdate');
   check('loop seam: reduced motion keeps the plain cut', !seamStill.veil.classList.contains('is-loop-dim'));
   seamStill.cleanup();
+
+  /* 2b. A calm pass dissolves into its own repeat on the hidden ghost layer.
+   * The swipe spare stays untouched, the main slot is handed back at the same
+   * moment, and the loop attribute returns before the next pass. */
+  const xfade = createPlaybackHarness();
+  xfade.ok(first.url1080, 8);
+  xfade.ok(second.url1080, 8);
+  xfade.player.show(first, second);
+  await xfade.wait(560);
+  const xfadeSpare = xfade.inactive();
+  const xfadePreloadSrc = xfadeSpare.getAttribute('src');
+  const xfadePreloadLoads = xfadeSpare.loads;
+  const xfadeVideo = xfade.current();
+  check('loop crossfade: the ghost is hidden and paused at rest',
+    xfade.ghost !== xfadeVideo && xfade.ghost !== xfade.inactive() &&
+    xfade.ghost.paused && !xfade.ghost.classList.contains('is-loop-visible') &&
+    xfade.ghost.muted === true && xfade.ghost.getAttribute('src') === first.url1080);
+  xfadeVideo.currentTime = xfadeVideo.duration - 0.65;
+  xfadeVideo.fire('timeupdate');
+  await xfade.wait(160);
+  check('loop crossfade: the last half second dissolves into the ghost',
+    xfadeVideo.loop === false &&
+    xfadeVideo.classList.contains('is-loop-fading') &&
+    xfade.ghost.classList.contains('is-loop-visible') &&
+    !xfade.ghost.paused &&
+    xfade.ghost.getAttribute('src') === first.url1080,
+    JSON.stringify({ loop: xfadeVideo.loop, ghost: xfade.ghost.paused,
+      ghostClass: [...xfade.ghost.classList.set], currentClass: [...xfadeVideo.classList.set] }));
+  check('loop crossfade: the swipe spare stays exactly where it was',
+    xfadeSpare.getAttribute('src') === xfadePreloadSrc &&
+    xfadeSpare.loads === xfadePreloadLoads,
+    String(xfadeSpare.loads) + ' / ' + String(xfadePreloadLoads));
+  await xfade.wait(700);
+  check('loop crossfade: the main slot takes the picture back at the same moment',
+    xfade.current() === xfadeVideo && xfadeVideo.loop === true &&
+    xfadeVideo.classList.contains('is-current') &&
+    !xfadeVideo.classList.contains('is-loop-fading') &&
+    !xfade.ghost.classList.contains('is-loop-visible') &&
+    xfade.ghost.paused && xfadeVideo.getAttribute('src') === first.url1080,
+    JSON.stringify({ loop: xfadeVideo.loop, paused: xfade.ghost.paused,
+      ghostClass: [...xfade.ghost.classList.set], currentClass: [...xfadeVideo.classList.set] }));
+  check('loop crossfade: the handback leaves the spare preloaded for the swipe',
+    xfadeSpare.getAttribute('src') === xfadePreloadSrc &&
+    xfadeSpare.loads === xfadePreloadLoads);
+  xfade.cleanup();
+
+  const xfadeCancel = createPlaybackHarness();
+  xfadeCancel.ok(first.url1080, 8);
+  xfadeCancel.ok(second.url1080, 8);
+  xfadeCancel.player.show(first, second);
+  await xfadeCancel.wait(560);
+  const xfadeCancelVideo = xfadeCancel.current();
+  xfadeCancelVideo.currentTime = xfadeCancelVideo.duration - 0.65;
+  xfadeCancelVideo.fire('timeupdate');
+  await xfadeCancel.wait(160);
+  const xfadeWasVisible = xfadeCancel.ghost.classList.contains('is-loop-visible');
+  xfadeCancel.fireDocument('mousedown', { type: 'mousedown' });
+  check('loop crossfade: a touch cancels the dissolve at once',
+    xfadeWasVisible &&
+    !xfadeCancel.ghost.classList.contains('is-loop-visible') &&
+    xfadeCancel.ghost.paused &&
+    !xfadeCancelVideo.classList.contains('is-loop-fading') &&
+    xfadeCancelVideo.loop === true &&
+    xfadeCancelVideo.classList.contains('is-current'),
+    JSON.stringify({ visible: xfadeWasVisible, loop: xfadeCancelVideo.loop,
+      ghostClass: [...xfadeCancel.ghost.classList.set], currentClass: [...xfadeCancelVideo.classList.set] }));
+  xfadeCancel.fireWindow('mouseup', { type: 'mouseup' });
+  xfadeCancel.cleanup();
+
+  const xfadeReap = createPlaybackHarness();
+  xfadeReap.ok(first.url1080, 8);
+  xfadeReap.player.show(first);
+  await xfadeReap.wait(60);
+  check('loop crossfade: the ghost is never reaped as a surplus decoder',
+    xfadeReap.player.enforceSlots() === 0);
+  xfadeReap.cleanup();
 
   const opening = createPlaybackHarness();
   const productionFirst = { ...first, id: 'p02-01' };

@@ -45,6 +45,17 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
   var LOOP_DIM_MIN_MS = 160;
   var LOOP_LIGHT_MS = 300;
   var LOOP_SEAM_HOLD_MS = 450;
+  /* The loop crossfade keeps the next pass on its own hidden layer, so the
+     visible slot and the swipe spare are never rewritten. The ghost is armed
+     well before the seam and starts at 0 exactly FADE_S before the end. */
+  var LOOP_XFADE_S = 0.5;
+  var LOOP_XFADE_MIN_S = 0.25;
+  var LOOP_XFADE_ARM_S = 1.8;
+  var LOOP_XFADE_QUIET_MS = 450;
+  var LOOP_XFADE_POINTER_MS = 120;
+  var LOOP_XFADE_PREALIGN_MS = 220;
+  var LOOP_XFADE_POLL_MS = 40;
+  var LOOP_XFADE_MAX_HANDBACK_MS = 1500;
   var RETRY_MS = 120;
   var WIFI_HD_STALL_MS = 4500;
   var STALL_MS = 2000;
@@ -93,6 +104,20 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
   var loopSeamTimer = 0;
   var loopSeamOff = null;
   var loopReported = false;
+  var loopGhost = null;
+  var loopGhostRead = false;
+  var loopXfadeStartTimer = 0;
+  var loopXfadeTimer = 0;
+  var loopXfadePrealignTimer = 0;
+  var loopXfadeHandbackTimer = 0;
+  var loopXfadeActive = false;
+  var loopXfadeHandback = false;
+  var loopXfadeToken = 0;
+  var loopXfadeHandbackAt = 0;
+  var loopXfadeResyncAt = 0;
+  var loopPointerDown = false;
+  var loopPointerAt = 0;
+  var loopPointerIds = {};
   var frozen = false;
   var manualPaused = false;
   var stallTimer = 0;
@@ -141,6 +166,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
 
   function pauseVideos() {
     clearStallWatch();
+    cancelLoopCrossfade(false);
     clearLoopSeam(false);
     if (current) { try { current.pause(); } catch (_) {} }
     if (next) { try { next.pause(); } catch (_) {} }
@@ -390,6 +416,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
      so the next swipe keeps its warm start. */
   function armStallWatch(video) {
     if (!video || video !== current || pending || loopInFlight) return;
+    if (loopXfadeActive || loopXfadeHandback) return;
     if (!video.classList.contains('is-current')) return;
     if (document.hidden || isSuspended() || manualPaused || frozen) return;
     if (video.paused || !currentClip || !currentSrc) return;
@@ -908,6 +935,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
      slot behind it. */
   function handOver(target, outgoing, fade) {
     if (!target) return;
+    cancelLoopCrossfade(false);
     clearLoopSeam(true);
     target.dataset.grade = sceneGrade(currentClip);
     target.loop = nativeLoopFor(currentClip);
@@ -932,6 +960,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     target.classList.remove('is-outgoing');
     target.classList.remove('is-sealed');
     target.classList.add('is-current');
+    primeLoopGhostSource();
   }
 
   /* A swipe inside the ramp is allowed to reuse the outgoing slot, but only
@@ -984,6 +1013,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     if (!current.classList.contains('is-current')) return;
     if (startedSeq === showSeq) return;
     startedSeq = showSeq;
+    primeLoopGhostSource();
     if (typeof api.onStart === 'function') {
       try { api.onStart(currentClip); } catch (_) {}
     }
@@ -1134,6 +1164,394 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     if (quick && lit && veil.style) veil.style.setProperty('--loop-light-ms', '180ms');
     veil.classList.remove('is-loop-dim');
     veil.classList.remove('is-loop-hold');
+  }
+
+  /* ---- Loop crossfade ------------------------------------------------- */
+
+  function loopGhostVideo() {
+    if (!loopGhostRead) {
+      loopGhostRead = true;
+      try {
+        loopGhost = document.getElementById('loopGhostVideo');
+      } catch (_) {
+        loopGhost = null;
+      }
+      if (loopGhost) {
+        try {
+          loopGhost.muted = true;
+          loopGhost.defaultMuted = true;
+          loopGhost.playsInline = true;
+          loopGhost.loop = false;
+          loopGhost.preload = 'none';
+          loopGhost.addEventListener('error', onLoopGhostError);
+        } catch (_) {}
+      }
+    }
+    return loopGhost;
+  }
+
+  function onLoopGhostError() {
+    if (loopXfadeActive || loopXfadeHandback || loopXfadeStartTimer) {
+      cancelLoopCrossfade(true);
+    }
+  }
+
+  function clearLoopXfadeTimers() {
+    window.clearTimeout(loopXfadeStartTimer);
+    window.clearTimeout(loopXfadeTimer);
+    window.clearTimeout(loopXfadePrealignTimer);
+    window.clearTimeout(loopXfadeHandbackTimer);
+    loopXfadeStartTimer = 0;
+    loopXfadeTimer = 0;
+    loopXfadePrealignTimer = 0;
+    loopXfadeHandbackTimer = 0;
+  }
+
+  /* Only a calm, uninterrupted pass of an ordinary frame may dissolve into its
+     own repeat. Every swipe, hold, pause, transition or short buffer falls back
+     to the slot's own loop exactly as before. */
+  function loopCrossfadeGate() {
+    if (rawFate) return false;
+    if (!current || !currentClip || !currentSrc) return false;
+    if (!nativeLoopFor(currentClip)) return false;
+    if (reducedMotion()) return false;
+    if (document.hidden || manualPaused || frozen || isSuspended()) return false;
+    if (pending || promotingSeq || loopInFlight || hiResPending || hiResSwap || deferredShow) return false;
+    if (stallTimer || stallRescue || stallPending || stormActive || rapidTempo) return false;
+    if (outgoingUntil > Date.now()) return false;
+    if (loopPointerDown || Date.now() - loopPointerAt < LOOP_XFADE_POINTER_MS) return false;
+    if (intentClip) return false;
+    if (Math.abs(playbackRate - 1) > 0.001) return false;
+    if (loopXfadeActive || loopXfadeHandback) return false;
+    if (!current.loop) return false;
+    if (!current.classList.contains('is-current') || current.classList.contains('is-outgoing')) return false;
+    if (current.paused || current.ended || current.seeking) return false;
+    if (current.readyState < 3) return false;
+    if (current.getAttribute('src') !== currentSrc) return false;
+    if (Date.now() - lastShowAt < LOOP_XFADE_QUIET_MS) return false;
+    return true;
+  }
+
+  function ghostAtStart(ghost) {
+    if (!ghost) return false;
+    if (ghost.getAttribute('src') !== currentSrc) return false;
+    if (ghost.seeking || ghost.readyState < 2) return false;
+    return (Number(ghost.currentTime) || 0) <= 0.12;
+  }
+
+  function armLoopCrossfade() {
+    if (loopXfadeStartTimer || loopXfadeTimer || loopXfadeActive || loopXfadeHandback) return false;
+    if (!loopCrossfadeGate()) return false;
+    var ghost = loopGhostVideo();
+    if (!ghost) return false;
+    var total = Number(current.duration);
+    if (!isFinite(total) || total < LOOP_XFADE_S * 2) return false;
+    var at = Number(current.currentTime) || 0;
+    var left = total - at;
+    if (!isFinite(left) || left > LOOP_XFADE_ARM_S || left < LOOP_XFADE_MIN_S) return false;
+    prepare(ghost);
+    ghost.loop = false;
+    ghost.playbackRate = 1;
+    ghost.muted = true;
+    if (ghost.style) ghost.style.setProperty('--loop-fade-ms', '0ms');
+    ghost.classList.remove('is-loop-visible');
+    try { ghost.pause(); } catch (_) {}
+    if (ghost.getAttribute('src') !== currentSrc) {
+      try { ghost.setAttribute('src', currentSrc); } catch (_) { return false; }
+    }
+    if (ghost.readyState < 2) {
+      try { ghost.load(); } catch (_) {}
+    }
+    if ((Number(ghost.currentTime) || 0) > 0.02 || ghost.seeking) {
+      try { ghost.currentTime = 0; } catch (_) {}
+    }
+    var delay = Math.round(((left - LOOP_XFADE_S) * 1000) / (Math.abs(playbackRate) || 1));
+    loopXfadeStartTimer = window.setTimeout(function () {
+      loopXfadeStartTimer = 0;
+      beginLoopCrossfade();
+    }, Math.max(0, delay));
+    return true;
+  }
+
+  function abortLoopCrossfadeArm() {
+    window.clearTimeout(loopXfadeStartTimer);
+    loopXfadeStartTimer = 0;
+    var ghost = loopGhostVideo();
+    if (!ghost) return;
+    if (ghost.style) ghost.style.setProperty('--loop-fade-ms', '0ms');
+    ghost.classList.remove('is-loop-visible');
+    try { ghost.pause(); } catch (_) {}
+  }
+
+  function beginLoopCrossfade() {
+    if (!loopCrossfadeGate()) { abortLoopCrossfadeArm(); return; }
+    var ghost = loopGhostVideo();
+    if (!ghost || !current) { abortLoopCrossfadeArm(); return; }
+    var total = Number(current.duration);
+    var at = Number(current.currentTime) || 0;
+    if (!isFinite(total)) { abortLoopCrossfadeArm(); return; }
+    var left = total - at;
+    if (left > LOOP_XFADE_S + 0.2) {
+      loopXfadeStartTimer = window.setTimeout(function () {
+        loopXfadeStartTimer = 0;
+        beginLoopCrossfade();
+      }, Math.max(0, Math.round((left - LOOP_XFADE_S) * 1000)));
+      return;
+    }
+    if (!ghostAtStart(ghost)) {
+      if (left > LOOP_XFADE_MIN_S + 0.08) {
+        loopXfadeStartTimer = window.setTimeout(function () {
+          loopXfadeStartTimer = 0;
+          beginLoopCrossfade();
+        }, LOOP_XFADE_POLL_MS);
+        return;
+      }
+      abortLoopCrossfadeArm();
+      return;
+    }
+    if (left <= LOOP_XFADE_MIN_S) { abortLoopCrossfadeArm(); return; }
+    var fadeMs = Math.max(Math.round(LOOP_XFADE_MIN_S * 1000),
+      Math.min(Math.round(LOOP_XFADE_S * 1000), Math.round((left - 0.02) * 1000)));
+    loopXfadeToken += 1;
+    var token = loopXfadeToken;
+    loopXfadeActive = true;
+    loopReported = false;
+    current.loop = false;
+    if (current.style) current.style.setProperty('--fade-ms', fadeMs + 'ms');
+    if (ghost.style) ghost.style.setProperty('--loop-fade-ms', fadeMs + 'ms');
+    try { ghost.currentTime = 0; } catch (_) {}
+    ghost.loop = false;
+    ghost.playbackRate = 1;
+    ghost.muted = true;
+    var started = null;
+    try { started = ghost.play(); } catch (_) {}
+    if (started && typeof started.catch === 'function') {
+      started.catch(function () {
+        if (loopXfadeActive && loopXfadeToken === token) cancelLoopCrossfade(true);
+      });
+    }
+    ghost.classList.add('is-loop-visible');
+    current.classList.add('is-loop-fading');
+    loopXfadePrealignTimer = window.setTimeout(function () {
+      loopXfadePrealignTimer = 0;
+      prealignLoopHandback(token);
+    }, Math.max(0, fadeMs - LOOP_XFADE_PREALIGN_MS));
+    loopXfadeTimer = window.setTimeout(function () {
+      loopXfadeTimer = 0;
+      completeLoopCrossfade(token);
+    }, fadeMs + 30);
+  }
+
+  /* While the ghost is taking over, the incoming pass is prepared behind it:
+     the main slot is moved to the same moment instead of letting it run to its
+     own end. The two layers then hold the same frame at the handback. */
+  function prealignLoopHandback(token) {
+    if (!loopXfadeActive || token !== loopXfadeToken) return;
+    var ghost = loopGhostVideo();
+    if (!ghost || !current) return;
+    if (current.getAttribute('src') !== currentSrc) return;
+    if (ghost.paused || ghost.readyState < 2) return;
+    try { current.currentTime = Number(ghost.currentTime) || 0; } catch (_) {}
+    try { current.playbackRate = playbackRate; } catch (_) {}
+    var started = null;
+    try { started = current.play(); } catch (_) {}
+    if (started && typeof started.catch === 'function') started.catch(function () {});
+  }
+
+  function completeLoopCrossfade(token) {
+    if (!loopXfadeActive || token !== loopXfadeToken) return;
+    var ghost = loopGhostVideo();
+    if (!ghost || !current || ghost.readyState < 2 || ghost.paused ||
+      current.getAttribute('src') !== currentSrc) {
+      cancelLoopCrossfade(true);
+      return;
+    }
+    loopXfadeActive = false;
+    loopXfadeHandback = true;
+    loopXfadeHandbackAt = Date.now();
+    loopXfadeResyncAt = 0;
+    stepLoopHandback(token);
+  }
+
+  function stepLoopHandback(token) {
+    if (!loopXfadeHandback || token !== loopXfadeToken) return;
+    var ghost = loopGhostVideo();
+    if (!ghost || !current || current.getAttribute('src') !== currentSrc ||
+      ghost.readyState < 2 || ghost.paused) {
+      cancelLoopCrossfade(true);
+      return;
+    }
+    var waited = Date.now() - loopXfadeHandbackAt;
+    if (current.readyState < 2 || current.seeking) {
+      if (waited > LOOP_XFADE_MAX_HANDBACK_MS) { cancelLoopCrossfade(true); return; }
+      loopXfadeHandbackTimer = window.setTimeout(function () {
+        loopXfadeHandbackTimer = 0;
+        stepLoopHandback(token);
+      }, LOOP_XFADE_POLL_MS);
+      return;
+    }
+    if (current.paused) {
+      var started = null;
+      try { started = current.play(); } catch (_) {}
+      if (started && typeof started.catch === 'function') started.catch(function () {});
+    }
+    var diff = Math.abs((Number(current.currentTime) || 0) - (Number(ghost.currentTime) || 0));
+    if (diff > 0.15) {
+      if (!loopXfadeResyncAt || Date.now() - loopXfadeResyncAt > 180) {
+        loopXfadeResyncAt = Date.now();
+        try { current.currentTime = Number(ghost.currentTime) || 0; } catch (_) {}
+      }
+      if (waited > LOOP_XFADE_MAX_HANDBACK_MS) {
+        finishLoopHandback(token);
+        return;
+      }
+      loopXfadeHandbackTimer = window.setTimeout(function () {
+        loopXfadeHandbackTimer = 0;
+        stepLoopHandback(token);
+      }, LOOP_XFADE_POLL_MS);
+      return;
+    }
+    finishLoopHandback(token);
+  }
+
+  function finishLoopHandback(token) {
+    if (token !== loopXfadeToken) return;
+    clearLoopXfadeTimers();
+    var ghost = loopGhostVideo();
+    if (ghost) {
+      if (ghost.style) ghost.style.setProperty('--loop-fade-ms', '0ms');
+      ghost.classList.remove('is-loop-visible');
+      try { ghost.pause(); } catch (_) {}
+    }
+    if (current) {
+      if (current.style) current.style.setProperty('--fade-ms', '0ms');
+      current.classList.remove('is-loop-fading');
+      current.loop = nativeLoopFor(currentClip);
+      try { current.playbackRate = playbackRate; } catch (_) {}
+      if (current.paused && !manualPaused && !frozen && !document.hidden && !isSuspended()) {
+        var started = null;
+        try { started = current.play(); } catch (_) {}
+        if (started && typeof started.catch === 'function') started.catch(function () {});
+      }
+    }
+    loopXfadeActive = false;
+    loopXfadeHandback = false;
+    loopXfadeHandbackAt = 0;
+    loopXfadeResyncAt = 0;
+    loopReported = true;
+    notifyLoop();
+  }
+
+  function hideLoopGhost(instant) {
+    var ghost = loopGhostVideo();
+    if (!ghost) return;
+    if (instant && ghost.style) ghost.style.setProperty('--loop-fade-ms', '0ms');
+    ghost.classList.remove('is-loop-visible');
+    try { ghost.pause(); } catch (_) {}
+  }
+
+  function cancelLoopCrossfade(fallback) {
+    var visual = loopXfadeActive || loopXfadeHandback;
+    loopXfadeToken += 1;
+    clearLoopXfadeTimers();
+    loopXfadeActive = false;
+    loopXfadeHandback = false;
+    loopXfadeHandbackAt = 0;
+    loopXfadeResyncAt = 0;
+    hideLoopGhost(true);
+    if (!visual || !current) return;
+    if (current.style) current.style.setProperty('--fade-ms', '0ms');
+    current.classList.remove('is-loop-fading');
+    if (currentClip) current.loop = nativeLoopFor(currentClip);
+    if (fallback && currentClip && nativeLoopFor(currentClip) &&
+      (current.ended || atEnd(current))) {
+      try { current.currentTime = startTimeFor(currentClip) || LOOP_START; } catch (_) {}
+    }
+    if (!manualPaused && !frozen && !document.hidden && !isSuspended() && current.paused) {
+      var started = null;
+      try { started = current.play(); } catch (_) {}
+      if (started && typeof started.catch === 'function') started.catch(function () {});
+    }
+  }
+
+  function resetLoopGhostForScene() {
+    cancelLoopCrossfade(false);
+    var ghost = loopGhostVideo();
+    if (!ghost) return;
+    if (ghost.style) ghost.style.setProperty('--loop-fade-ms', '0ms');
+    ghost.classList.remove('is-loop-visible');
+    try { ghost.pause(); } catch (_) {}
+    try {
+      if (ghost.getAttribute('src')) {
+        ghost.removeAttribute('src');
+        ghost.load();
+      }
+    } catch (_) {}
+  }
+
+  /* The ghost follows the visible source without taking a decoder while the
+     clip is far from its seam; the arm step swaps preload to auto and loads. */
+  function primeLoopGhostSource() {
+    if (!current || !currentSrc) return;
+    if (loopXfadeActive || loopXfadeHandback) return;
+    var ghost = loopGhostVideo();
+    if (!ghost) return;
+    if (ghost.getAttribute('src') === currentSrc) return;
+    try { ghost.pause(); } catch (_) {}
+    ghost.loop = false;
+    ghost.muted = true;
+    try { ghost.preload = 'none'; } catch (_) {}
+    try { ghost.setAttribute('src', currentSrc); } catch (_) {}
+  }
+
+  function releaseLoopGhostSource() {
+    var ghost = loopGhostVideo();
+    if (!ghost) return;
+    try {
+      if (ghost.getAttribute('src')) {
+        ghost.removeAttribute('src');
+        ghost.load();
+      }
+    } catch (_) {}
+  }
+
+  function onLoopPointerStart(event) {
+    loopPointerDown = true;
+    if (event && event.pointerId !== undefined) loopPointerIds[String(event.pointerId)] = true;
+    cancelLoopCrossfade(false);
+  }
+
+  function onLoopPointerEnd(event) {
+    if (event && event.pointerId !== undefined) delete loopPointerIds[String(event.pointerId)];
+    if (event && event.touches && event.touches.length) return;
+    if (event && event.pointerId === undefined) {
+      loopPointerDown = false;
+    } else {
+      loopPointerDown = Object.keys(loopPointerIds).length > 0;
+    }
+    if (!loopPointerDown) loopPointerAt = Date.now();
+  }
+
+  function onLoopPointerBlur() {
+    loopPointerIds = {};
+    loopPointerDown = false;
+    loopPointerAt = Date.now();
+    cancelLoopCrossfade(false);
+  }
+
+  function bindLoopPointerWatchers() {
+    if (window.PointerEvent) {
+      document.addEventListener('pointerdown', onLoopPointerStart, true);
+      window.addEventListener('pointerup', onLoopPointerEnd, true);
+      window.addEventListener('pointercancel', onLoopPointerEnd, true);
+    } else {
+      document.addEventListener('touchstart', onLoopPointerStart, { capture: true, passive: true });
+      document.addEventListener('mousedown', onLoopPointerStart, true);
+      window.addEventListener('touchend', onLoopPointerEnd, { capture: true, passive: true });
+      window.addEventListener('touchcancel', onLoopPointerEnd, { capture: true, passive: true });
+      window.addEventListener('mouseup', onLoopPointerEnd, true);
+    }
+    window.addEventListener('blur', onLoopPointerBlur);
   }
 
   function restartSameSlot(video) {
@@ -1334,6 +1752,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
      hint. Without it the first step back can only start after the swipe. */
   function intend(clip) {
     if (!clip || !initiated || !current || !next) return false;
+    cancelLoopCrossfade(false);
     if (document.hidden || manualPaused || frozen || isSuspended()) return false;
     if (stormActive || deferredShow || pending) return false;
     if (isMobileDevice()) {
@@ -1470,6 +1889,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     if (pending) return;
     if (video !== current || !currentSrc || src !== currentSrc) return;
     if (video.classList.contains('is-current')) {
+      primeLoopGhostSource();
       play(video);
       notifyStart();
       notifyReady();
@@ -1496,6 +1916,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     if (video === current) {
       clearStallWatch();
       if (!video.classList.contains('is-current')) handOver(video, visibleOther(video), activeFade);
+      primeLoopGhostSource();
       notifyStart();
       notifyReady();
       schedulePrewarm(nextClip);
@@ -1512,7 +1933,9 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
   function onMediaPause(event) {
     var video = event && event.target ? event.target : this;
     if (video === current) clearStallWatch();
-    if (video === current && !atEnd(video)) clearLoopSeam(false);
+    if (video === current && !atEnd(video) && !loopXfadeActive && !loopXfadeHandback) {
+      clearLoopSeam(false);
+    }
   }
 
   function onMediaError(event) {
@@ -1522,6 +1945,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
       return;
     }
     if (video === current && !stallRescue) {
+      if (loopXfadeActive || loopXfadeHandback) cancelLoopCrossfade(true);
       if (stallTimer) {
         window.clearTimeout(stallTimer);
         stallTimer = 0;
@@ -1534,6 +1958,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
 
   function finishClip(video) {
     if (video !== current || !currentClip || endedSeq === showSeq) return;
+    if (loopXfadeActive || loopXfadeHandback) return;
     if (pending) {
       if (video.loop) return;
       if (pending !== video && displayedClip && !holdAtEnd(displayedClip) && !frozen && !manualPaused && !isSuspended() && !document.hidden) {
@@ -1575,10 +2000,12 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
       schedulePrewarm(nextClip);
     }
     if (video !== current || !currentClip || pending || frozen) return;
+    if (loopXfadeActive || loopXfadeHandback) return;
     var total = video.duration;
     if (isFinite(total) && total > 0 && (Number(video.currentTime) || 0) >= total - LOOP_DIM_S) {
       dimLoopSeam(video);
     }
+    armLoopCrossfade();
     if (isFinite(total) && total > 0 && video.currentTime >= total - 0.05) finishClip(video);
   }
 
@@ -1608,6 +2035,8 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     bind(next);
     initiated = true;
     api.ready = true;
+    loopGhostVideo();
+    bindLoopPointerWatchers();
     reapSurplusSlots();
     return api;
   }
@@ -1725,7 +2154,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     for (var index = 0; index < nodes.length; index += 1) {
       var node = nodes[index];
       if (!node || node === current || node === next) continue;
-      if (node.id === 'brandVideo') continue;
+      if (node.id === 'brandVideo' || node.id === 'loopGhostVideo') continue;
       if (node.classList && (node.classList.contains('is-current') || node.classList.contains('is-outgoing'))) continue;
       hardKill(node);
       removed += 1;
@@ -1860,6 +2289,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     if (!clip) return false;
     init();
     if (!current || !next) return false;
+    resetLoopGhostForScene();
     clearLoopSeam(true);
     var src = sourceFor(clip);
     if (!src) return false;
@@ -1901,6 +2331,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     var src = sourceFor(clip);
     if (!src) return false;
     rawFate = Boolean(opts && opts.raw);
+    resetLoopGhostForScene();
     clearLoopSeam(true);
     var fade = opts && Number(opts.fadeMs);
     if (!isFinite(fade) || fade < 0) fade = FADE_MS;
@@ -1937,6 +2368,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
       }
       setPoster(current, opts && opts.poster);
       prepare(current);
+      primeLoopGhostSource();
       play(current);
       notifyStart();
       notifyReady();
@@ -2003,9 +2435,12 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
   function setRate(value) {
     var wanted = Number(value);
     if (!isFinite(wanted) || wanted <= 0) return;
+    if (wanted !== playbackRate) cancelLoopCrossfade(false);
     playbackRate = wanted;
     if (current) current.playbackRate = playbackRate;
     if (next) next.playbackRate = playbackRate;
+    var ghost = loopGhostVideo();
+    if (ghost) ghost.playbackRate = playbackRate;
   }
 
   function pause() {
@@ -2019,6 +2454,8 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
 
   function reset() {
     ++showSeq;
+    resetLoopGhostForScene();
+    releaseLoopGhostSource();
     clearLoopSeam(false);
     resetTransition();
     discardDeferred();
@@ -2052,6 +2489,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
 
   function freezeForFinale() {
     manualPaused = true;
+    cancelLoopCrossfade(false);
     clearLoopSeam(false);
     discardDeferred();
     clearStorm();
