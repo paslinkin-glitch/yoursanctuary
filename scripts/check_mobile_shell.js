@@ -1205,6 +1205,20 @@ async function run() {
     var originalFetch = window.fetch;
     window.fetch = function (input, init) {
       var url = typeof input === 'string' ? input : (input && input.url) || '';
+      if (url.indexOf('/api/moments/upload') !== -1) {
+        var fields = {};
+        var body = init && init.body;
+        if (body && typeof body.forEach === 'function') {
+          body.forEach(function (value, key) {
+            if (key === 'file') fields.file = { name: value.name, type: value.type, size: value.size };
+            else fields[key] = String(value);
+          });
+        }
+        window.__landingUpload = fields;
+        return Promise.resolve(new Response(JSON.stringify({ ok: true }), {
+          status: 200, headers: { 'Content-Type': 'application/json' }
+        }));
+      }
       if (url.slice(-12) === '/api/moments') {
         return Promise.resolve(new Response(JSON.stringify({
           ok: true,
@@ -1477,6 +1491,51 @@ async function run() {
   })()`);
   assert.equal(await evaluate('document.getElementById("moment-counter").textContent'), '11 / 120',
     'Landing caption counter did not update');
+  await evaluate(`(async () => {
+    const response = await fetch('/background.webm');
+    const blob = await response.blob();
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([blob], 'landing-test.webm', { type: 'video/webm' }));
+    const input = document.getElementById('moment-file');
+    input.files = transfer.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  await evaluate('document.getElementById("moment-submit").click()');
+  await delay(100);
+  assert.equal(await evaluate('document.getElementById("moment-status").textContent'),
+    'Нужно подтвердить права на видео и музыку.',
+    'Landing upload form did not require rights confirmation');
+  await evaluate('document.getElementById("moment-rights").checked = true;');
+  await evaluate('document.getElementById("moment-submit").click()');
+  await waitFor("!document.getElementById('moment-result').hidden", 15000,
+    'Landing upload form did not finish with the local test video');
+  const uploadResult = await evaluate(`(() => ({
+    formHidden: document.getElementById('moment-form').hidden,
+    resultVisible: !document.getElementById('moment-result').hidden,
+    success: (document.querySelector('.moment-success') || {}).textContent || '',
+    fields: window.__landingUpload || null,
+    manageAbsent: !document.getElementById('moment-manage-link') && !document.getElementById('moment-code')
+  }))()`);
+  assert(uploadResult.resultVisible && uploadResult.formHidden && uploadResult.manageAbsent,
+    'Landing upload form did not show the public success state: ' + JSON.stringify(uploadResult));
+  assert(uploadResult.success.indexOf('Видео отправлено на проверку') !== -1,
+    'Landing upload success copy changed: ' + JSON.stringify(uploadResult));
+  assert(uploadResult.fields &&
+    uploadResult.fields.caption === 'Тихий вечер' &&
+    uploadResult.fields.rights_confirmed === 'true' &&
+    uploadResult.fields.width === '720' && uploadResult.fields.height === '1280' &&
+    Number(uploadResult.fields.duration) >= 5 && Number(uploadResult.fields.duration) <= 30 &&
+    uploadResult.fields.device_id && uploadResult.fields.file &&
+    uploadResult.fields.file.type === 'video/webm' && uploadResult.fields.file.size > 0,
+    'Landing upload payload is incomplete: ' + JSON.stringify(uploadResult.fields));
+  await evaluate('document.getElementById("moment-done").click()');
+  await delay(160);
+  assert(await evaluate('document.getElementById("moment-upload-layer").hidden'),
+    'Landing upload form did not close after success');
+  await evaluate('document.querySelector("[data-moment-open]").click()');
+  await delay(160);
+  assert(await evaluate('!document.getElementById("moment-upload-layer").hidden'),
+    'The moments section upload button did not open the form');
   await send('Input.dispatchKeyEvent', {
     type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27
   });
@@ -1489,7 +1548,7 @@ async function run() {
   await evaluate('document.querySelector("[data-moment-open]").click()');
   await delay(160);
   assert(await evaluate('!document.getElementById("moment-upload-layer").hidden'),
-    'The moments section upload button did not open the form');
+    'The moments section upload button did not reopen the form');
   await evaluate('document.querySelector("#moment-upload-layer .moment-x").click()');
   await delay(160);
   assert(await evaluate('document.getElementById("moment-upload-layer").hidden'),

@@ -17,7 +17,7 @@
 - палитра: графит `#100F0E` / `#1A1816`, камень `#332F29`, кремовый `#F5F2EB`; красного, оранжевого и золотого в интерфейсе нет;
 - формы и лента используют прежний `moments.js` без изменений API-логики.
 
-Публичный `GET /api/moments` на момент проверки вернул `200` и `{"ok":true,"moments":[]}`. Лента дополнительно проверена в Chromium с mock API; форма — на открытие, клиентскую валидацию, счётчик подписи и закрытие. Реальная отправка в модерацию в рамках этой проверки не выполнялась.
+Публичный `GET /api/moments` на момент проверки вернул `200` и `{"ok":true,"moments":[]}`. Лента дополнительно проверена в Chromium с mock API. Форма проверена полностью на клиентской стороне: локальный 15-секундный WebM 720×1280 прошёл проверки, был отправлен в mock-обработчик `POST /api/moments/upload`, после чего показано публичное состояние успеха без manage-ссылки. Реальная отправка в модерацию в рамках этой проверки не выполнялась.
 
 ## Что изменено
 
@@ -76,7 +76,7 @@
 
 - `node scripts/check_app.js` — `OK 2025 checks`.
 - `node scripts/check_app.js --online` — `OK 3180 checks (including the online media pass)`.
-- `node scripts/check_mobile_shell.js` — `MOBILE_SHELL_OK`; пройдены `LANDING_LAYOUT_PASS 320x640 / 360x800 / 390x844 / 430x932`, свайпы, стрелки, клавиатура, chooser, share → clipboard, открытие и валидация формы, mock-лента, один футер, iframe-fullscreen и возврат с `hint=0`.
+- `node scripts/check_mobile_shell.js` — `MOBILE_SHELL_OK`; пройдены `LANDING_LAYOUT_PASS 320x640 / 360x800 / 390x844 / 430x932`, свайпы, стрелки, клавиатура, chooser, share → clipboard, открытие формы, клиентская загрузка локального WebM в mock API, публичный success-state, mock-лента, один футер, iframe-fullscreen и возврат с `hint=0`.
 - `node scripts/check_moments_landing.js` — `OK 55 checks`.
 
 ## Выкладка
