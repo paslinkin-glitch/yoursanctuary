@@ -11,12 +11,9 @@
   var VIDEO_BITS_PER_SECOND = 2500000;
   var AUDIO_BITS_PER_SECOND = 96000;
   var DEVICE_STORAGE_KEY = 'sanctuary.moment.device';
-  var TOKEN_PATTERN = /^[A-Za-z0-9_-]{32,128}$/;
   var ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
   var busy = false;
   var pendingFile = null;
-  var currentManageToken = '';
-  var currentMoment = null;
   var elements = {};
   var lastFocus = null;
 
@@ -35,7 +32,7 @@
   }
 
   function visibleLayers() {
-    return [elements.uploadLayer, elements.manageLayer, elements.viewerLayer].filter(function (layer) {
+    return [elements.uploadLayer, elements.viewerLayer].filter(function (layer) {
       return layer && !layer.hidden;
     });
   }
@@ -93,7 +90,6 @@
   function closeLayer(layer) {
     if (!layer) return;
     if (layer === elements.uploadLayer && busy) return;
-    if (layer === elements.manageLayer) clearHost(elements.manageVideoHost);
     if (layer === elements.viewerLayer) clearHost(elements.viewerVideoHost);
     layer.hidden = true;
     if (!visibleLayers().length) document.documentElement.classList.remove('moment-modal-open');
@@ -458,124 +454,15 @@
     pendingFile = null;
     elements.counter.textContent = '0 / ' + MAX_CAPTION;
     elements.submit.textContent = 'Отправить';
-    elements.manageLink.href = '#';
-    elements.manageLink.textContent = '';
-    elements.code.textContent = '';
     setStatus(elements.status, '');
   }
 
-  function showResult(result) {
-    var token = result && result.manage_token;
-    var url = new URL(window.location.href);
-    url.search = '';
-    url.hash = token ? '#manage=' + encodeURIComponent(token) : '';
-    var manageUrl = url.toString();
-    elements.manageLink.href = manageUrl;
-    elements.manageLink.textContent = manageUrl;
-    elements.code.textContent = token || '';
+  function showResult() {
     elements.form.hidden = true;
     elements.result.hidden = false;
     setStatus(elements.status, '');
-    try { elements.manageLink.focus(); } catch (_) {}
-  }
-
-  function copyText(text) {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      return navigator.clipboard.writeText(text);
-    }
-    return new Promise(function (resolve, reject) {
-      try {
-        var area = document.createElement('textarea');
-        area.value = text;
-        area.setAttribute('readonly', '');
-        area.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
-        document.body.appendChild(area);
-        area.select();
-        var ok = document.execCommand('copy');
-        document.body.removeChild(area);
-        if (ok) resolve();
-        else reject(new Error('copy'));
-      } catch (error) {
-        reject(error);
-      }
-    });
-  }
-
-  function renderManage(moment) {
-    if (!moment) return;
-    currentMoment = moment;
-    var labels = {
-      pending: 'На модерации',
-      approved: 'Опубликовано',
-      rejected: 'Отклонено — видео удалится в течение 48 часов',
-      deleted: 'Удалено'
-    };
-    setStatus(elements.manageStatus, labels[moment.status] || moment.status || '');
-    elements.manageCaption.textContent = moment.caption || '';
-    elements.manageDelete.hidden = moment.status === 'deleted';
-    if (moment.status === 'approved' && moment.video_url) {
-      elements.manageShare.hidden = false;
-      elements.manageShare.href = moment.share_url || '#';
-      createVideo(elements.manageVideoHost, 'manage-video', moment.video_url);
-    } else {
-      elements.manageShare.hidden = true;
-      elements.manageShare.href = '#';
-      clearHost(elements.manageVideoHost);
-    }
-  }
-
-  async function loadManage(token) {
-    currentManageToken = token;
-    currentMoment = null;
-    elements.manageCaption.textContent = '';
-    elements.manageShare.hidden = true;
-    elements.manageDelete.hidden = true;
-    setStatus(elements.manageStatus, 'Загружаем…');
-    setStatus(elements.manageMessage, '');
-    clearHost(elements.manageVideoHost);
-    openLayer(elements.manageLayer, elements.manageLayer && elements.manageLayer.querySelector('.moment-x'));
-    if (!TOKEN_PATTERN.test(token)) {
-      setStatus(elements.manageStatus, 'Ссылка не найдена.', true);
-      return;
-    }
-    try {
-      var response = await fetch(API_BASE + '/api/moments/manage/' + encodeURIComponent(token), {
-        headers: { Accept: 'application/json' }
-      });
-      var data = null;
-      try { data = await response.json(); } catch (_) {}
-      if (!response.ok || !data || data.ok !== true) {
-        throw userError(data && typeof data.message === 'string' ? data.message : 'Ссылка не найдена.');
-      }
-      renderManage(data.moment);
-    } catch (error) {
-      setStatus(elements.manageStatus, messageFor(error), true);
-    }
-  }
-
-  async function deleteMoment() {
-    if (!currentMoment || !currentManageToken) return;
-    if (!window.confirm('Удалить видео без возможности восстановления?')) return;
-    elements.manageDelete.disabled = true;
-    setStatus(elements.manageMessage, 'Удаляем…');
-    try {
-      var response = await fetch(API_BASE + '/api/moments/' + encodeURIComponent(currentMoment.id) +
-        '?manage_token=' + encodeURIComponent(currentManageToken), { method: 'DELETE' });
-      var data = null;
-      try { data = await response.json(); } catch (_) {}
-      if (!response.ok || !data || data.ok !== true) {
-        throw userError(data && typeof data.message === 'string' ? data.message : 'Не удалось удалить видео.');
-      }
-      renderManage(Object.assign({}, currentMoment, {
-        status: 'deleted',
-        video_url: null,
-        share_url: null
-      }));
-      setStatus(elements.manageMessage, 'Видео удалено.');
-    } catch (error) {
-      setStatus(elements.manageMessage, messageFor(error), true);
-    } finally {
-      elements.manageDelete.disabled = false;
+    if (elements.done) {
+      try { elements.done.focus(); } catch (_) {}
     }
   }
 
@@ -674,8 +561,8 @@
         throw userError('Видео больше 20 МБ. Выберите файл до 20 МБ.');
       }
       setStatus(elements.status, 'Отправляем на модерацию…');
-      var result = await uploadMoment(prepared, caption, info.duration);
-      showResult(result);
+      await uploadMoment(prepared, caption, info.duration);
+      showResult();
     } catch (error) {
       setStatus(elements.status, messageFor(error), true);
     } finally {
@@ -705,9 +592,8 @@
 
   function init() {
     elements.uploadLayer = byId('moment-upload-layer');
-    elements.manageLayer = byId('moment-manage-layer');
     elements.viewerLayer = byId('moment-viewer-layer');
-    if (!elements.uploadLayer || !elements.manageLayer || !elements.viewerLayer) return;
+    if (!elements.uploadLayer || !elements.viewerLayer) return;
 
     elements.open = byId('moment-open');
     elements.form = byId('moment-form');
@@ -718,16 +604,7 @@
     elements.submit = byId('moment-submit');
     elements.status = byId('moment-status');
     elements.result = byId('moment-result');
-    elements.manageLink = byId('moment-manage-link');
-    elements.code = byId('moment-code');
-    elements.copy = byId('moment-copy');
     elements.done = byId('moment-done');
-    elements.manageStatus = byId('moment-manage-status');
-    elements.manageVideoHost = byId('moment-manage-video');
-    elements.manageCaption = byId('moment-manage-caption');
-    elements.manageShare = byId('moment-manage-share');
-    elements.manageDelete = byId('moment-delete');
-    elements.manageMessage = byId('moment-manage-message');
     elements.viewerVideoHost = byId('moment-viewer-video');
     elements.viewerCaption = byId('moment-viewer-caption');
     elements.viewerStatus = byId('moment-viewer-status');
@@ -745,26 +622,13 @@
         elements.counter.textContent = elements.caption.value.length + ' / ' + MAX_CAPTION;
       });
     }
-    if (elements.copy) {
-      elements.copy.addEventListener('click', function () {
-        var text = elements.manageLink && elements.manageLink.href ? elements.manageLink.href : '';
-        if (!text || text === '#') return;
-        copyText(text).then(function () {
-          elements.copy.textContent = 'Скопировано';
-          setTimeout(function () { elements.copy.textContent = 'Скопировать ссылку'; }, 2200);
-        }).catch(function () {
-          setStatus(elements.status, 'Не удалось скопировать ссылку. Выделите её вручную.', true);
-        });
-      });
-    }
     if (elements.done) {
       elements.done.addEventListener('click', function () {
         closeLayer(elements.uploadLayer);
       });
     }
-    if (elements.manageDelete) elements.manageDelete.addEventListener('click', deleteMoment);
 
-    [elements.uploadLayer, elements.manageLayer, elements.viewerLayer].forEach(function (layer) {
+    [elements.uploadLayer, elements.viewerLayer].forEach(function (layer) {
       layer.addEventListener('click', function (event) {
         if (event.target === layer) closeLayer(layer);
       });
@@ -784,24 +648,18 @@
     });
 
     var pending = window.__YS_MOMENTS_LINK || {};
-    var manage = pending.manage;
     var momentId = pending.moment;
     try { delete window.__YS_MOMENTS_LINK; } catch (_) { window.__YS_MOMENTS_LINK = null; }
-    if (!manage && !momentId) {
+    if (!momentId) {
       var params = new URLSearchParams(window.location.search);
-      manage = params.get('manage');
       momentId = params.get('moment');
     }
-    if (!manage && !momentId) {
-      var match = /^#(manage|moment)=([A-Za-z0-9_-]+)$/.exec(window.location.hash || '');
-      if (match) {
-        if (match[1] === 'manage') manage = match[2];
-        else momentId = match[2];
-      }
+    if (!momentId) {
+      var match = /^#moment=([A-Za-z0-9_-]+)$/.exec(window.location.hash || '');
+      if (match) momentId = match[1];
     }
     cleanQuery();
-    if (manage) loadManage(manage);
-    else if (momentId) loadViewer(momentId);
+    if (momentId) loadViewer(momentId);
   }
 
   if (document.readyState === 'loading') {

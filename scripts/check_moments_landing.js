@@ -45,24 +45,31 @@ for (const [name, html] of Object.entries(copies)) {
   check(name + ': the share button opens the landing form',
     html.includes('<button class="moment-open" id="moment-open" type="button">Поделиться своим моментом</button>') &&
     html.includes('id="moment-upload-layer"') &&
-    html.includes('id="moment-manage-layer"') &&
     html.includes('id="moment-viewer-layer"') &&
+    !html.includes('id="moment-manage-layer"') &&
     html.includes('<script src="./moments.js" defer></script>'));
   check(name + ': the form has video, caption, rights and submit controls',
     html.includes('id="moment-file"') && html.includes('accept="video/mp4,video/webm"') &&
     html.includes('id="moment-caption"') && html.includes('maxlength="120"') &&
     html.includes('id="moment-rights"') && html.includes('type="checkbox"') &&
-    html.includes('id="moment-submit"') && html.includes('id="moment-manage-link"') &&
-    html.includes('id="moment-code"'));
+    html.includes('id="moment-submit"'));
+  check(name + ': upload success is public and shows no personal link or code',
+    html.includes('Видео отправлено на проверку. Если оно пройдёт проверку, то появится в разделе „Моменты людей“.') &&
+    html.includes('id="moment-done"') &&
+    !html.includes('id="moment-manage-link"') &&
+    !html.includes('id="moment-code"') &&
+    !html.includes('id="moment-copy"') &&
+    !html.includes('id="moment-delete"'));
   check(name + ': no separate page, player or video tag is added to the landing',
     !/<video\b/i.test(html) && !/background\.webm|scene-video/.test(html) &&
     !/app\.yoursanctuary\.ru/.test(html));
   check(name + ': the modal copy stays inside the page and uses no inline handlers',
     !/\son(?:click|submit|change)=/i.test(html));
-  check(name + ': personal links are captured before analytics and the manage hash is cleared',
+  check(name + ': public moment links are captured and personal manage links are stripped',
     html.includes('window.__YS_MOMENTS_LINK') &&
     html.indexOf('window.__YS_MOMENTS_LINK') < html.indexOf('Yandex Metrika') &&
-    html.includes("hashMatch[1] === 'manage'"));
+    html.includes("params.has('manage')") &&
+    !html.includes('link.manage'));
 }
 
 check('landing and root scripts are identical', scriptFiles.landing === scriptFiles.root);
@@ -77,12 +84,14 @@ for (const [name, source] of Object.entries(scriptFiles)) {
   check(name + ': API routes and moderation fields are present',
     source.includes("var API_BASE = 'https://telegram-review.yoursanctuary-growth.workers.dev';") &&
     source.includes("/api/moments/upload") &&
-    source.includes("/api/moments/manage/") &&
-    source.includes("method: 'DELETE'") &&
+    source.includes("/api/moments/") &&
     source.includes("form.append('rights_confirmed', 'true')") &&
     source.includes("form.append('device_id'") &&
     source.includes("form.append('duration'") &&
     source.includes("form.append('width'"));
+  check(name + ': public moment viewer remains available',
+    source.includes('async function loadViewer') &&
+    source.includes('moment-viewer-layer'));
   check(name + ': client enforces the 20 MB, 120-character and 5-30 second rules',
     source.includes('var MAX_BYTES = 20 * 1024 * 1024;') &&
     source.includes('var MAX_CAPTION = 120;') &&
@@ -96,9 +105,10 @@ for (const [name, source] of Object.entries(scriptFiles)) {
     source.includes('VIDEO_BITS_PER_SECOND = 2500000') &&
     source.includes('canvas.captureStream(30)') &&
     source.includes('createMediaStreamDestination'));
-  check(name + ': the personal management and removal UI is connected',
-    source.includes('loadManage') && source.includes('deleteMoment') &&
-    source.includes('moment-manage-link') && source.includes('moment-delete'));
+  check(name + ': personal management UI and API calls are not exposed',
+    !source.includes('loadManage') && !source.includes('deleteMoment') &&
+    !source.includes('moment-manage-link') && !source.includes('moment-delete') &&
+    !source.includes('manage_token') && !source.includes('/api/moments/manage/'));
 }
 
 if (failures.length) {

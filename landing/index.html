@@ -125,19 +125,14 @@ footer a{color:inherit;text-decoration:none}
   try {
     var link = {};
     var params = new URLSearchParams(location.search);
-    var manage = params.get('manage');
+    var hadManage = params.has('manage');
     var moment = params.get('moment');
-    if (manage) { link.manage = manage; params.delete('manage'); }
+    if (hadManage) params.delete('manage');
     if (moment) { link.moment = moment; params.delete('moment'); }
     var hashMatch = /^#(manage|moment)=([A-Za-z0-9_-]+)$/.exec(location.hash || '');
-    if (hashMatch) {
-      if (!link[hashMatch[1]]) link[hashMatch[1]] = hashMatch[2];
-      if (hashMatch[1] === 'manage') {
-        history.replaceState(null, '', location.pathname + location.search);
-      }
-    }
-    if (link.manage || link.moment) window.__YS_MOMENTS_LINK = link;
-    if (manage || moment) {
+    if (hashMatch && hashMatch[1] === 'moment' && !link.moment) link.moment = hashMatch[2];
+    if (link.moment) window.__YS_MOMENTS_LINK = link;
+    if (hadManage || moment || hashMatch) {
       var search = params.toString();
       var keepHash = hashMatch && hashMatch[1] === 'moment' ? location.hash : '';
       history.replaceState(null, '', location.pathname + (search ? '?' + search : '') + keepHash);
@@ -300,30 +295,11 @@ if (typeof window.ym === 'function') window.ym(115057699,'init',{webvisor:false,
       <p class="moment-status" id="moment-status" role="status" aria-live="polite"></p>
     </form>
     <div id="moment-result" hidden>
-      <p class="moment-success">Видео отправлено на модерацию.</p>
-      <p class="moment-copy">Личная ссылка для управления и удаления:</p>
-      <a class="moment-link" id="moment-manage-link" href="#" target="_blank" rel="noopener"></a>
-      <p class="moment-code">Код: <code id="moment-code"></code></p>
+      <p class="moment-success">Видео отправлено на проверку. Если оно пройдёт проверку, то появится в разделе „Моменты людей“.</p>
       <div class="moment-actions">
-        <button class="moment-submit" id="moment-copy" type="button">Скопировать ссылку</button>
         <button class="moment-secondary" id="moment-done" type="button">Готово</button>
       </div>
     </div>
-  </div>
-</div>
-<div class="moment-layer" id="moment-manage-layer" hidden>
-  <div class="moment-card" role="dialog" aria-modal="true" aria-labelledby="moment-manage-title">
-    <button class="moment-x" type="button" data-moment-close aria-label="Закрыть">×</button>
-    <h2 id="moment-manage-title">Твой момент</h2>
-    <p class="moment-status" id="moment-manage-status" role="status" aria-live="polite"></p>
-    <div id="moment-manage-video"></div>
-    <p class="moment-caption" id="moment-manage-caption"></p>
-    <a class="moment-link" id="moment-manage-share" href="#" target="_blank" rel="noopener" hidden>Публичная ссылка</a>
-    <div class="moment-actions">
-      <button class="moment-danger" id="moment-delete" type="button" hidden>Удалить видео</button>
-      <button class="moment-secondary" type="button" data-moment-close>Закрыть</button>
-    </div>
-    <p class="moment-status" id="moment-manage-message" role="status" aria-live="polite"></p>
   </div>
 </div>
 <div class="moment-layer" id="moment-viewer-layer" hidden>
