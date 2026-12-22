@@ -97,6 +97,13 @@ node scripts/check_buffer.js
   `onLoopPointerStart`; `style.css` содержит `.loop-ghost-video` и
   `.player-video.is-loop-fading`; `sw.js` — `VERSION = '218'` и
   `sanctuary-shell-v218`; `manifest.json` и `diagnostics.js` — v218.
+- Live-прогон в Chromium на живом 7-секундном ролике `p02-01` (390×844 и
+  320×640, `?route=journey`): ghost получает тот же `src`, что и текущий слот;
+  кроссфейд наблюдается (`seen: true`), снято 3 кадра, в 2 из них оба слоя
+  имеют промежуточную opacity; все три видео-слоя остаются абсолютными
+  полноэкранными cover-слоями без transform, одновременно видимы не более двух;
+  после шва `loop: true`, ролик играет, ghost скрыт, остановлен и `opacity: 0`;
+  ошибок консоли и исключений — 0.
 - Лендинг GitHub Pages `https://yoursanctuary.ru/` отвечает 200, CTA ведёт на
   рабочее приложение, плеера/ghost в лендинге нет. Лендинг не менялся.
 - Во время выкладки синхронизировались и уже отстававшие на S3 файлы из
