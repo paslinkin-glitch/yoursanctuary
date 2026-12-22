@@ -278,6 +278,21 @@ body:not(.is-inside) .hud {
   z-index: -1;
 }
 
+/* Player foreground: one warm gold (#C8B99F). Alpha differentiates states. */
+#stage {
+  --player-gold-rgb: 200, 185, 159;
+  --player-gold: rgb(var(--player-gold-rgb));
+  --silk: var(--player-gold);
+  --champagne: var(--player-gold);
+  --silk-faint: rgba(var(--player-gold-rgb), .65);
+  --hairline: rgba(var(--player-gold-rgb), .24);
+  --hairline-soft: rgba(var(--player-gold-rgb), .25);
+  --control-active-line: rgba(var(--player-gold-rgb), .34);
+  --progress-off: rgba(var(--player-gold-rgb), .30);
+  --progress-on: rgba(var(--player-gold-rgb), .65);
+  color: var(--player-gold);
+}
+
 .stage-brand {
   color: var(--silk);
   font-family: var(--serif);
@@ -729,7 +744,7 @@ body:not(.is-inside) .hud {
 .scene-error-text {
   max-width: 26ch;
   margin: 0;
-  color: rgba(245, 245, 240, 0.94);
+  color: var(--player-gold);
   font-family: var(--serif);
   font-size: 17px;
   font-weight: 400;
@@ -2039,9 +2054,9 @@ body.is-stars-finale .finale {
 .stage .caption, .stage #caption { font-size:clamp(21px,5.5vw,30px); transition:opacity 350ms ease; }
 .stage .stage-bottom-bar { border-top:0 !important; }
 .stage .stage-progress, .stage.is-zero-ui .stage-progress { display:grid; width:112px; gap:10px; margin:0 auto 8px; height:12px; align-items:center; background:none; border:0; }
-.stage .stage-progress-tick { width:4px; height:4px; border-radius:50%; background:rgba(245,245,240,.3); justify-self:center; }
-.stage .stage-progress-tick.is-on { background:rgba(245,245,240,.65); }
-.stage .stage-progress-tick.is-active { background:#f5f5f0; transform:scale(1.5); animation:episode-pulse 2s ease-in-out infinite; }
+.stage .stage-progress-tick { width:4px; height:4px; border-radius:50%; background:var(--progress-off); justify-self:center; }
+.stage .stage-progress-tick.is-on { background:var(--progress-on); }
+.stage .stage-progress-tick.is-active { background:var(--player-gold); transform:scale(1.5); animation:episode-pulse 2s ease-in-out infinite; }
 @keyframes episode-pulse { 50% { transform:scale(2); opacity:.7; } }
 .stage .stage-progress,
 .stage .stage-bottom-bar { opacity:1; visibility:visible; }
@@ -2051,7 +2066,7 @@ body.is-stars-finale .finale {
 @media(prefers-reduced-motion:reduce) { .stage .stage-progress-tick.is-active { animation:none; } }
 
 /* v211 — copied-link notice and the route-aware audio class hooks. */
-.stage-share-note{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 66px);z-index:8;margin:0;padding:9px 16px;border:1px solid rgba(245,242,235,.18);border-radius:999px;background:rgba(22,23,21,.82);color:var(--silk);font-family:var(--sans);font-weight:400;font-size:11px;line-height:1;letter-spacing:.08em;text-align:center;text-transform:uppercase;white-space:nowrap;transform:translateX(-50%);opacity:1;pointer-events:none;transition:opacity 260ms ease;}
+.stage-share-note{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 66px);z-index:8;margin:0;padding:9px 16px;border:1px solid rgba(var(--player-gold-rgb),.18);border-radius:999px;background:rgba(22,23,21,.82);color:var(--silk);font-family:var(--sans);font-weight:400;font-size:11px;line-height:1;letter-spacing:.08em;text-align:center;text-transform:uppercase;white-space:nowrap;transform:translateX(-50%);opacity:1;pointer-events:none;transition:opacity 260ms ease;}
 .stage-share-note[hidden]{display:none!important;}
 body:not(.is-inside) .stage-share-note{display:none!important;}
 
@@ -2382,9 +2397,9 @@ body.is-pwa.is-hint-gone .entry-swipe-hint{display:none!important}
 
 
 /* v201 — the first-frame hint over the live stage. */
-.stage-hint{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + clamp(118px,22dvh,196px));z-index:7;display:flex;flex-direction:column;align-items:center;gap:6px;width:max-content;max-width:calc(100vw - 40px);margin:0;padding:0;transform:translateX(-50%);pointer-events:none;text-align:center;font-family:var(--sans);font-weight:400;font-size:11px;line-height:1.55;letter-spacing:.16em;text-transform:uppercase;color:rgba(245,242,235,.82);text-shadow:0 1px 10px rgba(0,0,0,.78);}
+.stage-hint{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + clamp(118px,22dvh,196px));z-index:7;display:flex;flex-direction:column;align-items:center;gap:6px;width:max-content;max-width:calc(100vw - 40px);margin:0;padding:0;transform:translateX(-50%);pointer-events:none;text-align:center;font-family:var(--sans);font-weight:400;font-size:11px;line-height:1.55;letter-spacing:.16em;text-transform:uppercase;color:rgba(var(--player-gold-rgb),.82);text-shadow:0 1px 10px rgba(0,0,0,.78);}
 .stage-hint[hidden],.stage-hint-gift[hidden]{display:none!important}
-.stage-hint-gift{max-width:30ch;margin:0 0 3px;font-family:var(--serif);font-style:italic;font-weight:400;font-size:clamp(16px,4.4vw,21px);line-height:1.35;letter-spacing:.01em;text-transform:none;color:#F5F2EB;}
+.stage-hint-gift{max-width:30ch;margin:0 0 3px;font-family:var(--serif);font-style:italic;font-weight:400;font-size:clamp(16px,4.4vw,21px);line-height:1.35;letter-spacing:.01em;text-transform:none;color:var(--player-gold);}
 .stage-hint-line{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 10px;margin:0;}
 body:not(.is-inside) .stage-hint{display:none!important}
 
@@ -2460,7 +2475,7 @@ body:not(.is-inside) .stage-hint{display:none!important}
   flex:0 0 auto;
   margin:0;
   padding:0;
-  color:rgba(255,255,255,.92);
+  color:var(--player-gold);
   background:transparent;
   border:0;
   border-radius:0;
@@ -2503,7 +2518,7 @@ body:not(.is-inside) .stage-hint{display:none!important}
 .stage-controls .stage-hold-hint:hover,
 .stage-controls .stage-share:hover,
 .stage-controls .stage-audio.is-paused,
-.stage-controls .stage-hold-hint.is-paused { color:rgba(255,255,255,.92); }
+.stage-controls .stage-hold-hint.is-paused { color:var(--player-gold); }
 .stage-controls .stage-audio:focus-visible,
 .stage-controls .stage-hold-hint:focus-visible,
 .stage-controls .stage-share:focus-visible {
@@ -2512,3 +2527,17 @@ body:not(.is-inside) .stage-hint{display:none!important}
 }
 .stage.is-story-active .stage-controls { display:none !important; }
 body:not(.is-inside) .stage-controls { visibility:hidden; pointer-events:none; }
+
+
+/* The in-player choice card text, arrow and outlines inherit the same tone;
+   the inline responsive layout, card photography and shade are unchanged. */
+#stage #storyChoice .choice-title,
+#stage #storyChoice .choice-card,
+#stage #storyChoice .choice-exit { color:var(--player-gold); }
+#stage #storyChoice .choice-card-meta { color:rgba(var(--player-gold-rgb),.86); }
+#stage #storyChoice .choice-continue { color:rgba(var(--player-gold-rgb),.8); }
+#stage #storyChoice .choice-continue:hover { color:var(--player-gold); }
+#stage #storyChoice .choice-card-body::after { border-color:var(--player-gold); }
+#stage #storyChoice .choice-card:focus-visible,
+#stage #storyChoice .choice-exit:focus-visible,
+#stage #storyChoice .choice-continue:focus-visible { outline-color:rgba(var(--player-gold-rgb),.72); }

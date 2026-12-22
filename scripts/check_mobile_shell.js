@@ -202,11 +202,11 @@ function appSnapshot() {
         display: computed.display, visibility: computed.visibility, opacity: computed.opacity,
         pointerEvents: computed.pointerEvents, touchAction: computed.touchAction,
         backgroundColor: computed.backgroundColor, borderTopWidth: computed.borderTopWidth,
-        borderRadius: computed.borderRadius, boxShadow: computed.boxShadow,
+        borderRadius: computed.borderRadius, boxShadow: computed.boxShadow, color: computed.color,
         ariaLabel: element.getAttribute('aria-label'), ariaPressed: element.getAttribute('aria-pressed'),
         text: element.textContent.replace(/\s+/g, ' ').trim(),
         icon: icon ? {
-          width: iconComputed.width, height: iconComputed.height,
+          width: iconComputed.width, height: iconComputed.height, stroke: iconComputed.stroke,
           strokeWidth: icon.getAttribute('stroke-width'), linecap: icon.getAttribute('stroke-linecap'),
           linejoin: icon.getAttribute('stroke-linejoin'), fill: icon.getAttribute('fill')
         } : null,
@@ -403,6 +403,8 @@ function checkDirectEntry(result, width, label) {
       item.boxShadow === 'none' && item.borderRadius === '0px',
       label + ': ' + name + ' control carries a fill, frame or shadow: ' + JSON.stringify(item));
     assert(Boolean(item.ariaLabel), label + ': ' + name + ' control has no aria-label');
+    assert(item.color === 'rgb(200, 185, 159)' && item.icon.stroke === 'rgb(200, 185, 159)',
+      label + ': ' + name + ' icon does not use the shared gold: ' + JSON.stringify(item));
     assert(item.icon && item.icon.width === '24px' && item.icon.height === '24px' &&
       item.icon.strokeWidth === '1.6' && item.icon.linecap === 'round' &&
       item.icon.linejoin === 'round' && item.icon.fill === 'none',

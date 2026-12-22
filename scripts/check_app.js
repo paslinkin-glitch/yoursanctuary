@@ -1006,14 +1006,14 @@ check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
 const diagnosticsSource = read('diagnostics.js');
-check('version: shell, manifest and diagnostics are synchronized at v219',
-  VERSION === '219' &&
-  /sanctuary-shell-v219/.test(swSource) &&
-  /PANEL_VERSION = '219'/.test(diagnosticsSource) &&
-  /application shell \(v219\)/.test(appSource) &&
-  manifest.icons.every((icon) => /\?v=219$/.test(icon.src)) &&
+check('version: shell, manifest and diagnostics are synchronized at v220',
+  VERSION === '220' &&
+  /sanctuary-shell-v220/.test(swSource) &&
+  /PANEL_VERSION = '220'/.test(diagnosticsSource) &&
+  /application shell \(v220\)/.test(appSource) &&
+  manifest.icons.every((icon) => /\?v=220$/.test(icon.src)) &&
   !/\.\/manifest\.json\?v=/.test(indexHtml) &&
-  !/\?v=(?:202|203|204|205|206|207|208|209|210|211|212|213|214|215|216|217|218)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
+  !/\?v=(?:202|203|204|205|206|207|208|209|210|211|212|213|214|215|216|217|218|219)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json'].forEach((file) => {
   check('shell covers ' + file, shellFiles.has(file));
 });
@@ -1106,8 +1106,13 @@ check('HUD: the three controls are centred, 44 px touch targets in one flex row'
   /\.stage-controls \{[\s\S]*?display:\s*flex;[\s\S]*?align-items:\s*center;[\s\S]*?justify-content:\s*center;[\s\S]*?gap:\s*clamp\(20px,8vw,40px\);/.test(styleSource) &&
   /\.stage-controls \.stage-audio,\s*\.stage-controls \.stage-hold-hint,\s*\.stage-controls \.stage-share \{[\s\S]*?width:\s*44px;[\s\S]*?height:\s*44px;[\s\S]*?background:\s*transparent;[\s\S]*?border:\s*0;[\s\S]*?box-shadow:\s*none;/.test(styleSource) &&
   /\.stage-controls \.stage-icon \{[\s\S]*?width:\s*24px;[\s\S]*?height:\s*24px;/.test(styleSource) &&
-  /rgba\(255,255,255,\.92\)/.test(styleSource) &&
+  /color:var\(--player-gold\)/.test(styleSource) &&
   /\.stage \.stage-bottom \{ padding-bottom:max\(12px,env\(safe-area-inset-bottom\)\); \}/.test(styleSource));
+check('HUD: scoped golden foreground token applies to text, icons and progress',
+  /#stage \{\s*--player-gold-rgb: 200, 185, 159;[\s\S]*?--silk: var\(--player-gold\);[\s\S]*?--champagne: var\(--player-gold\);/.test(styleSource) &&
+  /\.stage \.stage-progress-tick \{[^}]*background:var\(--progress-off\)/.test(styleSource) &&
+  /\.stage \.stage-progress-tick\.is-active \{[^}]*background:var\(--player-gold\)/.test(styleSource) &&
+  !/color:rgba\(255,255,255,\.92\)/.test(styleSource));
 check('HUD: the icon row is pointer-transparent except for its buttons',
   /\.stage \.stage-controls \{ pointer-events:none; \}/.test(styleSource) &&
   /\.stage-controls \.stage-audio,\s*\.stage-controls \.stage-hold-hint,\s*\.stage-controls \.stage-share \{[\s\S]*?pointer-events:\s*auto;[\s\S]*?touch-action:\s*none;/.test(styleSource) &&
