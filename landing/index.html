@@ -92,108 +92,76 @@ if (typeof window.ym === 'function') window.ym(115057699,'init',{webvisor:false,
 </script>
 <style>
 @font-face{font-family:Manrope;src:url("assets/manrope-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap}
-:root{--graphite:#100f0e;--graphite-2:#1a1816;--stone:#332f29;--cream:#f5f2eb;--muted:#aaa49b;--line:rgba(245,242,235,.17);--line-soft:rgba(245,242,235,.09);--page-pad:clamp(16px,4vw,40px)}
+:root{--graphite:#100f0e;--graphite-2:#1a1816;--stone:#332f29;--cream:#f5f2eb;--muted:#aaa49b;--line:rgba(245,242,235,.17);--line-soft:rgba(245,242,235,.09);--page-pad:clamp(14px,4vw,40px)}
 *{box-sizing:border-box}
-html{background:var(--graphite);overflow-x:hidden;-webkit-text-size-adjust:100%}
-body{margin:0;min-width:280px;overflow-x:hidden;color:var(--cream);font:16px/1.5 Manrope,Arial,sans-serif;background:var(--graphite);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;-webkit-tap-highlight-color:transparent}
+html{background:var(--graphite);overflow-x:hidden;overscroll-behavior-x:none;-webkit-text-size-adjust:100%}
+body{margin:0;min-width:280px;min-height:100svh;overflow-x:hidden;overscroll-behavior-x:none;color:var(--cream);font:16px/1.5 Manrope,Arial,sans-serif;background:var(--graphite);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;-webkit-tap-highlight-color:transparent}
 ::selection{background:var(--cream);color:var(--graphite)}
 a{color:inherit;text-decoration:none}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--cream);outline-offset:3px}
 img,svg{display:block}
-.site-header{position:absolute;top:0;left:0;right:0;z-index:20;padding-top:env(safe-area-inset-top);background:linear-gradient(180deg,rgba(16,15,14,.88) 0%,rgba(16,15,14,.58) 58%,rgba(16,15,14,0) 100%)}
-.site-header-inner{display:flex;align-items:center;gap:8px;width:100%;max-width:1440px;min-height:56px;margin:0 auto;padding:0 max(var(--page-pad),env(safe-area-inset-right)) 0 max(var(--page-pad),env(safe-area-inset-left))}
-.brand{display:inline-flex;flex:0 0 auto;align-items:center;gap:9px;min-height:44px;color:var(--cream);font-size:13px;line-height:1;letter-spacing:.15em;white-space:nowrap;text-transform:uppercase}
-.brand img{width:26px;height:auto;flex:0 0 auto}
-.brand span{display:none}
-.site-header nav{display:flex;align-items:center;gap:2px;min-width:0}
-.site-header nav a,.site-header nav button{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0 4px;color:rgba(245,242,235,.68);font-size:11px;line-height:1.1;letter-spacing:0;white-space:nowrap;transition:color .2s ease}
-.site-header nav a:hover,.site-header nav button:hover{color:var(--cream)}
-.site-header nav .active{color:var(--cream)}
-.site-header nav .active:after{content:"";position:absolute;left:50%;bottom:5px;width:15px;height:1px;background:var(--cream);opacity:.85;transform:translateX(-50%)}
-.upload-link{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;gap:7px;width:44px;height:44px;min-height:44px;margin-left:auto;padding:0;border:1px solid rgba(245,242,235,.22);border-radius:999px;background:rgba(16,15,14,.4);color:var(--cream);font-size:12px;line-height:1;white-space:nowrap;transition:border-color .2s ease,background .2s ease}
-.upload-link:hover{border-color:rgba(245,242,235,.55);background:rgba(16,15,14,.58)}
-.upload-link svg{width:17px;height:17px;flex:0 0 auto}
-.upload-label{display:none}
-.hero{position:relative;isolation:isolate;display:flex;flex-direction:column;min-height:100svh;min-height:100dvh;overflow:hidden;background:var(--graphite)}
+html.menu-open,html.menu-open body{overflow:hidden}
+html.moment-modal-open,html.moment-modal-open body{overflow:hidden}
+.site-header{position:absolute;top:0;left:0;right:0;z-index:30;padding-top:env(safe-area-inset-top);background:linear-gradient(180deg,rgba(16,15,14,.82) 0%,rgba(16,15,14,.46) 62%,rgba(16,15,14,0) 100%)}
+.site-header-inner{display:flex;align-items:center;gap:10px;width:100%;max-width:1440px;min-height:60px;margin:0 auto;padding:0 max(var(--page-pad),env(safe-area-inset-right)) 0 max(var(--page-pad),env(safe-area-inset-left))}
+.brand{display:inline-flex;align-items:center;gap:8px;min-width:44px;min-height:44px;color:var(--cream);line-height:1}
+.brand img{width:25px;height:auto;flex:0 0 auto}
+.brand span{font-size:11px;letter-spacing:.06em;white-space:nowrap;text-transform:uppercase}
+.header-actions{display:flex;align-items:center;gap:6px;flex:0 0 auto;margin-left:auto}
+.upload-link,.menu-toggle{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;height:44px;border:1px solid rgba(245,242,235,.22);border-radius:999px;background:rgba(16,15,14,.38);color:var(--cream);line-height:1;transition:border-color .2s ease,background .2s ease}
+.upload-link{gap:6px;padding:0 12px;font-size:11px;white-space:nowrap}
+.upload-link:hover,.menu-toggle:hover{border-color:rgba(245,242,235,.56);background:rgba(16,15,14,.58)}
+.upload-link svg{width:16px;height:16px;flex:0 0 auto}
+.menu-toggle{width:44px;padding:0}
+.menu-toggle svg{width:20px;height:20px}
+.hero{position:relative;isolation:isolate;display:flex;flex-direction:column;min-height:100svh;min-height:100dvh;overflow:hidden;touch-action:pan-y;background:linear-gradient(180deg,#0d0c0b 0%,var(--graphite) 78%,var(--graphite) 100%)}
 .photo{position:absolute;inset:0;z-index:0;overflow:hidden;background:var(--graphite)}
-.photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%;filter:saturate(.6) brightness(.76) contrast(1.03);transition:opacity .4s ease}
+.photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%;filter:saturate(.6) brightness(.76) contrast(1.03);transition:opacity .4s ease;-webkit-mask-image:linear-gradient(180deg,#000 0%,#000 62%,rgba(0,0,0,.7) 82%,transparent 100%);mask-image:linear-gradient(180deg,#000 0%,#000 62%,rgba(0,0,0,.7) 82%,transparent 100%)}
 .scene img{width:100%;height:100%;display:block;object-fit:cover}
 #photo[data-slide="1"] .scene-image{object-position:30% 56%}
 #photo[data-slide="2"] .scene-image{object-position:50% 50%}
 .scene-image.is-switching{animation:scene-in .7s cubic-bezier(.22,.61,.36,1) both}
 @keyframes scene-in{from{opacity:.35;transform:scale(1.025)}to{opacity:1;transform:scale(1)}}
-.hero-scrim{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,rgba(16,15,14,.84) 0%,rgba(16,15,14,.46) 24%,rgba(16,15,14,.2) 48%,rgba(16,15,14,.78) 80%,rgba(16,15,14,.97) 94%,var(--graphite) 100%),linear-gradient(90deg,rgba(16,15,14,.68) 0%,rgba(16,15,14,.18) 58%,rgba(16,15,14,0) 100%)}
+.hero-scrim{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,rgba(16,15,14,.76) 0%,rgba(16,15,14,.3) 26%,rgba(16,15,14,0) 50%,rgba(16,15,14,.24) 74%,rgba(16,15,14,.82) 94%,var(--graphite) 100%),linear-gradient(90deg,rgba(16,15,14,.66) 0%,rgba(16,15,14,.16) 58%,rgba(16,15,14,0) 100%)}
 .page-main{position:relative;display:block}
-.hero-content{position:relative;z-index:2;display:flex;flex-direction:column;align-items:flex-start;width:100%;max-width:1440px;margin:auto auto 0;padding:clamp(88px,16svh,170px) max(var(--page-pad),env(safe-area-inset-right)) clamp(12px,3.5svh,36px) max(var(--page-pad),env(safe-area-inset-left))}
-.eyebrow-button{display:inline-flex;align-items:center;gap:7px;min-height:44px;margin:0 0 6px;padding:0;color:inherit}
-.eyebrow-button:hover .eyebrow{color:var(--cream)}
-.eyebrow-button svg{width:10px;height:10px;flex:0 0 auto;color:rgba(245,242,235,.55)}
-.eyebrow{margin:0;color:rgba(245,242,235,.7);font-size:10.5px;line-height:1;letter-spacing:.2em;text-transform:uppercase}
-h1{margin:0 0 12px;max-width:12ch;color:var(--cream);font-size:clamp(42px,12vw,72px);font-weight:400;line-height:1.02;letter-spacing:-.035em;text-wrap:balance;text-shadow:0 2px 30px rgba(0,0,0,.25)}
-.hero-desc{margin:0 0 24px;max-width:34ch;color:rgba(245,242,235,.8);font-size:clamp(14px,3.7vw,17px);line-height:1.5;text-shadow:0 1px 18px rgba(0,0,0,.45)}
-.actions{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:100%;max-width:360px;margin-top:2px}
-.primary,.secondary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:12px;line-height:1.2;text-align:center;transition:background .2s ease,border-color .2s ease,transform .2s ease}
-.primary{width:100%;min-height:52px;padding:0 22px;background:var(--cream);color:var(--graphite);font-size:15px;font-weight:600}
+.hero-content{position:relative;z-index:2;display:flex;flex-direction:column;align-items:flex-start;width:100%;max-width:1440px;margin:0 auto;padding:calc(clamp(108px,17svh,152px) + env(safe-area-inset-top)) max(var(--page-pad),env(safe-area-inset-right)) clamp(40px,8svh,88px) max(var(--page-pad),env(safe-area-inset-left))}
+.counter{margin:0 0 16px;color:rgba(245,242,235,.62);font-size:10.5px;line-height:1;letter-spacing:.18em;font-variant-numeric:tabular-nums}
+h1{margin:0 0 12px;max-width:11ch;color:var(--cream);font-size:clamp(38px,11vw,66px);font-weight:400;line-height:1.02;letter-spacing:-.035em;text-wrap:balance;text-shadow:0 2px 30px rgba(0,0,0,.25)}
+.hero-desc{margin:0 0 22px;max-width:31ch;color:rgba(245,242,235,.8);font-size:clamp(13.5px,3.5vw,16px);line-height:1.5;text-shadow:0 1px 18px rgba(0,0,0,.45)}
+.slide-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%;max-width:360px;margin:0 0 16px}
+.slide-tab{display:inline-flex;align-items:center;justify-content:center;min-width:0;min-height:44px;padding:0 8px;border:1px solid rgba(245,242,235,.2);border-radius:999px;background:rgba(16,15,14,.22);color:rgba(245,242,235,.74);font-size:11px;line-height:1.1;white-space:nowrap;transition:background .2s ease,border-color .2s ease,color .2s ease}
+.slide-tab:hover{border-color:rgba(245,242,235,.5);color:var(--cream)}
+.slide-tab.active{background:var(--cream);border-color:var(--cream);color:var(--graphite)}
+.actions{width:100%;max-width:360px}
+.primary{display:inline-flex;align-items:center;justify-content:center;width:100%;min-height:54px;padding:0 22px;border-radius:12px;background:var(--cream);color:var(--graphite);font-size:15px;font-weight:600;line-height:1.2;text-align:center;transition:background .2s ease,transform .2s ease}
 .primary:hover{background:#fffdf8}
 .primary:active{transform:scale(.99)}
-.secondary{padding:0 16px;border:1px solid rgba(245,242,235,.26);background:rgba(16,15,14,.2);color:var(--cream);font-size:13px}
-.secondary:hover{border-color:rgba(245,242,235,.55);background:rgba(16,15,14,.32)}
-.actions .secondary{justify-self:start}
-.official-mark{width:20px;height:20px;flex:0 0 auto;object-fit:contain;border-radius:4px}
-.icon-btn{display:grid;place-items:center;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border:1px solid transparent;border-radius:12px;background:rgba(16,15,14,.24);color:rgba(245,242,235,.86);transition:border-color .2s ease,background .2s ease,color .2s ease}
-.icon-btn:hover{border-color:rgba(245,242,235,.3);background:rgba(16,15,14,.44);color:var(--cream)}
-.icon-btn svg{width:19px;height:19px}
-.hero-controls{position:relative;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;max-width:1440px;margin:0 auto;padding:6px max(var(--page-pad),env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(var(--page-pad),env(safe-area-inset-left))}
-.hero-tools{display:flex;align-items:center;gap:4px}
-.hero-paging{display:flex;align-items:center;gap:9px;margin-left:auto}
-.counter{color:rgba(245,242,235,.72);font-size:11px;line-height:1;letter-spacing:.14em;white-space:nowrap;font-variant-numeric:tabular-nums}
-.arrows{display:flex;align-items:center;gap:6px}
-.arrows button{display:grid;place-items:center;width:44px;height:44px;min-width:44px;min-height:44px;border:1px solid rgba(245,242,235,.24);border-radius:12px;background:rgba(16,15,14,.28);color:var(--cream);transition:border-color .2s ease,background .2s ease}
-.arrows button:hover{border-color:rgba(245,242,235,.58);background:rgba(16,15,14,.48)}
-.arrows button:active{background:rgba(245,242,235,.14)}
-.arrows svg{width:18px;height:18px}
-.moments-section{position:relative;isolation:isolate;overflow:hidden;background:var(--graphite)}
-.moments-bg{position:absolute;inset:0;z-index:0;width:100%;height:100%;object-fit:cover;object-position:center 38%;opacity:.15;filter:grayscale(.35) brightness(.55);pointer-events:none;-webkit-mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.72) 26%,#000 100%);mask-image:linear-gradient(180deg,transparent 0%,rgba(0,0,0,.72) 26%,#000 100%)}
-.moments-inner{position:relative;z-index:1;width:100%;max-width:1440px;margin:0 auto;padding:clamp(28px,7vw,72px) max(var(--page-pad),env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(var(--page-pad),env(safe-area-inset-left))}
-.moments-intro{display:grid;gap:18px;align-items:end;margin-bottom:18px}
-.moments-head{max-width:720px}
-.moments-kicker{margin:0 0 8px;color:rgba(245,242,235,.62);font-size:10.5px;line-height:1;letter-spacing:.2em;text-transform:uppercase}
-.moments-head h2{margin:0 0 10px;font-size:clamp(28px,7.4vw,44px);font-weight:400;line-height:1.05;letter-spacing:-.03em;text-wrap:balance}
-.moments-head p:last-child{margin:0;max-width:52ch;color:var(--muted);font-size:14px;line-height:1.55}
-.section-upload{width:min(100%,300px);min-height:46px;padding:0 18px}
-.moments-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
-.moments-grid:empty{display:none}
-.moment-card-feed{display:flex;flex-direction:column;min-width:0;padding:8px;border:1px solid var(--line-soft);border-radius:14px;background:rgba(16,15,14,.6)}
-.moment-card-feed .moment-video{display:block;width:100%;max-height:none;margin:0;aspect-ratio:9/16;object-fit:cover;border-radius:9px;background:#0b0a09}
-.moment-card-caption{display:-webkit-box;flex:0 0 auto;margin:8px 2px;min-height:calc(1.38em * 3);color:#dcd6cb;font-size:12px;line-height:1.38;overflow:hidden;overflow-wrap:anywhere;white-space:pre-wrap;-webkit-box-orient:vertical;-webkit-line-clamp:3}
-.moment-card-share{width:100%;min-height:44px;margin-top:auto;padding:8px 8px;border:1px solid rgba(245,242,235,.18);border-radius:9px;color:var(--cream);font-size:12px;line-height:1.2}
-.moment-card-share:hover{border-color:rgba(245,242,235,.48);background:rgba(245,242,235,.05)}
-.moments-empty{margin:0;padding:14px 16px;border:1px dashed var(--line);border-radius:12px;color:var(--muted);font-size:13px;line-height:1.5}
-.moments-empty[hidden]{display:none}
-.moments-empty.is-error{color:var(--cream);border-color:rgba(245,242,235,.32)}
-.moments-status{min-height:0;margin:10px 0 0;color:var(--muted);font-size:12.5px;line-height:1.45}
-.moments-status:empty{display:none}
-.moments-status.is-error{color:var(--cream)}
-.moments-actions{margin-top:18px}
-.site-footer{background:#0d0c0b;border-top:1px solid var(--line-soft)}
-.footer-inner{display:flex;flex-direction:column;gap:6px;width:100%;max-width:1440px;margin:0 auto;padding:20px max(var(--page-pad),env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(var(--page-pad),env(safe-area-inset-left))}
+.site-footer{background:var(--graphite);border-top:1px solid var(--line-soft)}
+.footer-inner{width:100%;max-width:1440px;margin:0 auto;padding:18px max(var(--page-pad),env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) max(var(--page-pad),env(safe-area-inset-left))}
 .footer-meta{margin:0;color:rgba(245,242,235,.54);font-size:11px;letter-spacing:.03em}
-.footer-links{display:flex;flex-wrap:wrap;align-items:center;gap:0 18px}
-.footer-links a{display:inline-flex;align-items:center;min-height:44px;color:rgba(245,242,235,.76);font-size:12px;line-height:1.2}
-.footer-links a:hover{color:var(--cream)}
+.menu-layer{position:fixed;inset:0;z-index:300;display:flex;justify-content:flex-end;background:rgba(7,6,6,.64);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .28s ease,visibility 0s linear .32s}
+.menu-layer.is-open{opacity:1;visibility:visible;pointer-events:auto;transition-delay:0s}
+.menu-panel{position:relative;display:flex;flex-direction:column;width:min(88vw,360px);height:100%;max-height:100dvh;padding:calc(env(safe-area-inset-top) + 16px) calc(env(safe-area-inset-right) + 20px) calc(env(safe-area-inset-bottom) + 20px) 20px;overflow-y:auto;overscroll-behavior:contain;border-left:1px solid var(--line);background:linear-gradient(180deg,#141311 0%,var(--graphite) 100%);box-shadow:-20px 0 60px rgba(0,0,0,.45);transform:translateX(100%);transition:transform .32s cubic-bezier(.22,.61,.36,1)}
+.menu-layer.is-open .menu-panel{transform:none}
+.menu-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:24px}
+.menu-heading{display:flex;align-items:center;gap:9px;min-width:0}
+.menu-heading img{width:24px;height:auto;flex:0 0 auto}
+.menu-heading h2{margin:0;font-size:15px;font-weight:400;line-height:1.2;letter-spacing:.04em;text-transform:uppercase}
+.menu-close{display:grid;place-items:center;flex:0 0 auto;width:44px;height:44px;min-width:44px;min-height:44px;border:1px solid rgba(245,242,235,.2);border-radius:999px;background:rgba(16,15,14,.25);color:var(--cream);transition:border-color .2s ease,background .2s ease}
+.menu-close:hover{border-color:rgba(245,242,235,.55);background:rgba(16,15,14,.46)}
+.menu-close svg{width:19px;height:19px}
+.menu-nav{display:flex;flex-direction:column}
+.menu-item{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:52px;padding:10px 0;border-bottom:1px solid var(--line-soft);color:rgba(245,242,235,.86);font-size:15px;line-height:1.25;text-align:left;transition:color .2s ease}
+.menu-item:first-child{border-top:1px solid var(--line-soft)}
+.menu-item:hover{color:#fff}
+.menu-note{flex:0 0 auto;color:rgba(245,242,235,.48);font-size:11px;line-height:1.2;letter-spacing:.04em;text-transform:uppercase}
 dialog{width:min(440px,calc(100vw - 32px));max-height:min(90svh,760px);overflow:auto;padding:24px;border:1px solid var(--stone);border-radius:16px;background:var(--graphite-2);color:var(--cream);box-shadow:0 18px 70px rgba(0,0,0,.6)}
 dialog::backdrop{background:rgba(7,6,6,.66);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 dialog h2{margin:0 0 18px;font-size:23px;font-weight:400;line-height:1.2;letter-spacing:-.01em}
 dialog p{margin:0 0 20px;color:#c9c3b9;font-size:14px;line-height:1.6}
 dialog button,.dialog-close{display:inline-flex;align-items:center;justify-content:center;width:100%;min-height:46px;padding:10px 14px;border:1px solid rgba(245,242,235,.2);border-radius:10px;color:var(--cream);font-size:14px}
 dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);background:rgba(245,242,235,.05)}
-.choices{display:grid;gap:10px;margin-bottom:18px}
-.choices button{justify-content:flex-start;min-height:48px;padding:10px 14px;text-align:left;border-color:rgba(245,242,235,.18)}
-.choices button.selected{border-color:rgba(245,242,235,.56);background:rgba(245,242,235,.08)}
-.choices button.selected:after{content:"✓";margin-left:auto;color:var(--cream)}
-.moment-entry{display:none}
-.moment-modal-open,.moment-modal-open body{overflow:hidden}
 .moment-layer{position:fixed;inset:0;z-index:200;display:flex;align-items:flex-start;justify-content:center;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));overflow-y:auto;background:rgba(9,8,8,.84);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .moment-layer[hidden]{display:none}
 .moment-card{position:relative;width:min(100%,480px);margin:auto;padding:24px 20px 20px;border:1px solid var(--stone);border-radius:18px;background:var(--graphite-2);box-shadow:0 28px 90px rgba(0,0,0,.65);color:var(--cream);text-align:left}
@@ -221,64 +189,43 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
 .moment-status:empty{display:none}
 .moment-status.is-error{color:var(--cream);font-weight:600}
 .moment-video{display:block;width:100%;max-height:min(62svh,620px);margin:4px 0 14px;border-radius:12px;background:#000;object-fit:contain}
-@media(min-width:390px){
-  .upload-link{width:auto;padding:0 12px}
-  .upload-label-short{display:inline}
+@media(min-width:380px){
+  .brand span{display:inline}
+}
+@media(max-width:379px){
+  .brand span{display:none}
+  .site-header-inner{gap:8px}
+  .upload-link{padding:0 10px}
 }
 @media(min-width:760px){
-  .site-header-inner{min-height:64px}
-  .brand{font-size:12px;letter-spacing:.14em}
-  .brand span{display:inline}
-  .site-header nav{gap:clamp(2px,1vw,18px)}
-  .site-header nav a,.site-header nav button{padding:0 7px;font-size:12.5px}
-  .upload-label-short{display:none}
-  .upload-label-full{display:inline}
-  .upload-link{padding:0 15px}
-  .hero-content{padding-top:clamp(130px,18svh,210px);padding-bottom:clamp(20px,4svh,48px)}
-  h1{font-size:clamp(56px,7vw,80px)}
-  .hero-desc{margin-bottom:28px;font-size:17px}
-  .actions{grid-template-columns:minmax(240px,auto) auto;align-items:center;gap:12px;max-width:540px}
-  .primary{width:100%;min-width:240px;padding:0 28px}
-  .actions .secondary{justify-self:start;min-height:48px}
-  .hero-controls{padding-top:8px;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
-  .moments-intro{grid-template-columns:minmax(0,1fr) auto;gap:24px}
-  .section-upload{width:auto;padding:0 20px}
-  .moments-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-  .moment-card-feed{padding:10px}
-  .footer-inner{flex-direction:row;align-items:center;justify-content:space-between;gap:12px}
-  .hero-controls .icon-btn{background:rgba(16,15,14,.18)}
+  .site-header-inner{min-height:68px}
+  .brand span{font-size:12px}
+  .upload-link{padding:0 15px;font-size:12px}
+  .hero-content{padding-top:calc(clamp(150px,19svh,220px) + env(safe-area-inset-top));padding-bottom:clamp(56px,8svh,96px)}
+  h1{font-size:clamp(56px,7vw,84px)}
+  .hero-desc{font-size:16px}
+  .slide-tabs,.actions{max-width:420px}
+  .primary{min-height:56px;padding:0 28px}
+  .menu-panel{width:min(420px,42vw)}
+  .footer-inner{padding-top:20px;padding-bottom:20px}
 }
-@media(min-width:1100px){
-  .moments-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
-  .moments-head h2{font-size:46px}
-}
-@media(max-width:350px){
-  .site-header nav a,.site-header nav button{font-size:10px;padding:0 3px}
-  .site-header-inner{gap:4px}
-  .brand img{width:24px}
-}
-@media(max-width:759px) and (max-height:700px){
-  .hero-content{padding-top:74px;padding-bottom:6px}
-  .eyebrow-button{margin-bottom:4px}
-  h1{margin-bottom:10px;font-size:clamp(34px,10.6vw,46px)}
-  .hero-desc{margin-bottom:16px;font-size:13.5px}
-  .actions{gap:8px}
-  .primary{min-height:48px}
-  .hero-controls{padding-top:2px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+@media(max-width:759px) and (max-height:680px){
+  .hero-content{padding-top:calc(88px + env(safe-area-inset-top));padding-bottom:32px}
+  h1{font-size:clamp(34px,10.4vw,46px)}
+  .hero-desc{margin-bottom:18px}
+  .slide-tabs{margin-bottom:12px}
+  .primary{min-height:50px}
 }
 @media(max-height:520px) and (orientation:landscape){
-  .site-header-inner{min-height:48px}
+  .site-header-inner{min-height:52px}
   .brand span{display:none}
-  .upload-label{display:none}
-  .hero-content{padding-top:64px;padding-bottom:8px}
-  .eyebrow-button{margin-bottom:4px}
+  .hero-content{padding-top:calc(76px + env(safe-area-inset-top));padding-bottom:24px}
+  .counter{margin-bottom:8px}
   h1{margin-bottom:6px;font-size:clamp(30px,5vw,40px)}
-  .hero-desc{margin-bottom:12px;font-size:13px}
-  .actions{grid-template-columns:minmax(0,1fr) auto;max-width:520px;margin-top:0;gap:10px}
-  .actions .secondary{justify-self:start}
+  .hero-desc{margin-bottom:14px;font-size:13px}
+  .slide-tabs{margin-bottom:12px}
   .primary{min-height:46px}
-  .hero-controls{padding-top:2px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
-  .moments-intro{grid-template-columns:1fr}
+  .menu-panel{width:min(86vw,360px)}
 }
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
@@ -293,17 +240,15 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
       <img src="assets/sanctuary-mark.svg" alt="" width="26" height="29">
       <span>Твое пространство</span>
     </a>
-    <nav aria-label="Основная навигация">
-      <a class="nav-slide active" href="https://digital-sanctuary.website.twcstorage.ru/?app=1" data-slide="0" aria-current="page">Свобода</a>
-      <a class="nav-slide" href="https://digital-sanctuary.website.twcstorage.ru/?app=1&amp;route=journey" data-slide="1">Путь</a>
-      <a class="nav-slide" href="https://digital-sanctuary.website.twcstorage.ru/?app=1&amp;route=stars" data-slide="2">К звёздам</a>
-      <button type="button" id="about-open" aria-haspopup="dialog" aria-controls="about">О проекте</button>
-    </nav>
-    <button class="upload-link" type="button" id="moment-open" aria-label="Прислать своё видео" title="Прислать своё видео">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
-      <span class="upload-label upload-label-short" aria-hidden="true">Видео</span>
-      <span class="upload-label upload-label-full" aria-hidden="true">Прислать своё видео</span>
-    </button>
+    <div class="header-actions">
+      <button class="upload-link" type="button" id="moment-open" aria-label="Прислать видео" title="Прислать видео">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        <span class="upload-label">Прислать видео</span>
+      </button>
+      <button class="menu-toggle" type="button" id="menu-toggle" aria-label="Открыть меню" aria-controls="site-menu" aria-expanded="false" title="Меню">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14"/></svg>
+      </button>
+    </div>
   </div>
 </header>
 <main class="page-main">
@@ -313,69 +258,45 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
     </div>
     <div class="hero-scrim" aria-hidden="true"></div>
     <div class="hero-content">
-      <button class="eyebrow-button" type="button" id="chooser-open" aria-label="Выбрать сюжет" title="Выбрать сюжет" aria-haspopup="dialog" aria-controls="chooser">
-        <span class="eyebrow" id="eyebrow">Сюжет 01</span>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
-      </button>
+      <p class="counter" id="counter" aria-live="polite">01 / 03</p>
       <h1 id="headline">Мир может подождать.</h1>
       <p class="hero-desc" id="desc">Остановитесь на несколько минут.</p>
+      <div class="slide-tabs" role="group" aria-label="Выбор сюжета">
+        <button class="slide-tab active" type="button" data-slide="0" aria-pressed="true">Свобода</button>
+        <button class="slide-tab" type="button" data-slide="1" aria-pressed="false">Путь</button>
+        <button class="slide-tab" type="button" data-slide="2" aria-pressed="false">К звёздам</button>
+      </div>
       <div class="actions">
         <a class="primary" id="watch-now" href="https://digital-sanctuary.website.twcstorage.ru/?app=1" aria-label="Войти в пространство">Войти в пространство</a>
-        <a class="secondary store" id="install-rustore" href="https://www.rustore.ru/catalog/app/ru.yoursanctuary.android" target="_blank" rel="noopener"><img class="official-mark" src="rustore-mark.png" alt=""><span>Установить приложение</span></a>
       </div>
-    </div>
-    <div class="hero-controls">
-      <div class="hero-tools" role="group" aria-label="Быстрые действия">
-        <button class="icon-btn" type="button" id="share-site" aria-label="Поделиться" title="Поделиться">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/></svg>
-        </button>
-        <a class="icon-btn" href="https://paslinkin-glitch.github.io/yoursanctuary-feedback/" target="_blank" rel="noopener noreferrer" aria-label="Обратная связь" title="Обратная связь">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l2-4a8.5 8.5 0 1 1 15-4.5Z"/><path d="M9 10h7M9 14h5"/></svg>
-        </a>
-      </div>
-      <div class="hero-paging">
-        <span class="counter" id="counter" aria-live="polite">01 / 03</span>
-        <div class="arrows" role="group" aria-label="Слайды">
-          <button type="button" id="prev-slide" aria-label="Предыдущий сюжет" title="Предыдущий сюжет"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>
-          <button type="button" id="next-slide" aria-label="Следующий сюжет" title="Следующий сюжет"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
-        </div>
-      </div>
-    </div>
-  </section>
-  <section class="moments-section" id="moments" aria-labelledby="moments-title">
-    <img class="moments-bg" src="main-bg.webp" alt="" width="1672" height="941" loading="lazy" decoding="async">
-    <div class="moments-inner">
-      <div class="moments-intro">
-        <div class="moments-head">
-          <p class="moments-kicker">Люди</p>
-          <h2 id="moments-title">Моменты людей</h2>
-          <p>Короткие видео, которыми поделились посетители. Мы публикуем только те, что прошли проверку.</p>
-        </div>
-        <button class="secondary section-upload" type="button" data-moment-open>Поделиться своим моментом</button>
-      </div>
-      <div class="moments-grid" id="moments-feed"></div>
-      <p class="moments-empty" id="moments-empty">Пока здесь тихо. Одобренные моменты появятся здесь после проверки.</p>
-      <p class="moments-status" id="moments-status" role="status" aria-live="polite"></p>
     </div>
   </section>
 </main>
 <footer class="site-footer">
   <div class="footer-inner">
     <p class="footer-meta">© Твое пространство</p>
-    <nav class="footer-links" aria-label="Дополнительно">
-      <a href="https://yoursanctuary.ru/privacy.html">Политика конфиденциальности</a>
-    </nav>
   </div>
 </footer>
-<dialog id="chooser" aria-labelledby="chooser-title">
-<h2 id="chooser-title">Выбрать сюжет</h2>
-<div class="choices">
-<button type="button" data-choice="0">Свобода</button>
-<button type="button" data-choice="1">Путь</button>
-<button type="button" data-choice="2">К звёздам</button>
+<div class="menu-layer" id="site-menu" aria-hidden="true" inert>
+  <div class="menu-panel" role="dialog" aria-modal="true" aria-labelledby="site-menu-title" tabindex="-1">
+    <div class="menu-head">
+      <div class="menu-heading">
+        <img src="assets/sanctuary-mark.svg" alt="" width="24" height="27">
+        <h2 id="site-menu-title">Меню</h2>
+      </div>
+      <button class="menu-close" type="button" id="menu-close" aria-label="Закрыть меню">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <nav class="menu-nav" aria-label="Меню сайта">
+      <button class="menu-item" type="button" id="menu-about" aria-haspopup="dialog" aria-controls="about">О проекте</button>
+      <a class="menu-item" href="https://www.rustore.ru/catalog/app/ru.yoursanctuary.android" target="_blank" rel="noopener">Установить приложение <span class="menu-note">RuStore</span></a>
+      <button class="menu-item" type="button" id="menu-share">Поделиться</button>
+      <a class="menu-item" href="https://paslinkin-glitch.github.io/yoursanctuary-feedback/" target="_blank" rel="noopener noreferrer">Обратная связь</a>
+      <a class="menu-item" href="https://yoursanctuary.ru/privacy.html">Политика конфиденциальности</a>
+    </nav>
+  </div>
 </div>
-<button type="button" data-dialog-close>Закрыть</button>
-</dialog>
 <dialog id="about" aria-labelledby="about-title">
 <h2 id="about-title">О проекте</h2>
 <p>Твое пространство — это короткие визуальные истории, музыка и природа для нескольких минут тишины. Здесь нет лент, лайков и бесконечной прокрутки: только вертикальные сцены, которые сменяются одним свайпом.</p>
@@ -391,7 +312,7 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
   <div class="moment-card" role="dialog" aria-modal="true" aria-labelledby="moment-upload-title">
     <button class="moment-x" type="button" data-moment-close aria-label="Закрыть">×</button>
     <h2 id="moment-upload-title">Поделиться моментом</h2>
-    <p class="moment-copy">Короткое вертикальное видео, которое может появиться в разделе «Моменты людей». После проверки мы опубликуем его.</p>
+    <p class="moment-copy">Короткое вертикальное видео, которое может появиться в приложении. После проверки мы опубликуем его.</p>
     <form id="moment-form" novalidate>
       <label class="moment-field" for="moment-file">Видео
         <input id="moment-file" name="file" type="file" accept="video/mp4,video/webm">
@@ -409,7 +330,7 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
       <p class="moment-status" id="moment-status" role="status" aria-live="polite"></p>
     </form>
     <div id="moment-result" hidden>
-      <p class="moment-success">Видео отправлено на проверку. Если пройдёт проверку — появится в разделе „Моменты людей“.</p>
+      <p class="moment-success">Видео отправлено на проверку. Если пройдёт проверку — мы его опубликуем.</p>
       <div class="moment-actions">
         <button class="moment-secondary" id="moment-done" type="button">Готово</button>
       </div>
@@ -430,28 +351,30 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
 (function () {
   var APP_BASE = 'https://digital-sanctuary.website.twcstorage.ru/?app=1';
   var slides = [
-    { label: 'Свобода', eyebrow: 'Сюжет 01', headline: 'Мир может подождать.', desc: 'Остановитесь на несколько минут.', image: 'assets/slide-freedom.webp', route: '' },
-    { label: 'Путь', eyebrow: 'Сюжет 02', headline: 'Своя дорога.', desc: 'Несколько минут вдали от привычного.', image: 'assets/slide-journey.webp', route: '&route=journey' },
-    { label: 'К звёздам', eyebrow: 'Сюжет 03', headline: 'Ближе к звёздам.', desc: 'Туда, где заканчивается привычный мир.', image: 'assets/slide-stars.webp', route: '&route=stars' }
+    { label: 'Свобода', headline: 'Мир может подождать.', desc: 'Остановитесь на несколько минут.', image: 'assets/slide-freedom.webp', route: '' },
+    { label: 'Путь', headline: 'Своя дорога.', desc: 'Несколько минут вдали от привычного.', image: 'assets/slide-journey.webp', route: '&route=journey' },
+    { label: 'К звёздам', headline: 'Ближе к звёздам.', desc: 'Туда, где заканчивается привычный мир.', image: 'assets/slide-stars.webp', route: '&route=stars' }
   ];
   var current = 0;
   var preloaded = [];
   var reduceMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
   var hero = document.getElementById('hero');
   var photo = document.getElementById('photo');
-  var eyebrow = document.getElementById('eyebrow');
   var headline = document.getElementById('headline');
   var desc = document.getElementById('desc');
   var photoImage = document.querySelector('.scene-image');
   var counter = document.getElementById('counter');
   var watch = document.getElementById('watch-now');
-  var chooser = document.getElementById('chooser');
   var info = document.getElementById('info');
   var infoTitle = document.getElementById('info-title');
   var infoText = document.getElementById('info-text');
   var about = document.getElementById('about');
-  var navItems = document.querySelectorAll('.nav-slide');
-  var choiceItems = document.querySelectorAll('[data-choice]');
+  var tabs = document.querySelectorAll('.slide-tab');
+  var menuLayer = document.getElementById('site-menu');
+  var menuToggle = document.getElementById('menu-toggle');
+  var menuClose = document.getElementById('menu-close');
+  var menuOpen = false;
+  var lastMenuFocus = null;
 
   function openDialog(dialog) {
     if (!dialog) return;
@@ -476,7 +399,7 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
   }
 
   function overlayOpen() {
-    return Boolean(document.querySelector('dialog[open], .moment-layer:not([hidden])'));
+    return menuOpen || Boolean(document.querySelector('dialog[open], .moment-layer:not([hidden])'));
   }
 
   function animatePhoto() {
@@ -489,7 +412,6 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
   function slide(index) {
     current = (index + slides.length) % slides.length;
     var item = slides[current];
-    eyebrow.textContent = item.eyebrow;
     headline.textContent = item.headline;
     desc.textContent = item.desc;
     counter.textContent = String(current + 1).padStart(2, '0') + ' / 03';
@@ -506,38 +428,117 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
         animatePhoto();
       }
     }
-    navItems.forEach(function (nav) {
-      var active = Number(nav.getAttribute('data-slide')) === current;
-      nav.classList.toggle('active', active);
-      if (active) nav.setAttribute('aria-current', 'page');
-      else nav.removeAttribute('aria-current');
-    });
-    choiceItems.forEach(function (choice) {
-      var selected = Number(choice.getAttribute('data-choice')) === current;
-      choice.classList.toggle('selected', selected);
-      choice.setAttribute('aria-pressed', String(selected));
+    tabs.forEach(function (tab) {
+      var active = Number(tab.getAttribute('data-slide')) === current;
+      tab.classList.toggle('active', active);
+      tab.setAttribute('aria-pressed', String(active));
     });
   }
 
-  navItems.forEach(function (nav) {
-    nav.addEventListener('click', function (event) {
-      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  tabs.forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      slide(Number(tab.getAttribute('data-slide')));
+    });
+  });
+
+  function menuFocusable() {
+    if (!menuLayer) return [];
+    var nodes = menuLayer.querySelectorAll('a[href],button:not([disabled]),[tabindex]:not([tabindex="-1"])');
+    return Array.prototype.filter.call(nodes, function (node) {
+      return node.getClientRects().length > 0;
+    });
+  }
+
+  function trapMenuFocus(event) {
+    if (!menuLayer) return;
+    var items = menuFocusable();
+    if (!items.length) {
       event.preventDefault();
-      slide(Number(nav.getAttribute('data-slide')));
-    });
-  });
+      return;
+    }
+    var first = items[0];
+    var last = items[items.length - 1];
+    var panel = menuLayer.querySelector('.menu-panel');
+    var active = document.activeElement;
+    if (!menuLayer.contains(active) || active === panel) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+      return;
+    }
+    if (event.shiftKey && active === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && active === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
 
-  choiceItems.forEach(function (choice) {
-    choice.addEventListener('click', function () {
-      slide(Number(choice.getAttribute('data-choice')));
-      closeDialog(chooser);
-    });
-  });
+  function openMenu() {
+    if (menuOpen || !menuLayer || !menuToggle) return;
+    var opener = document.activeElement;
+    lastMenuFocus = opener && opener !== document.body && opener !== document.documentElement
+      ? opener : menuToggle;
+    menuOpen = true;
+    menuLayer.classList.add('is-open');
+    menuLayer.removeAttribute('inert');
+    menuLayer.setAttribute('aria-hidden', 'false');
+    menuToggle.setAttribute('aria-expanded', 'true');
+    menuToggle.setAttribute('aria-label', 'Закрыть меню');
+    document.documentElement.classList.add('menu-open');
+    window.setTimeout(function () {
+      if (menuOpen && menuClose) menuClose.focus();
+    }, 20);
+  }
 
-  var chooserOpen = document.getElementById('chooser-open');
-  if (chooserOpen) chooserOpen.addEventListener('click', function () { openDialog(chooser); });
-  var aboutOpen = document.getElementById('about-open');
-  if (aboutOpen) aboutOpen.addEventListener('click', function () { openDialog(about); });
+  function closeMenu(restoreFocus) {
+    if (!menuOpen || !menuLayer) return;
+    menuOpen = false;
+    menuLayer.classList.remove('is-open');
+    if (menuToggle) {
+      menuToggle.setAttribute('aria-expanded', 'false');
+      menuToggle.setAttribute('aria-label', 'Открыть меню');
+    }
+    document.documentElement.classList.remove('menu-open');
+    var target = lastMenuFocus;
+    lastMenuFocus = null;
+    if (restoreFocus !== false) {
+      if (target && document.contains(target) && typeof target.focus === 'function') target.focus();
+      else if (menuToggle) menuToggle.focus();
+    }
+    menuLayer.setAttribute('aria-hidden', 'true');
+    menuLayer.setAttribute('inert', '');
+  }
+
+  if (menuToggle) {
+    menuToggle.addEventListener('click', function () {
+      if (menuOpen) closeMenu();
+      else openMenu();
+    });
+  }
+  if (menuClose) menuClose.addEventListener('click', function () { closeMenu(); });
+  if (menuLayer) {
+    menuLayer.addEventListener('click', function (event) {
+      if (event.target === menuLayer) closeMenu();
+    });
+    menuLayer.querySelectorAll('a.menu-item').forEach(function (link) {
+      link.addEventListener('click', function () { closeMenu(); });
+    });
+  }
+  var menuAbout = document.getElementById('menu-about');
+  if (menuAbout) {
+    menuAbout.addEventListener('click', function () {
+      closeMenu();
+      openDialog(about);
+    });
+  }
+  var menuShare = document.getElementById('menu-share');
+  if (menuShare) {
+    menuShare.addEventListener('click', function () {
+      closeMenu();
+      shareSite();
+    });
+  }
 
   document.querySelectorAll('[data-dialog-close]').forEach(function (button) {
     button.addEventListener('click', function () {
@@ -545,17 +546,12 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
     });
   });
 
-  [chooser, about, info].forEach(function (dialog) {
+  [about, info].forEach(function (dialog) {
     if (!dialog) return;
     dialog.addEventListener('click', function (event) {
       if (event.target === dialog) closeDialog(dialog);
     });
   });
-
-  var prev = document.getElementById('prev-slide');
-  var next = document.getElementById('next-slide');
-  if (prev) prev.addEventListener('click', function () { slide(current - 1); });
-  if (next) next.addEventListener('click', function () { slide(current + 1); });
 
   var swipe = null;
   if (hero) {
@@ -587,6 +583,15 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
   }
 
   document.addEventListener('keydown', function (event) {
+    if (menuOpen) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeMenu();
+        return;
+      }
+      if (event.key === 'Tab') trapMenuFocus(event);
+      return;
+    }
     if (overlayOpen() || event.altKey || event.ctrlKey || event.metaKey) return;
     var target = event.target || {};
     var tag = String(target.tagName || '').toLowerCase();
@@ -600,27 +605,24 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
     }
   });
 
-  var shareSite = document.getElementById('share-site');
-  if (shareSite) {
-    shareSite.addEventListener('click', async function () {
-      var url = 'https://yoursanctuary.ru/';
-      if (navigator.share) {
-        try {
-          await navigator.share({ title: 'Твое пространство', url: url });
-          return;
-        } catch (error) {
-          if (error && error.name === 'AbortError') return;
-        }
-      }
+  async function shareSite() {
+    var url = 'https://yoursanctuary.ru/';
+    if (navigator.share) {
       try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          await navigator.clipboard.writeText(url);
-          showInfo('Поделиться', 'Ссылка скопирована: ' + url);
-          return;
-        }
-      } catch (_) {}
-      showInfo('Поделиться', url);
-    });
+        await navigator.share({ title: 'Твое пространство', url: url });
+        return;
+      } catch (error) {
+        if (error && error.name === 'AbortError') return;
+      }
+    }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(url);
+        showInfo('Поделиться', 'Ссылка скопирована: ' + url);
+        return;
+      }
+    } catch (_) {}
+    showInfo('Поделиться', url);
   }
 
   function warmSlides() {

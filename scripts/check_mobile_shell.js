@@ -1243,8 +1243,6 @@ async function run() {
     await delay(150);
   }
   assert(landingReady, 'Landing did not initialize');
-  await waitFor("document.querySelectorAll('.moment-card-feed').length === 1", 5000,
-    'Landing moments feed did not render');
   await evaluate(`(async () => {
     const img = document.querySelector('.scene-image');
     if (!img || img.complete) return;
@@ -1267,14 +1265,21 @@ async function run() {
           rect.width > 0 && rect.height > 0 && rect.top >= 0 && rect.bottom <= innerHeight + 1 &&
           rect.left >= -1 && rect.right <= innerWidth + 1 };
     });
-    const privacy = Array.from(document.querySelectorAll('footer a')).find(link => /Политика/.test(link.textContent));
+    const menu = document.getElementById('site-menu');
+    const menuItems = Array.from(document.querySelectorAll('#site-menu .menu-item')).map(element => ({
+      tag: element.tagName, id: element.id, text: element.textContent.replace(/\\s+/g, ' ').trim(),
+      href: element.getAttribute('href'), target: element.getAttribute('target'), rel: element.getAttribute('rel')
+    }));
+    const privacy = menuItems.find(link => /Политика/.test(link.text));
     const resources = performance.getEntriesByType('resource').map(entry => entry.name);
     return {
       ctas, width: innerWidth, scrollWidth: document.documentElement.scrollWidth,
       heroVideoCount: document.querySelectorAll('#hero video').length,
       hasFeed: !!document.querySelector('#moments-feed'),
+      hasMomentsSection: !!document.querySelector('#moments'),
       footerCount: document.querySelectorAll('footer').length,
-      footerHasInstall: !!document.querySelector('.site-footer a[href*="rustore.ru"]'),
+      footerLinkCount: document.querySelectorAll('footer a').length,
+      footerText: ((document.querySelector('.footer-meta') || {}).textContent || '').trim(),
       title: document.title, brand: (document.querySelector('.brand span') || {}).textContent || '',
       externalAssets: resources.filter(url => /^https?:/.test(url) &&
         url.indexOf(location.origin) !== 0 &&
@@ -1286,57 +1291,52 @@ async function run() {
         objectFit: sceneStyle.objectFit, objectPosition: sceneStyle.objectPosition,
         width: sceneImg.getBoundingClientRect().width, height: sceneImg.getBoundingClientRect().height
       } : null,
-      privacy: privacy ? { href: privacy.getAttribute('href'), className: privacy.className,
-        tag: privacy.tagName } : null,
+      privacy: privacy ? { href: privacy.href, tag: privacy.tag, target: privacy.target } : null,
       canonical: (document.querySelector('link[rel="canonical"]') || {}).href || '',
-      feed: (() => {
-        const card = document.querySelector('.moment-card-feed');
-        const share = card && card.querySelector('.moment-card-share');
-        return {
-          cards: document.querySelectorAll('.moment-card-feed').length,
-          caption: card ? ((card.querySelector('.moment-card-caption') || {}).textContent || '') : '',
-          hasVideo: !!(card && card.querySelector('video')),
-          shareHeight: share ? share.getBoundingClientRect().height : 0,
-          shareText: share ? share.textContent.trim() : '',
-          emptyHidden: !!document.getElementById('moments-empty').hidden
-        };
-      })()
+      menuCount: menuItems.length,
+      menuItems,
+      menu: menu ? {
+        hidden: menu.getAttribute('aria-hidden'),
+        inert: menu.hasAttribute('inert'),
+        expanded: (document.getElementById('menu-toggle') || {}).getAttribute
+          ? document.getElementById('menu-toggle').getAttribute('aria-expanded') : null,
+        closeLabel: document.getElementById('menu-close')
+          ? document.getElementById('menu-close').getAttribute('aria-label') : null
+      } : null
     };
   })()`);
   assert(landing.scrollWidth <= landing.width + 1, 'Landing horizontal overflow: ' + JSON.stringify(landing));
   assert.equal(landing.heroVideoCount, 0, 'Landing still loads a background video');
-  assert(landing.hasFeed, 'Landing lost the public moments feed');
-  assert.equal(landing.feed.cards, 1, 'Landing did not render the approved moments feed');
-  assert(landing.feed.caption.indexOf('Тихий момент у воды') !== -1,
-    'Landing moment caption did not render: ' + JSON.stringify(landing.feed));
-  assert(landing.feed.hasVideo, 'Landing moment card has no video player');
-  assert(landing.feed.shareText === 'Поделиться' && landing.feed.shareHeight >= 44,
-    'Landing moment share control is missing or too small: ' + JSON.stringify(landing.feed));
-  assert(landing.feed.emptyHidden, 'Landing empty state still shows with an approved moment');
-  assert(landing.title.indexOf('Твое пространство') === 0, 'Landing title changed: ' + landing.title);
+  assert.equal(landing.hasFeed, false, 'Landing still exposes the removed moments feed');
+  assert.equal(landing.hasMomentsSection, false, 'Landing still exposes the removed moments section');
+  assert.equal(landing.title.indexOf('Твое пространство'), 0, 'Landing title changed: ' + landing.title);
   assert.equal(landing.brand, 'Твое пространство', 'Landing brand changed: ' + landing.brand);
   assert.equal(landing.externalAssets.length, 0, 'Landing fetched external images or fonts: ' + JSON.stringify(landing.externalAssets));
   assert(landing.sceneImage && landing.sceneImage.naturalWidth > 0,
     'Landing background photograph did not load: ' + JSON.stringify(landing.sceneImage));
   assert.equal(landing.sceneImage.objectFit, 'cover',
     'Landing background photograph is not cover: ' + JSON.stringify(landing.sceneImage));
-  assert.equal(landing.ctas.length, 2, 'Landing must expose exactly two CTAs: ' + JSON.stringify(landing.ctas));
-  const watch = landing.ctas.find(cta => cta.id === 'watch-now');
-  const store = landing.ctas.find(cta => cta.id === 'install-rustore');
-  assert(watch && store, 'Landing CTAs were not found: ' + JSON.stringify(landing.ctas));
-  assert(landing.ctas.every(cta => cta.tag === 'A' && cta.visible), 'Landing CTA is not a visible button-like link');
+  assert.equal(landing.ctas.length, 1, 'Landing hero must expose exactly one CTA: ' + JSON.stringify(landing.ctas));
+  const watch = landing.ctas[0];
+  assert(watch && watch.tag === 'A' && watch.visible, 'Landing watch CTA is not a visible link');
   assert.equal(watch.text, 'Войти в пространство', 'Watch CTA label changed');
   assert.equal(watch.href, LIVE_APP_URL + '?app=1', 'Watch CTA target changed');
-  assert.equal(store.text, 'Установить приложение', 'Install CTA label changed');
-  assert.equal(store.href, RUSTORE_URL, 'Install CTA does not lead to RuStore');
-  assert.equal(store.target, '_blank', 'RuStore CTA must open a new tab');
-  assert.equal(store.rel, 'noopener', 'RuStore CTA must use rel=noopener');
-  assert(landing.privacy && landing.privacy.tag === 'A' &&
-    landing.privacy.className.indexOf('install') === -1 &&
-    landing.privacy.href === 'https://yoursanctuary.ru/privacy.html', 'Privacy is not a plain text link');
-  assert.equal(landing.canonical, 'https://yoursanctuary.ru/', 'Landing canonical changed');
   assert.equal(landing.footerCount, 1, 'Landing must expose exactly one shared footer');
-  assert.equal(landing.footerHasInstall, false, 'The install CTA is duplicated in the landing footer');
+  assert.equal(landing.footerLinkCount, 0, 'Landing footer must stay minimal and link-free');
+  assert(landing.footerText.indexOf('© Твое пространство') === 0, 'Landing footer copy changed: ' + landing.footerText);
+  assert(landing.privacy && landing.privacy.tag === 'A' &&
+    landing.privacy.href === 'https://yoursanctuary.ru/privacy.html',
+    'Privacy is not linked from the menu: ' + JSON.stringify(landing.privacy));
+  assert.equal(landing.canonical, 'https://yoursanctuary.ru/', 'Landing canonical changed');
+  assert.equal(landing.menuCount, 5, 'Menu must have exactly five items: ' + JSON.stringify(landing.menuItems));
+  const install = landing.menuItems.find(item => /Установить приложение/.test(item.text));
+  const feedback = landing.menuItems.find(item => /Обратная связь/.test(item.text));
+  assert(install && install.href === RUSTORE_URL && install.target === '_blank' && install.rel === 'noopener',
+    'RuStore menu item is wrong: ' + JSON.stringify(install));
+  assert(feedback && feedback.href === 'https://paslinkin-glitch.github.io/yoursanctuary-feedback/' &&
+    feedback.target === '_blank', 'Feedback menu item is wrong: ' + JSON.stringify(feedback));
+  assert(landing.menu && landing.menu.hidden === 'true' && landing.menu.inert === true &&
+    landing.menu.expanded === 'false', 'Menu is not initially closed: ' + JSON.stringify(landing.menu));
 
   const landingSizes = [[320, 640], [360, 800], [390, 844], [430, 932]];
   for (const [width, height] of landingSizes) {
@@ -1358,16 +1358,18 @@ async function run() {
         return { top: box.top, left: box.left, right: box.right, bottom: box.bottom,
           width: box.width, height: box.height };
       });
+      const menu = document.getElementById('site-menu');
       return {
         width: innerWidth, height: innerHeight, scrollWidth: document.documentElement.scrollWidth,
-        hero: rectOf('#hero'), header: rectOf('.site-header'), eyebrow: rectOf('#eyebrow'),
-        actions: rectOf('.actions'), controls: rectOf('.hero-controls'), counter: rectOf('#counter'),
-        controlsBox: rectOf('.hero-controls'),
-        buttons: rects('.site-header nav a, .site-header nav button, #moment-open, ' +
-          '.eyebrow-button, .hero-tools button, .hero-tools a, .arrows button, .footer-links a, .actions > a'),
-        ctas: rects('.actions > a'), arrows: rects('.arrows button'),
+        hero: rectOf('#hero'), header: rectOf('.site-header'), headerActions: rectOf('.header-actions'),
+        brand: rectOf('.brand'), counter: rectOf('#counter'),
+        actions: rectOf('.actions'), tabs: rects('.slide-tab'),
+        buttons: rects('.brand, #moment-open, #menu-toggle, .slide-tab, #watch-now'),
+        ctas: rects('.actions > a'),
         footerCount: document.querySelectorAll('footer').length,
-        footerHasInstall: !!document.querySelector('.site-footer a[href*="rustore.ru"]'),
+        footerLinkCount: document.querySelectorAll('footer a').length,
+        menuClosed: !!menu && menu.getAttribute('aria-hidden') === 'true' &&
+          !menu.classList.contains('is-open') && !document.documentElement.classList.contains('menu-open'),
         imageLoaded: (() => {
           const image = document.querySelector('.scene-image');
           return !!image && image.complete && image.naturalWidth > 0;
@@ -1382,30 +1384,67 @@ async function run() {
       width + 'x' + height + ': hero is not full-screen: ' + JSON.stringify(layout.hero));
     assert(layout.header && layout.header.left >= -1 && layout.header.right <= width + 1,
       width + 'x' + height + ': landing header overflows: ' + JSON.stringify(layout.header));
-    assert(layout.buttons.length >= 9,
+    assert(layout.headerActions && layout.headerActions.left >= -1 && layout.headerActions.right <= width + 1,
+      width + 'x' + height + ': header actions overflow: ' + JSON.stringify(layout.headerActions));
+    assert(layout.brand && layout.brand.right <= layout.headerActions.left + 0.5,
+      width + 'x' + height + ': brand overlaps the header actions: ' + JSON.stringify({ brand: layout.brand,
+        actions: layout.headerActions }));
+    assert(layout.buttons.length >= 7,
       width + 'x' + height + ': landing controls are missing: ' + JSON.stringify(layout.buttons));
     assert(layout.buttons.every(item => item.height >= 44 && item.width >= 44 &&
       item.left >= -1 && item.right <= width + 1),
       width + 'x' + height + ': a landing touch target is smaller than 44px: ' + JSON.stringify(layout.buttons));
-    assert(layout.eyebrow && layout.eyebrow.top >= layout.header.bottom - 0.5,
-      width + 'x' + height + ': hero copy overlaps the header: ' + JSON.stringify(layout.eyebrow));
-    assert(layout.actions && layout.controls && layout.actions.bottom <= layout.controls.top + 0.5,
-      width + 'x' + height + ': hero actions overlap the control row');
-    assert(layout.controls && layout.controls.top >= layout.hero.top &&
-      layout.controls.bottom <= layout.hero.bottom + 0.5,
-      width + 'x' + height + ': hero controls left the hero: ' + JSON.stringify(layout.controls));
-    assert(layout.arrows.length === 2 && layout.arrows.every(item => item.top >= layout.hero.top &&
+    assert(layout.counter && layout.counter.top >= layout.header.bottom - 0.5,
+      width + 'x' + height + ': hero copy overlaps the header: ' + JSON.stringify(layout.counter));
+    assert(layout.counter.top <= height * 0.4,
+      width + 'x' + height + ': hero copy leaves too much empty space above: ' + JSON.stringify(layout.counter));
+    assert(layout.tabs.length === 3 && layout.tabs.every(item => item.top >= layout.hero.top &&
       item.bottom <= layout.hero.bottom + 0.5 && item.left >= -1 && item.right <= width + 1),
-      width + 'x' + height + ': slide arrows are outside the hero');
-    assert(layout.counter && layout.counter.top >= layout.hero.top &&
-      layout.counter.bottom <= layout.hero.bottom + 0.5 && layout.counter.left >= -1 &&
-      layout.counter.right <= width + 1, width + 'x' + height + ': slide counter is outside the hero');
-    assert(layout.ctas.length === 2 && layout.ctas.every(item => item.top >= 0 &&
+      width + 'x' + height + ': slide tabs are outside the hero: ' + JSON.stringify(layout.tabs));
+    assert(layout.actions && layout.actions.top >= layout.tabs[0].top &&
+      layout.actions.bottom <= layout.hero.bottom + 0.5,
+      width + 'x' + height + ': hero CTA left the hero: ' + JSON.stringify(layout.actions));
+    assert(layout.ctas.length === 1 && layout.ctas.every(item => item.top >= 0 &&
       item.bottom <= height + 1 && item.left >= -1 && item.right <= width + 1),
       width + 'x' + height + ': a hero CTA is outside the first screen');
     assert.equal(layout.footerCount, 1, width + 'x' + height + ': landing footer was duplicated');
-    assert.equal(layout.footerHasInstall, false, width + 'x' + height + ': install link was duplicated in the footer');
+    assert.equal(layout.footerLinkCount, 0, width + 'x' + height + ': landing footer gained links');
+    assert(layout.menuClosed, width + 'x' + height + ': menu is not closed on load');
     assert(layout.imageLoaded, width + 'x' + height + ': hero photograph did not load');
+
+    await evaluate('document.getElementById("menu-toggle").click()');
+    await delay(420);
+    const menuFit = await evaluate(`(() => {
+      const layer = document.getElementById('site-menu');
+      const panel = layer.querySelector('.menu-panel');
+      const panelRect = panel.getBoundingClientRect();
+      const items = Array.from(layer.querySelectorAll('.menu-item')).map((item) => {
+        const rect = item.getBoundingClientRect();
+        return { height: rect.height, width: rect.width, left: rect.left, right: rect.right };
+      });
+      return {
+        open: layer.classList.contains('is-open'),
+        expanded: document.getElementById('menu-toggle').getAttribute('aria-expanded'),
+        scrollWidth: document.documentElement.scrollWidth,
+        panel: { top: panelRect.top, left: panelRect.left, right: panelRect.right,
+          bottom: panelRect.bottom, clientHeight: panel.clientHeight, scrollHeight: panel.scrollHeight },
+        items
+      };
+    })()`);
+    assert(menuFit.open && menuFit.expanded === 'true',
+      width + 'x' + height + ': burger did not open the menu: ' + JSON.stringify(menuFit));
+    assert(menuFit.scrollWidth <= width + 1,
+      width + 'x' + height + ': open menu caused horizontal overflow: ' + JSON.stringify(menuFit));
+    assert(menuFit.panel.left >= 0 && menuFit.panel.right <= width + 1 && menuFit.panel.top >= 0 &&
+      menuFit.panel.bottom <= height + 1,
+      width + 'x' + height + ': menu panel does not fit the viewport: ' + JSON.stringify(menuFit.panel));
+    assert(menuFit.items.length === 5 && menuFit.items.every(item => item.height >= 44 && item.width >= 44 &&
+      item.left >= menuFit.panel.left - 1 && item.right <= menuFit.panel.right + 1),
+      width + 'x' + height + ': menu items do not fit or are smaller than 44px: ' + JSON.stringify(menuFit.items));
+    await evaluate('document.getElementById("menu-close").click()');
+    await delay(420);
+    assert(await evaluate('document.getElementById("site-menu").getAttribute("aria-hidden") === "true"'),
+      width + 'x' + height + ': menu did not close after the per-size pass');
     console.log('LANDING_LAYOUT_PASS', width + 'x' + height);
   }
   await send('Emulation.setDeviceMetricsOverride', {
@@ -1416,11 +1455,11 @@ async function run() {
 
   const landingTouchPoint = (x, y) => ({ x, y, id: 1, radiusX: 1, radiusY: 1, force: 1 });
   async function landingSwipe(fromX, toX) {
-    await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [landingTouchPoint(fromX, 300)] });
+    await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [landingTouchPoint(fromX, 620)] });
     await delay(25);
-    await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [landingTouchPoint((fromX + toX) / 2, 300)] });
+    await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [landingTouchPoint((fromX + toX) / 2, 620)] });
     await delay(25);
-    await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [landingTouchPoint(toX, 300)] });
+    await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [landingTouchPoint(toX, 620)] });
     await delay(25);
     await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await delay(260);
@@ -1434,9 +1473,23 @@ async function run() {
   assert.equal(afterLandingSwipe.counter, '02 / 03', 'Landing swipe did not advance the slide');
   assert.equal(afterLandingSwipe.headline, 'Своя дорога.', 'Landing swipe did not update the copy');
   assert(afterLandingSwipe.image.endsWith('slide-journey.webp'), 'Landing swipe did not update the photograph');
+  const swipeBackStart = await evaluate(`(() => ({
+    href: location.href,
+    historyLength: history.length,
+    atPoint: (() => {
+      const node = document.elementFromPoint(70, 620);
+      return node ? node.tagName + '.' + node.className : '';
+    })()
+  }))()`);
   await landingSwipe(70, 280);
-  const afterLandingSwipeBack = await evaluate('document.getElementById("counter").textContent');
-  assert.equal(afterLandingSwipeBack, '01 / 03', 'Landing swipe back did not return to the first slide');
+  const afterLandingSwipeBack = await evaluate(`(() => ({
+    href: location.href,
+    counter: document.getElementById('counter')
+      ? document.getElementById('counter').textContent : null
+  }))()`);
+  assert.equal(afterLandingSwipeBack.counter, '01 / 03',
+    'Landing swipe back did not return to the first slide: ' + JSON.stringify({ after: afterLandingSwipeBack,
+      before: swipeBackStart }));
 
   await send('Input.dispatchKeyEvent', {
     type: 'keyDown', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39, nativeVirtualKeyCode: 39
@@ -1456,6 +1509,133 @@ async function run() {
   await delay(160);
   assert.equal(await evaluate('document.getElementById("counter").textContent'), '01 / 03',
     'Landing keyboard ArrowLeft did not return to the first slide');
+
+  await evaluate('document.getElementById("menu-toggle").click()');
+  await delay(420);
+  const menuState = await evaluate(`(() => {
+    const layer = document.getElementById('site-menu');
+    const panel = layer.querySelector('.menu-panel');
+    const items = Array.from(layer.querySelectorAll('.menu-item')).map((item) => {
+      const rect = item.getBoundingClientRect();
+      return { text: item.textContent.replace(/\\s+/g, ' ').trim(), width: rect.width, height: rect.height };
+    });
+    const panelRect = panel.getBoundingClientRect();
+    return {
+      open: layer.classList.contains('is-open'),
+      ariaHidden: layer.getAttribute('aria-hidden'),
+      expanded: document.getElementById('menu-toggle').getAttribute('aria-expanded'),
+      inert: layer.hasAttribute('inert'),
+      locked: document.documentElement.classList.contains('menu-open'),
+      documentOverflow: getComputedStyle(document.documentElement).overflow,
+      bodyOverflow: getComputedStyle(document.body).overflow,
+      active: document.activeElement ? document.activeElement.id : '',
+      panel: { top: panelRect.top, left: panelRect.left, right: panelRect.right, bottom: panelRect.bottom },
+      items
+    };
+  })()`);
+  assert(menuState.open && menuState.ariaHidden === 'false' && menuState.expanded === 'true' &&
+    menuState.inert === false && menuState.locked, 'Burger menu did not open accessibly: ' + JSON.stringify(menuState));
+  assert(menuState.documentOverflow === 'hidden' && menuState.bodyOverflow === 'hidden',
+    'Burger menu did not lock background scrolling: ' + JSON.stringify(menuState));
+  assert.equal(menuState.active, 'menu-close', 'Focus did not move into the open menu');
+  assert.equal(menuState.items.length, 5, 'Menu item count changed: ' + JSON.stringify(menuState.items));
+  assert(menuState.items.every(item => item.height >= 44 && item.width >= 44),
+    'A menu touch target is smaller than 44px: ' + JSON.stringify(menuState.items));
+  assert(menuState.panel.left >= 0 && menuState.panel.right <= 391 && menuState.panel.top >= 0 &&
+    menuState.panel.bottom <= 845, 'Menu panel is outside the viewport: ' + JSON.stringify(menuState.panel));
+
+  await send('Input.dispatchKeyEvent', {
+    type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9, modifiers: 8
+  });
+  await send('Input.dispatchKeyEvent', {
+    type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9, modifiers: 8
+  });
+  await delay(60);
+  const wrappedBack = await evaluate(`(() => ({
+    id: document.activeElement ? document.activeElement.id : '',
+    text: document.activeElement ? document.activeElement.textContent.replace(/\\s+/g, ' ').trim() : ''
+  }))()`);
+  assert(wrappedBack.text.indexOf('Политика конфиденциальности') !== -1,
+    'Shift+Tab did not wrap to the last menu item: ' + JSON.stringify(wrappedBack));
+  await send('Input.dispatchKeyEvent', {
+    type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9
+  });
+  await send('Input.dispatchKeyEvent', {
+    type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9
+  });
+  await delay(60);
+  assert.equal(await evaluate('document.activeElement.id'), 'menu-close',
+    'Tab did not wrap to the first menu control');
+
+  await send('Input.dispatchKeyEvent', {
+    type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27
+  });
+  await send('Input.dispatchKeyEvent', {
+    type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27
+  });
+  await delay(420);
+  const closedByEscape = await evaluate(`(() => ({
+    open: document.getElementById('site-menu').classList.contains('is-open'),
+    hidden: document.getElementById('site-menu').getAttribute('aria-hidden'),
+    expanded: document.getElementById('menu-toggle').getAttribute('aria-expanded'),
+    locked: document.documentElement.classList.contains('menu-open'),
+    active: document.activeElement ? document.activeElement.id : ''
+  }))()`);
+  assert(!closedByEscape.open && closedByEscape.hidden === 'true' && closedByEscape.expanded === 'false' &&
+    !closedByEscape.locked, 'Escape did not close the menu: ' + JSON.stringify(closedByEscape));
+  assert.equal(closedByEscape.active, 'menu-toggle', 'Focus did not return to the burger after Escape');
+
+  await evaluate('document.getElementById("menu-toggle").click()');
+  await delay(420);
+  await tap(10, 420);
+  await delay(460);
+  const closedOutside = await evaluate(`(() => ({
+    open: document.getElementById('site-menu').classList.contains('is-open'),
+    hidden: document.getElementById('site-menu').getAttribute('aria-hidden'),
+    active: document.activeElement ? document.activeElement.id : ''
+  }))()`);
+  assert(!closedOutside.open && closedOutside.hidden === 'true',
+    'Outside click did not close the menu: ' + JSON.stringify(closedOutside));
+  assert.equal(closedOutside.active, 'menu-toggle', 'Focus did not return after an outside close');
+
+  await evaluate('document.getElementById("menu-toggle").click()');
+  await delay(420);
+  await evaluate('document.getElementById("menu-close").click()');
+  await delay(420);
+  assert(await evaluate('document.getElementById("site-menu").getAttribute("aria-hidden") === "true"'),
+    'The close control did not close the menu');
+
+  await evaluate('document.getElementById("menu-toggle").click()');
+  await delay(420);
+  await evaluate('document.getElementById("menu-about").click()');
+  await delay(200);
+  assert(await evaluate('document.getElementById("about").open'),
+    'The About menu item did not open its dialog');
+  await evaluate('document.querySelector("#about [data-dialog-close]").click()');
+  await delay(160);
+
+  await evaluate(`(() => {
+    Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: function (text) { window.__landingCopied = text; return Promise.resolve(); } },
+      configurable: true
+    });
+  })()`);
+  await evaluate('document.getElementById("menu-toggle").click()');
+  await delay(420);
+  await evaluate('document.getElementById("menu-share").click()');
+  await delay(260);
+  const shareResult = await evaluate(`(() => ({
+    menuOpen: document.getElementById('site-menu').classList.contains('is-open'),
+    open: document.getElementById('info').open,
+    copied: window.__landingCopied,
+    text: document.getElementById('info-text').textContent
+  }))()`);
+  assert(!shareResult.menuOpen && shareResult.open && shareResult.copied === 'https://yoursanctuary.ru/' &&
+    shareResult.text.indexOf('Ссылка скопирована') === 0,
+    'Menu share did not fall back to the clipboard: ' + JSON.stringify(shareResult));
+  await evaluate('document.getElementById("info").close()');
+  await delay(160);
 
   await evaluate('document.getElementById("moment-open").click()');
   await delay(160);
@@ -1518,7 +1698,8 @@ async function run() {
   }))()`);
   assert(uploadResult.resultVisible && uploadResult.formHidden && uploadResult.manageAbsent,
     'Landing upload form did not show the public success state: ' + JSON.stringify(uploadResult));
-  assert(uploadResult.success.indexOf('Видео отправлено на проверку') !== -1,
+  assert.equal(uploadResult.success,
+    'Видео отправлено на проверку. Если пройдёт проверку — мы его опубликуем.',
     'Landing upload success copy changed: ' + JSON.stringify(uploadResult));
   assert(uploadResult.fields &&
     uploadResult.fields.caption === 'Тихий вечер' &&
@@ -1532,10 +1713,10 @@ async function run() {
   await delay(160);
   assert(await evaluate('document.getElementById("moment-upload-layer").hidden'),
     'Landing upload form did not close after success');
-  await evaluate('document.querySelector("[data-moment-open]").click()');
+  await evaluate('document.getElementById("moment-open").click()');
   await delay(160);
   assert(await evaluate('!document.getElementById("moment-upload-layer").hidden'),
-    'The moments section upload button did not open the form');
+    'The header upload button did not reopen the form');
   await send('Input.dispatchKeyEvent', {
     type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27
   });
@@ -1545,66 +1726,37 @@ async function run() {
   await delay(160);
   assert(await evaluate('document.getElementById("moment-upload-layer").hidden'),
     'Landing upload form did not close with Escape');
-  await evaluate('document.querySelector("[data-moment-open]").click()');
+  await evaluate('document.getElementById("moment-open").click()');
   await delay(160);
   assert(await evaluate('!document.getElementById("moment-upload-layer").hidden'),
-    'The moments section upload button did not reopen the form');
+    'The header upload button did not reopen the form');
   await evaluate('document.querySelector("#moment-upload-layer .moment-x").click()');
   await delay(160);
   assert(await evaluate('document.getElementById("moment-upload-layer").hidden'),
     'Landing upload form did not close from its close control');
 
-  await evaluate('document.getElementById("chooser-open").click()');
-  await delay(160);
-  assert(await evaluate('document.getElementById("chooser").open'),
-    'Landing slide chooser did not open from the eyebrow control');
-  await evaluate('document.querySelector("#chooser [data-choice=\\"1\\"]").click()');
-  await delay(160);
-  const chooserResult = await evaluate(`(() => ({
-    open: document.getElementById('chooser').open,
-    counter: document.getElementById('counter').textContent
-  }))()`);
-  assert(chooserResult.open === false && chooserResult.counter === '02 / 03',
-    'Landing slide chooser did not select the second slide: ' + JSON.stringify(chooserResult));
-  await evaluate('document.querySelectorAll(".nav-slide")[0].click()');
-  await delay(160);
-
-  await evaluate(`(() => {
-    Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
-    Object.defineProperty(navigator, 'clipboard', {
-      value: { writeText: function (text) { window.__landingCopied = text; return Promise.resolve(); } },
-      configurable: true
-    });
-  })()`);
-  await evaluate('document.getElementById("share-site").click()');
-  await delay(200);
-  const shareResult = await evaluate(`(() => ({
-    open: document.getElementById('info').open,
-    copied: window.__landingCopied,
-    text: document.getElementById('info-text').textContent
-  }))()`);
-  assert(shareResult.open && shareResult.copied === 'https://yoursanctuary.ru/' &&
-    shareResult.text.indexOf('Ссылка скопирована') === 0,
-    'Landing share control did not fall back to the clipboard: ' + JSON.stringify(shareResult));
-  await evaluate('document.getElementById("info").close()');
-
   for (const [index, route, file] of [[1, 'journey', 'slide-journey.webp'], [2, 'stars', 'slide-stars.webp']]) {
-    await evaluate('document.querySelectorAll(".nav-slide")[' + index + '].click()');
+    await evaluate('document.querySelectorAll(".slide-tab")[' + index + '].click()');
     await delay(150);
     const selected = await evaluate(`(() => ({
       watch: document.getElementById('watch-now').getAttribute('href'),
       image: document.querySelector('.scene-image').getAttribute('src'),
-      active: Array.from(document.querySelectorAll('.nav-slide'))
-        .filter(item => item.getAttribute('aria-current') === 'page')
+      active: Array.from(document.querySelectorAll('.slide-tab'))
+        .filter(item => item.getAttribute('aria-pressed') === 'true')
+        .map(item => item.getAttribute('data-slide')),
+      activeClass: Array.from(document.querySelectorAll('.slide-tab.active'))
         .map(item => item.getAttribute('data-slide'))
     }))()`);
     assert.equal(selected.watch, LIVE_APP_URL + '?app=1&route=' + route,
       'Slide ' + route + ' did not synchronize the main CTA: ' + JSON.stringify(selected));
     assert(selected.image.endsWith(file), 'Slide ' + route + ' did not switch to its local image: ' + selected.image);
-    assert.deepEqual(selected.active, [String(index)], 'Slide ' + route + ' did not mark its navigation item');
+    assert.deepEqual(selected.active, [String(index)], 'Slide ' + route + ' did not mark its tab');
+    assert.deepEqual(selected.activeClass, [String(index)], 'Slide ' + route + ' did not highlight its tab');
   }
-  await evaluate('document.querySelectorAll(".nav-slide")[0].click()');
+  await evaluate('document.querySelectorAll(".slide-tab")[0].click()');
   await delay(120);
+  assert.equal(await evaluate('document.querySelectorAll(".slide-tab")[0].getAttribute("aria-pressed")'), 'true',
+    'The first slide tab did not return to its active state');
   await evaluate('document.getElementById("watch-now").href = ' + JSON.stringify(origin + '/?app=1'));
   const watchBox = await evaluate(`(() => {
     const rect = document.getElementById('watch-now').getBoundingClientRect();

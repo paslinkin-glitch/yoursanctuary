@@ -1,6 +1,6 @@
 'use strict';
 
-/* Static contract for the landing, its two mirrors, and the people-moments flow. */
+/* Static contract for the landing, its two mirrors, its menu and the people-moments flow. */
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -16,6 +16,7 @@ const scriptFiles = {
 const appUrl = 'https://digital-sanctuary.website.twcstorage.ru/';
 const rustoreUrl = 'https://www.rustore.ru/catalog/app/ru.yoursanctuary.android';
 const feedbackUrl = 'https://paslinkin-glitch.github.io/yoursanctuary-feedback/';
+const privacyUrl = 'https://yoursanctuary.ru/privacy.html';
 const failures = [];
 let count = 0;
 
@@ -36,101 +37,186 @@ for (const [name, html] of Object.entries(copies)) {
     html.includes('name="description"') &&
     html.includes('rel="canonical" href="https://yoursanctuary.ru/"') &&
     html.includes('<span>Твое пространство</span>'));
+
   check(name + ': the scene uses a local slide photograph and no external image or font',
     /<img class="scene-image" src="assets\/slide-freedom\.webp"/.test(html) &&
     html.includes('assets/slide-journey.webp') &&
     html.includes('assets/slide-stars.webp') &&
-    html.includes('src="main-bg.webp"') &&
     !/images\.unsplash\.com/.test(html) &&
     !/fonts\.(?:googleapis|gstatic)\.com/.test(html) &&
     !/<img[^>]+src="https?:/.test(html) &&
     /@font-face\{[^}]*url\("assets\/manrope-400\.woff2"\)/.test(html));
+
   check(name + ': the landing keeps the warm graphite, stone and cream palette',
     html.includes('--graphite:#100f0e') &&
     html.includes('--stone:#332f29') &&
     html.includes('--cream:#f5f2eb') &&
     !/#c9a96e|#d6c7b2|201,169,110|214,199,178|#e3a7a0/i.test(html));
-  check(name + ': the hero carries its own controls and full-screen safe areas',
+
+  check(name + ': the header is brand, upload action and burger menu only',
+    (() => {
+      const header = (html.match(/<header class="site-header"[\s\S]*?<\/header>/) || [''])[0];
+      return header.includes('class="brand"') &&
+        header.includes('id="moment-open"') &&
+        header.includes('Прислать видео') &&
+        header.includes('id="menu-toggle"') &&
+        header.includes('aria-controls="site-menu"') &&
+        header.includes('aria-expanded="false"') &&
+        !header.includes('<nav') &&
+        !header.includes('nav-slide') &&
+        !header.includes('rustore.ru');
+    })());
+
+  check(name + ': the clean hero keeps only the scene, one CTA and the plot switcher',
     (() => {
       const hero = (html.match(/<section class="hero"[\s\S]*?<\/section>/) || [''])[0];
-      return hero.includes('id="prev-slide"') && hero.includes('id="next-slide"') &&
-        hero.includes('id="counter"') && hero.includes('id="share-site"') &&
-        hero.includes('aria-label="Обратная связь"') && hero.includes('id="chooser-open"') &&
-        html.includes('min-height:100svh') && html.includes('min-height:100dvh') &&
-        html.includes('env(safe-area-inset-top)') && html.includes('env(safe-area-inset-bottom)');
+      const actions = (html.match(/<div class="actions">([\s\S]*?)<\/div>/) || ['', ''])[1];
+      return hero.includes('id="counter"') &&
+        hero.includes('id="watch-now"') &&
+        hero.includes('Войти в пространство') &&
+        hero.includes('class="slide-tabs"') &&
+        (hero.match(/class="slide-tab[\s"]/g) || []).length === 3 &&
+        ['Свобода', 'Путь', 'К звёздам'].every(label => hero.includes(label)) &&
+        !hero.includes('rustore.ru') &&
+        !hero.includes('Моменты людей') &&
+        !hero.includes('id="moments"') &&
+        !hero.includes('id="share-site"') &&
+        !hero.includes('id="chooser-open"') &&
+        !hero.includes('id="prev-slide"') &&
+        !hero.includes('id="next-slide"') &&
+        actions.includes('id="watch-now"') &&
+        actions.includes('Войти в пространство') &&
+        !actions.includes('Установить приложение') &&
+        !actions.includes('rustore.ru');
     })());
+
   check(name + ': the scene photograph keeps its cover styling',
-    /\.scene img\{width:100%;height:100%;display:block;object-fit:cover/.test(html));
-  check(name + ': both primary CTAs are visible and use the agreed targets',
+    /\.scene img\{width:100%;height:100%;display:block;object-fit:cover/.test(html) &&
+    /\.photo img\{[^}]*object-fit:cover/.test(html) &&
+    /\.photo img\{[^}]*mask-image:linear-gradient/.test(html));
+
+  check(name + ': the primary CTA uses the working app target',
     (() => {
-      const actions = html.match(/<div class="actions">([\s\S]*?)<\/div>/);
-      if (!actions) return false;
-      return /id="watch-now"[^>]*href="https:\/\/digital-sanctuary\.website\.twcstorage\.ru\/\?app=1"/.test(actions[1]) &&
-        actions[1].includes('Войти в пространство') &&
-        /id="install-rustore"[^>]*href="https:\/\/www\.rustore\.ru\/catalog\/app\/ru\.yoursanctuary\.android"/.test(actions[1]) &&
-        /target="_blank"/.test(actions[1]) && /rel="noopener"/.test(actions[1]) &&
-        actions[1].includes('Установить приложение');
+      const actions = (html.match(/<div class="actions">([\s\S]*?)<\/div>/) || ['', ''])[1];
+      const links = actions.match(/<a\b/g) || [];
+      return links.length === 1 &&
+        /id="watch-now"[^>]*href="https:\/\/digital-sanctuary\.website\.twcstorage\.ru\/\?app=1"/.test(actions) &&
+        /id="watch-now"[^>]*aria-label="Войти в пространство"/.test(actions);
     })());
-  check(name + ': there is one shared footer and no duplicated install link',
+
+  check(name + ': the footer is minimal and carries no duplicated links',
     (() => {
       const footers = html.match(/<footer\b/g) || [];
       const footer = (html.match(/<footer\b[\s\S]*?<\/footer>/) || [''])[0];
       return footers.length === 1 &&
-        footer.includes('Политика конфиденциальности') &&
+        footer.includes('© Твое пространство') &&
+        !/<a\b/i.test(footer) &&
+        !footer.includes(rustoreUrl) &&
         !footer.includes(feedbackUrl) &&
-        !footer.includes('rustore.ru') &&
-        html.split(feedbackUrl).length - 1 === 1 &&
-        !html.includes('class="bottom"');
+        !footer.includes(privacyUrl) &&
+        !html.includes('class="footer-links"');
     })());
-  check(name + ': route links and the slide switcher use the working app routes',
-    html.includes('href="' + appUrl + '?app=1&amp;route=journey"') &&
-    html.includes('href="' + appUrl + '?app=1&amp;route=stars"') &&
+
+  check(name + ': the mobile menu has every agreed destination exactly once',
+    (() => {
+      const menu = (html.match(/<div class="menu-layer" id="site-menu"[\s\S]*?<\/div>\s*<\/div>/) || [''])[0];
+      const text = (html.match(/<nav class="menu-nav"[\s\S]*?<\/nav>/) || [''])[0];
+      return menu.includes('role="dialog"') && menu.includes('aria-modal="true"') &&
+        menu.includes('aria-labelledby="site-menu-title"') &&
+        menu.includes('id="menu-close"') &&
+        menu.includes('aria-label="Закрыть меню"') &&
+        text.includes('id="menu-about"') && text.includes('О проекте') &&
+        text.includes('href="' + rustoreUrl + '"') && text.includes('target="_blank"') &&
+        text.includes('rel="noopener"') && text.includes('Установить приложение') &&
+        text.includes('id="menu-share"') && text.includes('Поделиться') &&
+        text.includes('href="' + feedbackUrl + '"') && text.includes('Обратная связь') &&
+        text.includes('href="' + privacyUrl + '"') && text.includes('Политика конфиденциальности') &&
+        html.split(feedbackUrl).length - 1 === 1 &&
+        html.split(privacyUrl).length - 1 === 1 &&
+        html.split(rustoreUrl).length - 1 === 1;
+    })());
+
+  check(name + ': menu accessibility, focus trap, scroll lock and closing paths are coded',
+    html.includes('aria-controls="site-menu"') &&
+    html.includes('aria-expanded="false"') &&
+    html.includes('aria-hidden="true"') &&
+    html.includes(' inert>') &&
+    html.includes("menuToggle.setAttribute('aria-expanded', 'true')") &&
+    html.includes("menuToggle.setAttribute('aria-expanded', 'false')") &&
+    html.includes('function trapMenuFocus') &&
+    html.includes("event.key === 'Tab'") &&
+    html.includes("event.key === 'Escape'") &&
+    html.includes("event.target === menuLayer") &&
+    html.includes('event.shiftKey') &&
+    html.includes('lastMenuFocus') &&
+    html.includes('menuOpen') &&
+    html.includes('html.menu-open,html.menu-open body{overflow:hidden}') &&
+    html.includes('menu-panel') &&
+    html.includes('overscroll-behavior:contain'));
+
+  check(name + ': the public people-moments block and its mobile-upload duplicate are gone',
+    !html.includes('id="moments"') &&
+    !html.includes('id="moments-feed"') &&
+    !html.includes('id="moments-empty"') &&
+    !html.includes('Моменты людей') &&
+    !html.includes('data-moment-open') &&
+    !html.includes('section-upload') &&
+    !html.includes('main-bg.webp') &&
+    !html.includes('moments-section'));
+
+  check(name + ': route targets and the three plot tabs stay synchronized',
+    html.includes("route: '&route=journey'") &&
+    html.includes("route: '&route=stars'") &&
     html.includes('data-slide="0"') && html.includes('data-slide="1"') && html.includes('data-slide="2"') &&
-    html.includes("route: '&route=journey'") && html.includes("route: '&route=stars'") &&
-    html.includes('ArrowLeft') && html.includes('ArrowRight'));
-  check(name + ': privacy, feedback and project information are real destinations',
-    html.includes('href="https://yoursanctuary.ru/privacy.html"') &&
-    html.includes('href="' + feedbackUrl + '"') &&
-    html.includes('Твое пространство — это короткие визуальные истории') &&
-    !/будет подключена|не подключена|Демонстрационная|заглушк/i.test(html));
-  check(name + ': accessibility and touch targets are kept',
-    html.includes('aria-live="polite"') && html.includes('aria-current="page"') &&
-    html.includes('aria-label="Войти в пространство"') &&
-    html.includes('min-height:44px') && html.includes('width:44px;height:44px') &&
-    html.includes('overflow-x:hidden') && html.includes('prefers-reduced-motion:reduce'));
-  check(name + ': the hero slides respond to swipe and keyboard input',
+    html.includes('aria-pressed="true"') &&
+    html.includes('ArrowLeft') && html.includes('ArrowRight') &&
+    html.includes("tab.setAttribute('aria-pressed', String(active))") &&
+    html.includes("watch.href = APP_BASE + item.route") &&
     html.includes("hero.addEventListener('touchstart'") &&
     html.includes("hero.addEventListener('touchend'") &&
-    html.includes("event.key === 'ArrowLeft'") && html.includes("event.key === 'ArrowRight'"));
-  check(name + ': the upload buttons open the working moments form',
-    /id="moment-open"[^>]*>[\s\S]{0,500}Прислать своё видео/.test(html) &&
-    /data-moment-open[^>]*>Поделиться своим моментом/.test(html) &&
+    html.includes("event.key === 'ArrowLeft'") &&
+    html.includes("event.key === 'ArrowRight'"));
+
+  check(name + ': the upload action opens the existing moments form',
+    /id="moment-open"[^>]*aria-label="Прислать видео"/.test(html) &&
+    /id="moment-open"[\s\S]{0,400}Прислать видео/.test(html) &&
     html.includes('id="moment-upload-layer"') &&
     html.includes('id="moment-viewer-layer"') &&
     !html.includes('id="moment-manage-layer"') &&
     html.includes('<script src="./moments.js" defer></script>'));
-  check(name + ': the form has video, caption, rights and submit controls',
+
+  check(name + ': the form keeps video, caption, rights and submit controls',
     html.includes('id="moment-file"') && html.includes('accept="video/mp4,video/webm"') &&
     html.includes('id="moment-caption"') && html.includes('maxlength="120"') &&
     html.includes('id="moment-rights"') && html.includes('type="checkbox"') &&
     html.includes('id="moment-submit"'));
-  check(name + ': upload success is public and shows no personal link or code',
-    html.includes('Видео отправлено на проверку. Если пройдёт проверку — появится в разделе „Моменты людей“.') &&
+
+  check(name + ': upload success stays public and shows no personal link or code',
+    html.includes('Видео отправлено на проверку. Если пройдёт проверку — мы его опубликуем.') &&
     html.includes('id="moment-done"') &&
     !html.includes('id="moment-manage-link"') &&
     !html.includes('id="moment-code"') &&
     !html.includes('id="moment-copy"') &&
     !html.includes('id="moment-delete"'));
-  check(name + ': the public moments feed has markup and an empty state',
-    html.includes('id="moments"') && html.includes('id="moments-title"') &&
-    html.includes('>Моменты людей</h2>') && html.includes('id="moments-feed"') &&
-    html.includes('id="moments-empty"') && html.includes('id="moments-status"') &&
-    html.includes('Пока здесь тихо. Одобренные моменты появятся здесь после проверки.'));
+
   check(name + ': no static video or app-shell dependency is added to the landing',
     !/<video\b/i.test(html) && !/background\.webm|scene-video/.test(html) &&
     !/app\.yoursanctuary\.ru/.test(html));
+
   check(name + ': the landing uses no inline event handlers',
     !/\son(?:click|submit|change)=/i.test(html));
+
+  check(name + ': accessibility, touch targets and reduced motion are kept',
+    html.includes('aria-live="polite"') &&
+    html.includes('aria-label="Войти в пространство"') &&
+    html.includes('min-height:44px') &&
+    html.includes('width:44px;height:44px') &&
+    html.includes('overflow-x:hidden') &&
+    html.includes('prefers-reduced-motion:reduce') &&
+    html.includes('aria-haspopup="dialog"') &&
+    html.includes('safe-area-inset-top') &&
+    html.includes('safe-area-inset-bottom'));
+
   check(name + ': public moment links are captured and personal manage links are stripped',
     html.includes('window.__YS_MOMENTS_LINK') &&
     html.indexOf('window.__YS_MOMENTS_LINK') < html.indexOf('Yandex Metrika') &&
