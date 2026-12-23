@@ -18,7 +18,7 @@ button{appearance:none;background:none;color:inherit;border:0;cursor:pointer;fon
 .progress{height:2px;background:#ffffff40}.progress span{display:block;background:#e3d7c1;height:100%;width:0}
 .message{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:3;background:#111b;padding:14px 20px;color:white;max-width:88%;text-align:center;pointer-events:auto}.message[hidden]{display:none}
 aside{min-width:0}.kicker{color:var(--gold);letter-spacing:.16em;font-size:12px;margin:0 0 22px}h1{font-weight:400;font-size:clamp(30px,4vw,46px);line-height:1.05;letter-spacing:-.04em;margin:0 0 15px}p{color:#b0ada5;line-height:1.6;margin:0 0 28px}.scenes{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}.scenes button{display:flex;width:100%;padding:13px 0;border-bottom:1px solid var(--line);text-align:left;gap:16px;align-items:center;font-size:15px}.scenes button[aria-current=true]{color:var(--gold)}.scenes button[aria-current=true]::after{content:"";width:5px;height:5px;border-radius:50%;background:var(--gold);margin-left:auto}.number{font-variant-numeric:tabular-nums;color:var(--dim);font-size:12px}
-.hint{font-size:13px;margin:20px 0 0;color:#89877e}.mobile-nav{display:none}
+.experiment-note{display:none;position:absolute;left:16px;right:16px;bottom:115px;color:#f5eee0;text-align:center;font-size:14px;letter-spacing:.01em;pointer-events:none;opacity:.9;text-shadow:0 2px 8px #000;transition:opacity .35s}.experiment-note.active{display:block}.experiment-note.used{opacity:0}.hint{font-size:13px;margin:20px 0 0;color:#89877e}.mobile-nav{display:none}
 @media(max-width:680px){body{display:block;padding:0}main{display:block;width:100%}.player{width:100%;height:100dvh;aspect-ratio:auto}.overlay{padding:calc(env(safe-area-inset-top) + 16px) 18px calc(env(safe-area-inset-bottom) + 18px)}aside{display:none}.mobile-nav{display:flex;gap:6px;justify-content:center;margin-bottom:6px}.mobile-nav button{width:28px;height:22px;display:grid;place-items:center}.mobile-nav button::after{content:"";width:17px;height:2px;background:#ffffff55}.mobile-nav button[aria-current=true]::after{background:#e3d7c1}.control-caption{font-size:14px;text-align:center;color:#f3ecde}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 </style></head>
@@ -31,7 +31,7 @@ aside{min-width:0}.kicker{color:var(--gold);letter-spacing:.16em;font-size:12px;
 <div class="controls"><button class="icon" id="prev" aria-label="Предыдущая сцена"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="icon" id="toggle" aria-label="Пауза"><svg viewBox="0 0 24 24"><path d="M9 6v12m6-12v12"/></svg></button><button class="icon" id="next" aria-label="Следующая сцена"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
 <div class="progress" aria-hidden="true"><span id="progress"></span></div>
 </div></div>
-<button id="message" class="message" hidden></button>
+<div id="experiment-note" class="experiment-note" aria-live="polite">Проведи пальцем по кадру</div><button id="message" class="message" hidden></button>
 </section>
 <aside><p class="kicker">ЭКСПЕРИМЕНТАЛЬНАЯ ПЛОЩАДКА</p><h1>Лаборатория</h1><p>Шесть исходных видеосцен. Чистый просмотр без эффектов, чтобы сравнивать будущие эксперименты.</p><ol class="scenes" id="scenes"></ol><p class="hint">Свайп вверх / вниз, стрелки или выбор сцены. Видео воспроизводятся по кругу. Только чтение S3.</p></aside>
 </main>
@@ -40,21 +40,28 @@ aside{min-width:0}.kicker{color:var(--gold);letter-spacing:.16em;font-size:12px;
 const base='https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/random/';
 const scenes=[['25','Тропа'],['01','Тихий берег'],['15','Лесной ручей'],['19','Горное озеро'],['11','Закат у моря'],['30','Иней']];
 const v=document.getElementById('video'), player=document.getElementById('player'), msg=document.getElementById('message'), toggle=document.getElementById('toggle');
-let index=0, hd=true, generation=0, start=null;
+const experiment=new URLSearchParams(location.search).get('experiment')==='time';
+const note=document.getElementById('experiment-note');
+let index=0, hd=true, generation=0, start=null, pendingTime=null, resumeOnRelease=false, gesture=null;
+function isTimeScene(){return experiment&&index===4}
+function seekPending(){if(pendingTime===null||v.seeking||!v.duration)return;let t=pendingTime;pendingTime=null;v.currentTime=Math.max(0,Math.min(v.duration-.04,t))}
+v.addEventListener('seeked',()=>{seekPending();if(gesture===null&&pendingTime===null&&resumeOnRelease&&!v.seeking){resumeOnRelease=false;play()}});
 const navs=[document.getElementById('scenes'),document.getElementById('mobile-nav')];
 for(const [ni,nav] of navs.entries()) scenes.forEach(([id,title],i)=>{const button=document.createElement('button');button.type='button';button.setAttribute('aria-label',title);if(ni===0){let num=document.createElement('span');num.className='number';num.textContent=String(i+1).padStart(2,'0');button.append(num,document.createTextNode(title));const li=document.createElement('li');li.append(button);nav.append(li)}else nav.append(button);button.addEventListener('click',()=>select(i));});
 function showMessage(text,action){msg.textContent=text;msg.hidden=false;msg.onclick=action}
 function play(){let g=generation;v.play().catch(()=>{if(g===generation)showMessage('Нажмите, чтобы начать',()=>{msg.hidden=true;play()})})}
 function load(){generation++;msg.hidden=true;v.src=base+'sc-'+scenes[index][0]+(hd?'-1080.mp4':'-720.mp4');v.load();play()}
-function select(i){index=(i+scenes.length)%scenes.length;hd=true;document.getElementById('count').textContent=String(index+1).padStart(2,'0')+' / 06';for(const n of navs) [...n.querySelectorAll('button')].forEach((b,j)=>b.setAttribute('aria-current',String(j===index)));document.getElementById('progress').style.width='0%';load()}
+function select(i){gesture=null;pendingTime=null;resumeOnRelease=false;index=(i+scenes.length)%scenes.length;note.classList.toggle('active',isTimeScene());note.classList.remove('used');hd=true;document.getElementById('count').textContent=String(index+1).padStart(2,'0')+' / 06';for(const n of navs) [...n.querySelectorAll('button')].forEach((b,j)=>b.setAttribute('aria-current',String(j===index)));document.getElementById('progress').style.width='0%';load()}
 v.addEventListener('error',()=>{if(hd){hd=false;load()}else showMessage('Не удалось загрузить. Повторить',()=>{hd=true;load()})});
 v.addEventListener('playing',()=>{msg.hidden=true;toggle.setAttribute('aria-label','Пауза');toggle.innerHTML='<svg viewBox="0 0 24 24"><path d="M9 6v12m6-12v12"/></svg>'});
 v.addEventListener('pause',()=>{toggle.setAttribute('aria-label','Воспроизвести');toggle.innerHTML='<svg viewBox="0 0 24 24"><path d="M9 5l10 7-10 7z"/></svg>'});
 v.addEventListener('timeupdate',()=>{document.getElementById('progress').style.width=(v.duration>0?v.currentTime/v.duration*100:0)+'%'});
 document.getElementById('next').onclick=()=>select(index+1);document.getElementById('prev').onclick=()=>select(index-1);toggle.onclick=()=>v.paused?play():v.pause();
-player.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;start=[e.clientX,e.clientY,e.pointerId];player.setPointerCapture(e.pointerId)});
-player.addEventListener('pointerup',e=>{if(!start||start[2]!==e.pointerId)return;const dx=e.clientX-start[0],dy=e.clientY-start[1];start=null;if(Math.max(Math.abs(dx),Math.abs(dy))>45)select(index+((Math.abs(dy)>Math.abs(dx)?dy:dx)<0?1:-1));});
-player.addEventListener('pointercancel',()=>{start=null});
+player.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;start=[e.clientX,e.clientY,e.pointerId,v.currentTime,v.paused];gesture=null;player.setPointerCapture(e.pointerId)});
+player.addEventListener('pointermove',e=>{if(!start||start[2]!==e.pointerId||!isTimeScene()||v.readyState<2)return;const dx=e.clientX-start[0],dy=e.clientY-start[1];if(!gesture&&Math.max(Math.abs(dx),Math.abs(dy))>12){gesture=Math.abs(dx)>Math.abs(dy)?'time':'vertical';if(gesture==='time'){resumeOnRelease=!start[4];v.pause();note.classList.add('used')}}if(gesture==='time'){pendingTime=start[3]+dx/player.clientWidth*v.duration;seekPending()}});
+function finishGesture(e,cancelled){if(!start||start[2]!==e.pointerId)return;const dx=e.clientX-start[0],dy=e.clientY-start[1],was=gesture;start=null;gesture=null;if(was==='time'){seekPending();if(resumeOnRelease&&!v.seeking&&pendingTime===null){resumeOnRelease=false;play()}return}resumeOnRelease=false;if(!cancelled&&Math.max(Math.abs(dx),Math.abs(dy))>45)select(index+((Math.abs(dy)>Math.abs(dx)?dy:dx)<0?1:-1))}
+player.addEventListener('pointerup',e=>finishGesture(e,false));
+player.addEventListener('pointercancel',e=>finishGesture(e,true));
 document.addEventListener('keydown',e=>{if(e.target.closest('button'))return;if(['ArrowDown','ArrowRight'].includes(e.key)){e.preventDefault();select(index+1)}if(['ArrowUp','ArrowLeft'].includes(e.key)){e.preventDefault();select(index-1)}if(e.code==='Space'){e.preventDefault();v.paused?play():v.pause()}});
-select(0);
+select(experiment?4:0);
 </script></body></html>
