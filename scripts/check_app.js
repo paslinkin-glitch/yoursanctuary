@@ -1006,14 +1006,14 @@ check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
 const diagnosticsSource = read('diagnostics.js');
-check('version: shell, manifest and diagnostics are synchronized at v221',
-  VERSION === '221' &&
-  /sanctuary-shell-v221/.test(swSource) &&
-  /PANEL_VERSION = '221'/.test(diagnosticsSource) &&
-  /application shell \(v221\)/.test(appSource) &&
-  manifest.icons.every((icon) => /\?v=221$/.test(icon.src)) &&
+check('version: shell, manifest and diagnostics are synchronized at v222',
+  VERSION === '222' &&
+  /sanctuary-shell-v222/.test(swSource) &&
+  /PANEL_VERSION = '222'/.test(diagnosticsSource) &&
+  /application shell \(v222\)/.test(appSource) &&
+  manifest.icons.every((icon) => /\?v=222$/.test(icon.src)) &&
   !/\.\/manifest\.json\?v=/.test(indexHtml) &&
-  !/\?v=(?:202|203|204|205|206|207|208|209|210|211|212|213|214|215|216|217|218|219|220)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
+  !/\?v=(?:202|203|204|205|206|207|208|209|210|211|212|213|214|215|216|217|218|219|220|221)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json'].forEach((file) => {
   check('shell covers ' + file, shellFiles.has(file));
 });
@@ -1117,8 +1117,8 @@ check('story choice: equal portrait cards, restrained border and shadow use the 
   /#storyChoice \.choice-cards\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/.test(indexHtml) &&
   /#storyChoice \.choice-card\{min-height:clamp\(220px,41dvh,450px\);[^}]*border:1px solid rgba\(var\(--player-gold-rgb\),\.24\);border-radius:8px;box-shadow:0 10px 26px rgba\(0,0,0,\.30\)/.test(indexHtml));
 check('story choice: corrected stars photo is versioned on the card and first-frame poster',
-  indexHtml.includes("background-image:url('./assets/story-stars.webp?v=221')") &&
-  appSource.includes("return './assets/story-stars.webp?v=221'") && exists('assets/story-stars.webp'));
+  indexHtml.includes("background-image:url('./assets/story-stars.webp?v=222')") &&
+  appSource.includes("return './assets/story-stars.webp?v=222'") && exists('assets/story-stars.webp'));
 check('HUD: the icon row is pointer-transparent except for its buttons',
   /\.stage \.stage-controls \{ pointer-events:none; \}/.test(styleSource) &&
   /\.stage-controls \.stage-audio,\s*\.stage-controls \.stage-hold-hint,\s*\.stage-controls \.stage-share \{[\s\S]*?pointer-events:\s*auto;[\s\S]*?touch-action:\s*none;/.test(styleSource) &&
@@ -1186,6 +1186,14 @@ check('entry: the app boots straight into the feed without a blocking overlay',
   /if \(el\.entry\) \{\s*el\.entry\.hidden = true;\s*el\.entry\.inert = true;\s*\}\s*bootIntoApp\(\);/.test(appSource));
 check('finale: Fate uses the same closing timeline',
   /fateClosing 4200ms/.test(styleSource) && /el\.fateFinale\.classList\.add\('is-actions'\)/.test(appSource));
+check('fate finale: rest panel is visually suppressed while lock state remains intact',
+  /#fateFinale #fateFinaleLock \{ display: none !important; \}/.test(styleSource) &&
+  /id="fateFinaleTimer"/.test(indexHtml) && /state\.lockUntil = nowMs\(\) \+ LOCK_MS;/.test(appSource));
+check('fate finale: one accessible keepsake and localized summary, consistent gold actions',
+  /#fateFinale \.fate-card-number,\s*#fateFinale\.is-actions \.fate-finale-phrase \{[^}]*clip-path: inset\(50%\)/.test(styleSource) &&
+  /fateCardSummary: '60 СЦЕН · ДВА КРУГА'/.test(appSource) &&
+  /ctx\.fillText\(pack\.fateCardSummary/.test(appSource) &&
+  /#fateFinale \.fate-finale-btn \{[^}]*color: var\(--fate-finale-gold\)/.test(styleSource));
 check('finale: the stars route closes on the stay loop',
   /finaleStayAction: 'Stay a little longer'/.test(appSource) &&
   /finaleStayAction: 'Побыть здесь ещё'/.test(appSource) &&

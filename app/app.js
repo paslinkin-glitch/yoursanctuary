@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v221). */
+/* Yoursanctuary — application shell (v222). */
 (function () {
   'use strict';
 
@@ -164,6 +164,7 @@
       swipeHint: 'Swipe',
       fateWhisper: 'The first circle is complete. Now the dream sinks deeper.',
       fateFinaleKicker: 'THE SECOND CIRCLE IS COMPLETE · 60 OF 60',
+      fateCardSummary: '60 SCENES · TWO CIRCLES',
       fateSave: 'Save the card',
       fateLockKicker: 'The space is resting',
       fateLockHint: 'The door will open by itself. Or swipe right to step in sooner.',
@@ -241,6 +242,7 @@
       swipeHint: 'Свайпните',
       fateWhisper: 'Первый круг завершён. Теперь сон опускается глубже.',
       fateFinaleKicker: 'ВТОРОЙ КРУГ ЗАВЕРШЁН · 60 ИЗ 60',
+      fateCardSummary: '60 СЦЕН · ДВА КРУГА',
       fateSave: 'Сохранить карточку',
       fateLockKicker: 'Пространство отдыхает',
       fateLockHint: 'Дверь откроется сама. Или свайпните вправо, если захочется войти раньше.',
@@ -1359,7 +1361,7 @@
   function firstFramePoster(route) {
     var name = routeName(route);
     if (name === 'journey') return './assets/story-journey.webp';
-    if (name === 'stars') return './assets/story-stars.webp?v=221';
+    if (name === 'stars') return './assets/story-stars.webp?v=222';
     return '';
   }
 
@@ -2800,14 +2802,14 @@
     var height = canvas.height;
     var pack = I18N[state.lang] || I18N.en;
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = '#F5F5F0';
+    ctx.fillStyle = '#EAE4D7';
     ctx.fillRect(0, 0, width, height);
-    ctx.fillStyle = 'rgba(230, 219, 197, 0.16)';
+    ctx.fillStyle = 'rgba(230, 219, 197, 0.10)';
     ctx.fillRect(0, 0, width, height);
     var paper = ctx.createLinearGradient(0, 0, width, height);
-    paper.addColorStop(0, 'rgba(255, 252, 243, 0.6)');
-    paper.addColorStop(0.52, 'rgba(255, 252, 243, 0.1)');
-    paper.addColorStop(1, 'rgba(214, 199, 178, 0.14)');
+    paper.addColorStop(0, 'rgba(255, 252, 243, 0.25)');
+    paper.addColorStop(0.52, 'rgba(255, 252, 243, 0.08)');
+    paper.addColorStop(1, 'rgba(214, 199, 178, 0.10)');
     ctx.fillStyle = paper;
     ctx.fillRect(0, 0, width, height);
     ctx.fillStyle = 'rgba(214,199,178,0.42)';
@@ -2815,21 +2817,21 @@
     ctx.fillStyle = '#2A2C28';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    ctx.font = '500 30px "Cormorant Garamond", Georgia, serif';
+    ctx.font = '500 34px "Cormorant Garamond", Georgia, serif';
     ctx.fillText('Твое пространство', width / 2, 126);
-    ctx.font = '400 17px "Manrope", sans-serif';
+    ctx.font = '400 19px "Manrope", sans-serif';
     ctx.fillStyle = '#5B5C56';
-    ctx.fillText(pack.fateFinaleKicker || 'THE SECOND CIRCLE IS COMPLETE · 60 OF 60', width / 2, 168);
+    ctx.fillText(pack.fateFinaleKicker || 'THE SECOND CIRCLE IS COMPLETE · 60 OF 60', width / 2, 174);
     ctx.fillStyle = '#2A2C28';
     ctx.font = '500 58px "Cormorant Garamond", Georgia, serif';
     ctx.fillText('№ ' + state.fate.number, width / 2, 300);
-    ctx.fillStyle = '#5B5C56';
-    ctx.font = 'italic 400 30px "Cormorant Garamond", Georgia, serif';
+    ctx.fillStyle = '#363A34';
+    ctx.font = '500 35px "Cormorant Garamond", Georgia, serif';
     var phrase = state.fate.response || fateResponse(kind || 'even');
-    var lines = wrapCanvasText(ctx, phrase, width - 140);
-    var startY = 420;
+    var lines = wrapCanvasText(ctx, phrase, width - 112);
+    var startY = 448 - (lines.length - 1) * 23;
     for (var i = 0; i < lines.length; i += 1) {
-      ctx.fillText(lines[i], width / 2, startY + i * 42);
+      ctx.fillText(lines[i], width / 2, startY + i * 46);
     }
     ctx.strokeStyle = 'rgba(42,44,40,0.24)';
     ctx.beginPath();
@@ -2837,8 +2839,8 @@
     ctx.lineTo(width / 2 + 36, 620);
     ctx.stroke();
     ctx.fillStyle = '#5B5C56';
-    ctx.font = '400 16px "Manrope", sans-serif';
-    ctx.fillText('60 SCENES · TWO CIRCLES', width / 2, 670);
+    ctx.font = '400 20px "Manrope", sans-serif';
+    ctx.fillText(pack.fateCardSummary || I18N.en.fateCardSummary, width / 2, 670);
     ctx.fillText(new Date().toLocaleDateString(state.lang === 'ru' ? 'ru-RU' : 'en-GB'), width / 2, 702);
     ctx.fillStyle = 'rgba(214,199,178,0.42)';
     ctx.fillRect(64, height - 72, width - 128, 1);
@@ -3451,7 +3453,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=221', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=222', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

@@ -2541,3 +2541,74 @@ body:not(.is-inside) .stage-controls { visibility:hidden; pointer-events:none; }
 #stage #storyChoice .choice-card:focus-visible,
 #stage #storyChoice .choice-exit:focus-visible,
 #stage #storyChoice .choice-continue:focus-visible { outline-color:rgba(var(--player-gold-rgb),.72); }
+
+/* v222 — Fate finale: a single readable keepsake, without the resting timer.
+   The timer markup and door logic are retained, so restoring its UI is reversible. */
+#fateFinale {
+  --fate-finale-gold: #C8B99F;
+  --fate-finale-gold-rgb: 200, 185, 159;
+  background: #101110;
+  color: var(--fate-finale-gold);
+}
+#fateFinale .fate-finale-inner {
+  gap: clamp(14px, 2.2dvh, 24px);
+  width: min(calc(100vw - 2 * var(--gutter)), 30rem);
+}
+#fateFinale .fate-finale-brand {
+  color: var(--fate-finale-gold);
+  font-size: clamp(15px, 4.2vw, 19px);
+  letter-spacing: .14em;
+}
+#fateFinale .fate-card-frame {
+  width: min(84vw, 340px, calc((100dvh - 150px) * .8));
+  max-width: 100%;
+  margin-top: 4px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #EAE4D7;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .28);
+}
+#fateFinale .fate-finale-phrase { color: var(--fate-finale-gold); }
+/* Preserve the spoken-in-text opening and accessible card copy, but do not
+   display the number or quote twice after the keepsake is revealed. */
+#fateFinale .fate-card-number,
+#fateFinale.is-actions .fate-finale-phrase {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+#fateFinale .fate-finale-actions {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  width: min(100%, 340px);
+  gap: 14px;
+  margin-top: 3px;
+}
+#fateFinale .fate-finale-btn {
+  min-height: 48px;
+  min-width: 0;
+  padding: 0 4px;
+  color: var(--fate-finale-gold);
+  border-bottom-color: rgba(var(--fate-finale-gold-rgb), .32);
+  font: 500 clamp(11px,3.15vw,13px)/1.35 var(--sans);
+  letter-spacing: .015em;
+  text-transform: none;
+  opacity: 1;
+}
+#fateFinale .fate-finale-btn:hover,
+#fateFinale .fate-finale-btn:focus-visible {
+  color: var(--fate-finale-gold);
+  border-bottom-color: var(--fate-finale-gold);
+  outline-color: var(--fate-finale-gold);
+}
+/* Timer panel intentionally disabled by the owner; remove this rule to restore. */
+#fateFinale #fateFinaleLock { display: none !important; }
+@media (max-height: 500px) {
+  #fateFinale .fate-card-frame { width: min(74vw, 250px, calc((100dvh - 115px) * .8)); }
+  #fateFinale .fate-finale-inner { gap: 8px; }
+}

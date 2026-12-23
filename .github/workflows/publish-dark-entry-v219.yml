@@ -1,4 +1,4 @@
-name: Publish refined story choice v221
+name: Publish refined fate finale v222
 on:
   push:
     branches: [main]
@@ -28,21 +28,20 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install boto3
-      - name: Publish only the five shell objects and the corrected poster
+      - name: Publish only the six changed shell objects
         env:
           S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
           S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
         run: |
           set -e
           test -n "$S3_ACCESS_KEY" && test -n "$S3_SECRET_KEY" || { echo "Timeweb credentials are unavailable"; exit 1; }
-          mkdir -p "$RUNNER_TEMP/gold-player-shell/assets"
-          cp app/{index.html,app.js,diagnostics.js,manifest.json,sw.js} "$RUNNER_TEMP/gold-player-shell/"
-          cp app/assets/story-stars.webp "$RUNNER_TEMP/gold-player-shell/assets/"
+          mkdir -p "$RUNNER_TEMP/gold-player-shell"
+          cp app/{index.html,style.css,app.js,diagnostics.js,manifest.json,sw.js} "$RUNNER_TEMP/gold-player-shell/"
           python scripts/deploy_app.py --apply --app-dir "$RUNNER_TEMP/gold-player-shell" --bucket digital-sanctuary --endpoint https://s3.twcstorage.ru --region ru-1 --backup-dir "$RUNNER_TEMP/gold-player-backup" --public-url https://digital-sanctuary.website.twcstorage.ru/
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: timeweb-story-choice-v221-backup
+          name: timeweb-fate-finale-v222-backup
           path: ${{ runner.temp }}/gold-player-backup
           if-no-files-found: ignore
           retention-days: 14
