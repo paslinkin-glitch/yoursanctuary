@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v223). */
+/* Yoursanctuary — application shell (v224). */
 (function () {
   'use strict';
 
@@ -733,6 +733,9 @@
 
   function getBestVideoUrl(clip) {
     if (!clip) return '';
+    if (window.SanctuaryPlayer && typeof window.SanctuaryPlayer.pickUrl === 'function') {
+      return window.SanctuaryPlayer.pickUrl(clip);
+    }
     var high = clip.url1080 || clip.url720 || clip.url || '';
     var low = clip.url720 || high;
     var info = networkInfo();
@@ -1362,7 +1365,7 @@
   function firstFramePoster(route) {
     var name = routeName(route);
     if (name === 'journey') return './assets/story-journey.webp';
-    if (name === 'stars') return './assets/story-stars.webp?v=223';
+    if (name === 'stars') return './assets/story-stars.webp?v=224';
     return '';
   }
 
@@ -1546,6 +1549,9 @@
     if (!clip || clip !== currentClip()) return;
     if (!state.inside) return;
     state.frameReady = true;
+    if (el.stage && window.SanctuaryPlayer && typeof window.SanctuaryPlayer.level === 'function') {
+      el.stage.dataset.quality = window.SanctuaryPlayer.level();
+    }
     updateCaption(clip, state.index);
     var hadEntry = state.entryPending;
     revealEntryOnFirstFrame();
@@ -3455,7 +3461,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=223', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=224', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

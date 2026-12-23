@@ -1006,12 +1006,12 @@ check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
 const diagnosticsSource = read('diagnostics.js');
-check('version: shell, manifest and diagnostics are synchronized at v223',
-  VERSION === '223' &&
-  /sanctuary-shell-v223/.test(swSource) &&
-  /PANEL_VERSION = '223'/.test(diagnosticsSource) &&
-  /application shell \(v223\)/.test(appSource) &&
-  manifest.icons.every((icon) => /\?v=223$/.test(icon.src)) &&
+check('version: shell, manifest and diagnostics are synchronized at v224',
+  VERSION === '224' &&
+  /sanctuary-shell-v224/.test(swSource) &&
+  /PANEL_VERSION = '224'/.test(diagnosticsSource) &&
+  /application shell \(v224\)/.test(appSource) &&
+  manifest.icons.every((icon) => /\?v=224$/.test(icon.src)) &&
   !/\.\/manifest\.json\?v=/.test(indexHtml) &&
   !/\?v=(?:202|203|204|205|206|207|208|209|210|211|212|213|214|215|216|217|218|219|220|221)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json'].forEach((file) => {
@@ -1117,8 +1117,8 @@ check('story choice: equal portrait cards, restrained border and shadow use the 
   /#storyChoice \.choice-cards\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/.test(indexHtml) &&
   /#storyChoice \.choice-card\{min-height:clamp\(220px,41dvh,450px\);[^}]*border:1px solid rgba\(var\(--player-gold-rgb\),\.24\);border-radius:8px;box-shadow:0 10px 26px rgba\(0,0,0,\.30\)/.test(indexHtml));
 check('story choice: corrected stars photo is versioned on the card and first-frame poster',
-  indexHtml.includes("background-image:url('./assets/story-stars.webp?v=223')") &&
-  appSource.includes("return './assets/story-stars.webp?v=223'") && exists('assets/story-stars.webp'));
+  indexHtml.includes("background-image:url('./assets/story-stars.webp?v=224')") &&
+  appSource.includes("return './assets/story-stars.webp?v=224'") && exists('assets/story-stars.webp'));
 check('HUD: the icon row is pointer-transparent except for its buttons',
   /\.stage \.stage-controls \{ pointer-events:none; \}/.test(styleSource) &&
   /\.stage-controls \.stage-audio,\s*\.stage-controls \.stage-hold-hint,\s*\.stage-controls \.stage-share \{[\s\S]*?pointer-events:\s*auto;[\s\S]*?touch-action:\s*none;/.test(styleSource) &&
@@ -1470,6 +1470,7 @@ function qualityPlayer(options) {
     deviceMemory: opts.memory === undefined ? 8 : opts.memory
   };
   if (opts.connection) navigator.connection = opts.connection;
+  if (opts.mediaCapabilities) navigator.mediaCapabilities = opts.mediaCapabilities;
   const document = {
     readyState: 'complete',
     hidden: false,
@@ -1549,6 +1550,59 @@ function auditQualitySelection() {
   check('quality: Data Saver never reaches the hi-res tier', pick({
     mobile: true, connection: { effectiveType: '4g', downlink: 40, rtt: 30, saveData: true }
   }, HI) === CLIP.url720);
+}
+
+/* Verified decoder and adequate bandwidth may restore HD on a handset,
+ * without changing the mobile buffer/prewarm policy. */
+async function auditMobileFullHD() {
+  const clip = sceneClip('mobile-fullhd');
+  const good = { decodingInfo: async () => ({ supported: true, smooth: true, powerEfficient: true }) };
+  const poor = { decodingInfo: async () => ({ supported: true, smooth: false, powerEfficient: true }) };
+  const fast = { effectiveType: '4g', downlink: 10, rtt: 50 };
+  const pick = async (connection, mediaCapabilities) => {
+    const player = qualityPlayer({ mobile: true, connection, mediaCapabilities });
+    await Promise.resolve();
+    await Promise.resolve();
+    return player.pickUrl(clip);
+  };
+  check('mobile HD: verified decoder and fast connection select 1080', await pick(fast, good) === clip.url1080);
+  check('mobile HD: explicit sufficiently fast Wi-Fi selects 1080', await pick({ ...fast, type: 'wifi' }, good) === clip.url1080);
+  check('mobile HD: unsupported smooth decoding leaves 720', await pick(fast, poor) === clip.url720);
+  check('mobile HD: slow link leaves 720', await pick({ ...fast, downlink: 2 }, good) === clip.url720);
+  check('mobile HD: high latency leaves 720', await pick({ ...fast, rtt: 400 }, good) === clip.url720);
+  check('mobile HD: Data Saver stays at 720', await pick({ ...fast, saveData: true }, good) === clip.url720);
+  check('mobile HD: explicit cellular keeps 720', await pick({ ...fast, type: 'cellular' }, good) === clip.url720);
+  check('mobile HD: unknown network stays at 720', await pick({}, good) === clip.url720);
+  check('mobile HD: missing decoder API stays at 720', await pick(fast, null) === clip.url720);
+
+  const hd = createPlaybackHarness({ mobile: true, connection: fast, mediaCapabilities: good });
+  const second = sceneClip('mobile-fullhd-next');
+  await Promise.resolve();
+  await Promise.resolve();
+  hd.ok(clip.url1080, 25);
+  hd.ok(second.url1080, 25);
+  hd.player.show(clip, second);
+  await hd.wait(160);
+  check('mobile HD: confirmed 1080 is actually presented', hd.current() && hd.current().getAttribute('src') === clip.url1080 && hd.player.level() === '1080');
+  hd.player.show(second);
+  await hd.wait(260);
+  check('mobile HD: swipe presents the next 1080 scene', hd.current() && hd.current().getAttribute('src') === second.url1080 && hd.player.level() === '1080');
+  hd.cleanup();
+
+  const h = createPlaybackHarness({ mobile: true, connection: fast, mediaCapabilities: good });
+  await Promise.resolve();
+  await Promise.resolve();
+  h.fail(clip.url1080, 10);
+  h.ok(clip.url720, 30);
+  h.ok(second.url720, 30);
+  h.player.show(clip, second);
+  await h.wait(160);
+  check('mobile HD: failed 1080 actually falls back to 720', h.current() && h.current().getAttribute('src') === clip.url720 && h.player.level() === '720');
+  check('mobile HD: next scene after HD failure is 720 without a repeated HD stall', h.player.pickUrl(second) === second.url720);
+  h.player.show(second);
+  await h.wait(200);
+  check('mobile HD: next scene can swipe in 720 after fallback', h.current() && h.current().getAttribute('src') === second.url720);
+  h.cleanup();
 }
 
 /* -------------------------------------- app quality resolver (runtime) */
@@ -1906,6 +1960,7 @@ function createPlaybackHarness(options) {
     deviceMemory: 8,
     connection: opts.connection || { effectiveType: '4g', downlink: 10, rtt: 50 }
   };
+  if (opts.mediaCapabilities) navigator.mediaCapabilities = opts.mediaCapabilities;
 
   const sandbox = {
     console, Date, Math, Promise, Number, String, Boolean, isFinite,
@@ -7347,6 +7402,7 @@ function auditUmami() {
   auditUmami();
   if (ONLINE) await onlineAudit();
   auditQualitySelection();
+  await auditMobileFullHD();
   auditAppQualitySelection();
   await auditHiResTier();
   auditCanvasAvailability();

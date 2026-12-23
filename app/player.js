@@ -132,6 +132,9 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
   var hiResSwap = 0;
   var hiResSeq = 0;
   var fastLink = false;
+  var mobileHDDecode = false;
+  var mobileHDBlockedUntil = 0;
+  var MOBILE_HD_COOLDOWN_MS = 60000;
   var frameAskedAt = 0;
   var lastShowAt = 0;
   var lastRequestAt = 0;
@@ -218,6 +221,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     enforceSlots: reapSurplusSlots
   };
   window.SanctuaryPlayer = api;
+  probeMobileHD();
 
   function isMobileDevice() {
     try {
@@ -246,9 +250,35 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     };
   }
 
+  /* HD selection is independent of the handheld's existing decoder-slot,
+     crossfade, swipe and prewarm limits. Only the source URL may change. */
+  function probeMobileHD() {
+    if (!isMobileDevice()) return;
+    try {
+      var decoder = navigator.mediaCapabilities;
+      if (!decoder || typeof decoder.decodingInfo !== 'function') return;
+      Promise.resolve(decoder.decodingInfo({
+        type: 'file',
+        video: { contentType: 'video/mp4; codecs="avc1.64002a"', width: 1080,
+          height: 1920, bitrate: 8000000, framerate: 30 }
+      })).then(function (result) {
+        mobileHDDecode = Boolean(result && result.supported && result.smooth && result.powerEfficient);
+      }, function () { mobileHDDecode = false; });
+    } catch (_) { mobileHDDecode = false; }
+  }
+
+  function mobileHDAllowed(info) {
+    if (!mobileHDDecode || Date.now() < mobileHDBlockedUntil) return false;
+    if (info.saveData || info.type === 'cellular') return false;
+    if (/^(slow-2g|2g|3g)$/.test(info.effectiveType)) return false;
+    if (!isFinite(info.downlink) || info.downlink < 8) return false;
+    if (isFinite(info.rtt) && info.rtt > 150) return false;
+    return info.type === 'wifi' || info.type === 'ethernet' || info.effectiveType === '4g';
+  }
+
   function constrainedLink() {
-    /* Phones and tablets stay on the light tier: the handset decoder and its
-       memory are the bottleneck long before the radio is. */
+    /* Keep the handset decoder-slot and background-work limits unchanged;
+       mobileHDAllowed selects only the source resolution. */
     if (isMobileDevice()) return true;
     var info = connectionInfo();
     if (info.saveData) return true;
@@ -273,6 +303,9 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
   function pickUrl(clip) {
     if (!clip) return '';
     var info = connectionInfo();
+    if (isMobileDevice() && mobileHDAllowed(info)) {
+      return clip.url1080 || clip.url720 || clip.url || '';
+    }
     if (constrainedLink()) {
       return clip.url720 || clip.url1080 || clip.url || '';
     }
@@ -288,7 +321,11 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     if (!clip) return '';
     if (clip.url2160 && src === clip.url2160 && clip.url1080 && clip.url1080 !== src) return clip.url1080;
     if (clip.url4k && src === clip.url4k && clip.url1080 && clip.url1080 !== src) return clip.url1080;
-    return clip.url720 && clip.url720 !== src ? clip.url720 : '';
+    if (clip.url720 && clip.url720 !== src) {
+      if (isMobileDevice() && src === clip.url1080) mobileHDBlockedUntil = Date.now() + MOBILE_HD_COOLDOWN_MS;
+      return clip.url720;
+    }
+    return '';
   }
 
   function renderedTallPx() {
