@@ -1,0 +1,111 @@
+name: Publish Telegram diary 2026-12-23
+on:
+  push:
+    branches:
+      - ops/telegram-diary-20261223
+    paths:
+      - .github/workflows/postzen-diary-2026-12-23.yml
+permissions:
+  contents: read
+concurrency:
+  group: ys-telegram-diary-20261223
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      POSTZEN_API_KEY: ${{ secrets.POSTZEN_API_KEY }}
+      CAPTION: |-
+        Работа над деталями
+        
+        Сегодня доработал качество видео в приложении. При подходящих условиях теперь доступно Full HD (1080p), а при слабом интернете приложение сохраняет качество 720p.
+        
+        Хочется, чтобы каждый кадр ощущался как живой фрагмент большого мира: лёгкая рябь на воде, туман над лесом, движение света. Именно ради этого так важны детали.
+        
+        https://yoursanctuary.ru
+      PHOTO_URL: 'https://images.pexels.com/photos/18171829/pexels-photo-18171829.jpeg?auto=compress&cs=tinysrgb&w=1600'
+      PHOTO_SHA256: '81204875e011121a77608aa145036db064e8cccbb2c3902f5a71fc135524030d'
+      PHOTO_BYTES: '622093'
+      REQUEST_ID: 'ys-diary-20261223-telegram-v1'
+    steps:
+      - name: Verify exact photo and publish only to Telegram
+        run: |
+          set -euo pipefail
+          curl -fsSL --max-time 40 "$PHOTO_URL" -o "$RUNNER_TEMP/diary.jpg"
+          echo "$PHOTO_SHA256  $RUNNER_TEMP/diary.jpg" | sha256sum -c
+          python - <<'PY'
+          import os, sys, json, time, hashlib, pathlib, requests
+          from urllib.parse import urlparse
+          api='https://api.postzen.dev/v1'
+          token=os.environ['POSTZEN_API_KEY']
+          assert token, 'PostZen key unavailable'
+          headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'}
+          cap=os.environ['CAPTION']
+          key=os.environ['REQUEST_ID']
+          norm=lambda x:' '.join((x or '').split())
+          def request(method, path, **kwargs):
+              r=requests.request(method,api+path,headers=headers,timeout=40,**kwargs)
+              if not r.ok:
+                  print('PostZen HTTP', r.status_code, 'on', path.split('?')[0])
+                  sys.exit(1)
+              return r.json()
+          accounts=request('GET','/accounts')['accounts']
+          exact=[x for x in accounts if x.get('platform')=='telegram' and any(str(x.get(k) or '').lstrip('@').lower()=='yoursanctuary_ru' for k in ('username','displayName'))]
+          assert len(exact)==1 and exact[0].get('status')=='connected', 'Telegram account not uniquely connected'
+          account=exact[0]['_id']
+          print('Verified @yoursanctuary_ru connected')
+          found=[]
+          for page in range(1,51):
+              posts=request('GET','/posts',params={'accountId':account,'limit':100,'page':page})['posts']
+              for p in posts:
+                  content=norm(p.get('content') or p.get('caption'))
+                  if content==norm(cap) or ('1080p' in content and '720p' in content and 'качество' in content.lower()):
+                      found.append(p)
+              if len(posts)<100:
+                  break
+          else:
+              sys.exit('History pagination incomplete; did not publish')
+          print('Checked PostZen history; matching posts:',len(found))
+          if len(found)>1:
+              sys.exit('Multiple matches; did not publish')
+          if found:
+              post=found[0]
+              print('Similar post exists; no duplicate created')
+          else:
+              file=pathlib.Path(os.environ['RUNNER_TEMP'])/'diary.jpg'
+              b=file.read_bytes()
+              assert len(b)==int(os.environ['PHOTO_BYTES']) and b[:2]==b'\xff\xd8'
+              assert hashlib.sha256(b).hexdigest()==os.environ['PHOTO_SHA256']
+              presign=request('POST','/media/presign',json={'filename':'ys-diary-20261223.jpg','contentType':'image/jpeg','size':len(b)})
+              upload=presign['uploadUrl']
+              public=presign['publicUrl']
+              assert urlparse(upload).scheme=='https' and urlparse(public).scheme=='https'
+              response=requests.put(upload,data=b,headers={'Content-Type':'image/jpeg'},timeout=60)
+              if not response.ok:
+                  sys.exit('Photo upload HTTP '+str(response.status_code))
+              payload={'content':cap,'publishNow':True,'mediaItems':[{'url':public}],'platforms':[{'platform':'telegram','accountId':account}]}
+              r=requests.post(api+'/posts',headers={**headers,'x-request-id':key},json=payload,timeout=60)
+              if not r.ok:
+                  print('Post creation HTTP',r.status_code,'; no automatic retry')
+                  sys.exit(1)
+              obj=r.json()
+              post=obj.get('post') or obj.get('existingPost')
+              assert post and post.get('_id'), 'Unknown send outcome; do not retry'
+          pid=post['_id']
+          print('Post ID',pid)
+          for i in range(12):
+              result=request('GET','/posts/'+pid)
+              p=result.get('post',result)
+              targets=[x for x in p.get('platforms',[]) if x.get('platform')=='telegram']
+              assert len(targets)==1
+              target=targets[0]
+              print(json.dumps({'id':pid,'status':p.get('status'),'telegram_status':target.get('status'),'url':target.get('platformPostUrl'),'media_count':len(p.get('mediaItems') or []),'caption_matches':norm(p.get('content') or p.get('caption'))==norm(cap)},ensure_ascii=False))
+              if target.get('status')=='published':
+                  assert norm(p.get('content') or p.get('caption'))==norm(cap), 'Different existing caption; no duplicate'
+                  sys.exit(0)
+              if target.get('status') in ('failed','cancelled','canceled','rejected'):
+                  sys.exit('Telegram terminal failure')
+              time.sleep(8)
+          sys.exit('Not confirmed yet; check existing ID; do not retry creation')
+          PY
