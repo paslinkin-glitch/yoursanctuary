@@ -63,16 +63,25 @@
   } catch (_) {}
 })();
 </script>
-<!-- Yandex Metrika: basic traffic only -->
+<!-- Yandex Metrika: anonymous traffic and explicitly named goals -->
 <script>
-(function(m,e,t,r,i,k,a){
+(function () {
   if (!/^(www\.)?yoursanctuary\.ru$/i.test(location.hostname) ||
       navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl === true) return;
-  m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
-  m[i].l=1*new Date();
-  k=e.createElement(t);a=e.getElementsByTagName(t)[0];k.async=1;k.src=r;k.fetchPriority='low';a.parentNode.insertBefore(k,a);
-})(window,document,'script','https://mc.yandex.ru/metrika/tag.js','ym');
-if (typeof window.ym === 'function') window.ym(115057699,'init',{webvisor:false,clickmap:false,trackLinks:false,accurateTrackBounce:false});
+  var enabled = true;
+  try {
+    window.ym = window.ym || function () { (window.ym.a = window.ym.a || []).push(arguments); };
+    window.ym.l = Date.now();
+    window.ysMetrikaGoal = function(id, params) {
+      if (enabled) try { window.ym(115057699, 'reachGoal', id, params || {}); } catch (_) {}
+    };
+    window.ym(115057699,'init',{webvisor:false,clickmap:false,trackLinks:false,accurateTrackBounce:true});
+    var tag = document.createElement('script');tag.async = true;tag.fetchPriority = 'low';
+    tag.src = 'https://mc.yandex.ru/metrika/tag.js?id=115057699';
+    tag.onerror = function () { enabled=false; if (window.ym.a) window.ym.a=[]; };
+    document.head.appendChild(tag);
+  } catch (_) { enabled=false; }
+})();
 </script>
 <!-- Google Analytics 4: basic traffic -->
 <script>
@@ -431,6 +440,14 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
     counter.textContent = String(current + 1).padStart(2, '0') + ' / 03';
     if (watch) {
       var appHref = APP_BASE + item.route;
+      try {
+        var source = new URLSearchParams(location.search);
+        var target = new URL(appHref);
+        ['utm_source','utm_medium','utm_campaign','utm_content','utm_term'].forEach(function (key) {
+          if (source.has(key)) target.searchParams.set(key, source.get(key).slice(0,200));
+        });
+        appHref = target.href;
+      } catch (_) {}
       var preview = document.documentElement.getAttribute('data-entry-mode') === 'preview';
       watch.setAttribute('data-app-href', appHref);
       watch.href = preview ? '#entry-preview' : appHref;
@@ -470,7 +487,10 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
   // Restore data-entry-mode="live" only after verifying the real origin.
   if (watch) {
     watch.addEventListener('click', function (event) {
-      if (document.documentElement.getAttribute('data-entry-mode') !== 'preview') return;
+      if (document.documentElement.getAttribute('data-entry-mode') !== 'preview') {
+        if (window.ysMetrikaGoal) window.ysMetrikaGoal('ys_landing_enter',{choice:['freedom','journey','stars'][current]});
+        return;
+      }
       event.preventDefault();
       if (entryPreviewTitle) entryPreviewTitle.textContent = 'Сюжет «' + slides[current].label + '» скоро будет доступен';
       openDialog(entryPreview);
@@ -562,7 +582,10 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
       if (event.target === menuLayer) closeMenu();
     });
     menuLayer.querySelectorAll('a.menu-item').forEach(function (link) {
-      link.addEventListener('click', function () { closeMenu(); });
+      link.addEventListener('click', function () {
+        if (window.ysMetrikaGoal && link.href.indexOf('https://www.rustore.ru/catalog/app/') === 0) window.ysMetrikaGoal('ys_install');
+        closeMenu();
+      });
     });
   }
   var menuAbout = document.getElementById('menu-about');
@@ -576,6 +599,7 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
   if (menuShare) {
     menuShare.addEventListener('click', function () {
       closeMenu();
+      if (window.ysMetrikaGoal) window.ysMetrikaGoal('ys_share',{surface:'landing'});
       shareSite();
     });
   }

@@ -653,6 +653,7 @@
       setStatus(elements.status, 'Отправляем на модерацию…');
       await uploadMoment(prepared, caption, info.duration);
       showResult();
+      if (window.ysMetrikaGoal) window.ysMetrikaGoal('ys_upload_success');
     } catch (error) {
       setStatus(elements.status, messageFor(error), true);
     } finally {

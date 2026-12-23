@@ -1006,12 +1006,12 @@ check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
 const diagnosticsSource = read('diagnostics.js');
-check('version: shell, manifest and diagnostics are synchronized at v222',
-  VERSION === '222' &&
-  /sanctuary-shell-v222/.test(swSource) &&
-  /PANEL_VERSION = '222'/.test(diagnosticsSource) &&
-  /application shell \(v222\)/.test(appSource) &&
-  manifest.icons.every((icon) => /\?v=222$/.test(icon.src)) &&
+check('version: shell, manifest and diagnostics are synchronized at v223',
+  VERSION === '223' &&
+  /sanctuary-shell-v223/.test(swSource) &&
+  /PANEL_VERSION = '223'/.test(diagnosticsSource) &&
+  /application shell \(v223\)/.test(appSource) &&
+  manifest.icons.every((icon) => /\?v=223$/.test(icon.src)) &&
   !/\.\/manifest\.json\?v=/.test(indexHtml) &&
   !/\?v=(?:202|203|204|205|206|207|208|209|210|211|212|213|214|215|216|217|218|219|220|221)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json'].forEach((file) => {
@@ -1117,8 +1117,8 @@ check('story choice: equal portrait cards, restrained border and shadow use the 
   /#storyChoice \.choice-cards\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/.test(indexHtml) &&
   /#storyChoice \.choice-card\{min-height:clamp\(220px,41dvh,450px\);[^}]*border:1px solid rgba\(var\(--player-gold-rgb\),\.24\);border-radius:8px;box-shadow:0 10px 26px rgba\(0,0,0,\.30\)/.test(indexHtml));
 check('story choice: corrected stars photo is versioned on the card and first-frame poster',
-  indexHtml.includes("background-image:url('./assets/story-stars.webp?v=222')") &&
-  appSource.includes("return './assets/story-stars.webp?v=222'") && exists('assets/story-stars.webp'));
+  indexHtml.includes("background-image:url('./assets/story-stars.webp?v=223')") &&
+  appSource.includes("return './assets/story-stars.webp?v=223'") && exists('assets/story-stars.webp'));
 check('HUD: the icon row is pointer-transparent except for its buttons',
   /\.stage \.stage-controls \{ pointer-events:none; \}/.test(styleSource) &&
   /\.stage-controls \.stage-audio,\s*\.stage-controls \.stage-hold-hint,\s*\.stage-controls \.stage-share \{[\s\S]*?pointer-events:\s*auto;[\s\S]*?touch-action:\s*none;/.test(styleSource) &&
@@ -7247,6 +7247,26 @@ async function auditStabilization() {
   starsSeam.cleanup();
 }
 
+function auditMetrika() {
+  for (const route of ['fate', 'journey', 'stars']) {
+    const h = createAppHarness({ hostname: 'digital-sanctuary.website.twcstorage.ru', search: '?route='+route });
+    try {
+      const events = () => (h.sandbox.ym.a || []).map(args => Array.from(args)).filter(a => a[1] === 'reachGoal');
+      h.app().enter(route);
+      check('metrika: start carries route '+route, events().some(a => a[2] === 'ys_start' && a[3].route === route));
+      check('metrika: no first-view goal before playback '+route, !events().some(a => a[2] === 'ys_route_'+route));
+      h.player.onReady(h.state().session.clips[0]);
+      h.activeVideo.paused = false;
+      for(let i=0;i<12;i++){h.activeVideo.currentTime += 0.25;h.mediaEvent('timeupdate',h.activeVideo);}
+      check('metrika: real first view once '+route, events().filter(a => a[2] === 'ys_route_'+route).length === 1);
+      check('metrika: scene carries route '+route, events().some(a=>a[2]==='ys_view'&&a[3].route===route));
+    } finally { h.cleanup(); }
+  }
+  const privateMode = createAppHarness({hostname:'digital-sanctuary.website.twcstorage.ru',dnt:'1'});
+  check('metrika: DNT blocks all requests', !privateMode.document.head.children.some(n=>/mc\.yandex/.test(n.src)));
+  privateMode.cleanup();
+}
+
 function auditUmami() {
   const events = [];
   const count = name => events.filter(item => item.name === name).length;
@@ -7323,6 +7343,7 @@ function auditUmami() {
 }
 
 (async () => {
+  auditMetrika();
   auditUmami();
   if (ONLINE) await onlineAudit();
   auditQualitySelection();

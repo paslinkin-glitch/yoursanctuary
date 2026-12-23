@@ -101,7 +101,7 @@ for (const [name, html] of Object.entries(copies)) {
       const links = actions.match(/<a\b/g) || [];
       return links.length === 1 &&
         /data-entry-mode="(?:preview|live)"/.test(html) &&
-        /id="watch-now"[^>]*\shref="#entry-preview"/.test(actions) &&
+        (/<html[^>]*data-entry-mode="live"/.test(html) ? /id="watch-now"[^>]*\shref="https:\/\/digital-sanctuary\.website\.twcstorage\.ru\/\?app=1"/.test(actions) : /id="watch-now"[^>]*\shref="#entry-preview"/.test(actions)) &&
         /id="watch-now"[^>]*data-app-href="https:\/\/digital-sanctuary\.website\.twcstorage\.ru\/\?app=1"/.test(actions) &&
         html.includes('id="entry-preview"') &&
         html.includes("watch.addEventListener('click'") &&
@@ -293,3 +293,12 @@ if (failures.length) {
   process.exit(1);
 }
 console.log('OK ' + count + ' checks');
+
+for(const [name,html] of Object.entries(copies)){
+  if(!html.includes("'ys_landing_enter'") || !html.includes("'ys_install'") || !html.includes("'ys_share'") || !html.includes('utm_source')){
+    console.error(name+': missing landing analytics'); process.exitCode=1;
+  }
+}
+for(const [name,source] of Object.entries(scriptFiles)){
+  if(!source.includes("'ys_upload_success'")) {console.error(name+': missing successful upload analytics');process.exitCode=1;}
+}

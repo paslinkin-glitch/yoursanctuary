@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v222). */
+/* Yoursanctuary — application shell (v223). */
 (function () {
   'use strict';
 
@@ -1006,6 +1006,7 @@
     }
     pulse(5);
     if (el.stage && el.stage.classList.contains('is-controls-visible')) setControls(true);
+    goal('ys_share', { route: state.route, surface: 'app' });
     track('share', { route: state.route });
   }
 
@@ -1361,7 +1362,7 @@
   function firstFramePoster(route) {
     var name = routeName(route);
     if (name === 'journey') return './assets/story-journey.webp';
-    if (name === 'stars') return './assets/story-stars.webp?v=222';
+    if (name === 'stars') return './assets/story-stars.webp?v=223';
     return '';
   }
 
@@ -1481,7 +1482,7 @@
     applyMutedState();
     showFrame(0, { fadeMs: 1, silent: true });
     if (state.route === 'fate') startFateIdle(FATE_IDLE_MS);
-    goal('ys_start');
+    goal('ys_start', { route: state.route });
     track('session_start', { scenes: clips.length, route: state.route });
     return true;
   }
@@ -2043,7 +2044,7 @@
     }
     if (state.index !== before) {
       state.swipeLockUntil = nowMs() + SWIPE_TRANSITION_LOCK_MS;
-      goal('ys_swipe', { from: before + 1, to: state.index + 1 });
+      goal('ys_swipe', { route: state.route, from: before + 1, to: state.index + 1 });
     }
   }
 
@@ -2626,7 +2627,7 @@
 
   function endSession(silent) {
     if (!state.session || state.finaleOpen) return;
-    goal('ys_finish', { depth: viewedScenes.size });
+    goal('ys_finish', { route: state.route, depth: viewedScenes.size });
     hideStageHint();
     endHold(false);
     resetSwipeDrag();
@@ -3360,8 +3361,9 @@
     if (playbackSample.elapsed < 1) return;
     playbackSample = null;
     viewedScenes.add(clip.id);
-    goal('ys_view', { position: state.index + 1, depth: viewedScenes.size });
-    if (viewedScenes.size === 3) goal('ys_three');
+    goal('ys_view', { route: state.route, position: state.index + 1, depth: viewedScenes.size });
+    if (viewedScenes.size === 3) goal('ys_three', { route: state.route });
+    if (viewedScenes.size === 1 && ['fate','journey','stars'].indexOf(state.route) !== -1) goal('ys_route_' + state.route);
     var props = { route: state.route, scene: clip.id, index: state.index + 1 };
     if (viewedScenes.size === 1) track('first_scene_view', props);
     if (viewedScenes.size === 3) track('three_scenes_viewed', props);
@@ -3381,7 +3383,7 @@
         var tag = document.createElement('script');
         tag.async = true;
         tag.fetchPriority = 'low';
-        tag.src = 'https://mc.yandex.ru/metrika/tag.js';
+        tag.src = 'https://mc.yandex.ru/metrika/tag.js?id=115057699';
         tag.onerror = function () { metrikaReady = false; ym.a = []; };
         document.head.appendChild(tag);
       }
@@ -3453,7 +3455,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=222', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=223', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
