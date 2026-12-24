@@ -250,6 +250,52 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
 .hero-content .hero-desc,
 .hero-content .plot-heading,
 .hero-content .action-note{display:none!important}
+
+/* Lightweight cinematic motion: separate background and interface layers. */
+@media (prefers-reduced-motion: no-preference) {
+  #hero .photo {
+    transform-origin: 50% 50%;
+    animation: ys-cinematic-drift 22s cubic-bezier(.4,0,.2,1) infinite alternate;
+  }
+  @keyframes ys-cinematic-drift {
+    from { transform: translate3d(0,0,0) scale(1.012); }
+    to { transform: translate3d(-.6%,-1%,0) scale(1.062); }
+  }
+  html.menu-open #hero .photo,
+  html.moment-modal-open #hero .photo { animation-play-state: paused; }
+
+  .slide-tab {
+    transition: color .22s ease, border-color .22s ease, background .22s ease, transform .18s ease;
+  }
+  .slide-tab:active { transform: translateY(1px); }
+  .primary svg, .upload-link svg, .menu-toggle svg {
+    transition: transform .24s cubic-bezier(.2,.75,.2,1);
+  }
+  .primary:active svg { transform: translateX(5px); }
+  .upload-link:active svg { transform: translateY(-2px); }
+  .menu-toggle:active svg { transform: scale(.90); }
+  @media (hover: hover) and (pointer: fine) {
+    .primary:hover svg { transform: translateX(5px); }
+  }
+  @supports selector(.slide-tabs:has(.slide-tab.active)) {
+    .slide-tabs { position: relative; }
+    .slide-tab.active { border-bottom-color: rgba(245,242,235,.25); box-shadow: none; }
+    .slide-tabs::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: calc((100% - 24px) / 3);
+      height: 2px;
+      background: var(--cream);
+      pointer-events: none;
+      transform: translateX(0);
+      transition: transform .34s cubic-bezier(.22,1,.36,1);
+    }
+    .slide-tabs:has(.slide-tab[data-slide="1"].active)::after { transform: translateX(calc(100% + 12px)); }
+    .slide-tabs:has(.slide-tab[data-slide="2"].active)::after { transform: translateX(calc(200% + 24px)); }
+  }
+}
 </style>
 </head>
 <body>

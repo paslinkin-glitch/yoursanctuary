@@ -32,6 +32,18 @@ function isWebp(file) {
 }
 
 for (const [name, html] of Object.entries(copies)) {
+  check(name + ': cinematic movement is transform-only and reduced-motion aware',
+    html.includes('@media (prefers-reduced-motion: no-preference)') &&
+    html.includes('animation: ys-cinematic-drift 22s') &&
+    html.includes('translate3d(-.6%,-1%,0) scale(1.062)') &&
+    html.includes('animation-play-state: paused;'));
+  check(name + ': story indicator and button feedback preserve original controls',
+    html.includes('.slide-tabs:has(.slide-tab[data-slide="1"].active)::after') &&
+    html.includes('.slide-tabs:has(.slide-tab[data-slide="2"].active)::after') &&
+    html.includes('.primary:active svg { transform: translateX(5px); }') &&
+    html.includes('pointer-events: none;') &&
+    html.includes('aria-pressed="true"'));
+
   check(name + ': only the approved secondary hero copy is hidden',
     /\.hero-content \.hero-desc,\s*\.hero-content \.plot-heading,\s*\.hero-content \.action-note\{display:none!important\}/.test(html) &&
     html.includes('id="headline"') && html.includes('class="slide-tabs"') && html.includes('id="watch-now"'));
