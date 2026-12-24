@@ -39,7 +39,7 @@ for (const [name, html] of Object.entries(copies)) {
     html.includes('<span>Твое пространство</span>'));
 
   check(name + ': the scene uses a local slide photograph and no external image or font',
-    /<img class="scene-image" src="assets\/slide-freedom\.webp"/.test(html) &&
+    /<img class="scene-image" src="assets\/slide-journey\.webp"/.test(html) &&
     html.includes('assets/slide-journey.webp') &&
     html.includes('assets/slide-stars.webp') &&
     !/images\.unsplash\.com/.test(html) &&
@@ -101,8 +101,8 @@ for (const [name, html] of Object.entries(copies)) {
       const links = actions.match(/<a\b/g) || [];
       return links.length === 1 &&
         /data-entry-mode="(?:preview|live)"/.test(html) &&
-        (/<html[^>]*data-entry-mode="live"/.test(html) ? /id="watch-now"[^>]*\shref="https:\/\/digital-sanctuary\.website\.twcstorage\.ru\/\?app=1"/.test(actions) : /id="watch-now"[^>]*\shref="#entry-preview"/.test(actions)) &&
-        /id="watch-now"[^>]*data-app-href="https:\/\/digital-sanctuary\.website\.twcstorage\.ru\/\?app=1"/.test(actions) &&
+        (/<html[^>]*data-entry-mode="live"/.test(html) ? /id="watch-now"[^>]*\shref="https:\/\/digital-sanctuary\.website\.twcstorage\.ru\/\?app=1&amp;route=journey"/.test(actions) : /id="watch-now"[^>]*\shref="#entry-preview"/.test(actions)) &&
+        /id="watch-now"[^>]*data-app-href="https:\/\/digital-sanctuary\.website\.twcstorage\.ru\/\?app=1&amp;route=journey"/.test(actions) &&
         html.includes('id="entry-preview"') &&
         html.includes("watch.addEventListener('click'") &&
         html.includes("getAttribute('data-entry-mode') === 'preview'") &&
@@ -170,6 +170,9 @@ for (const [name, html] of Object.entries(copies)) {
     !html.includes('moments-section'));
 
   check(name + ': route targets and the three plot tabs stay synchronized',
+    [...html.matchAll(/class="slide-tab(?: active)?"[^>]*data-slide="(\d)"[^>]*>([^<]+)<\/button>/g)].map(m => m[2]).join('|') === 'Путь|К звёздам|Свобода' &&
+    /var slides = \[\s*\{ label: 'Путь'[\s\S]*?\{ label: 'К звёздам'[\s\S]*?\{ label: 'Свобода'/.test(html) &&
+    html.includes("choice:['journey','stars','freedom'][current]") &&
     html.includes("route: '&route=journey'") &&
     html.includes("route: '&route=stars'") &&
     html.includes('data-slide="0"') && html.includes('data-slide="1"') && html.includes('data-slide="2"') &&
