@@ -216,6 +216,8 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     level: level,
     pickUrl: pickUrl,
     canWarmAudio: canWarmAudio,
+    canWarmStoryAudio: canWarmStoryAudio,
+    canStartStoryAudio: canStartStoryAudio,
     snapshot: snapshot,
     stats: stats,
     enforceSlots: reapSurplusSlots
@@ -709,6 +711,51 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     if (!constrainedLink()) return true;
     // On cellular, reserve bandwidth for playback and the next video.
     return false;
+  }
+
+  /* The ordered stories may prepare one small score file only after both
+     video slots have enough data. The original Fate/mobile decoder gate stays
+     untouched; audio never takes the spare slot or delays handover. */
+  function storyVideoHasReserve(video, complete) {
+    if (!video || video.readyState < 3) return false;
+    if (complete) {
+      var total = Number(video.duration);
+      if (!isFinite(total) || total <= 0) return false;
+      try {
+        for (var i = 0; i < video.buffered.length; i++) {
+          if (video.buffered.start(i) <= 0.05 && video.buffered.end(i) >= total - 0.05) return true;
+        }
+      } catch (_) {}
+      return false;
+    }
+    if (video.readyState >= 4) return true;
+    var remaining = Math.max(0, Number(video.duration) - (Number(video.currentTime) || 0));
+    return bufferedAhead(video) >= Math.min(2.5, isFinite(remaining) ? remaining : 2.5);
+  }
+
+  function canStartStoryAudio() {
+    if (!current || pending || stallTimer || stallRescue || stallPending ||
+        hiResPending || hiResSwap || manualPaused || frozen || isSuspended() ||
+        document.hidden || rapidTempo || stormActive) return false;
+    var complete = !storyLinkFast();
+    if (!current.classList.contains('is-current') || current.paused || !storyVideoHasReserve(current, complete)) return false;
+    if (!nextClip) return true;
+    return Boolean(next && !next.classList.contains('is-outgoing') &&
+      !next.classList.contains('is-current') && nextSrc === sourceFor(nextClip) &&
+      storyVideoHasReserve(next, complete));
+  }
+
+  function storyLinkFast() {
+    var info = connectionInfo();
+    if (info.saveData || /^(slow-2g|2g|3g)$/.test(info.effectiveType)) return false;
+    // On cellular, require an observed fast link; a missing estimate is not permission.
+    if ((isFinite(info.downlink) && info.downlink < 4) ||
+        (isFinite(info.rtt) && info.rtt > 180)) return false;
+    return info.type === 'wifi' || info.type === 'ethernet' || isFinite(info.downlink);
+  }
+
+  function canWarmStoryAudio() {
+    return storyLinkFast() && canStartStoryAudio();
   }
 
   /* A frame may take the screen as soon as it can be decoded. Waiting for a
