@@ -1,0 +1,70 @@
+name: Approved stories native 1080 and 720
+on:
+  push:
+    branches: [media/quality-audit-all-20261224]
+    paths: ['.github/workflows/approved-story-replacements-20261224.yml']
+permissions:
+  contents: read
+concurrency:
+  group: timeweb-app-deploy
+  cancel-in-progress: false
+jobs:
+  prepare:
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        shard: [0, 1, 2, 3]
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install ffmpeg and Python libraries
+        run: |
+          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          pip install boto3 numpy
+      - name: Encode approved sources; read-only backup of live renditions
+        env:
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+        run: python scripts/approved-story-replacements-20261224.py stage ${{ matrix.shard }} 4
+      - name: Archive exact originals and validated renditions
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/quality-shard-${{ matrix.shard }}
+          retention-days: 30
+          if-no-files-found: error
+  deploy:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install boto3 numpy
+      - name: Restore all staged backup and output artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: quality-shard-*
+          path: ${{ runner.temp }}/quality-downloads
+      - name: Verify backups, replace exact keys, validate public byte ranges and rollback on error
+        env:
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+        run: python scripts/approved-story-replacements-20261224.py publish 4
+      - name: Retain audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-results
+          path: ${{ runner.temp }}/quality-results.json
+          retention-days: 30
+          if-no-files-found: ignore
