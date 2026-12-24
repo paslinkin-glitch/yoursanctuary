@@ -1,0 +1,43 @@
+name: Locate all original archive video prefixes
+on:
+  push:
+    branches: [media/quality-audit-all-20261224]
+    paths: ['.github/workflows/quality-archive-scan-20261224.yml']
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install boto3
+      - name: Locate project video folders and provenance metadata
+        env:
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+        run: |
+          python - <<'PY'
+          import os,boto3,json,collections,pathlib,re
+          from botocore.config import Config
+          s3=boto3.client('s3',endpoint_url='https://s3.twcstorage.ru',region_name='ru-1',aws_access_key_id=os.environ['S3_ACCESS_KEY'],aws_secret_access_key=os.environ['S3_SECRET_KEY'],config=Config(signature_version='s3v4',s3={'addressing_style':'path'},request_checksum_calculation='when_required',response_checksum_validation='when_required'))
+          items=[]
+          for page in s3.get_paginator('list_objects_v2').paginate(Bucket='digital-sanctuary'):
+           for o in page.get('Contents',[]):
+            k=o['Key']
+            if k.lower().endswith(('.mp4','.mov','.webm')):items.append({'key':k,'size':o['Size']})
+          for k,n in sorted(collections.Counter('/'.join(x['key'].split('/')[:-1]) for x in items).items()):print('PREFIX',k,n)
+          for x in items:
+           if x['key'].startswith('new_relise_v2/story ') and x['key'].endswith('.mp4') and not re.search(r'-(1080|720)\.mp4$',x['key']):
+            m=s3.head_object(Bucket='digital-sanctuary',Key=x['key']).get('Metadata',{})
+            print('SOURCE',x['key'],{k:v for k,v in m.items() if re.search('source|pexels|pixabay|origin|asset',k,re.I) and (re.fullmatch('[0-9A-Za-z_.-]{1,80}',v) or v.startswith(('https://www.pexels.com/','https://pixabay.com/','https://videos.pexels.com/','https://cdn.pixabay.com/')) )})
+          pathlib.Path(os.environ['RUNNER_TEMP'],'full-video-inventory.json').write_text(json.dumps(items))
+          print('TOTAL',len(items))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: full-video-inventory
+          path: ${{ runner.temp }}/full-video-inventory.json
+          retention-days: 7
