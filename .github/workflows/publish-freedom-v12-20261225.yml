@@ -1,0 +1,138 @@
+name: Publish V12 approved media
+on:
+  push:
+    branches: [publish-freedom-v12-20261225]
+    paths: ['.github/workflows/publish-freedom-v12-20261225.yml']
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      POSTZEN_API_KEY: ${{ secrets.POSTZEN_API_KEY }}
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - name: Prepare ephemeral authenticated transfer
+        id: key
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os,base64,json,urllib.request
+          from pathlib import Path
+          from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
+          from cryptography.hazmat.primitives.serialization import Encoding,PrivateFormat,PublicFormat,NoEncryption
+          def get(url):
+            req=urllib.request.Request(url,headers={'Authorization':'Bearer '+os.environ['POSTZEN_API_KEY']})
+            with urllib.request.urlopen(req,timeout=30) as r: return json.load(r)
+          data=get('https://api.postzen.dev/v1/accounts')
+          print('Connected accounts:',json.dumps([{'platform':a.get('platform'),'username':a.get('username'),'displayName':a.get('displayName'),'status':a.get('status')} for a in data.get('accounts',[])],ensure_ascii=False))
+          p=X25519PrivateKey.generate()
+          priv=Path(os.environ['RUNNER_TEMP'])/'ys_rx.key'
+          priv.write_bytes(p.private_bytes(Encoding.Raw,PrivateFormat.Raw,NoEncryption()));priv.chmod(0o600)
+          pub=base64.urlsafe_b64encode(p.public_key().public_bytes(Encoding.Raw,PublicFormat.Raw)).decode().rstrip('=')
+          Path(os.environ['RUNNER_TEMP'],'ys_receiver_public.txt').write_text(pub)
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write('pub='+pub+'\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: receiver-${{ steps.key.outputs.pub }}
+          path: ${{ runner.temp }}/ys_receiver_public.txt
+          retention-days: 1
+      - name: Verify exact authorized package then publish
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import base64,hashlib,json,os,time,urllib.request,urllib.error,urllib.parse,re
+          from pathlib import Path
+          from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey,X25519PublicKey
+          from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+          from cryptography.hazmat.primitives import hashes
+          from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+          aid=b'ys-freedom-v12-20261225'
+          def request(url,token=None,method='GET',body=None,ctype='application/json',headers=None):
+            h={'Accept':'application/json','User-Agent':'YS-Authorized-Publish'}
+            if token:h['Authorization']='Bearer '+token
+            if body is not None:h['Content-Type']=ctype
+            if headers:h.update(headers)
+            req=urllib.request.Request(url,data=body,headers=h,method=method)
+            with urllib.request.urlopen(req,timeout=45) as resp:return resp.read()
+          def gh(path):return json.loads(request('https://api.github.com/repos/paslinkin-glitch/yoursanctuary'+path,os.environ['GITHUB_TOKEN']))
+          def api(path,method='GET',obj=None,headers=None):return json.loads(request('https://api.postzen.dev/v1'+path,os.environ['POSTZEN_API_KEY'],method,json.dumps(obj).encode() if obj is not None else None,headers=headers))
+          def unb64(s):return base64.urlsafe_b64decode(s+'='*((-len(s))%4))
+          def safe_error(e):return 'HTTP '+str(e.code) if hasattr(e,'code') else type(e).__name__
+          priv=Path(os.environ['RUNNER_TEMP'])/'ys_rx.key'
+          manifest=None
+          try:
+            for _ in range(150):
+              try:
+                m=gh('/contents/.publish-freedom-v12-envelope.json?ref=publish-freedom-v12-20261225')
+                manifest=json.loads(base64.b64decode(m['content']));break
+              except urllib.error.HTTPError as e:
+                if e.code!=404:raise
+                time.sleep(4)
+            if manifest is None:raise RuntimeError('No authenticated payload received')
+            chunks=manifest['chunks'];assert len(chunks)<=60
+            data=b''.join(base64.b64decode(gh('/git/blobs/'+sha)['content']) for sha in chunks)
+            assert len(data)<=3200000 and hashlib.sha256(data).hexdigest()==manifest['sha256']
+            p=X25519PrivateKey.from_private_bytes(priv.read_bytes())
+            sender=X25519PublicKey.from_public_bytes(unb64('q4-eg9-RiQKjPYfCy4UsaZ19tY25R4qCB8Ih81FH1yE'))
+            k=HKDF(algorithm=hashes.SHA256(),length=32,salt=None,info=aid).derive(p.exchange(sender))
+            decoded=AESGCM(k).decrypt(unb64(manifest['nonce']),data,aid)
+            n=int.from_bytes(decoded[:4],'big');assert n<10000
+            job=json.loads(decoded[4:4+n]); video=decoded[4+n:]
+            assert job['job_id']==aid.decode() and len(video)==3144449 and hashlib.sha256(video).hexdigest()=='ccf827d65203f39f57b6a9275a5143847b867872f348d1df5fb12a5fce56b0f4'
+            print('Verified exact V12',len(video),flush=True)
+          finally:priv.unlink(missing_ok=True)
+          allowed={'instagram':{'p.a.slinkin'},'telegram':{'yoursanctuary_ru'},'threads':{'p.a.slinkin'},'facebook':{'yoursanctuary','pavel slinkin'}}
+          accounts=api('/accounts')['accounts'];ready=[]
+          def names(a):return {str(a.get(k) or '').strip().lstrip('@').lower() for k in ['username','displayName']}
+          for platform in allowed:
+            selected=[a for a in accounts if a.get('platform')==platform and a.get('status')=='connected' and names(a)&allowed[platform]]
+            if not selected:print('STATUS',platform,'NO_CONFIRMED_CONNECTED_ACCOUNT');continue
+            for a in selected:
+              account=a['_id'];content=job['captions'][platform]
+              try:
+                existing=None
+                for page in range(1,11):
+                  posts=api('/posts?'+urllib.parse.urlencode({'accountId':account,'limit':100,'page':page})).get('posts',[])
+                  for post in posts:
+                    if ' '.join((post.get('content') or '').split())==' '.join(content.split()):existing=post;break
+                  if existing or len(posts)<100:break
+                if existing:
+                  print('DUPLICATE',platform,json.dumps({'id':existing.get('_id'),'status':existing.get('status'),'platforms':[{k:q.get(k) for k in ['platform','status','platformPostUrl']} for q in existing.get('platforms',[]) if q.get('platform')==platform]}));continue
+                if platform=='instagram':
+                  inbox=api('/inbox/comments?'+urllib.parse.urlencode({'view':'summary','accountId':account,'platform':'instagram'}))
+                  if (inbox.get('meta') or {}).get('failedAccounts'):print('STATUS',platform,'EXTERNAL_CHECK_FAILED');continue
+                  if content in json.dumps(inbox,ensure_ascii=False):print('STATUS',platform,'POSSIBLE_DUPLICATE');continue
+                if platform=='telegram':
+                  try:
+                    t=request('https://t.me/s/yoursanctuary_ru').decode(errors='replace')
+                    if 'tgme_widget_message' not in t:raise ValueError()
+                    if 'Показываю «Свободу»' in t:print('STATUS',platform,'POSSIBLE_DUPLICATE');continue
+                  except Exception as e:print('STATUS',platform,'PUBLIC_PREVIEW_UNAVAILABLE',safe_error(e));continue
+                ready.append((platform,a,content));print('READY',platform,flush=True)
+              except Exception as e:print('STATUS',platform,'PREFLIGHT_FAILED',safe_error(e))
+          if not ready:raise RuntimeError('No channels passed checks')
+          media=api('/media/presign','POST',{'filename':'YOURSANCTUARY_Freedom_V12.mp4','contentType':'video/mp4','size':len(video)})
+          request(media['uploadUrl'],None,'PUT',video,'video/mp4')
+          url=media['publicUrl']
+          for platform,a,content in ready:
+            target={'platform':platform,'accountId':a['_id']}
+            if platform=='instagram':target['settings']={'postType':'reel','shareToFeed':True}
+            payload={'content':content,'publishNow':True,'mediaItems':[{'url':url}],'platforms':[target]}
+            key=aid.decode()+'-'+platform+'-'+hashlib.sha256(a['_id'].encode()).hexdigest()[:8]
+            try:
+              out=api('/posts','POST',payload,{'x-request-id':key})
+              post=out.get('post') or out.get('existingPost') or out
+              pid=post.get('_id');print('POST_ID',platform,pid,flush=True)
+              for _ in range(18):
+                if not pid:break
+                post=api('/posts/'+pid).get('post',post)
+                status=post.get('status'); vals=[{k:x.get(k) for k in ['platform','status','platformPostUrl','publishedAt']} for x in post.get('platforms',[]) if x.get('platform')==platform]
+                if status in ['published','failed','partial','cancelled'] or any(x.get('status') in ['published','failed'] for x in vals):break
+                time.sleep(5)
+              print('RESULT',platform,json.dumps({'id':pid,'status':post.get('status'),'platforms':[{k:x.get(k) for k in ['platform','status','platformPostUrl','publishedAt']} for x in post.get('platforms',[]) if x.get('platform')==platform]}),flush=True)
+            except Exception as e:print('STATUS',platform,'SEND_UNCONFIRMED',safe_error(e),flush=True)
+          print('Job finished; do not resend successful targets')
+          PY
