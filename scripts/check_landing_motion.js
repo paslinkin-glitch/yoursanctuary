@@ -20,9 +20,11 @@ let chrome,ws,seq=0;
 async function main(){
   await new Promise(r=>server.listen(0,'127.0.0.1',r));
   const origin='http://127.0.0.1:'+server.address().port;
-  chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-background-networking','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
+  chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--disable-background-networking','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:['ignore','ignore','pipe']});
+  let chromeLog='', launchError; chrome.stderr.on('data',x=>{chromeLog=(chromeLog+x).slice(-10000)}); chrome.on('error',e=>{launchError=e});
   const portFile=path.join(profile,'DevToolsActivePort');
-  for(let i=0;i<80&&!fs.existsSync(portFile);i++)await wait(100);
+  for(let i=0;i<300&&!fs.existsSync(portFile);i++){if(launchError)throw launchError;if(chrome.exitCode!==null)throw Error('Chrome exited '+chrome.exitCode+' '+chromeLog);await wait(100)}
+  assert(fs.existsSync(portFile),'Chrome launch failed: '+chromeLog);
   const port=fs.readFileSync(portFile,'utf8').split('\n')[0];
   const pages=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
   ws=new WebSocket(pages.find(p=>p.type==='page').webSocketDebuggerUrl);
