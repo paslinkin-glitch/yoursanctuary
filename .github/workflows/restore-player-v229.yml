@@ -1,0 +1,62 @@
+name: Restore verified v227 player as v229
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/restore-player-v229.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: timeweb-app-deploy
+  cancel-in-progress: false
+jobs:
+  restore:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify restored exact media engines
+        run: |
+          set -e
+          test "$(git hash-object app/player.js)" = "5262f6a49fe8e0fc8fb3d67f2003c258fec1efc7"
+          test "$(git hash-object app/audio.js)" = "66ce4b01ccb9715b739c2be9c98ac9598ae3f7e5"
+          for file in app/*.js; do node --check "$file"; done
+          node scripts/check_story_caption.js
+          grep -q 'audio.js?v=229' app/index.html
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install boto3
+      - name: Restore prior player and new cache revision with backup
+        env:
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+        run: |
+          set -e
+          test -n "$S3_ACCESS_KEY" && test -n "$S3_SECRET_KEY"
+          mkdir -p "$RUNNER_TEMP/restore-shell"
+          cp app/{index.html,app.js,audio.js,player.js,diagnostics.js,manifest.json,sw.js} "$RUNNER_TEMP/restore-shell/"
+          python scripts/deploy_app.py --apply --app-dir "$RUNNER_TEMP/restore-shell" --bucket digital-sanctuary --endpoint https://s3.twcstorage.ru --region ru-1 --backup-dir "$RUNNER_TEMP/restore-backup" --public-url https://digital-sanctuary.website.twcstorage.ru/
+      - name: Verify restored live files
+        run: |
+          set -e
+          base=https://digital-sanctuary.website.twcstorage.ru
+          curl -fsSL --retry 3 --max-time 30 "$base/?app=1&route=journey&restore=229" -o "$RUNNER_TEMP/live.html"
+          grep -q 'audio.js?v=229' "$RUNNER_TEMP/live.html"
+          curl -fsSL --retry 3 --max-time 30 "$base/player.js?v=229" -o "$RUNNER_TEMP/live-player.js"
+          curl -fsSL --retry 3 --max-time 30 "$base/audio.js?v=229" -o "$RUNNER_TEMP/live-audio.js"
+          cmp app/player.js "$RUNNER_TEMP/live-player.js"
+          cmp app/audio.js "$RUNNER_TEMP/live-audio.js"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: timeweb-before-rollback-v228
+          path: ${{ runner.temp }}/restore-backup
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Run full application regression after restoring prior release
+        run: node scripts/check_app.js

@@ -774,7 +774,7 @@ check('app: all routes use the long closing fade',
   /var FINAL_CLOSING_FADE_MS = 4\.2;/.test(appSource));
 check('app: mute is hard-gated in the audio engine',
   /SanctuaryAudio\.setMuted\(state\.muted\)/.test(appSource) &&
-  /if \(state\.muted\) \{ state\.audioPending = null; return; \}/.test(appSource));
+  /if \(state\.muted\) return;/.test(appSource));
 check('app: audio waits for the player instead of delaying the first frame',
   /window\.SanctuaryPlayer\.show\(clip, following, \{[^}]*fadeMs: fadeMs[^}]*retry: Boolean\(opts\.retry\)[^}]*\}\);/.test(appSource) &&
   !/state\.mistPending = mistNow;[\s\S]{0,220}startPendingAudio\(\);/.test(appSource));
@@ -1006,12 +1006,12 @@ check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
 const diagnosticsSource = read('diagnostics.js');
-check('version: shell, manifest and diagnostics are synchronized at v228',
-  VERSION === '228' &&
-  /sanctuary-shell-v228/.test(swSource) &&
-  /PANEL_VERSION = '228'/.test(diagnosticsSource) &&
-  /application shell \(v228\)/.test(appSource) &&
-  manifest.icons.every((icon) => /\?v=228$/.test(icon.src)) &&
+check('version: shell, manifest and diagnostics are synchronized at v229',
+  VERSION === '229' &&
+  /sanctuary-shell-v229/.test(swSource) &&
+  /PANEL_VERSION = '229'/.test(diagnosticsSource) &&
+  /application shell \(v229\)/.test(appSource) &&
+  manifest.icons.every((icon) => /\?v=229$/.test(icon.src)) &&
   !/\.\/manifest\.json\?v=/.test(indexHtml) &&
   !/\?v=(?:202|203|204|205|206|207|208|209|210|211|212|213|214|215|216|217|218|219|220|221)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json'].forEach((file) => {
@@ -1118,8 +1118,8 @@ check('story choice: equal portrait cards, restrained border and shadow use the 
   /#storyChoice \.choice-cards\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/.test(indexHtml) &&
   /#storyChoice \.choice-card\{min-height:clamp\(220px,41dvh,450px\);[^}]*border:1px solid rgba\(var\(--player-gold-rgb\),\.24\);border-radius:8px;box-shadow:0 10px 26px rgba\(0,0,0,\.30\)/.test(indexHtml));
 check('story choice: corrected stars photo is versioned on the card and first-frame poster',
-  indexHtml.includes("background-image:url('./assets/story-stars.webp?v=228')") &&
-  appSource.includes("return './assets/story-stars.webp?v=228'") && exists('assets/story-stars.webp'));
+  indexHtml.includes("background-image:url('./assets/story-stars.webp?v=229')") &&
+  appSource.includes("return './assets/story-stars.webp?v=229'") && exists('assets/story-stars.webp'));
 check('HUD: the icon row is pointer-transparent except for its buttons',
   /\.stage \.stage-controls \{ pointer-events:none; \}/.test(styleSource) &&
   /\.stage-controls \.stage-audio,\s*\.stage-controls \.stage-hold-hint,\s*\.stage-controls \.stage-share \{[\s\S]*?pointer-events:\s*auto;[\s\S]*?touch-action:\s*none;/.test(styleSource) &&
@@ -5179,56 +5179,6 @@ async function auditFateStream() {
 }
 
 async function auditAudioEngine() {
-  // Story-specific buffering and overlap: simulate a slow response without
-  // fetching or playing any actual music.
-  for (const route of ['journey', 'stars']) {
-    const slow = makeAudioHarness({ loadDelay: 5000 });
-    slow.audio.setRoute(route);
-    slow.audio.unlock();
-    slow.audio.play(1);
-    await slow.wait(6000);
-    const old = slow.findMusic(route + '_01')[0];
-    slow.audio.play(2);
-    check(route + ': same episode stays live on swipe', old.playCalls === 1 && !old.paused);
-    slow.audio.warm(3, null, { storyBuffered: true });
-    const incoming = slow.findMusic(route + '_02')[0];
-    check(route + ': buffered video allows score prefetch without playback',
-      incoming.preload === 'auto' && incoming.playCalls === 0);
-    slow.audio.play(3);
-    incoming.readyState = 1;
-    incoming.fire('loadedmetadata');
-    await slow.wait(1000);
-    check(route + ': metadata is not enough to fade the previous score',
-      slow.audio.current() === route + '_01' && incoming.playCalls === 0 && !old.paused);
-    incoming.readyState = 3;
-    incoming.buffered = { length: 1, start: () => 0, end: () => 0.6 };
-    incoming.fire('canplay');
-    await slow.wait(100);
-    check(route + ': short audio reserve leaves old score audible',
-      incoming.playCalls === 0 && !old.paused);
-    incoming.buffered.end = () => 4;
-    incoming.fire('progress');
-    await slow.wait(40);
-    check(route + ': after reserve is ready both tracks overlap',
-      slow.audio.current() === route + '_02' && !old.paused && !incoming.paused);
-    await slow.wait(1200);
-    check(route + ': previous track releases only after crossfade', old.paused && !incoming.paused);
-    slow.audio.stop(0.1);
-
-    const back = makeAudioHarness({ loadDelay: 5000 });
-    back.audio.setRoute(route);
-    back.audio.unlock();
-    back.audio.play(1);
-    await back.wait(6000);
-    back.audio.play(3);
-    back.audio.play(2);
-    await back.wait(6000);
-    check(route + ': stale loading episode cannot replace the visible episode on back swipe',
-      back.audio.current() === route + '_01' && !back.findMusic(route + '_01')[0].paused &&
-      back.findMusic(route + '_02')[0].playCalls === 0);
-    back.audio.stop(0.1);
-  }
-
   const h = makeAudioHarness();
   h.audio.unlock();
   h.audio.play(1);
@@ -6052,41 +6002,6 @@ async function auditMistAudioDecoupling() {
   h.cleanup();
 }
 async function auditEpisodeRouteAtAppLevel() {
-  // Simulate delayed video reservation at a chapter boundary. Playback of
-  // the new picture is independent of the delayed musical handoff.
-  const gate = createAppHarness();
-  try {
-    await gate.enter();
-    let reserved = false;
-    gate.audio.needsStoryTrack = (scene) => scene === 3;
-    gate.audio.storyTrackReady = () => false;
-    gate.player.canStartStoryAudio = () => reserved;
-    gate.player.canWarmStoryAudio = () => reserved;
-    const scenes = gate.state().session.clips;
-    gate.app().showFrame(1);
-    gate.player.onStart(scenes[1]);
-    await gate.wait(200);
-    check('story coordinator: no audio prefetch while spare video is loading',
-      !gate.audioWarmCalls.includes(3));
-    reserved = true;
-    await gate.wait(400);
-    check('story coordinator: retry warms audio after video reserve is ready',
-      gate.audioWarmCalls.includes(3));
-    reserved = false;
-    gate.app().showFrame(2);
-    gate.player.onStart(scenes[2]);
-    check('story coordinator: picture changes without waiting for music',
-      gate.state().index === 2 && gate.showCalls[gate.showCalls.length - 1] &&
-      !gate.audioCalls.includes(3));
-    await gate.wait(400);
-    check('story coordinator: old audio is not replaced while video is waiting',
-      !gate.audioCalls.includes(3));
-    reserved = true;
-    await gate.wait(400);
-    check('story coordinator: audio catches up after picture is buffered',
-      gate.audioCalls.includes(3));
-  } finally { gate.cleanup(); }
-
   const h = createAppHarness();
   await h.enter();
   const state = h.state();

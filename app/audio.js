@@ -334,8 +334,6 @@
     unlock: unlock,
     play: play,
     warm: warm,
-    needsStoryTrack: needsStoryTrack,
-    storyTrackReady: storyTrackReady,
     nextFateTrack: nextFateTrack,
     setRoute: setRoute,
     route: function () { return activeRoute; },
@@ -1325,30 +1323,6 @@
     onReady();
   }
 
-  function needsStoryTrack(scene) {
-    return activeRoute !== 'fate' && Boolean(musicKey) && musicFor(scene) !== musicKey;
-  }
-
-  function storyAudioReady(record) {
-    if (!record || !record.el || record.failed) return false;
-    var el = record.el;
-    if (el.readyState >= 4) return true;
-    if (el.readyState < 3) return false;
-    var at = Number(el.currentTime) || 0;
-    var remaining = Math.max(0, Number(el.duration) - at);
-    try {
-      for (var i = 0; i < el.buffered.length; i++) {
-        if (el.buffered.start(i) <= at + 0.05 &&
-            el.buffered.end(i) - at >= Math.min(2.5, isFinite(remaining) ? remaining : 2.5)) return true;
-      }
-    } catch (_) {}
-    return false;
-  }
-
-  function storyTrackReady(scene) {
-    return activeRoute !== 'fate' && storyAudioReady(musicVoices[musicFor(scene)]);
-  }
-
   function startTheme(record, previous, token, fade) {
     var crossfade = Math.max(0, Number(fade) || 0) || MUSIC_IN;
     window.clearTimeout(record.timer);
@@ -1356,8 +1330,7 @@
     record.el.preload = 'auto';
     var settled = false;
     var busy = function () {
-      return token !== musicRequest || stopped || muted || uiPaused || hidden() || hiddenPause ||
-        (activeRoute !== 'fate' && musicFor(activeScene) !== record.key);
+      return token !== musicRequest || stopped || muted || uiPaused || hidden() || hiddenPause;
     };
     function finish() {
       settled = true;
@@ -1366,8 +1339,6 @@
       record.timer = 0;
       record.el.removeEventListener('loadedmetadata', onReady);
       record.el.removeEventListener('canplay', onReady);
-      record.el.removeEventListener('canplaythrough', onReady);
-      record.el.removeEventListener('progress', onReady);
       record.el.removeEventListener('error', failed);
     }
     function failed(error) {
@@ -1380,9 +1351,7 @@
     }
     function ready() {
       if (settled) return;
-      if (activeRoute !== 'fate' && previous && previous !== record) {
-        if (!storyAudioReady(record)) return;
-      } else if (Number(record.el.readyState) < 1) return;
+      if (Number(record.el.readyState) < 1) return;
       finish();
       if (busy()) return;
       var attempt;
@@ -1412,8 +1381,6 @@
     }
     record.el.addEventListener('loadedmetadata', onReady);
     record.el.addEventListener('canplay', onReady);
-    record.el.addEventListener('canplaythrough', onReady);
-    record.el.addEventListener('progress', onReady);
     record.el.addEventListener('error', failed);
     record.timer = window.setTimeout(failed, 15000);
     onReady();
@@ -1694,7 +1661,7 @@
     return true;
   }
 
-  function warm(scene, archetype, options) {
+  function warm(scene, archetype) {
     if (muted || !unlocked || !ctx) return false;
     if (uiPaused || hidden() || stopped) return false;
     var number = Math.round(Number(scene) || 0);
@@ -1710,9 +1677,7 @@
     if (storyKey(key)) return true;
     var record = voiceFor('music', key);
     if (record && record.el && !record.live) {
-      // Only the story coordinator, after both video buffers are ready,
-      // may request actual bytes rather than metadata.
-      try { record.el.preload = activeRoute !== 'fate' && options && options.storyBuffered ? 'auto' : 'metadata'; } catch (_) {}
+      try { record.el.preload = 'metadata'; } catch (_) {}
     }
     return true;
   }

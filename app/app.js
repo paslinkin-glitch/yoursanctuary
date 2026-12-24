@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v228). */
+/* Yoursanctuary — application shell (v229). */
 (function () {
   'use strict';
 
@@ -1365,7 +1365,7 @@
   function firstFramePoster(route) {
     var name = routeName(route);
     if (name === 'journey') return './assets/story-journey.webp';
-    if (name === 'stars') return './assets/story-stars.webp?v=228';
+    if (name === 'stars') return './assets/story-stars.webp?v=229';
     return '';
   }
 
@@ -1518,45 +1518,17 @@
     var task = state.audioPending;
     if (!task) return;
     if (state.entryPending || (state.route === 'fate' && !state.frameReady)) return;
-    if (state.muted) { state.audioPending = null; return; }
-    var engine = window.SanctuaryAudio;
-    var player = window.SanctuaryPlayer;
-    // Do not delay the picture. Keep the currently audible episode until
-    // the next score is buffered, or the video slots have spare capacity.
-    if (state.route !== 'fate' && engine && engine.needsStoryTrack &&
-        engine.needsStoryTrack(task.scene) && !engine.storyTrackReady(task.scene) &&
-        player && player.canStartStoryAudio && !player.canStartStoryAudio()) {
-      state.audioTimer = window.setTimeout(function () {
-        if (state.audioPending === task) startPendingAudio(currentClip());
-      }, 350);
-      return;
-    }
     state.audioPending = null;
+    if (state.muted) return;
     if (window.SanctuaryAudio) window.SanctuaryAudio.play(task.scene, task.archetype);
   }
 
-  function warmFollowingFrame(attempt) {
+  function warmFollowingFrame() {
     if (!state.inside || state.paused || state.finaleOpen || !state.session || document.hidden) return;
     if (state.index >= state.session.clips.length - FINAL_TAIL_SCENES) return;
     var following = state.session.clips[state.index + 1];
     if (!following) return;
     var player = window.SanctuaryPlayer;
-    if (state.route !== 'fate' && player && player.canWarmStoryAudio) {
-      var engine = window.SanctuaryAudio;
-      if (state.muted || !engine || !engine.warm || !engine.needsStoryTrack ||
-          !engine.needsStoryTrack(state.index + 2) || engine.storyTrackReady(state.index + 2)) return;
-      if (player.canWarmStoryAudio()) {
-        engine.warm(state.index + 2, following.archetype, { storyBuffered: true });
-        return;
-      }
-      // The video spare often starts after 500ms on Android. Retry the
-      // gate instead of losing the only 180ms audio-prefetch opportunity.
-      var tries = Number(attempt) || 0;
-      if (tries < 24) state.warmTimer = window.setTimeout(function () {
-        warmFollowingFrame(tries + 1);
-      }, 350);
-      return;
-    }
     var active = player && typeof player.active === 'function' ? player.active() : null;
     if (!active || active.readyState < 3) return;
     if (typeof player.canWarmAudio === 'function' && !player.canWarmAudio()) return;
@@ -3509,7 +3481,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=228', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=229', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -3671,16 +3643,6 @@
     }
     bindEntry();
     bindGestures();
-    // Direct landing links enter without a browser user activation. A
-    // genuine gesture in an unmuted story retries the existing audio unlock.
-    var unlockStoryGesture = function (event) {
-      if (!state.inside || state.route === 'fate' || state.muted || state.paused || state.finaleOpen) return;
-      if (event.target && event.target.closest && event.target.closest('#stageAudioBtn')) return;
-      var engine = window.SanctuaryAudio;
-      if (engine && engine.unlock && !engine.current()) engine.unlock();
-    };
-    on(el.stage, 'pointerup', unlockStoryGesture, { passive: true });
-    on(el.stage, 'touchend', unlockStoryGesture, { passive: true });
     bindCompass();
     attachAnalytics();
     attachServiceWorker();
