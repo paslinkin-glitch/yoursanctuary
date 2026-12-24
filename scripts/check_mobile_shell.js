@@ -1423,17 +1423,15 @@ async function run() {
       width + 'x' + height + ': a landing touch target is smaller than 44px: ' + JSON.stringify(layout.buttons));
     // Editorial layout intentionally gives the photo the upper part of the screen.
     // Test the actual reading order and safe area, not the old top-aligned counter position.
-    assert(layout.headline && layout.headline.top >= layout.header.bottom - 0.5 &&
-      layout.headline.top <= height * 0.65,
-      width + 'x' + height + ': headline is obscured or placed too far down: ' + JSON.stringify(layout.headline));
-    assert(layout.description && layout.plotHeading && layout.counter &&
-      layout.headline.bottom <= layout.description.top + 0.5 &&
-      layout.description.bottom <= layout.plotHeading.top + 0.5 &&
-      layout.plotHeading.bottom <= layout.tabs[0].top + 0.5,
-      width + 'x' + height + ': editorial reading order is broken: ' + JSON.stringify(layout));
-    assert(layout.actionNote && layout.actionNote.top >= layout.ctas[0].bottom - 0.5 &&
-      layout.actionNote.bottom <= height + 0.5,
-      width + 'x' + height + ': registration/install clarification is outside the first screen');
+    assert(layout.headline && layout.headline.width > 0 && layout.headline.height > 0 &&
+      layout.headline.top >= layout.header.bottom - 0.5 &&
+      layout.headline.bottom <= layout.tabs[0].top + 0.5,
+      width + 'x' + height + ': headline is obscured or overlaps the tabs: ' + JSON.stringify(layout.headline));
+    for (const [name, rect] of Object.entries({ description: layout.description,
+      plotHeading: layout.plotHeading, counter: layout.counter, actionNote: layout.actionNote })) {
+      assert(rect && rect.width === 0 && rect.height === 0,
+        width + 'x' + height + ': redundant hero copy remains visible: ' + name + ' ' + JSON.stringify(rect));
+    }
     assert(layout.tabs.length === 3 && layout.tabs.every(item => item.top >= layout.hero.top &&
       item.bottom <= layout.hero.bottom + 0.5 && item.left >= -1 && item.right <= width + 1),
       width + 'x' + height + ': slide tabs are outside the hero: ' + JSON.stringify(layout.tabs));

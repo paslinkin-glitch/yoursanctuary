@@ -32,6 +32,10 @@ function isWebp(file) {
 }
 
 for (const [name, html] of Object.entries(copies)) {
+  check(name + ': only the approved secondary hero copy is hidden',
+    /\.hero-content \.hero-desc,\s*\.hero-content \.plot-heading,\s*\.hero-content \.action-note\{display:none!important\}/.test(html) &&
+    html.includes('id="headline"') && html.includes('class="slide-tabs"') && html.includes('id="watch-now"'));
+
   check(name + ': brand, title, description and canonical are intact',
     html.includes('<title>Твое пространство') &&
     html.includes('name="description"') &&
