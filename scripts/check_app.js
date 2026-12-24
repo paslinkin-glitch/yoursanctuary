@@ -448,8 +448,8 @@ const landingCtaCheck = (source) => {
     (source.includes('data-entry-mode="preview"')
       ? watch.indexOf(' href="#entry-preview"') !== -1
       : source.includes('data-entry-mode="live"') &&
-        watch.indexOf(' href="' + LIVE_APP_URL + '?app=1"') !== -1) &&
-    watch.indexOf('data-app-href="' + LIVE_APP_URL + '?app=1"') !== -1 &&
+        watch.indexOf(' href="' + LIVE_APP_URL + '?app=1&amp;route=journey"') !== -1) &&
+    watch.indexOf('data-app-href="' + LIVE_APP_URL + '?app=1&amp;route=journey"') !== -1 &&
     /data-entry-mode="(?:preview|live)"/.test(source) &&
     source.includes('id="entry-preview"') &&
     /Войти в пространство/.test(watch) &&
@@ -949,8 +949,8 @@ check('background: internal entrance is a solid dark placeholder with no image o
 const landingHtml = fs.readFileSync(path.join(ROOT, 'landing', 'index.html'), 'utf8');
 const rootLandingHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 check('background: both landing mirrors use local slide photographs and no background video',
-  /<img class="scene-image" src="assets\/slide-freedom\.webp"/.test(landingHtml) &&
-  /<img class="scene-image" src="assets\/slide-freedom\.webp"/.test(rootLandingHtml) &&
+  /<img class="scene-image" src="assets\/slide-journey\.webp"/.test(landingHtml) &&
+  /<img class="scene-image" src="assets\/slide-journey\.webp"/.test(rootLandingHtml) &&
   /assets\/slide-journey\.webp/.test(landingHtml) &&
   /assets\/slide-journey\.webp/.test(rootLandingHtml) &&
   /assets\/slide-stars\.webp/.test(landingHtml) &&
