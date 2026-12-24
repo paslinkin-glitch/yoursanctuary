@@ -278,9 +278,9 @@ body:not(.is-inside) .hud {
   z-index: -1;
 }
 
-/* Player foreground: one warm gold (#C8B99F). Alpha differentiates states. */
-#stage {
-  --player-gold-rgb: 200, 185, 159;
+/* Player foreground: neutral soft white (#E7E7E3). Alpha differentiates states; the entrance is independent. */
+#stage, #finale, #fateFinale {
+  --player-gold-rgb: 231, 231, 227;
   --player-gold: rgb(var(--player-gold-rgb));
   --silk: var(--player-gold);
   --champagne: var(--player-gold);
@@ -2545,8 +2545,8 @@ body:not(.is-inside) .stage-controls { visibility:hidden; pointer-events:none; }
 /* v222 — Fate finale: a single readable keepsake, without the resting timer.
    The timer markup and door logic are retained, so restoring its UI is reversible. */
 #fateFinale {
-  --fate-finale-gold: #C8B99F;
-  --fate-finale-gold-rgb: 200, 185, 159;
+  --fate-finale-gold: var(--player-gold);
+  --fate-finale-gold-rgb: var(--player-gold-rgb);
   background: #101110;
   color: var(--fate-finale-gold);
 }

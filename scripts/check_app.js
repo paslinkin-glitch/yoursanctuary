@@ -1006,12 +1006,12 @@ check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
 const diagnosticsSource = read('diagnostics.js');
-check('version: shell, manifest and diagnostics are synchronized at v226',
-  VERSION === '226' &&
-  /sanctuary-shell-v226/.test(swSource) &&
-  /PANEL_VERSION = '226'/.test(diagnosticsSource) &&
-  /application shell \(v226\)/.test(appSource) &&
-  manifest.icons.every((icon) => /\?v=226$/.test(icon.src)) &&
+check('version: shell, manifest and diagnostics are synchronized at v227',
+  VERSION === '227' &&
+  /sanctuary-shell-v227/.test(swSource) &&
+  /PANEL_VERSION = '227'/.test(diagnosticsSource) &&
+  /application shell \(v227\)/.test(appSource) &&
+  manifest.icons.every((icon) => /\?v=227$/.test(icon.src)) &&
   !/\.\/manifest\.json\?v=/.test(indexHtml) &&
   !/\?v=(?:202|203|204|205|206|207|208|209|210|211|212|213|214|215|216|217|218|219|220|221)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json'].forEach((file) => {
@@ -1109,8 +1109,8 @@ check('HUD: the three controls are centred, 44 px touch targets in one flex row'
   /\.stage-controls \.stage-icon \{[\s\S]*?width:\s*24px;[\s\S]*?height:\s*24px;/.test(styleSource) &&
   /color:var\(--player-gold\)/.test(styleSource) &&
   /\.stage \.stage-bottom \{ padding-bottom:max\(12px,env\(safe-area-inset-bottom\)\); \}/.test(styleSource));
-check('HUD: scoped golden foreground token applies to text, icons and progress',
-  /#stage \{\s*--player-gold-rgb: 200, 185, 159;[\s\S]*?--silk: var\(--player-gold\);[\s\S]*?--champagne: var\(--player-gold\);/.test(styleSource) &&
+check('HUD: scoped neutral foreground token applies to text, icons and progress',
+  /#stage, #finale, #fateFinale \{\s*--player-gold-rgb: 231, 231, 227;[\s\S]*?--silk: var\(--player-gold\);[\s\S]*?--champagne: var\(--player-gold\);/.test(styleSource) &&
   /\.stage \.stage-progress-tick \{[^}]*background:var\(--progress-off\)/.test(styleSource) &&
   /\.stage \.stage-progress-tick\.is-active \{[^}]*background:var\(--player-gold\)/.test(styleSource) &&
   !/color:rgba\(255,255,255,\.92\)/.test(styleSource));
@@ -1118,8 +1118,8 @@ check('story choice: equal portrait cards, restrained border and shadow use the 
   /#storyChoice \.choice-cards\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/.test(indexHtml) &&
   /#storyChoice \.choice-card\{min-height:clamp\(220px,41dvh,450px\);[^}]*border:1px solid rgba\(var\(--player-gold-rgb\),\.24\);border-radius:8px;box-shadow:0 10px 26px rgba\(0,0,0,\.30\)/.test(indexHtml));
 check('story choice: corrected stars photo is versioned on the card and first-frame poster',
-  indexHtml.includes("background-image:url('./assets/story-stars.webp?v=226')") &&
-  appSource.includes("return './assets/story-stars.webp?v=226'") && exists('assets/story-stars.webp'));
+  indexHtml.includes("background-image:url('./assets/story-stars.webp?v=227')") &&
+  appSource.includes("return './assets/story-stars.webp?v=227'") && exists('assets/story-stars.webp'));
 check('HUD: the icon row is pointer-transparent except for its buttons',
   /\.stage \.stage-controls \{ pointer-events:none; \}/.test(styleSource) &&
   /\.stage-controls \.stage-audio,\s*\.stage-controls \.stage-hold-hint,\s*\.stage-controls \.stage-share \{[\s\S]*?pointer-events:\s*auto;[\s\S]*?touch-action:\s*none;/.test(styleSource) &&
@@ -1190,7 +1190,7 @@ check('finale: Fate uses the same closing timeline',
 check('fate finale: rest panel is visually suppressed while lock state remains intact',
   /#fateFinale #fateFinaleLock \{ display: none !important; \}/.test(styleSource) &&
   /id="fateFinaleTimer"/.test(indexHtml) && /state\.lockUntil = nowMs\(\) \+ LOCK_MS;/.test(appSource));
-check('fate finale: one accessible keepsake and localized summary, consistent gold actions',
+check('fate finale: one accessible keepsake and localized summary, consistent neutral actions',
   /#fateFinale \.fate-card-number,\s*#fateFinale\.is-actions \.fate-finale-phrase \{[^}]*clip-path: inset\(50%\)/.test(styleSource) &&
   /fateCardSummary: '60 СЦЕН · ДВА КРУГА'/.test(appSource) &&
   /ctx\.fillText\(pack\.fateCardSummary/.test(appSource) &&

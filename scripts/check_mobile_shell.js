@@ -403,8 +403,8 @@ function checkDirectEntry(result, width, label) {
       item.boxShadow === 'none' && item.borderRadius === '0px',
       label + ': ' + name + ' control carries a fill, frame or shadow: ' + JSON.stringify(item));
     assert(Boolean(item.ariaLabel), label + ': ' + name + ' control has no aria-label');
-    assert(item.color === 'rgb(200, 185, 159)' && item.icon.stroke === 'rgb(200, 185, 159)',
-      label + ': ' + name + ' icon does not use the shared gold: ' + JSON.stringify(item));
+    assert(item.color === 'rgb(231, 231, 227)' && item.icon.stroke === 'rgb(231, 231, 227)',
+      label + ': ' + name + ' icon does not use the shared neutral foreground: ' + JSON.stringify(item));
     assert(item.icon && item.icon.width === '24px' && item.icon.height === '24px' &&
       item.icon.strokeWidth === '1.6' && item.icon.linecap === 'round' &&
       item.icon.linejoin === 'round' && item.icon.fill === 'none',
