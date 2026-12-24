@@ -1,0 +1,14 @@
+[
+  {
+    "id": "1-03",
+    "base": "new_relise_v2/story 1/1-03.mp4",
+    "high": "new_relise_v2/story 1/1-03-1080.mp4",
+    "low": "new_relise_v2/story 1/1-03-720.mp4",
+    "before": {
+      "base": "97c92a5f6ebbe27f0738980f8257f87bc9dfeb010ecb875fc98fb4f9e18af516",
+      "low": "97c92a5f6ebbe27f0738980f8257f87bc9dfeb010ecb875fc98fb4f9e18af516",
+      "high": "36a27c1799cd95a0be9e3326bd31c56a2879be44dac37d60a1d140c6be9f73ab"
+    },
+    "source_sha": "5798d2310d2cb31c31de0ddddf99e488c7956bf04aaeabadf4e2af5c5e6e30c5"
+  }
+]
