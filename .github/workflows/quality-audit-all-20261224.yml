@@ -1,0 +1,46 @@
+name: Audit original video inventory (read-only)
+on:
+  push:
+    branches: [media/quality-audit-all-20261224]
+    paths: ['.github/workflows/quality-audit-all-20261224.yml']
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install boto3
+      - name: List known project video keys only
+        env:
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+        run: |
+          python - <<'PY'
+          import os, boto3, json, re, collections, pathlib
+          from botocore.config import Config
+          s3=boto3.client("s3",endpoint_url="https://s3.twcstorage.ru",region_name="ru-1",aws_access_key_id=os.environ["S3_ACCESS_KEY"],aws_secret_access_key=os.environ["S3_SECRET_KEY"],config=Config(signature_version="s3v4",s3={"addressing_style":"path"},request_checksum_calculation="when_required",response_checksum_validation="when_required"))
+          p=s3.get_paginator("list_objects_v2")
+          out=[]
+          for page in p.paginate(Bucket="digital-sanctuary"):
+            for o in page.get("Contents",[]):
+              k=o["Key"]
+              if not k.lower().endswith(".mp4"): continue
+              if not re.match(r"(?i)(mp4|new_relise_v2/|YOURSANCTUARY/(ORIGINALS|PROCESSED)/|story|ys14|archive|backup|backups)",k):continue
+              out.append(dict(key=k,size=o["Size"]))
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])
+          (root/"quality-inventory.json").write_text(json.dumps(out))
+          by=collections.Counter('/'.join(x["key"].split("/")[:-1]) for x in out)
+          for k,n in sorted(by.items()):print("PREFIX",k,n)
+          for x in out:
+            if re.match(r"(?i)(mp4|story|ys14|archive)",x["key"]) and x["size"]>400000: print("VIDEO",x["size"],x["key"])
+          print("INVENTORY",len(out))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quality-inventory
+          path: ${{ runner.temp }}/quality-inventory.json
+          retention-days: 7
