@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v224). */
+/* Yoursanctuary — application shell (v225). */
 (function () {
   'use strict';
 
@@ -1365,7 +1365,7 @@
   function firstFramePoster(route) {
     var name = routeName(route);
     if (name === 'journey') return './assets/story-journey.webp';
-    if (name === 'stars') return './assets/story-stars.webp?v=224';
+    if (name === 'stars') return './assets/story-stars.webp?v=225';
     return '';
   }
 
@@ -1979,6 +1979,25 @@
     return lang === 'ru' ? picked.ru : picked.en;
   }
 
+  /* Measure only the caption before its reveal, never during a video swap. */
+  function fitStoryCaption() {
+    if (state.route === 'fate' || !el.caption || !el.captionText) return;
+    var available = el.caption.clientWidth;
+    if (!(available > 2) || !el.captionText.textContent ||
+        typeof window.getComputedStyle !== 'function' ||
+        typeof el.captionText.getBoundingClientRect !== 'function') return;
+    el.captionText.style.fontSize = '';
+    var natural = el.captionText.getBoundingClientRect().width;
+    var base = parseFloat(window.getComputedStyle(el.captionText).fontSize);
+    if (natural > available - 2 && base > 0) {
+      el.captionText.style.fontSize = Math.floor(base * (available - 2) / natural * 100) / 100 + 'px';
+    }
+  }
+
+  function refitVisibleStoryCaption() {
+    if (el.caption && el.caption.classList.contains('is-visible')) fitStoryCaption();
+  }
+
   var captionShowTimer = 0, captionHideTimer = 0;
   function updateCaption(clip, frameIndex) {
     hideCaption();
@@ -1993,6 +2012,7 @@
     el.captionText.textContent = text;
     captionShowTimer = window.setTimeout(function () {
       if (!state.inside || state.index !== index || state.finaleOpen || state.storyActive) return;
+      fitStoryCaption();
       if (el.caption) el.caption.classList.add('is-visible');
       captionHideTimer = window.setTimeout(hideCaption, 4000);
     }, 1000);
@@ -3461,7 +3481,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=224', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=225', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -3616,6 +3636,10 @@
       window.SanctuaryAudio.onChange = function () {
         updateStageAudio(currentClip());
       };
+    }
+    on(window, 'resize', refitVisibleStoryCaption);
+    if (document.fonts && typeof document.fonts.addEventListener === 'function') {
+      document.fonts.addEventListener('loadingdone', refitVisibleStoryCaption);
     }
     bindEntry();
     bindGestures();

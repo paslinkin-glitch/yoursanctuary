@@ -1186,6 +1186,27 @@ async function run() {
     assert.equal(shareAbsent.noteText, 'Ссылка скопирована', 'The absent-share notice text changed');
     console.log('SHARE_ABSENT_PASS', width, JSON.stringify(shareAbsent));
 
+    // Exercise the real story font and fit handler on the longest current caption.
+    const storyCaptionFit = await evaluate(`(async () => {
+      const caption = document.getElementById('caption'), span = document.getElementById('captionText');
+      const text = span.textContent, size = span.style.fontSize, visible = caption.classList.contains('is-visible');
+      const sample = 'Последнее тепло растворялось в сумерках';
+      if (document.fonts) await document.fonts.load('400 20px "YS Story Helvetica"', sample);
+      span.textContent = sample; caption.classList.add('is-visible');
+      window.dispatchEvent(new Event('resize'));
+      const result = { width: caption.clientWidth, textWidth: span.getBoundingClientRect().width,
+        font: getComputedStyle(span).fontFamily, fontSize: getComputedStyle(span).fontSize,
+        weight: getComputedStyle(span).fontWeight, wrap: getComputedStyle(span).whiteSpace,
+        loaded: document.fonts && [...document.fonts].some(f => f.family.includes('YS Story Helvetica') && f.status === 'loaded') };
+      span.textContent = text; span.style.fontSize = size; caption.classList.toggle('is-visible', visible);
+      return result;
+    })()`);
+    assert(storyCaptionFit.loaded && storyCaptionFit.font.includes('YS Story Helvetica') &&
+      storyCaptionFit.wrap === 'nowrap' && storyCaptionFit.weight === '400' &&
+      storyCaptionFit.textWidth <= storyCaptionFit.width + 0.5,
+      'Story caption failed actual one-line fit: ' + JSON.stringify(storyCaptionFit));
+    console.log('STORY_CAPTION_FIT_PASS', width, JSON.stringify(storyCaptionFit));
+
     if (width !== 844) await checkLoopCrossfade(origin, width, height);
   }
 
@@ -1325,7 +1346,7 @@ async function run() {
   assert(watch && watch.tag === 'A' && watch.visible, 'Landing watch CTA is not a visible link');
   assert.equal(watch.text, 'Войти в пространство', 'Watch CTA label changed');
   assert(['preview','live'].includes(landing.entryMode), 'Unknown landing entry mode');
-  assert.equal(watch.appHref, LIVE_APP_URL + '?app=1', 'Stored app CTA target changed');
+  assert.equal(watch.appHref, LIVE_APP_URL + '?app=1&route=journey', 'Stored app CTA target changed');
   assert.equal(watch.href, landing.entryMode === 'preview' ? '#entry-preview' : watch.appHref, 'Watch CTA uses wrong entry mode');
   assert.equal(landing.footerCount, 1, 'Landing must expose exactly one shared footer');
   assert.equal(landing.footerLinkCount, 0, 'Landing footer must stay minimal and link-free');
@@ -1428,7 +1449,7 @@ async function run() {
     assert(layout.menuClosed, width + 'x' + height + ': menu is not closed on load');
     assert(layout.imageLoaded, width + 'x' + height + ': hero photograph did not load');
 
-    const expectedRoutes = ['', '&route=journey', '&route=stars'];
+    const expectedRoutes = ['&route=journey', '&route=stars', ''];
     for (let story = 0; story < 3; story += 1) {
       await evaluate('document.querySelectorAll(".slide-tab")[' + story + '].click()');
       await delay(160);
@@ -1455,7 +1476,7 @@ async function run() {
             url: location.href, frame: !!document.getElementById('sanctuary-app'),
             seen: localStorage.getItem('sanctuary.launch.seen') };
         })()`);
-        assert(placeholder.opened && placeholder.title.includes(['Свобода','Путь','К звёздам'][story]),
+        assert(placeholder.opened && placeholder.title.includes(['Путь','К звёздам','Свобода'][story]),
           'Wrong temporary plot dialog: ' + JSON.stringify(placeholder));
         assert.equal(placeholder.url, landingOrigin + '/', 'Placeholder navigated away');
         assert.equal(placeholder.frame, false, 'Placeholder created a player iframe');
@@ -1791,7 +1812,7 @@ async function run() {
   assert(await evaluate('document.getElementById("moment-upload-layer").hidden'),
     'Landing upload form did not close from its close control');
 
-  for (const [index, route, file] of [[1, 'journey', 'slide-journey.webp'], [2, 'stars', 'slide-stars.webp']]) {
+  for (const [index, route, file] of [[0, 'journey', 'slide-journey.webp'], [1, 'stars', 'slide-stars.webp']]) {
     await evaluate('document.querySelectorAll(".slide-tab")[' + index + '].click()');
     await delay(150);
     const selected = await evaluate(`(() => ({
@@ -1817,7 +1838,7 @@ async function run() {
     'The first slide tab did not return to its active state');
   // Test the preserved real entry flow independently by restoring live mode only in this local test page.
   await evaluate('document.documentElement.setAttribute("data-entry-mode","live"); document.querySelectorAll(".slide-tab")[0].click()');
-  assert.equal(await evaluate('document.getElementById("watch-now").getAttribute("href")'), LIVE_APP_URL + '?app=1');
+  assert.equal(await evaluate('document.getElementById("watch-now").getAttribute("href")'), LIVE_APP_URL + '?app=1&route=journey');
   assert.equal(await evaluate('document.getElementById("entry-note").textContent'), 'Без регистрации и установки');
   await evaluate('document.getElementById("watch-now").href = ' + JSON.stringify(origin + '/?app=1'));
   const watchBox = await evaluate(`(() => {
