@@ -128,8 +128,8 @@ html.moment-modal-open,html.moment-modal-open body{overflow:hidden}
 .photo{position:absolute;inset:0;z-index:0;overflow:hidden;background:var(--graphite)}
 .photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%;filter:saturate(.82) brightness(.94) contrast(1.02);transition:opacity .4s ease;-webkit-mask-image:linear-gradient(180deg,#000 0%,#000 70%,rgba(0,0,0,.88) 88%,transparent 100%);mask-image:linear-gradient(180deg,#000 0%,#000 70%,rgba(0,0,0,.88) 88%,transparent 100%)}
 .scene img{width:100%;height:100%;display:block;object-fit:cover}
-#photo[data-slide="1"] .scene-image{object-position:30% 56%}
-#photo[data-slide="2"] .scene-image{object-position:50% 50%}
+#photo[data-slide="0"] .scene-image{object-position:30% 56%}
+#photo[data-slide="1"] .scene-image{object-position:50% 50%}
 .scene-image.is-switching{animation:scene-in .7s cubic-bezier(.22,.61,.36,1) both}
 @keyframes scene-in{from{opacity:.35;transform:scale(1.025)}to{opacity:1;transform:scale(1)}}
 .hero-scrim{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,rgba(16,15,14,.13) 0%,transparent 24%,rgba(16,15,14,.05) 38%,rgba(16,15,14,.75) 59%,rgba(16,15,14,.90) 88%,var(--graphite) 100%)}
@@ -268,20 +268,20 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
 <main class="page-main">
   <section class="hero" id="hero" aria-labelledby="headline">
     <div class="photo scene" id="photo" data-slide="0">
-      <img class="scene-image" src="assets/slide-freedom.webp" alt="" width="1600" height="1067" decoding="async" fetchpriority="high">
+      <img class="scene-image" src="assets/slide-journey.webp" alt="" width="1600" height="1067" decoding="async" fetchpriority="high">
     </div>
     <div class="hero-scrim" aria-hidden="true"></div>
     <div class="hero-content">
-      <h1 id="headline">Мир может подождать.</h1>
-      <p class="hero-desc" id="desc">Короткие визуальные истории и музыка, чтобы остановиться на несколько минут.</p>
+      <h1 id="headline">Своя дорога.</h1>
+      <p class="hero-desc" id="desc">Несколько минут в дороге: меняйте пейзажи одним свайпом.</p>
       <div class="plot-heading"><span>Выберите сюжет</span><p class="counter" id="counter" aria-live="polite">01 / 03</p></div>
       <div class="slide-tabs" role="group" aria-label="Выбор сюжета">
-        <button class="slide-tab active" type="button" data-slide="0" aria-pressed="true">Свобода</button>
-        <button class="slide-tab" type="button" data-slide="1" aria-pressed="false">Путь</button>
-        <button class="slide-tab" type="button" data-slide="2" aria-pressed="false">К звёздам</button>
+        <button class="slide-tab active" type="button" data-slide="0" aria-pressed="true">Путь</button>
+        <button class="slide-tab" type="button" data-slide="1" aria-pressed="false">К звёздам</button>
+        <button class="slide-tab" type="button" data-slide="2" aria-pressed="false">Свобода</button>
       </div>
       <div class="actions">
-        <a class="primary" id="watch-now" href="https://digital-sanctuary.website.twcstorage.ru/?app=1" data-app-href="https://digital-sanctuary.website.twcstorage.ru/?app=1" aria-label="Войти в пространство"><span>Войти в пространство</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="primary" id="watch-now" href="https://digital-sanctuary.website.twcstorage.ru/?app=1&amp;route=journey" data-app-href="https://digital-sanctuary.website.twcstorage.ru/?app=1&amp;route=journey" aria-label="Войти в пространство"><span>Войти в пространство</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
         <p class="action-note" id="entry-note">Без регистрации и установки</p>
       </div>
     </div>
@@ -371,9 +371,9 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
 (function () {
   var APP_BASE = 'https://digital-sanctuary.website.twcstorage.ru/?app=1';
   var slides = [
-    { label: 'Свобода', headline: 'Мир может подождать.', desc: 'Короткие визуальные истории и музыка, чтобы остановиться на несколько минут.', image: 'assets/slide-freedom.webp', route: '' },
     { label: 'Путь', headline: 'Своя дорога.', desc: 'Несколько минут в дороге: меняйте пейзажи одним свайпом.', image: 'assets/slide-journey.webp', route: '&route=journey' },
-    { label: 'К звёздам', headline: 'Ближе к звёздам.', desc: 'Короткие сцены космоса и музыка — вдали от привычного мира.', image: 'assets/slide-stars.webp', route: '&route=stars' }
+    { label: 'К звёздам', headline: 'Ближе к звёздам.', desc: 'Короткие сцены космоса и музыка — вдали от привычного мира.', image: 'assets/slide-stars.webp', route: '&route=stars' },
+    { label: 'Свобода', headline: 'Мир может подождать.', desc: 'Короткие визуальные истории и музыка, чтобы остановиться на несколько минут.', image: 'assets/slide-freedom.webp', route: '' }
   ];
   var current = 0;
   var preloaded = [];
@@ -488,7 +488,7 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
   if (watch) {
     watch.addEventListener('click', function (event) {
       if (document.documentElement.getAttribute('data-entry-mode') !== 'preview') {
-        if (window.ysMetrikaGoal) window.ysMetrikaGoal('ys_landing_enter',{choice:['freedom','journey','stars'][current]});
+        if (window.ysMetrikaGoal) window.ysMetrikaGoal('ys_landing_enter',{choice:['journey','stars','freedom'][current]});
         return;
       }
       event.preventDefault();
