@@ -1,0 +1,177 @@
+name: Replace five Freedom videos (720 and 1080)
+on:
+  push:
+    branches: [media/freedom-five-20261224]
+    paths: ['.github/workflows/freedom-five-20261224.yml']
+permissions:
+  contents: read
+concurrency:
+  group: timeweb-app-deploy
+  cancel-in-progress: false
+jobs:
+  replace:
+    if: github.ref == 'refs/heads/media/freedom-five-20261224'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install render and S3 tooling
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          pip install boto3
+      - name: Render approved footage and verify existing backup
+        env:
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+        run: |
+          python - <<'PY'
+          import os, pathlib, subprocess, json, hashlib, time, urllib.request
+          import boto3
+          from botocore.config import Config
+          from concurrent.futures import ThreadPoolExecutor
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])/"freedom-five"
+          root.mkdir(exist_ok=True)
+          stage=root/"new"; stage.mkdir()
+          backup=root/"backup"; backup.mkdir()
+          bucket="digital-sanctuary"
+          endpoint="https://s3.twcstorage.ru"
+          # Exactly five owner-selected slots, two quality tiers; do not modify app files.
+          clips=[
+           ("self","sc-02","https://videos.pexels.com/video-files/30415124/13033981_3840_2160_30fps.mp4",10,7,"crop=1216:2160:1220:0,",4500,1800,6000000,3000000),
+           ("self","sc-24","https://videos.pexels.com/video-files/8357434/8357434-uhd_3840_2160_30fps.mp4",28,7,"crop=1216:2160:1312:0,",5000,2100,6000000,3000000),
+           ("shadow","ar-07","https://videos.pexels.com/video-files/17554057/17554057-hd_1080_1920_30fps.mp4",2,7,"",5000,2100,6000000,3000000),
+           ("shadow","sc-28","https://videos.pexels.com/video-files/12295796/12295796-hd_1080_1920_30fps.mp4",2,7,"",5000,1600,6000000,3000000),
+           ("anima_animus","new-05","https://cdn.pixabay.com/video/2026/11/21/390479_large.mp4",1,10.844167,"crop=1216:2160:1160:0,",5000,1900,6000000,3000000),
+          ]
+          def cmd(args):
+           subprocess.run(args,check=True)
+          def sha(data): return hashlib.sha256(data).hexdigest()
+          def prepare(clip):
+           arch,stem,url,start,duration,crop,high,low,bh,bl=clip
+           src=root/(stem+"-source.mp4")
+           cmd(["curl","-fSL","--retry","2","--max-time","180",url,"-o",str(src)])
+           for tier,w,h,crf,rate,buf in [(1080,1080,1920,18,high,bh),(720,720,1280,22,low,bl)]:
+            key=f"new_relise_v2/{arch}/{stem}-{tier}.mp4"
+            f=stage/key; f.parent.mkdir(parents=True,exist_ok=True)
+            vf=crop+(f"scale={w}:{h}:flags=lanczos," if crop or tier==720 else "")+"setsar=1"
+            cmd(["ffmpeg","-nostdin","-v","error","-threads","2","-ss",str(start),"-i",str(src),"-t",str(duration),"-an","-vf",vf,"-c:v","libx264","-threads","4","-preset","fast","-crf",str(crf),"-maxrate",str(rate)+"k","-bufsize",str(buf),"-pix_fmt","yuv420p","-movflags","+faststart","-y",str(f)])
+            probe=json.loads(subprocess.check_output(["ffprobe","-v","error","-show_streams","-show_format","-of","json",str(f)]))
+            assert len(probe["streams"])==1
+            v=probe["streams"][0]
+            assert (v["codec_name"],v["width"],v["height"],v["pix_fmt"])==("h264",w,h,"yuv420p"),key
+            assert abs(float(probe["format"]["duration"])-duration)<.10,key
+            assert 0<f.stat().st_size<=12000000,key
+            cmd(["ffmpeg","-nostdin","-v","error","-xerror","-i",str(f),"-f","null","-"])
+            print("STAGED",key,f.stat().st_size,flush=True)
+          with ThreadPoolExecutor(max_workers=2) as pool: list(pool.map(prepare,clips))
+          files=sorted(p for p in stage.rglob("*.mp4"))
+          assert len(files)==10
+          # Preserve a separate backup of all ten before any production write.
+          expected={
+          "sc-02-1080.mp4":"3d59b83937989f99f6bee93802e08c402c649b51fbabd591150419a191d67fb5",
+          "sc-02-720.mp4":"994e2a4acc2da4945f0951d18c941356e8674d1723ded851687d3aca4cb8ca2d",
+          "sc-24-1080.mp4":"615453bd7e54126bcec7bd8b33638a755bce50fcd3db82b7ab066cad4e707bb9",
+          "sc-24-720.mp4":"ef673f166e6ed89ae9fc0718c5521921f159faa2201556a164422b7cb8317727",
+          "ar-07-1080.mp4":"6b520025d3c3b0f97e2664ac2572ccd8ce87e5c9eaa07c25837846d7a2360756",
+          "ar-07-720.mp4":"dfccbb636260b8c6030cbfb1b0e8402b97438891d998e6dea33e1db5c3738686",
+          "sc-28-1080.mp4":"4b89274e4619145cffb8acbbd26cc4fad06e1295df0e0fb0f5e07b530f5cbc08",
+          "sc-28-720.mp4":"8b20cc9161e7211b4536f1901757474a8454743290a10ec782d032dc68b5f0dd",
+          "new-05-1080.mp4":"59fb1d2a31deb53ff86def10979dfc0d049a3fd2835b69cb35fa330f83dbd456",
+          "new-05-720.mp4":"83124913d84d3ade6a548a03f61b4d0a0984f89c2a39d6c4b83f14922e93ccfb"}
+          s3=boto3.client("s3",endpoint_url=endpoint,region_name="ru-1",aws_access_key_id=os.environ["S3_ACCESS_KEY"],aws_secret_access_key=os.environ["S3_SECRET_KEY"],config=Config(signature_version="s3v4",s3={"addressing_style":"path"},request_checksum_calculation="when_required",response_checksum_validation="when_required"))
+          plan=[]
+          for f in files:
+           key=f.relative_to(stage).as_posix()
+           head=s3.head_object(Bucket=bucket,Key=key)
+           old=s3.get_object(Bucket=bucket,Key=key)["Body"].read()
+           old_hash=sha(old)
+           assert old_hash==expected[f.name],f"remote changed since backup: {key}"
+           b=backup/key; b.parent.mkdir(parents=True,exist_ok=True); b.write_bytes(old)
+           old_args={k:head[k] for k in ("ContentType","CacheControl","ContentEncoding","ContentDisposition","ContentLanguage","Metadata") if k in head}
+           new_args=dict(old_args); new_args["ContentType"]="video/mp4"; new_args["ContentEncoding"]="identity"
+           plan.append({"key":key,"old_sha":old_hash,"new_sha":sha(f.read_bytes()),"old_args":old_args,"new_args":new_args,"bytes":f.stat().st_size})
+          (backup/"manifest.json").write_text(json.dumps(plan,indent=2))
+          print("BACKUP VERIFIED",len(plan),flush=True)
+          # A separate action step archives backup before upload.
+          
+          PY
+      - name: Persist all original objects before any upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: freedom-five-originals
+          path: ${{ runner.temp }}/freedom-five/backup
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload only ten exact objects; revert on error
+        env:
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+        run: |
+          python - <<'PY'
+          import os,pathlib,json,hashlib,time,urllib.request
+          import boto3
+          from botocore.config import Config
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])/"freedom-five"
+          stage=root/"new"; backup=root/"backup"
+          plan=json.loads((backup/"manifest.json").read_text())
+          assert len(plan)==10
+          bucket="digital-sanctuary"; endpoint="https://s3.twcstorage.ru"
+          s3=boto3.client("s3",endpoint_url=endpoint,region_name="ru-1",aws_access_key_id=os.environ["S3_ACCESS_KEY"],aws_secret_access_key=os.environ["S3_SECRET_KEY"],config=Config(signature_version="s3v4",s3={"addressing_style":"path"},request_checksum_calculation="when_required",response_checksum_validation="when_required"))
+          def sha(b): return hashlib.sha256(b).hexdigest()
+          def get(k): return s3.get_object(Bucket=bucket,Key=k)["Body"].read()
+          def public_check(p):
+           url=endpoint+"/"+bucket+"/"+p["key"]+"?verify="+str(time.time_ns())
+           for i in range(4):
+            try:
+             with urllib.request.urlopen(urllib.request.Request(url,headers={"Cache-Control":"no-cache","User-Agent":"yoursanctuary-media-check"}),timeout=35) as r:
+              assert r.status==200
+              assert r.headers.get_content_type()=="video/mp4"
+              assert sha(r.read())==p["new_sha"]
+             with urllib.request.urlopen(urllib.request.Request(url,headers={"Range":"bytes=0-31","Cache-Control":"no-cache"}),timeout=25) as r:
+              assert r.status==206 and len(r.read())==32
+             return
+            except Exception:
+             if i==3: raise
+             time.sleep(2)
+          for p in plan:
+           assert sha(get(p["key"]))==p["old_sha"],"remote changed before upload"
+           assert sha((backup/p["key"]).read_bytes())==p["old_sha"]
+           assert sha((stage/p["key"]).read_bytes())==p["new_sha"]
+          touched=[]
+          try:
+           for p in plan:
+            key=p["key"]
+            touched.append(p)
+            s3.put_object(Bucket=bucket,Key=key,Body=(stage/key).read_bytes(),**p["new_args"])
+            assert sha(get(key))==p["new_sha"],key
+            print("UPLOADED",key,p["bytes"],p["new_sha"],flush=True)
+           for p in plan:
+            public_check(p)
+            print("PUBLIC VERIFIED",p["key"],flush=True)
+          except BaseException:
+           print("DEPLOY FAILED; reverting attempted writes",flush=True)
+           errors=[]
+           for p in reversed(touched):
+            try:
+             if sha(get(p["key"]))!=p["old_sha"]:
+              s3.put_object(Bucket=bucket,Key=p["key"],Body=(backup/p["key"]).read_bytes(),**p["old_args"])
+             assert sha(get(p["key"]))==p["old_sha"]
+             print("RESTORED",p["key"],flush=True)
+            except Exception as e:
+             errors.append(p["key"]); print("RESTORE_ERROR",p["key"],type(e).__name__,flush=True)
+           if errors: print("ROLLBACK INCOMPLETE",errors,flush=True)
+           raise
+          print("DEPLOY OK: 10 objects; all SHA256 and HTTP range checks passed",flush=True)
+          
+          PY
+      - name: Retain rendered files
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: freedom-five-rendered
+          path: ${{ runner.temp }}/freedom-five/new
+          if-no-files-found: ignore
+          retention-days: 14
