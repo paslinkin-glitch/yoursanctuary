@@ -1,0 +1,26 @@
+[
+  {
+    "id": "1-03",
+    "before": {
+      "base": "7e52cc385aa7d3754f11e6d7b096cd87f599ecf6e2a26258724cf8bcfcf8cfbb",
+      "low": "117c626c78e9a8370a794b2b9cf4edbd7cf5f2225bc974cc3641095613a21c6a",
+      "high": "5d28ea66c0fbcbf2993562b597535efe03de45c5556cc4da1bf7655ae0e5f7cb"
+    },
+    "source_sha": "48b7019c9d169e5c4d523fa57495c944262d5a99a40238857d4c71df29e23dcf",
+    "base": "new_relise_v2/story 1/1-03.mp4",
+    "low": "new_relise_v2/story 1/1-03-720.mp4",
+    "high": "new_relise_v2/story 1/1-03-1080.mp4"
+  },
+  {
+    "id": "1-04",
+    "before": {
+      "base": "855e3dfb59015a633cb0ceb05af6df16f997720c1e1d53e0e6ced081d18258a7",
+      "low": "f48c1ad170340c408723667fd1bd5dc63485a0c7f9eeeca149f4a01d680760cb",
+      "high": "c8583feb94010092a073a7ca26800e15957572ca342052c186b07ac1afea8a86"
+    },
+    "source_sha": "18c1d0350ffd579df95872bb7c998637d943070df243e2283f52d57f53c3925e",
+    "base": "new_relise_v2/story 1/1-04.mp4",
+    "low": "new_relise_v2/story 1/1-04-720.mp4",
+    "high": "new_relise_v2/story 1/1-04-1080.mp4"
+  }
+]
