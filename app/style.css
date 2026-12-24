@@ -2613,7 +2613,7 @@ body:not(.is-inside) .stage-controls { visibility:hidden; pointer-events:none; }
   #fateFinale .fate-finale-inner { gap: 8px; }
 }
 
-/* Story captions: one line, regular Helvetica, fit before the existing reveal. */
+/* Story captions: one line, Helvetica Light, fit before the existing reveal. */
 @font-face {
   font-family: "YS Story Helvetica";
   src: url("./fonts/helvetica-story-regular.woff2") format("woff2");
@@ -2621,9 +2621,16 @@ body:not(.is-inside) .stage-controls { visibility:hidden; pointer-events:none; }
   font-weight: 400;
   font-display: swap;
 }
+@font-face {
+  font-family: "YS Story Helvetica";
+  src: url("./fonts/helvetica-story-light.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+}
 .stage:not(.is-fate-route) #caption {
   font-family: "YS Story Helvetica", Helvetica, "Helvetica Neue", var(--sans);
-  font-weight: 400;
+  font-weight: 300;
   font-style: normal;
   font-size: clamp(17px, 5vw, 24px);
   max-width: none;
@@ -2637,3 +2644,7 @@ body:not(.is-inside) .stage-controls { visibility:hidden; pointer-events:none; }
   display: inline-block;
   white-space: nowrap;
 }
+
+/* All player routes: retain progress dots and controls, hide only wordmark and numerical counter. */
+.stage .stage-brand,
+.stage .stage-counter { display:none !important; }

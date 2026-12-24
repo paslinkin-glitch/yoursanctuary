@@ -1,4 +1,4 @@
-name: Publish story caption typography v225
+name: Publish story caption typography v226
 on:
   push:
     branches: [main]
@@ -39,12 +39,12 @@ jobs:
           mkdir -p "$RUNNER_TEMP/story-caption-shell"
           cp app/{index.html,style.css,app.js,diagnostics.js,manifest.json,sw.js} "$RUNNER_TEMP/story-caption-shell/"
           mkdir -p "$RUNNER_TEMP/story-caption-shell/fonts"
-          cp app/fonts/helvetica-story-regular.woff2 "$RUNNER_TEMP/story-caption-shell/fonts/"
+          cp app/fonts/helvetica-story-light.woff2 "$RUNNER_TEMP/story-caption-shell/fonts/"
           python scripts/deploy_app.py --apply --app-dir "$RUNNER_TEMP/story-caption-shell" --bucket digital-sanctuary --endpoint https://s3.twcstorage.ru --region ru-1 --backup-dir "$RUNNER_TEMP/story-caption-backup" --public-url https://digital-sanctuary.website.twcstorage.ru/
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: timeweb-story-caption-v225-backup
+          name: timeweb-story-caption-v226-backup
           path: ${{ runner.temp }}/story-caption-backup
           if-no-files-found: ignore
           retention-days: 14

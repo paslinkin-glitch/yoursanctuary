@@ -376,9 +376,9 @@ function checkDirectEntry(result, width, label) {
     label + ': the icon row intercepts touches outside its buttons: ' + result.controlsPointerEvents);
   assert(result.topShare === false && result.bottomShare === true,
     label + ': share is not in the bottom control row: ' + JSON.stringify({ top: result.topShare, bottom: result.bottomShare }));
-  assert(Array.isArray(result.topVisible) && result.topVisible.length === 1 && result.topVisible[0] === 'stage-brand',
-    label + ': the header still shows something besides the brand: ' + JSON.stringify(result.topVisible));
-  assert(result.counter === true, label + ': the scene counter is missing');
+  assert(Array.isArray(result.topVisible) && result.topVisible.length === 0,
+    label + ': the header still shows the wordmark: ' + JSON.stringify(result.topVisible));
+  assert(result.counter === true && result.counterRect && result.counterRect.width === 0 && result.counterRect.height === 0, label + ': the numerical counter must stay hidden');
   const row = result.controlRow;
   assert(row && row.display === 'flex' && row.alignItems === 'center' && row.justifyContent === 'center',
     label + ': the three controls are not one centred flex row: ' + JSON.stringify(row));
@@ -420,10 +420,9 @@ function checkDirectEntry(result, width, label) {
   assert(pause.pauseBars === 'block' && pause.pausePlay === 'none',
     label + ': the pause control does not show two bars at rest');
   assert(result.progressRect && result.counterRect && result.bottomBarRect &&
-    result.progressRect.bottom <= result.counterRect.top + 0.5 &&
-    result.counterRect.bottom <= row.rect.top + 0.5 &&
+    result.progressRect.bottom <= row.rect.top + 0.5 &&
     result.bottomBarRect.bottom <= row.rect.top + 0.5,
-    label + ': the control row is not directly under the progress and counter: ' +
+    label + ': the control row is not directly under the progress: ' +
       JSON.stringify({ progress: result.progressRect, counter: result.counterRect, row: row.rect }));
   assert(result.hud.position === 'absolute' && result.hud.pointerEvents === 'none' &&
     result.hud.visibility === 'visible' && Number(result.hud.opacity) > 0.99,
@@ -1191,18 +1190,18 @@ async function run() {
       const caption = document.getElementById('caption'), span = document.getElementById('captionText');
       const text = span.textContent, size = span.style.fontSize, visible = caption.classList.contains('is-visible');
       const sample = 'Последнее тепло растворялось в сумерках';
-      if (document.fonts) await document.fonts.load('400 20px "YS Story Helvetica"', sample);
+      if (document.fonts) await document.fonts.load('300 20px "YS Story Helvetica"', sample);
       span.textContent = sample; caption.classList.add('is-visible');
       window.dispatchEvent(new Event('resize'));
       const result = { width: caption.clientWidth, textWidth: span.getBoundingClientRect().width,
         font: getComputedStyle(span).fontFamily, fontSize: getComputedStyle(span).fontSize,
         weight: getComputedStyle(span).fontWeight, wrap: getComputedStyle(span).whiteSpace,
-        loaded: document.fonts && [...document.fonts].some(f => f.family.includes('YS Story Helvetica') && f.status === 'loaded') };
+        loaded: document.fonts && [...document.fonts].some(f => f.family.includes('YS Story Helvetica') && f.weight === '300' && f.status === 'loaded') };
       span.textContent = text; span.style.fontSize = size; caption.classList.toggle('is-visible', visible);
       return result;
     })()`);
     assert(storyCaptionFit.loaded && storyCaptionFit.font.includes('YS Story Helvetica') &&
-      storyCaptionFit.wrap === 'nowrap' && storyCaptionFit.weight === '400' &&
+      storyCaptionFit.wrap === 'nowrap' && storyCaptionFit.weight === '300' &&
       storyCaptionFit.textWidth <= storyCaptionFit.width + 0.5,
       'Story caption failed actual one-line fit: ' + JSON.stringify(storyCaptionFit));
     console.log('STORY_CAPTION_FIT_PASS', width, JSON.stringify(storyCaptionFit));
@@ -1548,8 +1547,8 @@ async function run() {
     image: document.querySelector('.scene-image').getAttribute('src')
   }))()`);
   assert.equal(afterLandingSwipe.counter, '02 / 03', 'Landing swipe did not advance the slide');
-  assert.equal(afterLandingSwipe.headline, 'Своя дорога.', 'Landing swipe did not update the copy');
-  assert(afterLandingSwipe.image.endsWith('slide-journey.webp'), 'Landing swipe did not update the photograph');
+  assert.equal(afterLandingSwipe.headline, 'Ближе к звёздам.', 'Landing swipe did not update the copy');
+  assert(afterLandingSwipe.image.endsWith('slide-stars.webp'), 'Landing swipe did not update the photograph');
   const swipeBackStart = await evaluate(`(() => ({
     href: location.href,
     historyLength: history.length,

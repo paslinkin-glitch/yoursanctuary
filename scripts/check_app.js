@@ -1006,12 +1006,12 @@ check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
 const diagnosticsSource = read('diagnostics.js');
-check('version: shell, manifest and diagnostics are synchronized at v225',
-  VERSION === '225' &&
-  /sanctuary-shell-v225/.test(swSource) &&
-  /PANEL_VERSION = '225'/.test(diagnosticsSource) &&
-  /application shell \(v225\)/.test(appSource) &&
-  manifest.icons.every((icon) => /\?v=225$/.test(icon.src)) &&
+check('version: shell, manifest and diagnostics are synchronized at v226',
+  VERSION === '226' &&
+  /sanctuary-shell-v226/.test(swSource) &&
+  /PANEL_VERSION = '226'/.test(diagnosticsSource) &&
+  /application shell \(v226\)/.test(appSource) &&
+  manifest.icons.every((icon) => /\?v=226$/.test(icon.src)) &&
   !/\.\/manifest\.json\?v=/.test(indexHtml) &&
   !/\?v=(?:202|203|204|205|206|207|208|209|210|211|212|213|214|215|216|217|218|219|220|221)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json'].forEach((file) => {
@@ -1092,7 +1092,8 @@ check('icons: the HUD uses three 24 px line icons with the v217 stroke',
   /nextMusicLabel/.test(appSource) && /nextMusic: 'Сменить музыку'/.test(appSource));
 const bottomBarHtml = (indexHtml.match(/<div class="stage-bottom-bar">[\s\S]*?<\/div>/) || [''])[0];
 const stageTopHtml = (indexHtml.match(/<header class="stage-top">[\s\S]*?<\/header>/) || [''])[0];
-check('HUD: the counter stays above the three-control row and the header has only the brand',
+check('HUD: the hidden counter and wordmark nodes remain for runtime, with three visible controls',
+  /\.stage \.stage-brand,\s*\.stage \.stage-counter \{ display:none !important; \}/.test(styleSource) &&
   /id="stageCounterCurrent"/.test(indexHtml) && /id="stageCounterTotal"/.test(indexHtml) &&
   /el\.stageCounterCurrent = byId\('stageCounterCurrent'\)/.test(appSource) &&
   /<span class="stage-brand">Твое пространство<\/span>/.test(stageTopHtml) &&
@@ -1117,8 +1118,8 @@ check('story choice: equal portrait cards, restrained border and shadow use the 
   /#storyChoice \.choice-cards\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/.test(indexHtml) &&
   /#storyChoice \.choice-card\{min-height:clamp\(220px,41dvh,450px\);[^}]*border:1px solid rgba\(var\(--player-gold-rgb\),\.24\);border-radius:8px;box-shadow:0 10px 26px rgba\(0,0,0,\.30\)/.test(indexHtml));
 check('story choice: corrected stars photo is versioned on the card and first-frame poster',
-  indexHtml.includes("background-image:url('./assets/story-stars.webp?v=225')") &&
-  appSource.includes("return './assets/story-stars.webp?v=225'") && exists('assets/story-stars.webp'));
+  indexHtml.includes("background-image:url('./assets/story-stars.webp?v=226')") &&
+  appSource.includes("return './assets/story-stars.webp?v=226'") && exists('assets/story-stars.webp'));
 check('HUD: the icon row is pointer-transparent except for its buttons',
   /\.stage \.stage-controls \{ pointer-events:none; \}/.test(styleSource) &&
   /\.stage-controls \.stage-audio,\s*\.stage-controls \.stage-hold-hint,\s*\.stage-controls \.stage-share \{[\s\S]*?pointer-events:\s*auto;[\s\S]*?touch-action:\s*none;/.test(styleSource) &&
@@ -1270,9 +1271,9 @@ cssUrls.forEach((ref) => {
   check('css asset exists: ' + file, exists(file));
 });
 const fontCount = (styleSource.match(/@font-face/g) || []).length;
-check('css: existing fonts plus story Helvetica', fontCount === 5, String(fontCount));
-check('story captions: local font cached', shellFiles.has('fonts/helvetica-story-regular.woff2') && exists('fonts/helvetica-story-regular.woff2'));
-check('story captions: one line in regular Helvetica', styleSource.includes('.stage:not(.is-fate-route) #caption {') && styleSource.includes('font-family: "YS Story Helvetica"') && styleSource.includes('white-space: nowrap;'));
+check('css: existing fonts plus two story Helvetica faces', fontCount === 6, String(fontCount));
+check('story captions: local font cached', shellFiles.has('fonts/helvetica-story-light.woff2') && exists('fonts/helvetica-story-light.woff2'));
+check('story captions: one line in Helvetica Light', styleSource.includes('.stage:not(.is-fate-route) #caption {') && styleSource.includes('font-family: "YS Story Helvetica"') && styleSource.includes('helvetica-story-light.woff2') && styleSource.includes('font-weight: 300;') && styleSource.includes('white-space: nowrap;'));
 
 check('css: Cormorant Garamond and Manrope are served locally',
   /fonts\/cormorant-garamond-cyrillic\.woff2/.test(styleSource) &&
