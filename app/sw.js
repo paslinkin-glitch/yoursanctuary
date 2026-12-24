@@ -1,7 +1,7 @@
-/* Yoursanctuary — service worker (sanctuary-shell-v224). */
+/* Yoursanctuary — service worker (sanctuary-shell-v225). */
 'use strict';
 
-const VERSION = '224';
+const VERSION = '225';
 const CACHE = 'sanctuary-shell-v' + VERSION;
 const CACHE_PREFIX = 'sanctuary-shell-';
 const NETWORK_TIMEOUT_MS = 4200;
@@ -9,28 +9,29 @@ const NETWORK_TIMEOUT_MS = 4200;
 /* Every shell file carries the same version marker as index.html. The whole
    list is mandatory: a partial shell must not activate. */
 const SHELL = [
-  './index.html?v=224',
-  './privacy.html?v=224',
-  './style.css?v=224',
-  './app.js?v=224',
-  './diagnostics.js?v=224',
-  './player.js?v=224',
-  './buffer.js?v=224',
-  './audio.js?v=224',
-  './videos-data.js?v=224',
-  './videos-pexels.js?v=224',
-  './videos-unified.js?v=224',
-  './manifest.json?v=224',
-  './assets/sanctuary-mark.svg?v=224',
+  './index.html?v=225',
+  './privacy.html?v=225',
+  './style.css?v=225',
+  './app.js?v=225',
+  './diagnostics.js?v=225',
+  './player.js?v=225',
+  './buffer.js?v=225',
+  './audio.js?v=225',
+  './videos-data.js?v=225',
+  './videos-pexels.js?v=225',
+  './videos-unified.js?v=225',
+  './manifest.json?v=225',
+  './assets/sanctuary-mark.svg?v=225',
+  './fonts/helvetica-story-regular.woff2',
   './fonts/cormorant-garamond-cyrillic.woff2',
   './fonts/cormorant-garamond-latin.woff2',
   './fonts/manrope-cyrillic.woff2',
   './fonts/manrope-latin.woff2',
-  './icon-192.png?v=224',
-  './icon-512.png?v=224',
-  './icon-512-maskable.png?v=224',
+  './icon-192.png?v=225',
+  './icon-512.png?v=225',
+  './icon-512-maskable.png?v=225',
   './apple-touch-icon.png',
-  './favicon.ico', './assets/brand-icon.svg?v=224', './favicon-48.png?v=224'
+  './favicon.ico', './assets/brand-icon.svg?v=225', './favicon-48.png?v=225'
 ];
 
 function isCacheable(response) {
@@ -122,7 +123,7 @@ self.addEventListener('fetch', function (event) {
       if (!response.ok) throw new Error('navigation');
       return response;
     }).catch(function() {
-      return matchInCurrentCache('./index.html?v=224', false).then(function(hit) {
+      return matchInCurrentCache('./index.html?v=225', false).then(function(hit) {
         return hit || offlineFallback();
       });
     }));
@@ -180,7 +181,7 @@ function cachedFallback(request) {
   return matchInCurrentCache(request, false).then(function (hit) {
     if (hit) return hit;
     if (request.mode !== 'navigate') return Response.error();
-    return matchInCurrentCache('./index.html?v=224', false).then(function (shell) {
+    return matchInCurrentCache('./index.html?v=225', false).then(function (shell) {
       return shell || offlineFallback();
     });
   });

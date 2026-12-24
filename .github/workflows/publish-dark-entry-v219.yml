@@ -1,4 +1,4 @@
-name: Publish mobile Full HD v224
+name: Publish story caption typography v225
 on:
   push:
     branches: [main]
@@ -23,6 +23,7 @@ jobs:
         run: |
           set -e
           for file in app/*.js; do node --check "$file"; done
+          node scripts/check_story_caption.js
           node scripts/check_app.js
       - uses: actions/setup-python@v5
         with:
@@ -35,13 +36,15 @@ jobs:
         run: |
           set -e
           test -n "$S3_ACCESS_KEY" && test -n "$S3_SECRET_KEY" || { echo "Timeweb credentials are unavailable"; exit 1; }
-          mkdir -p "$RUNNER_TEMP/gold-player-shell"
-          cp app/{index.html,style.css,app.js,player.js,diagnostics.js,manifest.json,sw.js,privacy.html} "$RUNNER_TEMP/gold-player-shell/"
-          python scripts/deploy_app.py --apply --app-dir "$RUNNER_TEMP/gold-player-shell" --bucket digital-sanctuary --endpoint https://s3.twcstorage.ru --region ru-1 --backup-dir "$RUNNER_TEMP/gold-player-backup" --public-url https://digital-sanctuary.website.twcstorage.ru/
+          mkdir -p "$RUNNER_TEMP/story-caption-shell"
+          cp app/{index.html,style.css,app.js,diagnostics.js,manifest.json,sw.js} "$RUNNER_TEMP/story-caption-shell/"
+          mkdir -p "$RUNNER_TEMP/story-caption-shell/fonts"
+          cp app/fonts/helvetica-story-regular.woff2 "$RUNNER_TEMP/story-caption-shell/fonts/"
+          python scripts/deploy_app.py --apply --app-dir "$RUNNER_TEMP/story-caption-shell" --bucket digital-sanctuary --endpoint https://s3.twcstorage.ru --region ru-1 --backup-dir "$RUNNER_TEMP/story-caption-backup" --public-url https://digital-sanctuary.website.twcstorage.ru/
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: timeweb-mobile-fullhd-v224-backup
-          path: ${{ runner.temp }}/gold-player-backup
+          name: timeweb-story-caption-v225-backup
+          path: ${{ runner.temp }}/story-caption-backup
           if-no-files-found: ignore
           retention-days: 14

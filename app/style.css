@@ -2612,3 +2612,28 @@ body:not(.is-inside) .stage-controls { visibility:hidden; pointer-events:none; }
   #fateFinale .fate-card-frame { width: min(74vw, 250px, calc((100dvh - 115px) * .8)); }
   #fateFinale .fate-finale-inner { gap: 8px; }
 }
+
+/* Story captions: one line, regular Helvetica, fit before the existing reveal. */
+@font-face {
+  font-family: "YS Story Helvetica";
+  src: url("./fonts/helvetica-story-regular.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+.stage:not(.is-fate-route) #caption {
+  font-family: "YS Story Helvetica", Helvetica, "Helvetica Neue", var(--sans);
+  font-weight: 400;
+  font-style: normal;
+  font-size: clamp(17px, 5vw, 24px);
+  max-width: none;
+  white-space: nowrap;
+  letter-spacing: 0;
+  text-wrap: nowrap;
+  overflow-wrap: normal;
+  font-synthesis: none;
+}
+.stage:not(.is-fate-route) #captionText {
+  display: inline-block;
+  white-space: nowrap;
+}
