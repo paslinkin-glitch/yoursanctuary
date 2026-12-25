@@ -36,7 +36,7 @@ with sync_playwright() as p:
               document.body.classList.toggle('is-stars-finale',route==='stars');
               document.body.classList.toggle('is-fate-finale',route==='fate');
               if(route==='fate')openFateFinale(kind); else if(route==='stars')openStarsFinale(); else openFinale();
-            }; window.__testFateLock = function(){return state.locked;}; window.__testEntrance = function(){abortSession('test');}; window.__testInside = function(){return state.inside && !!state.session;}; window.__testFirstFrame = function(){if(!state.inside || !currentClip())return false; handleFrameReady(currentClip());return true;};"""
+            }; window.__testHud = function(){setControls(true);updateStageHud(state.index,currentClip());}; window.__testFateLock = function(){return state.locked;}; window.__testEntrance = function(){abortSession('test');}; window.__testInside = function(){return state.inside && !!state.session;}; window.__testFirstFrame = function(){if(!state.inside || !currentClip())return false; handleFrameReady(currentClip());return true;};"""
             start="  if (document.readyState === 'loading') {"
             source=source.replace(start,hook+"\n"+start)
             return r.fulfill(status=200,content_type='application/javascript',body=source)
@@ -89,6 +89,16 @@ Object.defineProperty(navigator,'share',{configurable:true,value:async ({files})
     }''')
     page.wait_for_function("window.__testInside()")
     page.locator('#entry').wait_for(state='hidden',timeout=8000)
+    # Check the actual visible player HUD, not a redrawn icon mockup.
+    page.evaluate("window.__testHud()")
+    assert page.locator('.stage-controls').is_visible()
+    metrics=page.locator('.stage-controls .stage-icon').evaluate_all("els=>els.map(e=>({box:e.getBoundingClientRect().width,height:e.getBBox().height,stroke:e.getAttribute('stroke-width')}))")
+    assert len(metrics)==3 and all(m['box']==24 and 14<=m['height']<=17 and m['stroke']=='1.6' for m in metrics), metrics
+    assert page.locator('.stage-progress-tick.is-active').count()==1
+    assert page.locator('.stage-progress-tick.is-active').evaluate("e=>getComputedStyle(e).boxShadow")!='none'
+    assert page.locator('.stage-progress-tick:not(.is-active)').evaluate_all("els=>els.every(e=>getComputedStyle(e).boxShadow==='none')")
+    page.locator('.stage-bottom').screenshot(path=str(OUT/'player-controls.png'))
+
 
     for story,prefix in [('fate','F'),('journey','P'),('stars','S')]:
         page.evaluate("([story])=>window.__testCard(story,537,'ru','quick')",[story])

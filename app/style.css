@@ -2052,7 +2052,7 @@ body.is-stars-finale .finale {
 .stage .stage-progress, .stage.is-zero-ui .stage-progress { display:grid; width:112px; gap:10px; margin:0 auto 8px; height:12px; align-items:center; background:none; border:0; }
 .stage .stage-progress-tick { width:4px; height:4px; border-radius:50%; background:var(--progress-off); justify-self:center; }
 .stage .stage-progress-tick.is-on { background:var(--progress-on); }
-.stage .stage-progress-tick.is-active { background:var(--player-gold); transform:scale(1.5); animation:episode-pulse 2s ease-in-out infinite; }
+.stage .stage-progress-tick.is-active { background:var(--player-gold); box-shadow:0 0 5px rgba(var(--player-gold-rgb),.38); transform:scale(1.5); animation:episode-pulse 2s ease-in-out infinite; }
 @keyframes episode-pulse { 50% { transform:scale(2); opacity:.7; } }
 .stage .stage-progress,
 .stage .stage-bottom-bar { opacity:1; visibility:visible; }
@@ -2729,7 +2729,7 @@ body:not(.is-inside) .stage-controls { visibility:hidden; pointer-events:none; }
 }
 
 
-/* v235 — charcoal return screen, no image or video request. */
+/* v236 — charcoal return screen, no image or video request. */
 #entry:not([hidden]) .entry-bg {
   background:radial-gradient(ellipse 85% 55% at 67% 34%,#15191a 0%,transparent 100%),
     radial-gradient(ellipse 70% 46% at 10% 75%,#101110 0%,transparent 100%),#0b0d0e!important;
