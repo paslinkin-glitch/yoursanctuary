@@ -1,0 +1,96 @@
+name: Diary Telegram 2026-12-25 (one-time)
+on:
+  push:
+    branches: ['postzen-diary-20261225-1932-v1']
+    paths: ['.github/workflows/postzen-diary-20261225.yml']
+permissions:
+  contents: read
+concurrency:
+  group: ys-diary-20261225-telegram-v1
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Verify exact account and generate ephemeral transfer key
+        id: prepare
+        env:
+          POSTZEN_API_KEY: ${{ secrets.POSTZEN_API_KEY }}
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs=require('fs'),c=require('crypto'),p=process.env;
+          const api='https://api.postzen.dev/v1', h={Authorization:'Bearer '+p.POSTZEN_API_KEY};
+          (async()=>{
+            const r=await fetch(api+'/accounts',{headers:h}); if(!r.ok)throw Error('accounts HTTP '+r.status);
+            const a=(await r.json()).accounts.filter(x=>x.platform==='telegram'&&x.status==='connected'&&[x.username,x.displayName].some(v=>String(v||'').replace(/^@/,'').toLowerCase()==='yoursanctuary_ru'));
+            if(a.length!==1)throw Error('Exact connected Telegram channel not confirmed');
+            const kp=c.generateKeyPairSync('x25519');
+            fs.writeFileSync(p.RUNNER_TEMP+'/ys_key.der',kp.privateKey.export({format:'der',type:'pkcs8'}),{mode:0o600});
+            const pub=kp.publicKey.export({format:'der',type:'spki'}).toString('base64url');
+            fs.writeFileSync(p.RUNNER_TEMP+'/ys_pub.txt',pub);
+            fs.appendFileSync(p.GITHUB_OUTPUT,'pub='+pub+'\n');
+            console.log('Verified connected Telegram @yoursanctuary_ru. Public transfer key ready.');
+          })().catch(e=>{console.error(e.message);process.exit(1)});
+          NODE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: diary-public-key-${{ steps.prepare.outputs.pub }}
+          path: ${{ runner.temp }}/ys_pub.txt
+          retention-days: 1
+      - name: Confirm history, receive only encrypted diary and publish once
+        env:
+          POSTZEN_API_KEY: ${{ secrets.POSTZEN_API_KEY }}
+          GH_READ_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          trap 'rm -f "$RUNNER_TEMP/ys_key.der" "$RUNNER_TEMP/ys_pub.txt"' EXIT
+          node <<'NODE'
+          const fs=require('fs'),c=require('crypto'),p=process.env,job='ys-diary-20261225-telegram-v1';
+          const api='https://api.postzen.dev/v1', digest=x=>c.createHash('sha256').update(x).digest('hex'), wait=ms=>new Promise(r=>setTimeout(r,ms));
+          async function apiJSON(path,method='GET',body,extra={}) {
+            const r=await fetch(api+path,{method,headers:{Authorization:'Bearer '+p.POSTZEN_API_KEY,'Content-Type':'application/json',...extra},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(45000)});
+            if(!r.ok)throw Error(method+' '+path+' HTTP '+r.status+'; no automatic retry');
+            return r.json();
+          }
+          (async()=>{
+            let packet;
+            for(let i=0;i<65;i++){const r=await fetch('https://api.github.com/repos/paslinkin-glitch/yoursanctuary/contents/marketing-transfer/diary-20261225.enc.json?ref=postzen-diary-20261225-1932-v1',{headers:{Authorization:'Bearer '+p.GH_READ_TOKEN,Accept:'application/vnd.github+json'},signal:AbortSignal.timeout(12000)});if(r.ok){const f=await r.json();packet=JSON.parse(Buffer.from(f.content,'base64').toString('utf8'));break;}if(r.status!==404)throw Error('Encrypted packet HTTP '+r.status);await wait(4500);}
+            if(!packet)throw Error('No encrypted packet received');
+            const priv=c.createPrivateKey({key:fs.readFileSync(p.RUNNER_TEMP+'/ys_key.der'),format:'der',type:'pkcs8'}),peer=c.createPublicKey({key:Buffer.from(packet.pub,'base64url'),format:'der',type:'spki'});
+            const key=Buffer.from(c.hkdfSync('sha256',c.diffieHellman({privateKey:priv,publicKey:peer}),Buffer.from(job),'ys-diary-envelope',32));
+            const data=Buffer.from(packet.cipher,'base64'); if(digest(data)!==packet.sha)throw Error('Cipher digest mismatch');
+            const dec=c.createDecipheriv('aes-256-gcm',key,Buffer.from(packet.iv,'base64'));dec.setAAD(Buffer.from(job));dec.setAuthTag(Buffer.from(packet.tag,'base64'));
+            const material=JSON.parse(Buffer.concat([dec.update(data),dec.final()]).toString('utf8'));
+            const img=Buffer.from(material.media,'base64'),caption=material.caption;
+            if(img.length!==175227||digest(img)!=='34831d2a370a5ffc2a903a42dfde376ca1a8dfdfd636494ff8e41fd3be298756'||digest(Buffer.from(caption))!=='7c3b34170218b4e0e767fe1e79abe9ec3777bbf186163f040c6a2345b88b2f02')throw Error('Media or caption integrity mismatch');
+            const accounts=(await apiJSON('/accounts')).accounts,match=accounts.filter(x=>x.platform==='telegram'&&x.status==='connected'&&[x.username,x.displayName].some(v=>String(v||'').replace(/^@/,'').toLowerCase()==='yoursanctuary_ru'));
+            if(match.length!==1)throw Error('Exact Telegram account not confirmed');
+            const id=match[0]._id, seen=new Set(), norm=x=>String(x||'').replace(/\s+/g,' ').trim();
+            let usage=0,duplicate;
+            for(const a of accounts){for(let page=1;page<=10;page++){
+              const data=(await apiJSON('/posts?accountId='+encodeURIComponent(a._id)+'&limit=100&page='+page)).posts;
+              if(!Array.isArray(data))throw Error('Invalid PostZen history');
+              for(const post of data){if(a._id===id&&norm(post.content||post.caption)===norm(caption)&&!['failed','canceled','draft'].includes(post.status))duplicate=post;
+                if(seen.has(post._id))continue;seen.add(post._id);
+                if(String(post.createdAt||'').startsWith('2026-12'))for(const target of post.platforms||[])if(['published','scheduled','queued','publishing'].includes(target.status||post.status))usage++;
+              } if(data.length<100)break;if(page===10)throw Error('History pagination limit');
+            }}
+            console.log('History verified; counted December platform posts: '+usage);
+            if(duplicate){console.log(JSON.stringify({status:duplicate.status,platforms:duplicate.platforms?.map(x=>({platform:x.platform,status:x.status,platformPostUrl:x.platformPostUrl}))}));return;}
+            if(usage>=20)throw Error('Free-plan monthly allowance may be exhausted; no publication or payment attempted');
+            const pres=await apiJSON('/media/presign','POST',{filename:'YS_Diary_2026-12-25_RU.jpg',contentType:'image/jpeg',size:img.length});
+            if(!pres.uploadUrl||!pres.publicUrl)throw Error('Missing media upload destination');
+            const upload=await fetch(pres.uploadUrl,{method:'PUT',headers:{'Content-Type':'image/jpeg'},body:img,signal:AbortSignal.timeout(45000)});if(!upload.ok)throw Error('Media upload HTTP '+upload.status);
+            const response=await apiJSON('/posts','POST',{content:caption,platforms:[{platform:'telegram',accountId:id}],mediaItems:[{url:pres.publicUrl}],publishNow:true},{'x-request-id':job});
+            const pid=(response.post||response.existingPost)?._id;if(!pid)throw Error('Publication response uncertain; do not retry');
+            console.log('PostZen accepted post ID '+pid);
+            for(let i=0;i<18;i++){const result=await apiJSON('/posts/'+encodeURIComponent(pid)),post=result.post||result,t=post.platforms?.filter(x=>x.platform==='telegram');
+              console.log(JSON.stringify({id:pid,status:post.status,platforms:t?.map(x=>({platform:x.platform,status:x.status,platformPostUrl:x.platformPostUrl}))}));
+              if(post.status==='published'&&t?.some(x=>x.status==='published'&&x.platformPostUrl))return;
+              if(['failed','canceled','partially_published'].includes(post.status))throw Error('Post terminal status '+post.status);
+              await wait(5000);
+            }throw Error('Post status not confirmed; do not retry');
+          })().catch(e=>{console.error(e.message);process.exit(1)});
+          NODE
