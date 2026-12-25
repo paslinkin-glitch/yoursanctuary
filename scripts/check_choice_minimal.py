@@ -59,8 +59,9 @@ with sync_playwright() as p:
         assert page.locator('#storyChoice .choice-card-meta').evaluate_all("els=>els.every(e=>Number(getComputedStyle(e).opacity)>=.9)")
         assert 'brightness' in page.locator('#chooseJourney').evaluate("e=>getComputedStyle(e,'::before').filter")
         assert 'saturate' in page.locator('#chooseStars').evaluate("e=>getComputedStyle(e,'::before').filter")
-        assert page.locator('#continueFlow').evaluate("e=>getComputedStyle(e,'::after').width")=='18px'
+        assert page.locator('#continueFlow').evaluate("e=>getComputedStyle(e,'::after').width")=='16px'
         assert page.locator('#continueFlow').evaluate("e=>getComputedStyle(e,'::after').maskImage")!='none'
+        assert page.locator('#continueFlow').evaluate("e=>getComputedStyle(e).columnGap")=='8px'
         assert page.locator('#chooseJourneyTitle').inner_text()=='Путь'
         assert page.locator('#chooseStarsTitle').inner_text()=='К звёздам'
         for id in ['chooseJourney','chooseStars','continueFlow','choiceExit']:
