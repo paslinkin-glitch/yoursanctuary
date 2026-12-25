@@ -1,0 +1,29 @@
+name: Preview minimal choice v238
+on:
+  push:
+    branches: ['preview/choice-v238']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright
+      - name: Render real screen at 3 mobile sizes
+        run: |
+          if ! command -v google-chrome && ! command -v google-chrome-stable; then
+            python -m playwright install --with-deps chromium
+          fi
+          python scripts/check_choice_minimal.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: choice-preview
+          path: /tmp/yoursanctuary-choice-test
+          retention-days: 7

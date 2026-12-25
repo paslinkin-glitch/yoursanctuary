@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v237). */
+/* Yoursanctuary — application shell (v238). */
 (function () {
   'use strict';
 
@@ -1368,7 +1368,7 @@
   function firstFramePoster(route) {
     var name = routeName(route);
     if (name === 'journey') return './assets/story-journey.webp';
-    if (name === 'stars') return './assets/story-stars.webp?v=237';
+    if (name === 'stars') return './assets/story-stars.webp?v=238';
     return '';
   }
 
@@ -1842,7 +1842,7 @@
     panel.hidden = false;
     var ru = state.lang === 'ru';
     var pack = I18N[state.lang] || I18N.en;
-    byId('chooseJourneyTitle').textContent = ru ? 'Путешествие' : 'Journey';
+    byId('chooseJourneyTitle').textContent = ru ? 'Путь' : 'Journey';
     byId('chooseStarsTitle').textContent = ru ? 'К звёздам' : 'To the stars';
     byId('chooseJourneyMeta').textContent = pack.choiceJourneyMeta || '2 min 20 s';
     byId('chooseStarsMeta').textContent = pack.choiceStarsMeta || '2 min 20 s';
@@ -3549,7 +3549,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=237', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=238', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

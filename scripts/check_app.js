@@ -1006,12 +1006,12 @@ check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
 const diagnosticsSource = read('diagnostics.js');
-check('version: shell, manifest and diagnostics are synchronized at v237',
-  VERSION === '237' &&
-  /sanctuary-shell-v237/.test(swSource) &&
-  /PANEL_VERSION = '237'/.test(diagnosticsSource) &&
-  /application shell \(v237\)/.test(appSource) &&
-  manifest.icons.every((icon) => /\?v=237$/.test(icon.src)) &&
+check('version: shell, manifest and diagnostics are synchronized at v238',
+  VERSION === '238' &&
+  /sanctuary-shell-v238/.test(swSource) &&
+  /PANEL_VERSION = '238'/.test(diagnosticsSource) &&
+  /application shell \(v238\)/.test(appSource) &&
+  manifest.icons.every((icon) => /\?v=238$/.test(icon.src)) &&
   !/\.\/manifest\.json\?v=/.test(indexHtml) &&
   !/\?v=(?:202|203|204|205|206|207|208|209|210|211|212|213|214|215|216|217|218|219|220|221)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json'].forEach((file) => {
@@ -1114,12 +1114,14 @@ check('HUD: scoped neutral foreground token applies to text, icons and progress'
   /\.stage \.stage-progress-tick \{[^}]*background:var\(--progress-off\)/.test(styleSource) &&
   /\.stage \.stage-progress-tick\.is-active \{[^}]*background:var\(--player-gold\)/.test(styleSource) &&
   !/color:rgba\(255,255,255,\.92\)/.test(styleSource));
-check('story choice: equal portrait cards, restrained border and shadow use the established palette',
+check('story choice: equal portrait photos, separate typography, and no decorative cards',
   /#storyChoice \.choice-cards\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/.test(indexHtml) &&
-  /#storyChoice \.choice-card\{min-height:clamp\(220px,41dvh,450px\);[^}]*border:1px solid rgba\(var\(--player-gold-rgb\),\.24\);border-radius:8px;box-shadow:0 10px 26px rgba\(0,0,0,\.30\)/.test(indexHtml));
+  /#storyChoice \.choice-card\{[^}]*border:0;[^}]*box-shadow:none/.test(indexHtml) &&
+  /#storyChoice \.choice-card::before\{position:relative/.test(indexHtml) &&
+  /#storyChoice \.choice-card::after\{display:none/.test(indexHtml));
 check('story choice: corrected stars photo is versioned on the card and first-frame poster',
-  indexHtml.includes("background-image:url('./assets/story-stars.webp?v=237')") &&
-  appSource.includes("return './assets/story-stars.webp?v=237'") && exists('assets/story-stars.webp'));
+  indexHtml.includes("background-image:url('./assets/story-stars.webp?v=238')") &&
+  appSource.includes("return './assets/story-stars.webp?v=238'") && exists('assets/story-stars.webp'));
 check('HUD: the icon row is pointer-transparent except for its buttons',
   /\.stage \.stage-controls \{ pointer-events:none; \}/.test(styleSource) &&
   /\.stage-controls \.stage-audio,\s*\.stage-controls \.stage-hold-hint,\s*\.stage-controls \.stage-share \{[\s\S]*?pointer-events:\s*auto;[\s\S]*?touch-action:\s*none;/.test(styleSource) &&
@@ -6274,7 +6276,7 @@ async function auditFateRoute() {
   h.app().nextFrame();
   await h.wait(3300);
   check('fate: scene 31 opens story choice', state.index === 29 && state.storyActive && h.element('storyChoice').hidden === false);
-  check('fate: both story choices are localized', (state.lang === 'ru' ? h.element('chooseJourneyTitle').textContent === 'Путешествие' && h.element('chooseStarsTitle').textContent === 'К звёздам' : h.element('chooseJourneyTitle').textContent === 'Journey' && h.element('chooseStarsTitle').textContent === 'To the stars'));
+  check('fate: both story choices are localized', (state.lang === 'ru' ? h.element('chooseJourneyTitle').textContent === 'Путь' && h.element('chooseStarsTitle').textContent === 'К звёздам' : h.element('chooseJourneyTitle').textContent === 'Journey' && h.element('chooseStarsTitle').textContent === 'To the stars'));
   check('fate: the story cards describe their duration and direction',
     h.element('chooseJourneyMeta').textContent.indexOf('2') === 0 &&
     h.element('chooseStarsMeta').textContent.indexOf('2') === 0);
