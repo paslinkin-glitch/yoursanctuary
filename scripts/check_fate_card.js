@@ -21,6 +21,11 @@ assert(/id="storyCard" width="1080" height="1350"/.test(story),'both story final
 assert(/id="storySaveBtn"/.test(story),'stories have PNG download');
 assert(/journey-card-03.webp/.test(js)&&/stars-card-07.webp/.test(js),'route-specific photos');
 assert(/state.route === 'fate' \? el.fateCard : el.storyCard/.test(js),'choose canvas by route');
+assert(/id="storyCardBrand"/.test(story) && /id="fateFinaleBrand"/.test(section),'both visible finale brand labels are addressable');
+const brandSource=js.slice(js.indexOf('  function renderFinaleBrand() {'),js.indexOf('  function renderFinaleCopy() {'));
+assert(brandSource.includes("state.lang === 'ru' ? 'Твое пространство' : 'Your sanctuary'"),'finale brand follows selected locale');
+assert(brandSource.includes("byId('storyCardBrand')") && brandSource.includes("byId('fateFinaleBrand')"),'both finale layouts reuse locale');
+assert(/function drawFateCard\(kind\) \{\s*renderFinaleBrand\(\);/.test(js),'all three card routes render the localized brand');
 console.log('PASS: all story routes have the postcard');
 assert(fs.existsSync(path.join(app,'fonts/georgia-card-regular.woff2')),'embedded Georgia font');
 const vm=require('vm');

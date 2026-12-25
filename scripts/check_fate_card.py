@@ -36,7 +36,7 @@ with sync_playwright() as p:
               document.body.classList.toggle('is-stars-finale',route==='stars');
               document.body.classList.toggle('is-fate-finale',route==='fate');
               if(route==='fate')openFateFinale(kind); else if(route==='stars')openStarsFinale(); else openFinale();
-            }; window.__testHud = function(){setControls(true);updateStageHud(state.index,currentClip());}; window.__testFateLock = function(){return state.locked;}; window.__testEntrance = function(){abortSession('test');}; window.__testInside = function(){return state.inside && !!state.session;}; window.__testFirstFrame = function(){if(!state.inside || !currentClip())return false; handleFrameReady(currentClip());return true;};"""
+            }; window.__testHud = function(){setControls(true);updateStageHud(state.index,currentClip());}; window.__testFateLock = function(){return state.locked;}; window.__testEntrance = function(){abortSession('test');}; window.__testInside = function(){return state.inside && !!state.session;}; window.__testFinaleLanguage = function(lang){ applyLanguage(lang,false); }; window.__testFirstFrame = function(){if(!state.inside || !currentClip())return false; handleFrameReady(currentClip());return true;};"""
             start="  if (document.readyState === 'loading') {"
             source=source.replace(start,hook+"\n"+start)
             return r.fulfill(status=200,content_type='application/javascript',body=source)
@@ -131,6 +131,16 @@ Object.defineProperty(navigator,'share',{configurable:true,value:async ({files})
         shared=page.evaluate("window.__cardShare")
         assert shared['name']==f'yoursanctuary-{story}-{prefix}-537-25.png'
         assert shared['type']=='image/png' and shared['signature']==[137,80,78,71,13,10,26,10] and shared['size']>10000
+        brand=page.locator('#fateFinaleBrand' if story=='fate' else '#storyCardBrand')
+        assert brand.is_visible() and brand.text_content()=='Твое пространство'
+        page.evaluate("window.__testFinaleLanguage('en')")
+        assert brand.text_content()=='Your sanctuary' and btn.inner_text()=='Share'
+        page.wait_for_function("(id)=>!document.getElementById(id).disabled",arg='fateSaveBtn' if story=='fate' else 'storySaveBtn')
+        page.screenshot(path=str(OUT/f'{story}-en.png'))
+        page.evaluate("window.__testFinaleLanguage('ru')")
+        assert brand.text_content()=='Твое пространство' and btn.inner_text()=='Поделиться'
+        page.wait_for_function("(id)=>!document.getElementById(id).disabled",arg='fateSaveBtn' if story=='fate' else 'storySaveBtn')
+
     # Desktop/older WebView fallback still exports full PNG, not a URL.
     page.evaluate("Object.defineProperty(navigator,'share',{configurable:true,value:undefined})")
     downloads=[]

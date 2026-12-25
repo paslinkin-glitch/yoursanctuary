@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v239). */
+/* Yoursanctuary — application shell (v240). */
 (function () {
   'use strict';
 
@@ -572,6 +572,8 @@
     }
     var bootWordmark = document.querySelector ? document.querySelector('.boot-wordmark') : null;
     if (bootWordmark) bootWordmark.textContent = visibleBrand;
+    if (el.bootSplash) el.bootSplash.setAttribute('aria-label', visibleBrand);
+    renderFinaleBrand();
     if (el.entry) el.entry.setAttribute('aria-label', state.lang === 'ru' ? 'Твое пространство' : 'Your sanctuary');
     var tagline = document.getElementById('portalTagline');
     if (tagline) tagline.textContent = pack.subtitle === 'Смени мир свайпом' ? 'Две минуты за пределами повседневности' : 'Two minutes beyond the everyday';
@@ -1392,7 +1394,7 @@
   function firstFramePoster(route) {
     var name = routeName(route);
     if (name === 'journey') return './assets/story-journey.webp';
-    if (name === 'stars') return './assets/story-stars.webp?v=239';
+    if (name === 'stars') return './assets/story-stars.webp?v=240';
     return '';
   }
 
@@ -2635,6 +2637,19 @@
     return finaleEchoFor(state.finaleKind);
   }
 
+  function renderFinaleBrand() {
+    var brand = state.lang === 'ru' ? 'Твое пространство' : 'Your sanctuary';
+    var storyBrand = byId('storyCardBrand');
+    var fateBrand = byId('fateFinaleBrand');
+    if (storyBrand) storyBrand.textContent = brand;
+    if (fateBrand) fateBrand.textContent = brand;
+    var russian = state.lang === 'ru';
+    if (el.finale) el.finale.setAttribute('aria-label', russian ? 'Сюжет завершён' : 'The session is complete');
+    if (el.fateFinale) el.fateFinale.setAttribute('aria-label', russian ? 'Свобода: сеанс завершён' : 'The session is complete');
+    if (el.storyCard) el.storyCard.setAttribute('aria-label', russian ? 'Карточка сюжета' : 'Story session card');
+    if (el.fateCard) el.fateCard.setAttribute('aria-label', russian ? 'Карточка Свободы' : 'Freedom session card');
+  }
+
   function renderFinaleCopy() {
     var pack = I18N[state.lang] || I18N.en;
     if (el.finalePhrase) el.finalePhrase.textContent = finaleSummary();
@@ -2860,6 +2875,7 @@
   }
 
   function drawFateCard(kind) {
+    renderFinaleBrand();
     var canvas = state.route === 'fate' ? el.fateCard : el.storyCard;
     var saveButton = state.route === 'fate' ? el.fateSaveBtn : el.storySaveBtn;
     var notice = state.route === 'fate' ? el.fateShareNotice : el.storyShareNotice;
@@ -3577,7 +3593,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=239', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=240', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

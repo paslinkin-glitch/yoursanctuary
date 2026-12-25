@@ -26,7 +26,7 @@ for (const name of ['journey','stars']) {
   assert(style.includes("background-image:url('./assets/choice-"+name+"-v239.webp')"), 'dedicated '+name+' cover');
   assert(fs.existsSync(path.join(app,'assets','choice-'+name+'-v239.webp')), 'cover is present');
 }
-assert(js.includes("return './assets/story-stars.webp?v=239'"), 'original first-frame poster untouched');
+assert(js.includes("return './assets/story-stars.webp?v=240'"), 'original first-frame poster untouched');
 assert(/#storyChoice \.choice-continue\s*\{[^}]*gap:8px;/.test(style),'close optical arrow spacing');
 assert(style.includes("stroke-width='1.25'"),'arrow stroke matches light typography');
 console.log('PASS: minimal choice screen, embedded typography, route labels and preserved actions');

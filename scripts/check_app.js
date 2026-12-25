@@ -1006,12 +1006,12 @@ check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
 const diagnosticsSource = read('diagnostics.js');
-check('version: shell, manifest and diagnostics are synchronized at v239',
-  VERSION === '239' &&
-  /sanctuary-shell-v239/.test(swSource) &&
-  /PANEL_VERSION = '239'/.test(diagnosticsSource) &&
-  /application shell \(v239\)/.test(appSource) &&
-  manifest.icons.every((icon) => /\?v=239$/.test(icon.src)) &&
+check('version: shell, manifest and diagnostics are synchronized at v240',
+  VERSION === '240' &&
+  /sanctuary-shell-v240/.test(swSource) &&
+  /PANEL_VERSION = '240'/.test(diagnosticsSource) &&
+  /application shell \(v240\)/.test(appSource) &&
+  manifest.icons.every((icon) => /\?v=240$/.test(icon.src)) &&
   !/\.\/manifest\.json\?v=/.test(indexHtml) &&
   !/\?v=(?:202|203|204|205|206|207|208|209|210|211|212|213|214|215|216|217|218|219|220|221)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json'].forEach((file) => {
@@ -1123,7 +1123,7 @@ check('story choice: separate scene photograph covers preserve the original firs
   indexHtml.includes("background-image:url('./assets/choice-journey-v239.webp')") &&
   indexHtml.includes("background-image:url('./assets/choice-stars-v239.webp')") &&
   exists('assets/choice-journey-v239.webp') && exists('assets/choice-stars-v239.webp') &&
-  appSource.includes("return './assets/story-stars.webp?v=239'") && exists('assets/story-stars.webp'));
+  appSource.includes("return './assets/story-stars.webp?v=240'") && exists('assets/story-stars.webp'));
 check('HUD: the icon row is pointer-transparent except for its buttons',
   /\.stage \.stage-controls \{ pointer-events:none; \}/.test(styleSource) &&
   /\.stage-controls \.stage-audio,\s*\.stage-controls \.stage-hold-hint,\s*\.stage-controls \.stage-share \{[\s\S]*?pointer-events:\s*auto;[\s\S]*?touch-action:\s*none;/.test(styleSource) &&
