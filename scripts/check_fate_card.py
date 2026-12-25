@@ -58,7 +58,6 @@ Object.defineProperty(navigator,'share',{configurable:true,value:async ({files})
         canvas=page.locator('#fateCard' if story=='fate' else '#storyCard')
         btn=page.locator('#fateSaveBtn' if story=='fate' else '#storySaveBtn')
         assert canvas.evaluate('(e)=>[e.width,e.height]')==[1080,1350]
-        assert btn.inner_text()=='Поделиться'
         selector='#fateFinale' if story=='fate' else '#finale'
         quote='#fateFinalePhrase' if story=='fate' else '#finalePhrase'
         assert page.locator(selector).evaluate("(e)=>e.classList.contains('is-closing')")
@@ -68,6 +67,8 @@ Object.defineProperty(navigator,'share',{configurable:true,value:async ({files})
         assert page.locator(quote).evaluate("(e)=>getComputedStyle(e).clipPath")== 'inset(50%)'
         btn.wait_for(state='visible',timeout=8000)
         page.wait_for_timeout(700)
+        print(story, 'visible label:', repr(btn.inner_text()), flush=True)
+        assert btn.inner_text()=='Поделиться'
         page.wait_for_function("(id)=>!document.getElementById(id).disabled",arg='fateSaveBtn' if story=='fate' else 'storySaveBtn')
         if story=='fate': assert not page.locator('#fateReturnBtn').is_visible()
         assert page.evaluate("document.fonts.check('400 48px \"YS Card Georgia\"','Свобода')")
