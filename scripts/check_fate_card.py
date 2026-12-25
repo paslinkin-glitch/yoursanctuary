@@ -62,13 +62,17 @@ Object.defineProperty(navigator,'share',{configurable:true,value:async ({files})
     assert page.locator('#entryMinimalWordmark').is_visible()
     assert 'YS Story Helvetica' in page.locator('#entryMinimalWordmark').evaluate("(e)=>getComputedStyle(e).fontFamily")
     assert page.locator("#entryMinimalWordmark span").evaluate_all("(els)=>els.map(e=>getComputedStyle(e).fontWeight)")==["300","300"]
-    assert 'entry-portal-v234.webp' in page.locator('#entry .entry-bg').evaluate("(e)=>getComputedStyle(e).backgroundImage")
-    assert page.evaluate('async()=>{const img=new Image();img.src="./assets/entry-portal-v234.webp";await img.decode();return img.naturalWidth}')==1080
+    bg=page.locator('#entry .entry-bg').evaluate("(e)=>getComputedStyle(e).backgroundImage")
+    assert 'radial-gradient' in bg and 'url(' not in bg
+    assert page.locator('#entry .entry-bg').evaluate("(e)=>getComputedStyle(e,'::after').animationName")=='entry-ambient-drift'
+    rects=page.locator("#entryMinimalWordmark span").evaluate_all("els=>els.map(e=>({top:e.getBoundingClientRect().top,left:e.getBoundingClientRect().left,right:e.getBoundingClientRect().right}))")
+    assert abs(rects[0]['top']-rects[1]['top'])<1 and rects[0]['left']>0 and rects[1]['right']<390
     assert page.locator('#entry .entry-swipe-hint').is_visible()
     assert page.locator('#swipeHintText').evaluate("(e)=>getComputedStyle(e).clipPath")== 'inset(50%)'
     assert page.locator('#entry .entry-swipe-arrow').evaluate("(e)=>getComputedStyle(e).animationName")=='entry-gesture-rise'
     page.emulate_media(reduced_motion='reduce')
     assert page.locator('#entry .entry-swipe-arrow').evaluate("(e)=>getComputedStyle(e).animationName")=='none'
+    assert page.locator('#entry .entry-bg').evaluate("(e)=>getComputedStyle(e,'::after').animationName")=='none'
     page.emulate_media(reduced_motion='no-preference')
     assert not page.locator('#entryActions').is_visible()
     assert not page.locator('#entry .entry-subtitle').is_visible()

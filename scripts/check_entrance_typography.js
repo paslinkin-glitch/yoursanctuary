@@ -5,7 +5,10 @@ const css=fs.readFileSync(path.join(root,'app/style.css'),'utf8'),html=fs.readFi
 assert(/--sans:\s*"YS Story Helvetica"/.test(css)&&/--serif:\s*"YS Story Helvetica"/.test(css),'interface uses bundled Helvetica');
 assert(!/font-family:['"]?(?:Manrope|Cormorant Garamond)|\bManrope,sans-serif\b/.test(css),'legacy faces not used');
 assert(html.includes('id="entryMinimalWordmark"'),'one clean wordmark on entrance');
-assert(/#entry:not\(\[hidden\]\) \.entry-bg[\s\S]*?entry-portal-v234\.webp/.test(css),'photo only for visible entrance');
+assert(/#entry:not\(\[hidden\]\) \.entry-bg\s*\{[^}]*radial-gradient/.test(css),'dark ambient background is CSS only');
+assert(!/entry-portal-v234\.webp/.test(css),'no entrance photograph');
+assert(/#entry \.entry-minimal-wordmark\s*\{[^}]*white-space:nowrap/.test(css),'one line title');
+assert(/@keyframes entry-ambient-drift/.test(css),'ambient light animation');
 assert(!/entry-portal-v234\.webp/.test(sw),'photo not downloaded in startup shell');
 assert(/swipeHint: 'Свайпни вверх'/.test(js),'single localized swipe hint');
 assert(/dy < ENTRY_SWIPE && Math\.abs\(dy\) > Math\.abs\(dx\) && dt < 900/.test(js),'original swipe threshold stays');

@@ -2729,24 +2729,28 @@ body:not(.is-inside) .stage-controls { visibility:hidden; pointer-events:none; }
 }
 
 
-/* v234 — minimal internal entrance. The photograph is requested only when
-   the internal return screen is visible, never on the initial feed boot. */
+/* v235 — charcoal return screen, no image or video request. */
 #entry:not([hidden]) .entry-bg {
-  background:linear-gradient(180deg,rgba(244,242,232,.12) 0%,rgba(244,242,232,.06) 23%,transparent 47%,transparent 75%,rgba(13,22,20,.16) 100%) center/cover no-repeat,
-  url("./assets/entry-portal-v234.webp") center/cover no-repeat #101110 !important;
+  background:radial-gradient(ellipse 85% 55% at 67% 34%,#15191a 0%,transparent 100%),
+    radial-gradient(ellipse 70% 46% at 10% 75%,#101110 0%,transparent 100%),#0b0d0e!important;
 }
-#entry .entry-bg::after { display:none!important; }
+#entry:not([hidden]) .entry-bg::after {
+  display:block!important;inset:-3%;opacity:.23;pointer-events:none;
+  background:radial-gradient(ellipse 65% 50% at 63% 38%,rgba(68,80,81,.30),transparent 75%)!important;
+  animation:entry-ambient-drift 14s ease-in-out infinite alternate;
+}
+@keyframes entry-ambient-drift { from { opacity:.18;transform:translate(-2%,1%); } to { opacity:.34;transform:translate(2%,-1%); } }
+@media(prefers-reduced-motion:reduce) { #entry:not([hidden]) .entry-bg::after { animation:none!important;opacity:.24; } }
 #entry .entry-veil { background:none!important; }
 #entry .entry-minimal-wordmark {
-  position:absolute; z-index:5; inset:calc(9% + env(safe-area-inset-top,0px)) 24px auto;
-  margin:0; text-align:center; color:#273533;
-  font:300 clamp(26px,7.6vw,36px)/1.08 "YS Story Helvetica",Helvetica,sans-serif;
-  letter-spacing:-.032em; text-shadow:none;
+  position:absolute; z-index:5; inset:43.5% 16px auto;transform:translateY(-50%);
+  margin:0; text-align:center; color:#efefea;
+  font:300 clamp(21px,8.08vw,40px)/1.1 "YS Story Helvetica",Helvetica,sans-serif;
+  letter-spacing:0; text-shadow:none;white-space:nowrap;
   pointer-events:none;
 }
-#entry .entry-minimal-wordmark span { display:block; font-weight:300; font-family:"YS Story Helvetica",Helvetica,sans-serif; }
+#entry .entry-minimal-wordmark span { display:inline; font-weight:300; font-family:"YS Story Helvetica",Helvetica,sans-serif; }
 .boot-wordmark { font-weight:300; }
-#entry .entry-minimal-wordmark span + span { margin-top:0; }
 #entry .entry-head,#entry .entry-brand-mark,#entry .landing-wordmark,
 #entry #entryFeedback,#entry .entry-note { display:none!important; }
 #entry .entry-swipe-hint {
