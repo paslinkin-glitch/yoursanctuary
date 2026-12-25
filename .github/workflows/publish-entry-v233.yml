@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Preserve exact playback engines and validate all routes
+      - name: Preserve exact engines; verify swipe re-entry and embedded Helvetica cache
         run: |
           set -e
           test "$(git hash-object app/player.js)" = "5262f6a49fe8e0fc8fb3d67f2003c258fec1efc7"

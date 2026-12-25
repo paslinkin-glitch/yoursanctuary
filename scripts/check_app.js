@@ -5937,8 +5937,8 @@ async function auditProductionRoute() {
     h.element('entryLock').hidden && !h.element('entryHead').hidden);
   h.element('entry').fire('touchstart', { touches: [{ clientX: 150, clientY: 700 }] });
   h.element('entry').fire('touchend', { changedTouches: [{ clientX: 150, clientY: 550 }] });
-  check('production: swiping the entry after return does not show its lock or restart the route',
-    !state.inside && h.element('entryLock').hidden);
+  check('production: a touch swipe after return opens default Freedom without a lock',
+    state.inside && state.route === 'fate' && state.index === 0 && h.element('entryLock').hidden);
 
   const reentry = createAppHarness();
   await reentry.enter();
@@ -6953,7 +6953,7 @@ async function auditServiceWorker() {
     full.skipped() === 1 && full.cached('sanctuary-shell-v' + VERSION) === SHELL.length,
     full.skipped() + ' / ' + full.cached('sanctuary-shell-v' + VERSION) + ' / ' + SHELL.length);
 
-  const fonts = ['cormorant-garamond-cyrillic', 'cormorant-garamond-latin', 'manrope-cyrillic', 'manrope-latin'];
+  const fonts = ['helvetica-story-regular', 'helvetica-story-light'];
   for (const font of fonts) {
     const before = full.fetchLog.length;
     const event = full.request({url: 'https://yoursanctuary.example/fonts/' + font + '.woff2', destination: 'font'});
