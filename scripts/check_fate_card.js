@@ -1,0 +1,40 @@
+'use strict';
+const fs=require('fs'), assert=require('assert'), path=require('path');
+const app=path.join(__dirname,'../app');
+const html=fs.readFileSync(path.join(app,'index.html'),'utf8'), js=fs.readFileSync(path.join(app,'app.js'),'utf8'), css=fs.readFileSync(path.join(app,'style.css'),'utf8');
+const section=html.match(/<section class="fate-finale"[\s\S]*?<\/section>/)[0];
+assert(/id="fateCard" width="1080" height="1350"/.test(section),'high-resolution 4:5 card');
+assert(/id="fateSaveBtn"[^>]*>Share<\/button>/.test(section),'download is the only visible action');
+assert(/id="fateReturnBtn"[^>]*hidden/.test(section),'no visible return action');
+assert(!/id="fateFinaleTimer"/.test(section),'no timer markup');
+assert(!/var LOCK_MS|storageSet\(LOCK_KEY/.test(js),'no time lock activated');
+assert(/storageRemove\(LOCK_KEY\);\s*state.locked = false;\s*state.lockUntil = 0;/.test(js),'old lock is cleared');
+assert(/fateSave: 'Поделиться'/.test(js),'russian download label');
+assert(/YS Story Helvetica/.test(js)&&/YS Card Georgia/.test(js),'approved typefaces used in canvas');
+assert(!/ctx.fillText\(pack.fateCardSummary/.test(js),'technical counters omitted');
+assert(/fate-card-0[123]\.webp/.test(js),'same-origin local artwork choices');
+for(let i=1;i<=3;i++)assert(fs.statSync(path.join(app,'assets/fate-card-0'+i+'.webp')).size<200000,'one small card asset');
+assert(/#fateFinale #fateReturnBtn.*display:\s*none/.test(css),'return remains visually suppressed');
+console.log('PASS: finale typography, dimensions, local artwork, download action and no timer');
+const story=html.match(/<section class="finale"[\s\S]*?<\/section>/)[0];
+assert(/id="storyCard" width="1080" height="1350"/.test(story),'both story finales share postcard');
+assert(/id="storySaveBtn"/.test(story),'stories have PNG download');
+assert(/journey-card-03.webp/.test(js)&&/stars-card-07.webp/.test(js),'route-specific photos');
+assert(/state.route === 'fate' \? el.fateCard : el.storyCard/.test(js),'choose canvas by route');
+console.log('PASS: all story routes have the postcard');
+assert(fs.existsSync(path.join(app,'fonts/georgia-card-regular.woff2')),'embedded Georgia font');
+const vm=require('vm');
+const shareCode=js.slice(js.indexOf('  function downloadFateCard() {'),js.indexOf('  function returnToEntry()'));
+let shared, saved, events=[];
+const canvas={toDataURL(){return 'data:image/png;base64,iVBORw0KGgo=';}};
+const box={state:{route:'journey',fate:{number:'P-537-25'}},el:{storyCard:canvas},File,atob,Uint8Array,
+  navigator:{canShare(payload){return payload.files[0].type==='image/png';},share(payload){shared=payload;return Promise.resolve();}},
+  document:{createElement(){return {click(){saved=this.download;}}},body:{appendChild(){},removeChild(){}}},
+  track(...args){events.push(args);}};
+vm.runInNewContext(shareCode+'; downloadFateCard();',box);
+assert(shared.files[0].name==='yoursanctuary-journey-P-537-25.png');
+assert(shared.files[0].size===8 && shared.files[0].type==='image/png');
+assert(!saved);
+box.navigator={};vm.runInNewContext('downloadFateCard()',box);
+assert(saved==='yoursanctuary-journey-P-537-25.png');
+console.log('PASS: file sharing sends exact PNG and unsupported browsers download it');

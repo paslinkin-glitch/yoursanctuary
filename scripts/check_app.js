@@ -1006,12 +1006,12 @@ check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
 const diagnosticsSource = read('diagnostics.js');
-check('version: shell, manifest and diagnostics are synchronized at v229',
-  VERSION === '229' &&
-  /sanctuary-shell-v229/.test(swSource) &&
-  /PANEL_VERSION = '229'/.test(diagnosticsSource) &&
-  /application shell \(v229\)/.test(appSource) &&
-  manifest.icons.every((icon) => /\?v=229$/.test(icon.src)) &&
+check('version: shell, manifest and diagnostics are synchronized at v230',
+  VERSION === '230' &&
+  /sanctuary-shell-v230/.test(swSource) &&
+  /PANEL_VERSION = '230'/.test(diagnosticsSource) &&
+  /application shell \(v230\)/.test(appSource) &&
+  manifest.icons.every((icon) => /\?v=230$/.test(icon.src)) &&
   !/\.\/manifest\.json\?v=/.test(indexHtml) &&
   !/\?v=(?:202|203|204|205|206|207|208|209|210|211|212|213|214|215|216|217|218|219|220|221)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json'].forEach((file) => {
@@ -1118,8 +1118,8 @@ check('story choice: equal portrait cards, restrained border and shadow use the 
   /#storyChoice \.choice-cards\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/.test(indexHtml) &&
   /#storyChoice \.choice-card\{min-height:clamp\(220px,41dvh,450px\);[^}]*border:1px solid rgba\(var\(--player-gold-rgb\),\.24\);border-radius:8px;box-shadow:0 10px 26px rgba\(0,0,0,\.30\)/.test(indexHtml));
 check('story choice: corrected stars photo is versioned on the card and first-frame poster',
-  indexHtml.includes("background-image:url('./assets/story-stars.webp?v=229')") &&
-  appSource.includes("return './assets/story-stars.webp?v=229'") && exists('assets/story-stars.webp'));
+  indexHtml.includes("background-image:url('./assets/story-stars.webp?v=230')") &&
+  appSource.includes("return './assets/story-stars.webp?v=230'") && exists('assets/story-stars.webp'));
 check('HUD: the icon row is pointer-transparent except for its buttons',
   /\.stage \.stage-controls \{ pointer-events:none; \}/.test(styleSource) &&
   /\.stage-controls \.stage-audio,\s*\.stage-controls \.stage-hold-hint,\s*\.stage-controls \.stage-share \{[\s\S]*?pointer-events:\s*auto;[\s\S]*?touch-action:\s*none;/.test(styleSource) &&
@@ -1187,14 +1187,13 @@ check('entry: the app boots straight into the feed without a blocking overlay',
   /if \(el\.entry\) \{\s*el\.entry\.hidden = true;\s*el\.entry\.inert = true;\s*\}\s*bootIntoApp\(\);/.test(appSource));
 check('finale: Fate uses the same closing timeline',
   /fateClosing 4200ms/.test(styleSource) && /el\.fateFinale\.classList\.add\('is-actions'\)/.test(appSource));
-check('fate finale: rest panel is visually suppressed while lock state remains intact',
-  /#fateFinale #fateFinaleLock \{ display: none !important; \}/.test(styleSource) &&
-  /id="fateFinaleTimer"/.test(indexHtml) && /state\.lockUntil = nowMs\(\) \+ LOCK_MS;/.test(appSource));
-check('fate finale: one accessible keepsake and localized summary, consistent neutral actions',
+check('fate finale: no countdown or time lock remains',
+  !/id="fateFinaleTimer"/.test(indexHtml) && !/var LOCK_MS =|storageSet\(LOCK_KEY/.test(appSource));
+check('fate finale: one accessible keepsake, no counter and one download action',
   /#fateFinale \.fate-card-number,\s*#fateFinale\.is-actions \.fate-finale-phrase \{[^}]*clip-path: inset\(50%\)/.test(styleSource) &&
-  /fateCardSummary: '60 СЦЕН · ДВА КРУГА'/.test(appSource) &&
-  /ctx\.fillText\(pack\.fateCardSummary/.test(appSource) &&
-  /#fateFinale \.fate-finale-btn \{[^}]*color: var\(--fate-finale-gold\)/.test(styleSource));
+  !/ctx\.fillText\(pack\.fateCardSummary/.test(appSource) &&
+  /fateSave: 'Поделиться'/.test(appSource) && /id="fateReturnBtn"[^>]*hidden/.test(indexHtml) &&
+  /#fateFinale #fateReturnBtn \{ display: none !important; \}/.test(styleSource));
 check('finale: the stars route closes on the stay loop',
   /finaleStayAction: 'Stay a little longer'/.test(appSource) &&
   /finaleStayAction: 'Побыть здесь ещё'/.test(appSource) &&
@@ -1249,15 +1248,10 @@ check('fate: two circles and a fixed scene 30',
 check('fate: the fate finale is a separate screen from the journey finale',
   /id="finale"/.test(indexHtml) && /id="fateFinale"/.test(indexHtml) &&
   /function openFateFinale/.test(appSource) && /function openFinale/.test(appSource));
-check('door: the two-hour lock and re-entry logic are preserved',
-  /var LOCK_MS = 2 \* 60 \* 60 \* 1000;/.test(appSource) &&
-  /state\.lockUntil = nowMs\(\) \+ LOCK_MS;/.test(appSource) &&
-  /storageSet\(LOCK_KEY, String\(state\.lockUntil\)\)/.test(appSource) &&
-  /function lockEntry\(\)/.test(appSource) &&
-  /function unlockDoor\(\)/.test(appSource) &&
-  /on\(el\.lockTime, 'dblclick', unlockDoor\);/.test(appSource) &&
-  /on\(el\.lockTime, 'touchend', doorDoubleTap, \{ passive: true \}\);/.test(appSource) &&
-  /storageRemove\(LOCK_KEY\)/.test(appSource));
+check('door: legacy stored countdowns are removed and no new countdown is written',
+  !/var LOCK_MS =|storageSet\(LOCK_KEY/.test(appSource) &&
+  /storageRemove\(LOCK_KEY\);\s*state.locked = false;\s*state.lockUntil = 0;/.test(appSource));
+
 
 /* styles */
 check('motion: original brand mark is included in the offline shell', /boot-mark.*sanctuary-mark\.svg/.test(indexHtml) && shellFiles.has('assets/sanctuary-mark.svg') && exists('assets/sanctuary-mark.svg'));
@@ -1271,7 +1265,7 @@ cssUrls.forEach((ref) => {
   check('css asset exists: ' + file, exists(file));
 });
 const fontCount = (styleSource.match(/@font-face/g) || []).length;
-check('css: existing fonts plus two story Helvetica faces', fontCount === 6, String(fontCount));
+check('css: existing faces, two story Helvetica faces and card Georgia', fontCount === 7, String(fontCount));
 check('story captions: local font cached', shellFiles.has('fonts/helvetica-story-light.woff2') && exists('fonts/helvetica-story-light.woff2'));
 check('story captions: one line in Helvetica Light', styleSource.includes('.stage:not(.is-fate-route) #caption {') && styleSource.includes('font-family: "YS Story Helvetica"') && styleSource.includes('helvetica-story-light.woff2') && styleSource.includes('font-weight: 300;') && styleSource.includes('white-space: nowrap;'));
 
@@ -4254,35 +4248,12 @@ async function auditEntrance() {
     storage: { 'sanctuary.fate.door.until': String(until) },
     fullscreen: true
   });
-  check('door: a resting fate door keeps the entrance visible instead of a blank screen',
-    locked.state().locked === true && locked.element('fateLock').hidden === false &&
-    locked.element('entry').hidden === false && locked.element('fateBtn').hidden === false);
-  check('door: #fateLockTime counts down while the fate door is closed',
-    /^\d{2}:\d{2}:\d{2}$/.test(locked.element('fateLockTime').textContent),
-    locked.element('fateLockTime').textContent);
-  locked.element('fateBtn').fire('click');
-  await locked.wait(20);
-  check('door: the fate action does nothing while its door is closed',
-    locked.state().inside === false && locked.state().locked === true &&
-    locked.fullscreen().requests === 0);
-  locked.element('journeyBtn').fire('click');
-  await locked.wait(20);
-  check('door: the journey action still opens while the fate door rests',
-    locked.state().inside === true && locked.fullscreen().requests === 1);
+  check('door: old saved lock is cleared on boot',
+    locked.state().locked === false && !locked.storage.has('sanctuary.fate.door.until') &&
+    locked.element('fateLock').hidden === true);
+  check('door: old saved lock cannot block the new session',
+    locked.state().inside === true && locked.state().route === 'fate');
   locked.cleanup();
-
-  const swipe = createAppHarness({
-    storage: { 'sanctuary.fate.door.until': String(until) },
-    fullscreen: true
-  });
-  const door = swipe.element('entry');
-  door.fire('touchstart', { touches: [{ clientX: 100, clientY: 400 }] });
-  door.fire('touchend', { changedTouches: [{ clientX: 220, clientY: 400 }] });
-  await swipe.wait(20);
-  check('door: a horizontal swipe opens the fate door without downloading media',
-    swipe.state().locked === false && swipe.element('fateLock').hidden === true &&
-    swipe.showCalls.length === 0);
-  swipe.cleanup();
 
   const lang = createAppHarness({ fresh: true });
   lang.app().applyLanguage('ru', false);
@@ -6340,21 +6311,23 @@ async function auditFateRoute() {
     state.finaleOpen === true && h.element('fateFinale').hidden === false &&
     h.element('fateFinalePhrase').textContent.length > 0 &&
     h.element('fateCardNumber').textContent.indexOf('F-') !== -1);
-  check('fate: the two-hour door is written only for the fate route',
-    state.locked === true && h.storage.has('sanctuary.fate.door.until') &&
+  check('fate: completing the route writes no countdown',
+    state.locked === false && !h.storage.has('sanctuary.fate.door.until') &&
     !h.storage.has('sanctuary.door.until'));
 
-  h.element('fateReturnBtn').fire('click');
+  // No visible Return. System Back remains the normal way to leave.
+  h.back();
   await h.wait(20);
-  check('fate: returning shows the home with the fate door resting',
-    !h.element('entry').hidden && h.state().locked === true &&
-    h.element('fateLock').hidden === false && h.element('journeyBtn').hidden === false);
+  check('fate: system Back shows home with Freedom available',
+    !h.element('entry').hidden && h.state().locked === false &&
+    h.element('fateLock').hidden === true && h.element('journeyBtn').hidden === false);
   check('fate: returning focuses the action that opened the session',
     h.focused().indexOf(h.element('fateBtn')) !== -1);
   h.element('fateBtn').fire('click');
   await h.wait(20);
-  check('fate: the resting door blocks a second fate session',
-    h.state().inside === false);
+  check('fate: another fate session can open immediately',
+    h.state().inside === true && h.state().route === 'fate');
+  h.app().abortSession('exit');
   h.element('journeyBtn').fire('click');
   await h.wait(30);
   check('fate: the journey action still opens after a completed fate session',
@@ -6400,7 +6373,7 @@ async function auditFateRoute() {
   check('fate: the historical Trickster pulse is restored',
   /is-prick/.test(appSource) && /\.stage\.is-prick \.video-slots \{[\s\S]*?opacity: 0\.82;/.test(styleSource));
 check('fate: the saved card is a four-by-five canvas with a session number',
-    /id="fateCard" width="640" height="800"/.test(indexHtml) &&
+    /id="fateCard" width="1080" height="1350"/.test(indexHtml) &&
     /\.fate-card \{[\s\S]*?aspect-ratio: 4 \/ 5;/.test(styleSource) &&
     /fateCardNumber/.test(indexHtml) && /fateCardNumber/.test(appSource));
 }

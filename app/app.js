@@ -1,8 +1,7 @@
-/* Yoursanctuary — application shell (v229). */
+/* Yoursanctuary — application shell (v230). */
 (function () {
   'use strict';
 
-  var LOCK_MS = 2 * 60 * 60 * 1000;
   var LOCK_KEY = 'sanctuary.fate.door.until';
   var LEGACY_LOCK_KEY = 'sanctuary.door.until';
   var LANG_KEY = 'sanctuary.lang';
@@ -165,7 +164,7 @@
       fateWhisper: 'The first circle is complete. Now the dream sinks deeper.',
       fateFinaleKicker: 'THE SECOND CIRCLE IS COMPLETE · 60 OF 60',
       fateCardSummary: '60 SCENES · TWO CIRCLES',
-      fateSave: 'Save the card',
+      fateSave: 'Share',
       fateLockKicker: 'The space is resting',
       fateLockHint: 'The door will open by itself. Or swipe right to step in sooner.',
       fateResponses: {
@@ -243,7 +242,7 @@
       fateWhisper: 'Первый круг завершён. Теперь сон опускается глубже.',
       fateFinaleKicker: 'ВТОРОЙ КРУГ ЗАВЕРШЁН · 60 ИЗ 60',
       fateCardSummary: '60 СЦЕН · ДВА КРУГА',
-      fateSave: 'Сохранить карточку',
+      fateSave: 'Поделиться',
       fateLockKicker: 'Пространство отдыхает',
       fateLockHint: 'Дверь откроется сама. Или свайпните вправо, если захочется войти раньше.',
       fateResponses: {
@@ -565,10 +564,9 @@
     if (el.fateLockKicker) el.fateLockKicker.textContent = pack.fateLockKicker || '';
     if (el.fateLockHint) el.fateLockHint.textContent = pack.fateLockHint || '';
     if (el.fateFinaleKicker) el.fateFinaleKicker.textContent = pack.fateFinaleKicker || '';
-    if (el.fateSaveBtn) el.fateSaveBtn.textContent = pack.fateSave || 'Save the card';
+    if (el.fateSaveBtn) el.fateSaveBtn.textContent = pack.fateSave || 'Share';
+    if (el.storySaveBtn) el.storySaveBtn.textContent = pack.fateSave || 'Share';
     if (el.fateReturnBtn) el.fateReturnBtn.textContent = pack.restart || 'Return';
-    if (el.fateFinaleLockLabel) el.fateFinaleLockLabel.textContent = pack.fateLockKicker || '';
-    if (el.fateFinaleLockHint) el.fateFinaleLockHint.textContent = pack.fateLockHint || '';
     renderFateLock();
     applyMutedState();
     applyShareCopy();
@@ -591,6 +589,8 @@
       el.fateFinalePhrase.textContent = state.fate.response;
       if (el.fateCardNumber) el.fateCardNumber.textContent = '№ ' + state.fate.number;
       drawFateCard(state.fate.kind);
+    } else if (state.finaleOpen && state.route !== 'fate') {
+      drawFateCard(state.finaleKind);
     }
     updateLockText();
   }
@@ -1365,7 +1365,7 @@
   function firstFramePoster(route) {
     var name = routeName(route);
     if (name === 'journey') return './assets/story-journey.webp';
-    if (name === 'stars') return './assets/story-stars.webp?v=229';
+    if (name === 'stars') return './assets/story-stars.webp?v=230';
     return '';
   }
 
@@ -1450,8 +1450,10 @@
     state.fate.idlePaused = false;
     state.fate.idleRemaining = 0;
     state.fate.idleDueAt = 0;
+    fateCardImages = {}; // Drop the previous postcard's decoded image.
+    fateCardDrawToken += 1;
     state.fate.seed = Math.floor(Math.random() * 900) + 100;
-    state.fate.number = 'F-' + pad3(state.fate.seed) + '-' + pad2(new Date().getDate());
+    state.fate.number = (name === 'fate' ? 'F-' : name === 'stars' ? 'S-' : 'P-') + pad3(state.fate.seed) + '-' + pad2(new Date().getDate());
     state.fate.response = '';
     state.fate.kind = 'even';
     window.clearTimeout(state.fate.whisperTimer);
@@ -2393,6 +2395,7 @@
     on(el.finaleStayBtn, 'click', stayWithStars);
     on(el.fateReturnBtn, 'click', returnToEntry);
     on(el.fateSaveBtn, 'click', downloadFateCard);
+    on(el.storySaveBtn, 'click', downloadFateCard);
 
     if (el.sceneRetryBtn) {
       on(el.sceneRetryBtn, 'touchstart', function (event) {
@@ -2438,7 +2441,6 @@
       fatePointer = null;
       if (state.locked && dx > 80 && Math.abs(dx) > Math.abs(dy)) unlockDoor();
     });
-    on(el.fateFinaleTimer, 'dblclick', unlockDoor);
 
     var lastDoorTap = 0;
     function doorDoubleTap() {
@@ -2693,20 +2695,10 @@
     if (state.route === 'fate') {
       state.fate.kind = kind;
       state.fate.response = fateResponse(kind);
-      if (!state.gift) {
-        var until = readLock();
-        if (!until || until <= nowMs()) {
-          state.lockUntil = nowMs() + LOCK_MS;
-          storageSet(LOCK_KEY, String(state.lockUntil));
-        } else {
-          state.lockUntil = until;
-        }
-        state.locked = true;
-      } else {
-        state.locked = false;
-        state.lockUntil = 0;
-        storageRemove(LOCK_KEY);
-      }
+      // Completing Freedom never locks its next entry.
+      storageRemove(LOCK_KEY);
+      state.locked = false;
+      state.lockUntil = 0;
     }
 
     if (!silent) {
@@ -2800,7 +2792,7 @@
     updateLockText();
     window.clearInterval(state.lockTimer);
     state.lockTimer = 0;
-    if (el.restartBtn) el.restartBtn.focus({ preventScroll: true });
+    if (el.storySaveBtn) el.storySaveBtn.focus({ preventScroll: true });
   }
 
   function wrapCanvasText(ctx, text, maxWidth) {
@@ -2820,57 +2812,102 @@
     return lines;
   }
 
+  // Finish-only artwork: one small local image, chosen once by the session seed.
+  // No media requests during playback; failure leaves a usable typographic card.
+  var fateCardArtwork = {
+    fate: ['./assets/fate-card-01.webp','./assets/fate-card-02.webp','./assets/fate-card-03.webp'],
+    journey: ['./assets/journey-card-03.webp','./assets/journey-card-11.webp','./assets/journey-card-16.webp'],
+    stars: ['./assets/stars-card-07.webp','./assets/stars-card-19.webp','./assets/stars-card-20.webp']
+  };
+  var fateCardImages = {};
+  var fateCardDrawToken = 0;
+  function loadFateCardImage(src) {
+    if (typeof Image !== 'function') return Promise.resolve(null);
+    if (fateCardImages[src]) return fateCardImages[src];
+    fateCardImages[src] = new Promise(function (resolve) {
+      var picture = new Image();
+      var timer = window.setTimeout(function () { resolve(null); }, 2500);
+      picture.onload = function () { window.clearTimeout(timer); resolve(picture); };
+      picture.onerror = function () { window.clearTimeout(timer); resolve(null); };
+      picture.src = src;
+    });
+    return fateCardImages[src];
+  }
+
   function drawFateCard(kind) {
-    if (!el.fateCard || !el.fateCard.getContext) return;
-    var canvas = el.fateCard;
+    var canvas = state.route === 'fate' ? el.fateCard : el.storyCard;
+    var saveButton = state.route === 'fate' ? el.fateSaveBtn : el.storySaveBtn;
+    if (!canvas || !canvas.getContext) return;
     var ctx = canvas.getContext('2d');
     if (!ctx) return;
-    var width = canvas.width;
-    var height = canvas.height;
-    var pack = I18N[state.lang] || I18N.en;
-    ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = '#EAE4D7';
-    ctx.fillRect(0, 0, width, height);
-    ctx.fillStyle = 'rgba(230, 219, 197, 0.10)';
-    ctx.fillRect(0, 0, width, height);
-    var paper = ctx.createLinearGradient(0, 0, width, height);
-    paper.addColorStop(0, 'rgba(255, 252, 243, 0.25)');
-    paper.addColorStop(0.52, 'rgba(255, 252, 243, 0.08)');
-    paper.addColorStop(1, 'rgba(214, 199, 178, 0.10)');
-    ctx.fillStyle = paper;
-    ctx.fillRect(0, 0, width, height);
-    ctx.fillStyle = 'rgba(214,199,178,0.42)';
-    ctx.fillRect(64, 64, width - 128, 1);
-    ctx.fillStyle = '#2A2C28';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'alphabetic';
-    ctx.font = '500 34px "Cormorant Garamond", Georgia, serif';
-    ctx.fillText('Твое пространство', width / 2, 126);
-    ctx.font = '400 19px "Manrope", sans-serif';
-    ctx.fillStyle = '#5B5C56';
-    ctx.fillText(pack.fateFinaleKicker || 'THE SECOND CIRCLE IS COMPLETE · 60 OF 60', width / 2, 174);
-    ctx.fillStyle = '#2A2C28';
-    ctx.font = '500 58px "Cormorant Garamond", Georgia, serif';
-    ctx.fillText('№ ' + state.fate.number, width / 2, 300);
-    ctx.fillStyle = '#363A34';
-    ctx.font = '500 35px "Cormorant Garamond", Georgia, serif';
-    var phrase = state.fate.response || fateResponse(kind || 'even');
-    var lines = wrapCanvasText(ctx, phrase, width - 112);
-    var startY = 448 - (lines.length - 1) * 23;
-    for (var i = 0; i < lines.length; i += 1) {
-      ctx.fillText(lines[i], width / 2, startY + i * 46);
+    var token = ++fateCardDrawToken;
+    var number = state.fate.number;
+    var language = state.lang;
+    var route = state.route;
+    var labels = language === 'ru' ? {fate:'СВОБОДА',journey:'ПУТЬ',stars:'К ЗВЁЗДАМ'} :
+      {fate:'FREEDOM',journey:'THE PATH',stars:'TO THE STARS'};
+    var phrase = String(route === 'fate' ? (state.fate.response || fateResponse(kind || 'even')) : finaleSummary())
+      .replace(/^[«“"]/,'').replace(/[»”"]$/,'').replace(/\.$/,'');
+    var date = new Date().toLocaleDateString(language === 'ru' ? 'ru-RU' : 'en-GB');
+    var artworks = fateCardArtwork[route] || fateCardArtwork.fate;
+    var src = artworks[(Number(state.fate.seed) || 0) % artworks.length];
+    function paint(picture) {
+      ctx.clearRect(0, 0, 1080, 1350);
+      ctx.fillStyle = '#E8E4D9';
+      ctx.fillRect(0, 0, 1080, 1350);
+      ctx.textBaseline = 'alphabetic';
+      ctx.font = '400 28px "YS Story Helvetica", Helvetica, sans-serif';
+      ctx.fillStyle = '#363A37';
+      ctx.textAlign = 'left';
+      ctx.fillText(labels[route] || labels.fate, 68, 88);
+      ctx.textAlign = 'right';
+      ctx.fillText('№ ' + number, 1012, 88);
+
+      if (picture) ctx.drawImage(picture, 68, 129, 944, 650);
+      else {
+        // No image/network support: preserve the same attractive keepsake,
+        // without a broken-image icon or an empty blank box.
+        var gradient = ctx.createLinearGradient(68,129,1012,779);
+        gradient.addColorStop(0, '#9EA99B');
+        gradient.addColorStop(1, '#404D45');
+        ctx.fillStyle = gradient;
+        ctx.fillRect(68,129,944,650);
+      }
+
+      ctx.fillStyle = '#262B26';
+      ctx.textAlign = 'center';
+      ctx.font = '400 48px "YS Card Georgia", Georgia, serif';
+      var lines = wrapCanvasText(ctx, phrase, 944);
+      var startY = 914 - (lines.length - 2) * 36;
+      for (var i = 0; i < lines.length; i += 1) {
+        ctx.fillText(lines[i], 540, startY + i * 72);
+      }
+      ctx.fillStyle = '#B8B7AD';
+      ctx.fillRect(68, 1193, 944, 1);
+      ctx.fillStyle = '#555B55';
+      ctx.font = '400 26px "YS Story Helvetica", Helvetica, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(date, 68, 1256);
+      ctx.textAlign = 'right';
+      ctx.fillText('yoursanctuary.ru', 1012, 1256);
     }
-    ctx.strokeStyle = 'rgba(42,44,40,0.24)';
-    ctx.beginPath();
-    ctx.moveTo(width / 2 - 36, 620);
-    ctx.lineTo(width / 2 + 36, 620);
-    ctx.stroke();
-    ctx.fillStyle = '#5B5C56';
-    ctx.font = '400 20px "Manrope", sans-serif';
-    ctx.fillText(pack.fateCardSummary || I18N.en.fateCardSummary, width / 2, 670);
-    ctx.fillText(new Date().toLocaleDateString(state.lang === 'ru' ? 'ru-RU' : 'en-GB'), width / 2, 702);
-    ctx.fillStyle = 'rgba(214,199,178,0.42)';
-    ctx.fillRect(64, height - 72, width - 128, 1);
+    paint(null);
+    if (typeof Image !== 'function') return;
+    if (saveButton) saveButton.disabled = true;
+    var fonts = document.fonts && document.fonts.load
+      ? Promise.all([
+          document.fonts.load('400 48px "YS Card Georgia"', phrase),
+          document.fonts.load('400 28px "YS Story Helvetica"', 'СВОБОДА № FREEDOM')
+        ]).catch(function () {})
+      : Promise.resolve();
+    var fontDeadline = new Promise(function (resolve) { window.setTimeout(resolve, 1800); });
+    Promise.all([loadFateCardImage(src), Promise.race([fonts, fontDeadline])]).then(function (result) {
+      if (token !== fateCardDrawToken || !state.finaleOpen || state.route !== route) return;
+      paint(result[0]);
+      if (saveButton) saveButton.disabled = false;
+    }).catch(function () {
+      if (token === fateCardDrawToken && saveButton) saveButton.disabled = false;
+    });
   }
 
   function openFateFinale(kind) {
@@ -2910,21 +2947,44 @@
         state.finaleActionsTimer = 0;
         if (!state.finaleOpen || state.route !== 'fate') return;
         el.fateFinale.classList.add('is-actions');
-        if (el.fateReturnBtn) { try { el.fateReturnBtn.focus({ preventScroll: true }); } catch (_) {} }
+        if (el.fateSaveBtn) { try { el.fateSaveBtn.focus({ preventScroll: true }); } catch (_) {} }
       }, reduce ? 0 : FINAL_ACTIONS_DELAY_MS);
     }, reduce ? 0 : FINAL_DARK_MS);
   }
 
+  // Share the exact PNG rather than a website link. Desktop/unsupported
+  // browsers retain the old image download as a graceful fallback.
   function downloadFateCard() {
-    if (!el.fateCard || !el.fateCard.toDataURL) return;
+    var canvas = state.route === 'fate' ? el.fateCard : el.storyCard;
+    if (!canvas || !canvas.toDataURL) return;
     try {
-      var link = document.createElement('a');
-      link.href = el.fateCard.toDataURL('image/png');
-      link.download = 'yoursanctuary-fate-' + String(state.fate.number || '060').replace(/[^A-Za-z0-9-]/g, '') + '.png';
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      track('fate_card_save', { number: state.fate.number });
+      var dataUrl = canvas.toDataURL('image/png');
+      var filename = 'yoursanctuary-' + state.route + '-' + String(state.fate.number || '000').replace(/[^A-Za-z0-9-]/g, '') + '.png';
+      function saveImage() {
+        var link = document.createElement('a');
+        link.href = dataUrl;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        track('fate_card_save', { number: state.fate.number, route: state.route });
+      }
+      if (typeof File === 'function' && typeof atob === 'function' && navigator.share && navigator.canShare) {
+        var binary = atob(dataUrl.split(',')[1]);
+        var bytes = new Uint8Array(binary.length);
+        for (var i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+        var file = new File([bytes], filename, {type:'image/png'});
+        var payload = {files:[file]};
+        if (navigator.canShare(payload)) {
+          navigator.share(payload).then(function () {
+            track('card_share', { number: state.fate.number, route: state.route });
+          }, function (error) {
+            if (!error || error.name !== 'AbortError') saveImage();
+          });
+          return;
+        }
+      }
+      saveImage();
     } catch (_) {}
   }
 
@@ -3098,7 +3158,6 @@
       }
       if (el.lockTime) el.lockTime.textContent = formatClock(remaining);
       if (el.fateLockTime) el.fateLockTime.textContent = formatClock(remaining);
-      if (el.fateFinaleTimer) el.fateFinaleTimer.textContent = formatClock(remaining);
     }
   }
 
@@ -3192,7 +3251,6 @@
       el.fateBtn.classList.toggle('is-locked', visible);
       el.fateBtn.setAttribute('aria-disabled', visible ? 'true' : 'false');
     }
-    if (el.fateFinaleLock) el.fateFinaleLock.hidden = !(visible && state.finaleOpen);
     if (visible) updateLockText();
   }
 
@@ -3481,7 +3539,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=229', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=230', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -3522,14 +3580,12 @@
     el.fateFinale = byId('fateFinale');
     el.fateFinaleKicker = byId('fateFinaleKicker');
     el.fateCard = byId('fateCard');
+    el.storyCard = byId('storyCard');
+    el.storySaveBtn = byId('storySaveBtn');
     el.fateCardNumber = byId('fateCardNumber');
     el.fateFinalePhrase = byId('fateFinalePhrase');
     el.fateSaveBtn = byId('fateSaveBtn');
     el.fateReturnBtn = byId('fateReturnBtn');
-    el.fateFinaleLock = byId('fateFinaleLock');
-    el.fateFinaleTimer = byId('fateFinaleTimer');
-    el.fateFinaleLockLabel = byId('fateFinaleLockLabel');
-    el.fateFinaleLockHint = byId('fateFinaleLockHint');
     el.lang = byId('lang');
     el.stageCounterCurrent = byId('stageCounterCurrent');
     el.stageCounterTotal = byId('stageCounterTotal');
@@ -3618,13 +3674,10 @@
     applyLanguage(readLanguage(), false);
     if (readLangParam()) syncSeoForLanguage(state.lang);
 
-    state.lockUntil = readLock();
-    if (!state.gift && state.lockUntil > nowMs()) {
-      state.locked = true;
-    } else {
-      state.locked = false;
-      if (state.lockUntil && state.lockUntil <= nowMs()) storageRemove(LOCK_KEY);
-    }
+    // Clear legacy locks written by older releases; Freedom is always available.
+    storageRemove(LOCK_KEY);
+    state.locked = false;
+    state.lockUntil = 0;
 
     window.SanctuaryPlayer.init();
     window.SanctuaryPlayer.onStart = startPendingAudio;

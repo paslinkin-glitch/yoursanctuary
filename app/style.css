@@ -2648,3 +2648,59 @@ body:not(.is-inside) .stage-controls { visibility:hidden; pointer-events:none; }
 /* All player routes: retain progress dots and controls, hide only wordmark and numerical counter. */
 .stage .stage-brand,
 .stage .stage-counter { display:none !important; }
+
+
+/* v230: a single, restrained, downloadable Freedom keepsake. */
+@font-face {
+  font-family: "YS Card Georgia";
+  src: url("./fonts/georgia-card-regular.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+#fateFinale .fate-finale-inner { gap: clamp(16px, 2.5dvh, 26px); }
+#fateFinale .fate-finale-brand {
+  font-family: "YS Story Helvetica", Helvetica, sans-serif;
+  font-weight: 400;
+  font-size: clamp(12px, 3.2vw, 16px);
+  letter-spacing: .14em;
+}
+#fateFinale .fate-card-frame { background: #E8E4D9; }
+#fateFinale .fate-finale-phrase { font-family: "YS Card Georgia", Georgia, serif; }
+#fateFinale .fate-finale-actions { display: flex; justify-content: center; }
+#fateFinale #fateReturnBtn { display: none !important; }
+#fateFinale #fateSaveBtn {
+  font: 400 clamp(15px,3.7vw,18px)/1.3 "YS Story Helvetica", Helvetica, sans-serif;
+  min-height: 48px; padding: 0 24px; border: 0; background: transparent;
+  color: #D7D7D1; letter-spacing: 0; text-transform: none;
+}
+#fateFinale #fateSaveBtn:focus-visible { outline: 1px solid #D7D7D1; }
+#fateFinale #fateSaveBtn:disabled { opacity: .45; }
+
+/* Journey and Stars use the same card; the existing fade and Stars stay
+   experience remain intact. The card is revealed at the original action cue. */
+#finale .story-card-frame, #finale .story-card-brand { display: none; }
+#finale.is-actions:not(.is-staying) .story-card-frame {
+  display: block; width: min(84vw,340px,calc((100dvh - 175px) * .8));
+  max-width: 100%; overflow: hidden; border-radius: 8px;
+  background: #E8E4D9; box-shadow: 0 12px 32px rgba(0,0,0,.28);
+}
+#finale.is-actions:not(.is-staying) .story-card-brand {
+  display: block; margin: 0; color: #D7D7D1;
+  font: 400 clamp(12px,3.2vw,16px)/1.3 "YS Story Helvetica",Helvetica,sans-serif;
+  letter-spacing: .14em; text-transform: uppercase;
+}
+#finale.is-actions:not(.is-staying) .finale-phrase {
+  position: absolute; width: 1px; height: 1px; padding:0; margin:-1px;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+#finale.is-actions:not(.is-staying) .finale-inner { gap: clamp(16px,2.5dvh,26px); }
+#finale.is-actions:not(.is-staying) #restartBtn { display:none !important; }
+#finale .finale-actions { gap: 0; }
+#finale #storySaveBtn, #finale #finaleStayBtn {
+  font: 400 clamp(15px,3.7vw,18px)/1.3 "YS Story Helvetica",Helvetica,sans-serif;
+  border: 0; background: transparent; min-height: 48px; color: #D7D7D1;
+  padding: 0 24px; text-shadow: none; letter-spacing: 0;
+}
+#finale #storySaveBtn:disabled { opacity: .45; }
+#finale.is-staying #storySaveBtn { display:none; }

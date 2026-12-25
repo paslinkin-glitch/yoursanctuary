@@ -1,0 +1,79 @@
+"""Real Chromium regression for finale artwork and sharing; no external website calls."""
+from pathlib import Path
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
+from playwright.sync_api import sync_playwright
+import shutil
+from PIL import Image
+ROOT=Path(__file__).resolve().parents[1]
+OUT=Path('/tmp/yoursanctuary-card-test'); OUT.mkdir(exist_ok=True)
+class Handler(SimpleHTTPRequestHandler):
+    def __init__(self,*args,**kwargs): super().__init__(*args,directory=str(ROOT/'app'),**kwargs)
+    def log_message(self,*args): pass
+server=ThreadingHTTPServer(('127.0.0.1',0),Handler); Thread(target=server.serve_forever,daemon=True).start()
+base=f'http://127.0.0.1:{server.server_port}'
+with sync_playwright() as p:
+    chrome=shutil.which('google-chrome') or shutil.which('google-chrome-stable')
+    browser=p.chromium.launch(executable_path=chrome,headless=True,args=['--no-sandbox'])
+    context=browser.new_context(viewport={'width':390,'height':844},device_scale_factor=2,is_mobile=True,has_touch=True,reduced_motion='reduce',accept_downloads=True,service_workers='block')
+    page=context.new_page()
+    def route(r):
+        url=r.request.url
+        if not url.startswith(base): return r.abort()
+        if '/app.js?' in url:
+            source=(ROOT/'app/app.js').read_text()
+            hook="""window.__testCard = function(route, seed, lang, kind) {
+              state.route = route; state.lang = lang; state.fate.seed = seed;
+              state.fate.number = (route==='fate'?'F-':route==='stars'?'S-':'P-')+seed+'-25';
+              state.fate.kind = kind; state.finaleKind=kind;
+              state.fate.response = fateResponse(kind); state.finaleOpen = true; state.inside = false;
+              el.fateFinale.hidden = route !== 'fate'; el.finale.hidden = route === 'fate';
+              var target = route==='fate'?el.fateFinale:el.finale;
+              target.classList.remove('is-closing','is-staying'); target.classList.add('is-settled','is-actions');
+              document.body.classList.add('is-finale-open'); el.stage.inert = true;
+              if (el.sceneError) el.sceneError.hidden=true;
+              var splash=document.getElementById('bootSplash'); if(splash)splash.hidden=true;
+              document.body.classList.toggle('is-stars-finale',route==='stars');
+              document.body.classList.toggle('is-fate-finale',route==='fate');
+              renderLanguage(); drawFateCard(kind);
+            }; window.__testFateLock = function(){return state.locked;};"""
+            start="  if (document.readyState === 'loading') {"
+            source=source.replace(start,hook+"\n"+start)
+            return r.fulfill(status=200,content_type='application/javascript',body=source)
+        return r.continue_()
+    page.route('**/*',route)
+    page.add_init_script("""try {localStorage.setItem('sanctuary.fate.door.until',String(Date.now()+7200000))}catch(e){}
+Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>true});
+Object.defineProperty(navigator,'share',{configurable:true,value:async ({files})=>{
+ let bytes=new Uint8Array(await files[0].arrayBuffer());
+ window.__cardShare={name:files[0].name,type:files[0].type,signature:Array.from(bytes.slice(0,8)),size:bytes.length};
+}})""")
+    page.goto(base+'/?app=1&route=fate',wait_until='domcontentloaded')
+    page.wait_for_function("typeof window.__testCard === 'function'")
+    page.wait_for_function("!window.__testFateLock()")
+    assert not page.evaluate("localStorage.getItem('sanctuary.fate.door.until')")
+    assert page.locator('#fateFinaleTimer').count()==0
+    for story,prefix in [('fate','F'),('journey','P'),('stars','S')]:
+        page.evaluate("([story])=>window.__testCard(story,537,'ru','quick')",[story])
+        canvas=page.locator('#fateCard' if story=='fate' else '#storyCard')
+        btn=page.locator('#fateSaveBtn' if story=='fate' else '#storySaveBtn')
+        assert canvas.evaluate('(e)=>[e.width,e.height]')==[1080,1350]
+        assert btn.inner_text()=='Поделиться'
+        btn.wait_for(state='visible',timeout=8000)
+        page.wait_for_function("(id)=>!document.getElementById(id).disabled",arg='fateSaveBtn' if story=='fate' else 'storySaveBtn')
+        if story=='fate': assert not page.locator('#fateReturnBtn').is_visible()
+        assert page.evaluate("document.fonts.check('400 48px \"YS Card Georgia\"','Свобода')")
+        page.screenshot(path=str(OUT/f'{story}.png'))
+        page.evaluate("window.__cardShare=null")
+        btn.click()
+        page.wait_for_function("window.__cardShare !== null")
+        shared=page.evaluate("window.__cardShare")
+        assert shared['name']==f'yoursanctuary-{story}-{prefix}-537-25.png'
+        assert shared['type']=='image/png' and shared['signature']==[137,80,78,71,13,10,26,10] and shared['size']>10000
+    # Desktop/older WebView fallback still exports full PNG, not a URL.
+    page.evaluate("Object.defineProperty(navigator,'share',{configurable:true,value:undefined})")
+    with page.expect_download() as captured: page.locator('#storySaveBtn').click()
+    exported=Image.open(captured.value.path()); assert exported.size==(1080,1350)
+    browser.close()
+server.shutdown()
+print('PASS: all three mobile cards, Georgian font, real PNG sharing and fallback download')
