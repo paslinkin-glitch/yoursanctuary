@@ -2729,34 +2729,37 @@ body:not(.is-inside) .stage-controls { visibility:hidden; pointer-events:none; }
 }
 
 
-/* v233 — minimal internal entrance. The photograph is requested only when
+/* v234 — minimal internal entrance. The photograph is requested only when
    the internal return screen is visible, never on the initial feed boot. */
 #entry:not([hidden]) .entry-bg {
-  background:linear-gradient(180deg,rgba(11,15,16,.76) 0%,rgba(11,15,16,.32) 22%,rgba(11,15,16,.05) 43%,rgba(11,15,16,.06) 65%,rgba(11,15,16,.48) 85%,rgba(11,15,16,.88) 100%) center/cover no-repeat,
-  url("./assets/entry-portal-v233.webp") center/cover no-repeat #101110 !important;
+  background:linear-gradient(180deg,rgba(244,242,232,.12) 0%,rgba(244,242,232,.06) 23%,transparent 47%,transparent 75%,rgba(13,22,20,.16) 100%) center/cover no-repeat,
+  url("./assets/entry-portal-v234.webp") center/cover no-repeat #101110 !important;
 }
 #entry .entry-bg::after { display:none!important; }
 #entry .entry-veil { background:none!important; }
 #entry .entry-minimal-wordmark {
-  position:absolute; z-index:5; inset:15.5% 22px auto;
-  margin:0; text-align:center; color:#f3f1ec;
-  font:300 clamp(30px,9vw,42px)/1.04 "YS Story Helvetica",Helvetica,sans-serif;
-  letter-spacing:-.035em; text-shadow:0 1px 8px rgba(0,0,0,.22);
+  position:absolute; z-index:5; inset:calc(9% + env(safe-area-inset-top,0px)) 24px auto;
+  margin:0; text-align:center; color:#273533;
+  font:300 clamp(26px,7.6vw,36px)/1.08 "YS Story Helvetica",Helvetica,sans-serif;
+  letter-spacing:-.032em; text-shadow:none;
   pointer-events:none;
 }
 #entry .entry-minimal-wordmark span { display:block; font-weight:300; font-family:"YS Story Helvetica",Helvetica,sans-serif; }
 .boot-wordmark { font-weight:300; }
-#entry .entry-minimal-wordmark span + span { margin-top:4px; }
+#entry .entry-minimal-wordmark span + span { margin-top:0; }
 #entry .entry-head,#entry .entry-brand-mark,#entry .landing-wordmark,
 #entry #entryFeedback,#entry .entry-note { display:none!important; }
 #entry .entry-swipe-hint {
-  bottom:calc(7% + env(safe-area-inset-bottom,0px));
-  flex-direction:column;gap:12px; font:300 13px/1.2 "YS Story Helvetica",Helvetica,sans-serif;
+  bottom:calc(7.5% + env(safe-area-inset-bottom,0px));
+  flex-direction:column;gap:0; font:300 13px/1.2 "YS Story Helvetica",Helvetica,sans-serif;
   letter-spacing:0; text-transform:none; color:#f1efea;
   opacity:1; animation:none!important;
 }
-#entry .entry-swipe-arrow { width:1.35px;height:18px;background:#f1efea; }
-#entry .entry-swipe-arrow::after { width:7px;height:7px;border-color:#f1efea; }
+#entry .entry-swipe-hint #swipeHintText { position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap; }
+#entry .entry-swipe-arrow { width:40px;height:40px;background:none; animation:entry-gesture-rise 2.6s cubic-bezier(.4,0,.2,1) infinite; }
+#entry .entry-swipe-arrow::after { width:16px;height:16px;top:14px;border-width:1.5px;border-color:#f1efea; }
+@keyframes entry-gesture-rise { 0%,100% { transform:translateY(3px);opacity:.60; } 55% { transform:translateY(-7px);opacity:1; } }
+@media(prefers-reduced-motion:reduce) { #entry .entry-swipe-arrow { animation:none!important;opacity:1; } }
 /* Preserve the existing open action in mouse/keyboard web browsers. No
    additional route is exposed, and the mobile screen remains swipe-only. */
 #entry #fateBtn {

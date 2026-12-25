@@ -945,7 +945,7 @@ check('index: both slots are named', indexHtml.indexOf('id="playerCurrent"') !==
 check('background: internal entrance has one lazy photograph and no video',
   /<div class="entry-bg" aria-hidden="true"><\/div>/.test(indexHtml) &&
   !/entryBgImage|main-bg\.webp|brandVideo|branding-loop|branding\/brand-video|brand-video\.js/.test(indexHtml) &&
-  /#entry:not\(\[hidden\]\) \.entry-bg[\s\S]*?entry-portal-v233\.webp/.test(styleSource) && exists('assets/entry-portal-v233.webp'));
+  /#entry:not\(\[hidden\]\) \.entry-bg[\s\S]*?entry-portal-v234\.webp/.test(styleSource) && exists('assets/entry-portal-v234.webp'));
 const landingHtml = fs.readFileSync(path.join(ROOT, 'landing', 'index.html'), 'utf8');
 const rootLandingHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 check('background: both landing mirrors use local slide photographs and no background video',
@@ -1006,12 +1006,12 @@ check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
 const diagnosticsSource = read('diagnostics.js');
-check('version: shell, manifest and diagnostics are synchronized at v233',
-  VERSION === '233' &&
-  /sanctuary-shell-v233/.test(swSource) &&
-  /PANEL_VERSION = '233'/.test(diagnosticsSource) &&
-  /application shell \(v233\)/.test(appSource) &&
-  manifest.icons.every((icon) => /\?v=233$/.test(icon.src)) &&
+check('version: shell, manifest and diagnostics are synchronized at v234',
+  VERSION === '234' &&
+  /sanctuary-shell-v234/.test(swSource) &&
+  /PANEL_VERSION = '234'/.test(diagnosticsSource) &&
+  /application shell \(v234\)/.test(appSource) &&
+  manifest.icons.every((icon) => /\?v=234$/.test(icon.src)) &&
   !/\.\/manifest\.json\?v=/.test(indexHtml) &&
   !/\?v=(?:202|203|204|205|206|207|208|209|210|211|212|213|214|215|216|217|218|219|220|221)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json'].forEach((file) => {
@@ -1118,8 +1118,8 @@ check('story choice: equal portrait cards, restrained border and shadow use the 
   /#storyChoice \.choice-cards\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/.test(indexHtml) &&
   /#storyChoice \.choice-card\{min-height:clamp\(220px,41dvh,450px\);[^}]*border:1px solid rgba\(var\(--player-gold-rgb\),\.24\);border-radius:8px;box-shadow:0 10px 26px rgba\(0,0,0,\.30\)/.test(indexHtml));
 check('story choice: corrected stars photo is versioned on the card and first-frame poster',
-  indexHtml.includes("background-image:url('./assets/story-stars.webp?v=233')") &&
-  appSource.includes("return './assets/story-stars.webp?v=233'") && exists('assets/story-stars.webp'));
+  indexHtml.includes("background-image:url('./assets/story-stars.webp?v=234')") &&
+  appSource.includes("return './assets/story-stars.webp?v=234'") && exists('assets/story-stars.webp'));
 check('HUD: the icon row is pointer-transparent except for its buttons',
   /\.stage \.stage-controls \{ pointer-events:none; \}/.test(styleSource) &&
   /\.stage-controls \.stage-audio,\s*\.stage-controls \.stage-hold-hint,\s*\.stage-controls \.stage-share \{[\s\S]*?pointer-events:\s*auto;[\s\S]*?touch-action:\s*none;/.test(styleSource) &&
@@ -1401,7 +1401,7 @@ check('entry: two scene slots plus the loop ghost remain and no brand video is l
   (indexHtml.match(/<video\b[^>]*class="player-video"/g) || []).length === 2 &&
   (indexHtml.match(/<video\b/g) || []).length === 3);
 check('entry: the photograph is scoped to the visible entrance, separate from playback layers',
-  /#entry:not\(\[hidden\]\) \.entry-bg[\s\S]*?entry-portal-v233\.webp/.test(styleSource) &&
+  /#entry:not\(\[hidden\]\) \.entry-bg[\s\S]*?entry-portal-v234\.webp/.test(styleSource) &&
   !/entryBgImage|main-bg\.webp/.test(indexHtml) &&
   /<video id="playerCurrent"/.test(indexHtml) && /<video id="playerNext"/.test(indexHtml));
 check('cta: the entrance button is liquid glass with a 12 px blur and a compressed press',

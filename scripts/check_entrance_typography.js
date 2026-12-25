@@ -5,8 +5,8 @@ const css=fs.readFileSync(path.join(root,'app/style.css'),'utf8'),html=fs.readFi
 assert(/--sans:\s*"YS Story Helvetica"/.test(css)&&/--serif:\s*"YS Story Helvetica"/.test(css),'interface uses bundled Helvetica');
 assert(!/font-family:['"]?(?:Manrope|Cormorant Garamond)|\bManrope,sans-serif\b/.test(css),'legacy faces not used');
 assert(html.includes('id="entryMinimalWordmark"'),'one clean wordmark on entrance');
-assert(/#entry:not\(\[hidden\]\) \.entry-bg[\s\S]*?entry-portal-v233\.webp/.test(css),'photo only for visible entrance');
-assert(!/entry-portal-v233\.webp/.test(sw),'photo not downloaded in startup shell');
+assert(/#entry:not\(\[hidden\]\) \.entry-bg[\s\S]*?entry-portal-v234\.webp/.test(css),'photo only for visible entrance');
+assert(!/entry-portal-v234\.webp/.test(sw),'photo not downloaded in startup shell');
 assert(/swipeHint: 'Свайпни вверх'/.test(js),'single localized swipe hint');
 assert(/dy < ENTRY_SWIPE && Math\.abs\(dy\) > Math\.abs\(dx\) && dt < 900/.test(js),'original swipe threshold stays');
 assert(/return readRouteParam\(\) \|\| 'fate';/.test(js),'original direct boot stays');
@@ -15,4 +15,7 @@ for(const f of ['index.html','landing/index.html']){
  assert(/@font-face\{font-family:"YS Helvetica";src:url\("assets\/helvetica-regular\.woff2"\)/.test(h),'landing bundles the font');
  assert(fs.existsSync(path.join(root,path.dirname(f),'assets/helvetica-regular.woff2')));
 }
+assert(/#entry \.entry-swipe-hint #swipeHintText\s*\{[^}]*clip-path:inset\(50%\)/.test(css),'visible instruction replaced by an accessible gesture cue');
+assert(/@keyframes entry-gesture-rise/.test(css),'upward gesture cue animates');
+assert(/@media\(prefers-reduced-motion:reduce\)\s*\{\s*#entry \.entry-swipe-arrow\s*\{[^}]*animation:none!important/.test(css),'reduced motion stops cue');
 console.log('PASS: minimal entry, embedded Helvetica, preserved route and swipe architecture');
