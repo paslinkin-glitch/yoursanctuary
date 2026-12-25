@@ -1,0 +1,102 @@
+name: Publish static choice covers v239
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-choice-v239.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: timeweb-app-deploy
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Preserve exact engines; verify swipe re-entry and embedded Helvetica cache
+        run: |
+          set -e
+          test "$(git hash-object app/player.js)" = "5262f6a49fe8e0fc8fb3d67f2003c258fec1efc7"
+          test "$(git hash-object app/audio.js)" = "66ce4b01ccb9715b739c2be9c98ac9598ae3f7e5"
+          for file in app/*.js; do node --check "$file"; done
+          node scripts/check_finale_transition.js
+          node scripts/check_stars_single_action.js
+          node scripts/check_entrance_typography.js
+          node scripts/check_player_visual.js
+          node scripts/check_moments_landing.js
+          node scripts/check_fate_card.js
+          node scripts/check_story_caption.js
+          node scripts/check_catalogue_v237.js
+          node scripts/check_choice_minimal.js
+          node scripts/check_app.js --online
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install boto3 pillow playwright
+      - name: Verify clean entrance, first-frame transition, typography and PNG sharing in Chrome
+        run: |
+          set -e
+          if ! command -v google-chrome && ! command -v google-chrome-stable; then
+            python -m playwright install --with-deps chromium
+          fi
+          python scripts/check_fate_card.py
+          python scripts/check_choice_minimal.py
+      - name: Publish only changed shell objects with backup
+        env:
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+        run: |
+          set -e
+          test -n "$S3_ACCESS_KEY" && test -n "$S3_SECRET_KEY"
+          mkdir -p "$RUNNER_TEMP/finale-shell"
+          cp app/{index.html,app.js,style.css,diagnostics.js,manifest.json,sw.js} "$RUNNER_TEMP/finale-shell/"
+          mkdir -p "$RUNNER_TEMP/finale-shell/assets"
+          cp app/assets/choice-{journey,stars}-v239.webp "$RUNNER_TEMP/finale-shell/assets/"
+          python scripts/deploy_app.py --apply --app-dir "$RUNNER_TEMP/finale-shell" --bucket digital-sanctuary --endpoint https://s3.twcstorage.ru --region ru-1 --backup-dir "$RUNNER_TEMP/finale-shell-backup" --public-url https://digital-sanctuary.website.twcstorage.ru/
+      - name: Verify live release and byte-identical media engines
+        run: |
+          set -e
+          base=https://digital-sanctuary.website.twcstorage.ru
+          for f in app.js style.css sw.js manifest.json diagnostics.js videos-unified.js player.js audio.js; do
+            curl -fsSL --retry 3 --max-time 30 "$base/$f?v=239&verify=$GITHUB_SHA" -o "$RUNNER_TEMP/live-${f}"
+            cmp "app/$f" "$RUNNER_TEMP/live-${f}"
+          done
+          for name in journey stars; do
+            curl -fsSL --retry 3 --max-time 30 "$base/assets/choice-$name-v239.webp?verify=$GITHUB_SHA" -o "$RUNNER_TEMP/live-choice-$name.webp"
+            cmp "app/assets/choice-$name-v239.webp" "$RUNNER_TEMP/live-choice-$name.webp"
+          done
+          for route in fate journey stars; do
+            curl -fsSL --retry 3 --max-time 30 "$base/?app=1&route=$route&verify=$GITHUB_SHA" -o "$RUNNER_TEMP/live-$route.html"
+            grep -q 'app.js?v=239' "$RUNNER_TEMP/live-$route.html"
+            grep -q 'id="entryMinimalWordmark"' "$RUNNER_TEMP/live-$route.html"
+          done
+      - name: Verify public landing delegates Web Share and uses embedded Helvetica
+        run: |
+          set -e
+          for i in $(seq 1 12); do
+            if curl -fsSL --max-time 15 -H 'Cache-Control: no-cache' "https://yoursanctuary.ru/?webshare231=$GITHUB_SHA-$i" -o "$RUNNER_TEMP/landing.html" && grep -Fq "fullscreen; autoplay; web-share" "$RUNNER_TEMP/landing.html" && grep -Fq "assets/helvetica-regular.woff2" "$RUNNER_TEMP/landing.html"; then
+              echo "Live landing grants Web Share to the embedded player"
+              break
+            fi
+            sleep 10
+          done
+          grep -Fq "fullscreen; autoplay; web-share" "$RUNNER_TEMP/landing.html"
+          grep -Fq "assets/helvetica-regular.woff2" "$RUNNER_TEMP/landing.html"
+          curl -fsSL --retry 3 --max-time 30 "https://yoursanctuary.ru/assets/helvetica-regular.woff2" -o "$RUNNER_TEMP/landing-font.woff2"
+          cmp assets/helvetica-regular.woff2 "$RUNNER_TEMP/landing-font.woff2"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: choice-v239-verification-and-backup
+          path: |
+            /tmp/yoursanctuary-card-test
+            /tmp/yoursanctuary-choice-test
+            ${{ runner.temp }}/finale-shell-backup
+          if-no-files-found: ignore
+          retention-days: 14

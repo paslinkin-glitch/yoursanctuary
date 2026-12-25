@@ -83,8 +83,8 @@
   <link rel="preconnect" href="https://s3.twcstorage.ru" crossorigin>
   <link rel="dns-prefetch" href="https://s3.twcstorage.ru">
   <style>.boot-splash{position:fixed;inset:0;z-index:10000;display:grid;place-content:center;justify-items:center;background:#101110;color:#f1ede3}.boot-splash.is-ready{opacity:0;visibility:hidden;pointer-events:none}</style>
-  <link rel="stylesheet" href="./style.css?v=238">
-<link rel="icon" type="image/svg+xml" href="./assets/brand-icon.svg?v=238"><link rel="icon" type="image/png" sizes="48x48" href="./favicon-48.png?v=238"><style id="landing-v2">
+  <link rel="stylesheet" href="./style.css?v=239">
+<link rel="icon" type="image/svg+xml" href="./assets/brand-icon.svg?v=239"><link rel="icon" type="image/png" sizes="48x48" href="./favicon-48.png?v=239"><style id="landing-v2">
 #entry .entry-brand-mark{left:max(24px,env(safe-area-inset-left,0px));}
 #entry .landing-wordmark{position:absolute;z-index:5;left:calc(max(24px,env(safe-area-inset-left,0px)) + 34px);top:calc(24px + env(safe-area-inset-top,0px));height:25px;display:flex;align-items:center;font:300 11px/1 "YS Story Helvetica",Helvetica,sans-serif;letter-spacing:.14em;color:#f5f2eb;text-shadow:0 1px 5px #0008;pointer-events:none;}
 body.is-pwa #entry .landing-wordmark{display:none;}
@@ -124,7 +124,7 @@ body.is-pwa #entry .landing-wordmark{display:none;}
 #entry #fateBtn{padding:0 17px;gap:14px;}
 #entry #fateBtn:focus-visible{outline:2px solid #fff;outline-offset:4px;}
 </style><style id="story-choice-v2">
-/* v238: editorial route selection. The two photographs are the visual focus. */
+/* v239: static 9:16 covers, with fixed grading and edge-to-edge fill. */
 #storyChoice{background:#0b0d0e;box-sizing:border-box;padding:calc(64px + env(safe-area-inset-top,0px)) max(24px,env(safe-area-inset-right,0px)) calc(44px + env(safe-area-inset-bottom,0px)) max(24px,env(safe-area-inset-left,0px));overflow-y:auto;overscroll-behavior:contain;}
 #storyChoice .choice-panel{width:min(100%,460px);min-width:0;}
 #storyChoice .choice-title{font:300 clamp(25px,6.5vw,34px)/1.16 "YS Story Helvetica",Helvetica,sans-serif;font-synthesis:none;letter-spacing:0;text-transform:none;text-align:center;opacity:1;text-shadow:none;margin:0 0 clamp(24px,4dvh,34px);}
@@ -132,8 +132,8 @@ body.is-pwa #entry .landing-wordmark{display:none;}
 #storyChoice .choice-card{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;min-height:0;padding:0;gap:15px;border:0;border-radius:0;box-shadow:none;background:transparent;overflow:visible;font:300 clamp(18px,5.5vw,26px)/1.16 "YS Story Helvetica",Helvetica,sans-serif;font-synthesis:none;letter-spacing:-.012em;text-shadow:none;transition:opacity 180ms ease;}
 #storyChoice .choice-card::before{position:relative;inset:auto;z-index:auto;display:block;flex:0 0 auto;width:100%;height:clamp(148px,34dvh,340px);border-radius:6px;opacity:1;filter:none;transform:none;}
 #storyChoice .choice-card::after{display:none;}
-#storyChoice .choice-journey::before{background-image:url('./assets/choice-journey-v238.webp');background-size:auto 158%;background-position:50% top;filter:brightness(1.18) contrast(.97) saturate(.83);}
-#storyChoice .choice-stars::before{background-image:url('./assets/choice-stars-v238.webp');background-size:auto 128%;background-position:50% bottom;background-color:#a8bbde;background-blend-mode:multiply;filter:saturate(.8) brightness(1.04) contrast(1.02);}
+#storyChoice .choice-journey::before{background-image:url('./assets/choice-journey-v239.webp');background-size:cover;background-position:50% 65%;}
+#storyChoice .choice-stars::before{background-image:url('./assets/choice-stars-v239.webp');background-size:cover;background-position:50% 65%;}
 #storyChoice .choice-card-body{padding:0 2px;gap:6px;box-sizing:border-box;}
 #storyChoice .choice-card-title{white-space:nowrap;}
 #storyChoice .choice-card-body::after,#storyChoice .choice-card-meta-icon{display:none;}
@@ -161,7 +161,7 @@ new MutationObserver(format).observe(el,{childList:true,characterData:true,subtr
 </script>
 </head>
 <body>
-  <div id="bootSplash" class="boot-splash" role="status" aria-label="Твое пространство"><img class="boot-mark" src="./assets/sanctuary-mark.svg?v=238" alt="" width="88" height="88" fetchpriority="high"><span class="boot-wordmark">Твое пространство</span><span class="boot-line" aria-hidden="true"></span></div>
+  <div id="bootSplash" class="boot-splash" role="status" aria-label="Твое пространство"><img class="boot-mark" src="./assets/sanctuary-mark.svg?v=239" alt="" width="88" height="88" fetchpriority="high"><span class="boot-wordmark">Твое пространство</span><span class="boot-line" aria-hidden="true"></span></div>
   <noscript><style>#bootSplash{display:none}</style></noscript>
   <main class="stage" id="stage" tabindex="-1" aria-label="Твое пространство — a quiet vertical space">
     <div class="stage-videos" aria-hidden="true">
@@ -283,7 +283,7 @@ new MutationObserver(format).observe(el,{childList:true,characterData:true,subtr
       <button class="entry-lang-btn" type="button" data-lang="en" aria-label="English" aria-pressed="false">EN</button>
     </div>
 
-    <img class="entry-brand-mark" src="./assets/sanctuary-mark.svg?v=238" alt="Твое пространство"><span class="landing-wordmark" aria-hidden="true">Твое пространство</span><details class="portal-menu entry-menu" id="entryMenu"><summary aria-label="Меню"><span></span><span></span></summary><nav><a href="https://t.me/yoursanctuary_ru?direct">Обратная связь</a><a href="https://yoursanctuary.ru/privacy.html">Политика конфиденциальности</a></nav></details>
+    <img class="entry-brand-mark" src="./assets/sanctuary-mark.svg?v=239" alt="Твое пространство"><span class="landing-wordmark" aria-hidden="true">Твое пространство</span><details class="portal-menu entry-menu" id="entryMenu"><summary aria-label="Меню"><span></span><span></span></summary><nav><a href="https://t.me/yoursanctuary_ru?direct">Обратная связь</a><a href="https://yoursanctuary.ru/privacy.html">Политика конфиденциальности</a></nav></details>
 
     <div class="entry-foot" id="entryHead">
       <div class="entry-head">
@@ -360,12 +360,12 @@ new MutationObserver(format).observe(el,{childList:true,characterData:true,subtr
     </div>
   </section>
 
-  <script src="./videos-data.js?v=238" defer></script>
-  <script src="./videos-pexels.js?v=238" defer></script>
-  <script src="./videos-unified.js?v=238" defer></script>
-  <script src="./player.js?v=238" defer></script>
-  <script src="./buffer.js?v=238" defer></script>
-  <script src="./audio.js?v=238" defer></script>
-  <script src="./app.js?v=238" defer></script>
-  <script src="./diagnostics.js?v=238" defer></script></body>
+  <script src="./videos-data.js?v=239" defer></script>
+  <script src="./videos-pexels.js?v=239" defer></script>
+  <script src="./videos-unified.js?v=239" defer></script>
+  <script src="./player.js?v=239" defer></script>
+  <script src="./buffer.js?v=239" defer></script>
+  <script src="./audio.js?v=239" defer></script>
+  <script src="./app.js?v=239" defer></script>
+  <script src="./diagnostics.js?v=239" defer></script></body>
 </html>

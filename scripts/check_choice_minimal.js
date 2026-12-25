@@ -16,13 +16,17 @@ for (const id of ['chooseJourney','chooseStars','continueFlow','choiceExit']) {
 }
 assert(/#storyChoice \.choice-title\s*\{[^}]*letter-spacing:0;/.test(style),'natural title tracking');
 assert(/#storyChoice \.choice-card-meta\s*\{[^}]*opacity:\.9;/.test(style),'readable descriptions');
-assert(/#storyChoice \.choice-journey::before\s*\{[^}]*filter:brightness/.test(style) && /#storyChoice \.choice-stars::before\s*\{[^}]*filter:saturate/.test(style),'individual restrained still grading');
+for (const name of ['journey','stars']) {
+  const rule=style.match(new RegExp('#storyChoice \\.choice-'+name+'::before\\{([^}]+)\\}'))?.[1] || '';
+  assert(rule.includes('background-size:cover;'),'static '+name+' cover fills every aspect ratio');
+  assert(!rule.includes('background-blend-mode') && !rule.includes('filter:'),'color baked into still, no live grading');
+}
 assert(/#storyChoice \.choice-continue::after\s*\{[^}]*width:16px;[^}]*mask:/.test(style),'consistent vector arrow');
 for (const name of ['journey','stars']) {
-  assert(style.includes("background-image:url('./assets/choice-"+name+"-v238.webp')"), 'dedicated '+name+' cover');
-  assert(fs.existsSync(path.join(app,'assets','choice-'+name+'-v238.webp')), 'cover is present');
+  assert(style.includes("background-image:url('./assets/choice-"+name+"-v239.webp')"), 'dedicated '+name+' cover');
+  assert(fs.existsSync(path.join(app,'assets','choice-'+name+'-v239.webp')), 'cover is present');
 }
-assert(js.includes("return './assets/story-stars.webp?v=238'"), 'original first-frame poster untouched');
+assert(js.includes("return './assets/story-stars.webp?v=239'"), 'original first-frame poster untouched');
 assert(/#storyChoice \.choice-continue\s*\{[^}]*gap:8px;/.test(style),'close optical arrow spacing');
 assert(style.includes("stroke-width='1.25'"),'arrow stroke matches light typography');
 console.log('PASS: minimal choice screen, embedded typography, route labels and preserved actions');

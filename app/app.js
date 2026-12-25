@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v238). */
+/* Yoursanctuary — application shell (v239). */
 (function () {
   'use strict';
 
@@ -1392,7 +1392,7 @@
   function firstFramePoster(route) {
     var name = routeName(route);
     if (name === 'journey') return './assets/story-journey.webp';
-    if (name === 'stars') return './assets/story-stars.webp?v=238';
+    if (name === 'stars') return './assets/story-stars.webp?v=239';
     return '';
   }
 
@@ -3577,7 +3577,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=238', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=239', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

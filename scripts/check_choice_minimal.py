@@ -3,7 +3,8 @@ from pathlib import Path
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from playwright.sync_api import sync_playwright
-import shutil
+import shutil, io
+from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 OUT = Path('/tmp/yoursanctuary-choice-test')
 OUT.mkdir(exist_ok=True)
@@ -17,7 +18,7 @@ base=f'http://127.0.0.1:{server.server_port}'
 with sync_playwright() as p:
     chrome=shutil.which('google-chrome') or shutil.which('google-chrome-stable')
     browser=p.chromium.launch(executable_path=chrome,headless=True,args=['--no-sandbox'])
-    for width,height in [(320,568),(390,844),(430,932)]:
+    for width,height in [(320,568),(390,628),(430,600),(390,844),(430,932)]:
         context=browser.new_context(viewport={'width':width,'height':height},device_scale_factor=2,is_mobile=True,has_touch=True,reduced_motion='reduce',service_workers='block')
         page=context.new_page()
         def route(r):
@@ -83,18 +84,16 @@ with sync_playwright() as p:
         page.evaluate('document.fonts.ready')
         assert page.evaluate("""document.fonts.check('300 26px "YS Story Helvetica"','Выбери свой путь')""")
         assert choice.evaluate("e=>getComputedStyle(e).backgroundColor")=='rgb(11, 13, 14)'
-        metrics=page.locator('#storyChoice .choice-card').evaluate_all("""els=>els.map(e=>{const b=e.getBoundingClientRect(),s=getComputedStyle(e),p=getComputedStyle(e,'::before');return{left:b.left,right:b.right,top:b.top,bottom:b.bottom,width:b.width,border:s.borderWidth,shadow:s.boxShadow,weight:s.fontWeight,photo:p.height,photoURL:p.backgroundImage,position:p.position}})""")
+        metrics=page.locator('#storyChoice .choice-card').evaluate_all("""els=>els.map(e=>{const b=e.getBoundingClientRect(),s=getComputedStyle(e),p=getComputedStyle(e,'::before');return{left:b.left,right:b.right,top:b.top,bottom:b.bottom,width:b.width,border:s.borderWidth,shadow:s.boxShadow,weight:s.fontWeight,photo:p.height,photoURL:p.backgroundImage,position:p.position,fit:p.backgroundSize,filter:p.filter}})""")
         assert len(metrics)==2 and abs(metrics[0]['width']-metrics[1]['width'])<1, metrics
-        assert all(m['border']=='0px' and m['shadow']=='none' and m['weight']=='300' and m['position']=='relative' and 'choice-' in m['photoURL'] and 0<=m['left']<m['right']<=width for m in metrics),metrics
+        assert all(m['border']=='0px' and m['shadow']=='none' and m['weight']=='300' and m['position']=='relative' and 'choice-' in m['photoURL'] and m['fit']=='cover' and m['filter']=='none' and 0<=m['left']<m['right']<=width for m in metrics),metrics
         for name in ['journey','stars']:
             assert page.evaluate("""async name => {
-                const img=new Image(); img.src='./assets/choice-'+name+'-v238.webp';
+                const img=new Image(); img.src='./assets/choice-'+name+'-v239.webp';
                 await img.decode(); return img.naturalWidth===540 && img.naturalHeight===960;
             }""", name)
         assert page.locator('#choiceTitle').evaluate("e=>getComputedStyle(e).letterSpacing") in ['normal','0px']
         assert page.locator('#storyChoice .choice-card-meta').evaluate_all("els=>els.every(e=>Number(getComputedStyle(e).opacity)>=.9)")
-        assert 'brightness' in page.locator('#chooseJourney').evaluate("e=>getComputedStyle(e,'::before').filter")
-        assert 'saturate' in page.locator('#chooseStars').evaluate("e=>getComputedStyle(e,'::before').filter")
         assert page.locator('#continueFlow').evaluate("e=>getComputedStyle(e,'::after').width")=='16px'
         assert page.locator('#continueFlow').evaluate("e=>getComputedStyle(e,'::after').maskImage")!='none'
         assert page.locator('#continueFlow').evaluate("e=>getComputedStyle(e).columnGap")=='8px'
@@ -105,7 +104,15 @@ with sync_playwright() as p:
             assert button.is_visible() and box['height']>=44 and box['y']>=0 and box['y']+box['height']<=height, (id,box,width,height)
         assert choice.evaluate('e=>e.scrollHeight <= e.clientHeight+1'), (width,height)
         assert choice.locator('.choice-panel').evaluate("e=>getComputedStyle(e).animationName")=='none'
-        page.screenshot(path=str(OUT/f'choice-{width}.png'))
+        shot=page.screenshot(path=str(OUT/f'choice-{width}x{height}.png'))
+        bitmap=Image.open(io.BytesIO(shot)).convert('RGB')
+        for m in metrics:
+            photo_h=float(m['photo'].removesuffix('px'))
+            for x in [m['left']+3,m['right']-3]:
+                edge=[bitmap.getpixel((round(x*2),round((m['top']+f*photo_h)*2))) for f in [.2,.3,.4,.5,.6,.7]]
+                values=[sum(rgb) for rgb in edge]
+                assert not (max(values)-min(values)<24 and sum(values)/len(values)>405), ('bright uniform side strip',width,height,edge)
+
         context.close()
         print('PASS',width,height,metrics,flush=True)
     browser.close()
