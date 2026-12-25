@@ -942,10 +942,10 @@ check('index: two playback slots plus one hidden loop ghost and no background vi
   (indexHtml.match(/<video\b/g) || []).length === 3 &&
   /<video id="loopGhostVideo" class="loop-ghost-video" muted playsinline webkit-playsinline disablepictureinpicture preload="none" aria-hidden="true"/.test(indexHtml));
 check('index: both slots are named', indexHtml.indexOf('id="playerCurrent"') !== -1 && indexHtml.indexOf('id="playerNext"') !== -1);
-check('background: internal entrance is a solid dark placeholder with no image or video',
+check('background: internal entrance has one lazy photograph and no video',
   /<div class="entry-bg" aria-hidden="true"><\/div>/.test(indexHtml) &&
   !/entryBgImage|main-bg\.webp|brandVideo|branding-loop|branding\/brand-video|brand-video\.js/.test(indexHtml) &&
-  /#entry \.entry-bg \{\s*background:#101110 !important;/.test(styleSource));
+  /#entry:not\(\[hidden\]\) \.entry-bg[\s\S]*?entry-portal-v233\.webp/.test(styleSource) && exists('assets/entry-portal-v233.webp'));
 const landingHtml = fs.readFileSync(path.join(ROOT, 'landing', 'index.html'), 'utf8');
 const rootLandingHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 check('background: both landing mirrors use local slide photographs and no background video',
@@ -1006,12 +1006,12 @@ check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
 const diagnosticsSource = read('diagnostics.js');
-check('version: shell, manifest and diagnostics are synchronized at v232',
-  VERSION === '232' &&
-  /sanctuary-shell-v232/.test(swSource) &&
-  /PANEL_VERSION = '232'/.test(diagnosticsSource) &&
-  /application shell \(v232\)/.test(appSource) &&
-  manifest.icons.every((icon) => /\?v=232$/.test(icon.src)) &&
+check('version: shell, manifest and diagnostics are synchronized at v233',
+  VERSION === '233' &&
+  /sanctuary-shell-v233/.test(swSource) &&
+  /PANEL_VERSION = '233'/.test(diagnosticsSource) &&
+  /application shell \(v233\)/.test(appSource) &&
+  manifest.icons.every((icon) => /\?v=233$/.test(icon.src)) &&
   !/\.\/manifest\.json\?v=/.test(indexHtml) &&
   !/\?v=(?:202|203|204|205|206|207|208|209|210|211|212|213|214|215|216|217|218|219|220|221)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json'].forEach((file) => {
@@ -1118,8 +1118,8 @@ check('story choice: equal portrait cards, restrained border and shadow use the 
   /#storyChoice \.choice-cards\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/.test(indexHtml) &&
   /#storyChoice \.choice-card\{min-height:clamp\(220px,41dvh,450px\);[^}]*border:1px solid rgba\(var\(--player-gold-rgb\),\.24\);border-radius:8px;box-shadow:0 10px 26px rgba\(0,0,0,\.30\)/.test(indexHtml));
 check('story choice: corrected stars photo is versioned on the card and first-frame poster',
-  indexHtml.includes("background-image:url('./assets/story-stars.webp?v=232')") &&
-  appSource.includes("return './assets/story-stars.webp?v=232'") && exists('assets/story-stars.webp'));
+  indexHtml.includes("background-image:url('./assets/story-stars.webp?v=233')") &&
+  appSource.includes("return './assets/story-stars.webp?v=233'") && exists('assets/story-stars.webp'));
 check('HUD: the icon row is pointer-transparent except for its buttons',
   /\.stage \.stage-controls \{ pointer-events:none; \}/.test(styleSource) &&
   /\.stage-controls \.stage-audio,\s*\.stage-controls \.stage-hold-hint,\s*\.stage-controls \.stage-share \{[\s\S]*?pointer-events:\s*auto;[\s\S]*?touch-action:\s*none;/.test(styleSource) &&
@@ -1265,20 +1265,19 @@ cssUrls.forEach((ref) => {
   check('css asset exists: ' + file, exists(file));
 });
 const fontCount = (styleSource.match(/@font-face/g) || []).length;
-check('css: existing faces, two story Helvetica faces and card Georgia', fontCount === 7, String(fontCount));
+check('css: only two bundled Helvetica faces and card Georgia', fontCount === 3, String(fontCount));
 check('story captions: local font cached', shellFiles.has('fonts/helvetica-story-light.woff2') && exists('fonts/helvetica-story-light.woff2'));
 check('story captions: one line in Helvetica Light', styleSource.includes('.stage:not(.is-fate-route) #caption {') && styleSource.includes('font-family: "YS Story Helvetica"') && styleSource.includes('helvetica-story-light.woff2') && styleSource.includes('font-weight: 300;') && styleSource.includes('white-space: nowrap;'));
 
-check('css: Cormorant Garamond and Manrope are served locally',
-  /fonts\/cormorant-garamond-cyrillic\.woff2/.test(styleSource) &&
-  /fonts\/cormorant-garamond-latin\.woff2/.test(styleSource) &&
-  /fonts\/manrope-cyrillic\.woff2/.test(styleSource) &&
-  /fonts\/manrope-latin\.woff2/.test(styleSource));
+check('css: embedded Helvetica is the default for all interface text',
+  /--sans:\s*"YS Story Helvetica"/.test(styleSource) && /--serif:\s*"YS Story Helvetica"/.test(styleSource) &&
+  shellFiles.has('fonts/helvetica-story-regular.woff2') && shellFiles.has('fonts/helvetica-story-light.woff2') &&
+  !/fonts\/cormorant-garamond|fonts\/manrope/.test(styleSource) && !SHELL.some((entry)=>/cormorant|manrope/.test(entry)));
 check('html: no remote font host is requested',
   !/fonts\.(?:googleapis|gstatic)\.com/.test(indexHtml) &&
   !/<link[^>]+href="https:\/\/[^"]*googleapis\.com/.test(indexHtml));
 const captionBlock = (styleSource.match(/\.caption,\s*#caption \{([\s\S]*?)\}/) || [])[1] || '';
-check('css: caption uses Cormorant Garamond 500',
+check('css: caption inherits the Helvetica interface face',
   /font-family: var\(--serif\);/.test(captionBlock) &&
   /font-style: normal;/.test(captionBlock) &&
   /font-weight: 500;/.test(captionBlock), captionBlock.slice(0, 80));
@@ -1337,12 +1336,12 @@ check('entry: the foot is centred and respects the safe area',
   /text-align: center;/.test(footBlock));
 check('entry: the title sits at 13% of the available height',
   /top: max\(13%,/.test(headBlock));
-check('entry: the title is Cormorant Garamond 500 at 24-36 px',
+check('entry: legacy title style remains bound to embedded Helvetica',
   /font-family: var\(--serif\);/.test(titleBlock) && /font-weight: 500;/.test(titleBlock) &&
   /font-size: clamp\(24px, 6vw, 36px\);/.test(titleBlock) && /letter-spacing: 0\.08em;/.test(titleBlock));
 check('entry: a 52 px hairline at 1 px and .35 opacity',
   /width: 52px;/.test(hairlineBlock) && /height: 1px;/.test(hairlineBlock) && /opacity: 0\.35;/.test(hairlineBlock));
-check('entry: the subtitle is Manrope 400 at 11-14 px',
+check('entry: legacy subtitle style inherits embedded Helvetica',
   /font-family: var\(--sans\);/.test(subtitleBlock) && /font-weight: 400;/.test(subtitleBlock) &&
   /font-size: clamp\(11px, 3vw, 14px\);/.test(subtitleBlock));
 check('entry: the portal anchors the three text actions to the lower safe area',
@@ -1401,8 +1400,8 @@ check('entry: two scene slots plus the loop ghost remain and no brand video is l
   !/function previewFirstFrame/.test(appSource) &&
   (indexHtml.match(/<video\b[^>]*class="player-video"/g) || []).length === 2 &&
   (indexHtml.match(/<video\b/g) || []).length === 3);
-check('entry: the dark internal placeholder does not affect playback layers',
-  /#entry \.entry-bg \{\s*background:#101110 !important;/.test(styleSource) &&
+check('entry: the photograph is scoped to the visible entrance, separate from playback layers',
+  /#entry:not\(\[hidden\]\) \.entry-bg[\s\S]*?entry-portal-v233\.webp/.test(styleSource) &&
   !/entryBgImage|main-bg\.webp/.test(indexHtml) &&
   /<video id="playerCurrent"/.test(indexHtml) && /<video id="playerNext"/.test(indexHtml));
 check('cta: the entrance button is liquid glass with a 12 px blur and a compressed press',
@@ -4296,7 +4295,7 @@ async function auditEntrance() {
     standalone.document.getElementById('onboarding') === null);
   check('pwa: standalone flags the shell and localises the breathing hint',
     standalone.document.body.classList.contains('is-pwa') &&
-    standalone.element('swipeHintText').textContent === 'Свайпните');
+    standalone.element('swipeHintText').textContent === 'Свайпни вверх');
   check('pwa: standalone enters without asking the Fullscreen API',
     standalone.fullscreen().requests === 0 && standalone.state().inside === true);
   standalone.cleanup();

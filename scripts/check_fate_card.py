@@ -36,7 +36,7 @@ with sync_playwright() as p:
               document.body.classList.toggle('is-stars-finale',route==='stars');
               document.body.classList.toggle('is-fate-finale',route==='fate');
               if(route==='fate')openFateFinale(kind); else if(route==='stars')openStarsFinale(); else openFinale();
-            }; window.__testFateLock = function(){return state.locked;};"""
+            }; window.__testFateLock = function(){return state.locked;}; window.__testEntrance = function(){abortSession('test');}; window.__testInside = function(){return state.inside && !!state.session;};"""
             start="  if (document.readyState === 'loading') {"
             source=source.replace(start,hook+"\n"+start)
             return r.fulfill(status=200,content_type='application/javascript',body=source)
@@ -53,6 +53,29 @@ Object.defineProperty(navigator,'share',{configurable:true,value:async ({files})
     page.wait_for_function("!window.__testFateLock()")
     assert not page.evaluate("localStorage.getItem('sanctuary.fate.door.until')")
     assert page.locator('#fateFinaleTimer').count()==0
+    # Actual return screen, not a synthetic illustration. Use the existing
+    # abort flow, check the loaded Helvetica face and re-enter by vertical swipe.
+    page.evaluate("window.__testEntrance()")
+    page.locator('#entry').wait_for(state='visible')
+    page.wait_for_function("document.fonts.check('300 35px \"YS Story Helvetica\"','Твое пространство')")
+    assert page.locator('#entryMinimalWordmark').is_visible()
+    assert 'YS Story Helvetica' in page.locator('#entryMinimalWordmark').evaluate("(e)=>getComputedStyle(e).fontFamily")
+    assert 'entry-portal-v233.webp' in page.locator('#entry .entry-bg').evaluate("(e)=>getComputedStyle(e).backgroundImage")
+    assert page.evaluate('async()=>{const img=new Image();img.src="./assets/entry-portal-v233.webp";await img.decode();return img.naturalWidth}')==1080
+    assert page.locator('#entry .entry-swipe-hint').is_visible()
+    assert not page.locator('#entryActions').is_visible()
+    assert not page.locator('#entry .entry-subtitle').is_visible()
+    page.screenshot(path=str(OUT/'entry.png'))
+    page.evaluate('''() => {
+      const e=document.getElementById('entry');
+      const a=new Touch({identifier:1,target:e,clientX:195,clientY:620});
+      const b=new Touch({identifier:1,target:e,clientX:195,clientY:420});
+      e.dispatchEvent(new TouchEvent('touchstart',{touches:[a],changedTouches:[a],bubbles:true}));
+      e.dispatchEvent(new TouchEvent('touchend',{touches:[],changedTouches:[b],bubbles:true}));
+    }''')
+    page.wait_for_function("window.__testInside()")
+    page.locator('#entry').wait_for(state='hidden',timeout=8000)
+
     for story,prefix in [('fate','F'),('journey','P'),('stars','S')]:
         page.evaluate("([story])=>window.__testCard(story,537,'ru','quick')",[story])
         canvas=page.locator('#fateCard' if story=='fate' else '#storyCard')

@@ -100,11 +100,12 @@
 })();
 </script>
 <style>
-@font-face{font-family:Manrope;src:url("assets/manrope-400.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:"YS Helvetica";src:url("assets/helvetica-regular.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:"YS Helvetica";src:url("assets/helvetica-light.woff2") format("woff2");font-style:normal;font-weight:300;font-display:swap}
 :root{--graphite:#100f0e;--graphite-2:#1a1816;--stone:#332f29;--cream:#f5f2eb;--muted:#aaa49b;--line:rgba(245,242,235,.17);--line-soft:rgba(245,242,235,.09);--page-pad:clamp(14px,4vw,40px)}
 *{box-sizing:border-box}
 html{background:var(--graphite);overflow-x:hidden;overscroll-behavior-x:none;-webkit-text-size-adjust:100%}
-body{margin:0;min-width:280px;min-height:100svh;overflow-x:hidden;overscroll-behavior-x:none;color:var(--cream);font:16px/1.5 Manrope,Arial,sans-serif;background:var(--graphite);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-width:280px;min-height:100svh;overflow-x:hidden;overscroll-behavior-x:none;color:var(--cream);font:16px/1.5 "YS Helvetica",Helvetica,sans-serif;background:var(--graphite);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;-webkit-tap-highlight-color:transparent}
 ::selection{background:var(--cream);color:var(--graphite)}
 a{color:inherit;text-decoration:none}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
@@ -179,7 +180,7 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
 .moment-card{position:relative;width:min(100%,480px);margin:auto;padding:24px 20px 20px;border:1px solid var(--stone);border-radius:18px;background:var(--graphite-2);box-shadow:0 28px 90px rgba(0,0,0,.65);color:var(--cream);text-align:left}
 .moment-viewer-card{width:min(100%,420px)}
 .moment-card h2{margin:0 40px 12px 0;color:var(--cream);font-size:clamp(24px,5vw,30px);font-weight:400;line-height:1.15;letter-spacing:-.02em}
-.moment-x{position:absolute;top:8px;right:8px;display:grid;place-items:center;width:44px;height:44px;border:1px solid rgba(245,242,235,.16);border-radius:999px;background:transparent;color:var(--cream);font:400 22px/1 Manrope,Arial,sans-serif;cursor:pointer}
+.moment-x{position:absolute;top:8px;right:8px;display:grid;place-items:center;width:44px;height:44px;border:1px solid rgba(245,242,235,.16);border-radius:999px;background:transparent;color:var(--cream);font:400 22px/1 "YS Helvetica",Helvetica,sans-serif;cursor:pointer}
 .moment-copy,.moment-hint,.moment-status,.moment-caption{font-size:13px;line-height:1.55;color:var(--muted)}
 .moment-copy{margin:0 0 16px;font-size:14px;color:#c9c3b9}
 .moment-hint{margin:-4px 0 14px}

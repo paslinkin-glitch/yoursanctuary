@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v232). */
+/* Yoursanctuary — application shell (v233). */
 (function () {
   'use strict';
 
@@ -159,7 +159,7 @@
       choiceJourneyMeta: '2 min 20 s · from light to storm',
       choiceStarsMeta: '2 min 20 s · from dark to light',
       choiceContinue: 'Stay in the flow',
-      swipeHint: 'Swipe',
+      swipeHint: 'Swipe up',
       fateWhisper: 'The first circle is complete. Now the dream sinks deeper.',
       fateFinaleKicker: 'THE SECOND CIRCLE IS COMPLETE · 60 OF 60',
       fateCardSummary: '60 SCENES · TWO CIRCLES',
@@ -239,7 +239,7 @@
       choiceJourneyMeta: '2 мин 20 с · от света к буре',
       choiceStarsMeta: '2 мин 20 с · из тьмы к свету',
       choiceContinue: 'Остаться в потоке',
-      swipeHint: 'Свайпните',
+      swipeHint: 'Свайпни вверх',
       fateWhisper: 'Первый круг завершён. Теперь сон опускается глубже.',
       fateFinaleKicker: 'ВТОРОЙ КРУГ ЗАВЕРШЁН · 60 ИЗ 60',
       fateCardSummary: '60 СЦЕН · ДВА КРУГА',
@@ -1368,7 +1368,7 @@
   function firstFramePoster(route) {
     var name = routeName(route);
     if (name === 'journey') return './assets/story-journey.webp';
-    if (name === 'stars') return './assets/story-stars.webp?v=232';
+    if (name === 'stars') return './assets/story-stars.webp?v=233';
     return '';
   }
 
@@ -2164,7 +2164,6 @@
 
   function bindGestures() {
     on(el.entry, 'touchstart', function (event) {
-      if (!state.locked && !document.body.classList.contains('is-pwa')) return;
       if (!event.touches || !event.touches.length) return;
       if (isSystemBottomTouch(event.touches[0])) {
         state.pointer = null;
@@ -3550,7 +3549,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=232', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=233', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

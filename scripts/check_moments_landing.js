@@ -61,7 +61,7 @@ for (const [name, html] of Object.entries(copies)) {
     !/images\.unsplash\.com/.test(html) &&
     !/fonts\.(?:googleapis|gstatic)\.com/.test(html) &&
     !/<img[^>]+src="https?:/.test(html) &&
-    /@font-face\{[^}]*url\("assets\/manrope-400\.woff2"\)/.test(html));
+    /@font-face\{[^}]*url\("assets\/helvetica-regular\.woff2"\)/.test(html));
 
   check(name + ': the landing keeps the warm graphite, stone and cream palette',
     html.includes('--graphite:#100f0e') &&
@@ -254,9 +254,9 @@ for (const [name, assetRoot] of [['root', root], ['landing', path.join(root, 'la
   check(name + ': the three local slide photographs are present as WebP',
     ['slide-freedom.webp', 'slide-journey.webp', 'slide-stars.webp'].every((file) =>
       isWebp(path.join(assetRoot, 'assets', file))));
-  check(name + ': the local Manrope font and logo are present',
-    fs.existsSync(path.join(assetRoot, 'assets', 'manrope-400.woff2')) &&
-    fs.statSync(path.join(assetRoot, 'assets', 'manrope-400.woff2')).size > 8000 &&
+  check(name + ': the local Helvetica font and logo are present',
+    fs.existsSync(path.join(assetRoot, 'assets', 'helvetica-regular.woff2')) &&
+    fs.statSync(path.join(assetRoot, 'assets', 'helvetica-regular.woff2')).size > 8000 &&
     fs.existsSync(path.join(assetRoot, 'assets', 'sanctuary-mark.svg')));
 }
 
