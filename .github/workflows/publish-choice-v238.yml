@@ -56,6 +56,8 @@ jobs:
           test -n "$S3_ACCESS_KEY" && test -n "$S3_SECRET_KEY"
           mkdir -p "$RUNNER_TEMP/finale-shell"
           cp app/{index.html,app.js,style.css,diagnostics.js,manifest.json,sw.js} "$RUNNER_TEMP/finale-shell/"
+          mkdir -p "$RUNNER_TEMP/finale-shell/assets"
+          cp app/assets/choice-{journey,stars}-v238.webp "$RUNNER_TEMP/finale-shell/assets/"
           python scripts/deploy_app.py --apply --app-dir "$RUNNER_TEMP/finale-shell" --bucket digital-sanctuary --endpoint https://s3.twcstorage.ru --region ru-1 --backup-dir "$RUNNER_TEMP/finale-shell-backup" --public-url https://digital-sanctuary.website.twcstorage.ru/
       - name: Verify live release and byte-identical media engines
         run: |
@@ -64,6 +66,10 @@ jobs:
           for f in app.js style.css sw.js manifest.json diagnostics.js videos-unified.js player.js audio.js; do
             curl -fsSL --retry 3 --max-time 30 "$base/$f?v=238&verify=$GITHUB_SHA" -o "$RUNNER_TEMP/live-${f}"
             cmp "app/$f" "$RUNNER_TEMP/live-${f}"
+          done
+          for name in journey stars; do
+            curl -fsSL --retry 3 --max-time 30 "$base/assets/choice-$name-v238.webp?verify=$GITHUB_SHA" -o "$RUNNER_TEMP/live-choice-$name.webp"
+            cmp "app/assets/choice-$name-v238.webp" "$RUNNER_TEMP/live-choice-$name.webp"
           done
           for route in fate journey stars; do
             curl -fsSL --retry 3 --max-time 30 "$base/?app=1&route=$route&verify=$GITHUB_SHA" -o "$RUNNER_TEMP/live-$route.html"

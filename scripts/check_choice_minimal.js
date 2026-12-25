@@ -18,4 +18,9 @@ assert(/#storyChoice \.choice-title\s*\{[^}]*letter-spacing:0;/.test(style),'nat
 assert(/#storyChoice \.choice-card-meta\s*\{[^}]*opacity:\.9;/.test(style),'readable descriptions');
 assert(/#storyChoice \.choice-journey::before\s*\{[^}]*filter:brightness/.test(style) && /#storyChoice \.choice-stars::before\s*\{[^}]*filter:saturate/.test(style),'individual restrained still grading');
 assert(/#storyChoice \.choice-continue::after\s*\{[^}]*width:18px;[^}]*mask:/.test(style),'consistent vector arrow');
+for (const name of ['journey','stars']) {
+  assert(style.includes("background-image:url('./assets/choice-"+name+"-v238.webp')"), 'dedicated '+name+' cover');
+  assert(fs.existsSync(path.join(app,'assets','choice-'+name+'-v238.webp')), 'cover is present');
+}
+assert(js.includes("return './assets/story-stars.webp?v=238'"), 'original first-frame poster untouched');
 console.log('PASS: minimal choice screen, embedded typography, route labels and preserved actions');

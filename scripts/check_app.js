@@ -1119,8 +1119,10 @@ check('story choice: equal portrait photos, separate typography, and no decorati
   /#storyChoice \.choice-card\{[^}]*border:0;[^}]*box-shadow:none/.test(indexHtml) &&
   /#storyChoice \.choice-card::before\{position:relative/.test(indexHtml) &&
   /#storyChoice \.choice-card::after\{display:none/.test(indexHtml));
-check('story choice: corrected stars photo is versioned on the card and first-frame poster',
-  indexHtml.includes("background-image:url('./assets/story-stars.webp?v=238')") &&
+check('story choice: separate scene photograph covers preserve the original first-frame poster',
+  indexHtml.includes("background-image:url('./assets/choice-journey-v238.webp')") &&
+  indexHtml.includes("background-image:url('./assets/choice-stars-v238.webp')") &&
+  exists('assets/choice-journey-v238.webp') && exists('assets/choice-stars-v238.webp') &&
   appSource.includes("return './assets/story-stars.webp?v=238'") && exists('assets/story-stars.webp'));
 check('HUD: the icon row is pointer-transparent except for its buttons',
   /\.stage \.stage-controls \{ pointer-events:none; \}/.test(styleSource) &&

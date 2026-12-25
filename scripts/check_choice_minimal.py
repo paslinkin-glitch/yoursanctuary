@@ -49,7 +49,12 @@ with sync_playwright() as p:
         assert choice.evaluate("e=>getComputedStyle(e).backgroundColor")=='rgb(11, 13, 14)'
         metrics=page.locator('#storyChoice .choice-card').evaluate_all("""els=>els.map(e=>{const b=e.getBoundingClientRect(),s=getComputedStyle(e),p=getComputedStyle(e,'::before');return{left:b.left,right:b.right,top:b.top,bottom:b.bottom,width:b.width,border:s.borderWidth,shadow:s.boxShadow,weight:s.fontWeight,photo:p.height,photoURL:p.backgroundImage,position:p.position}})""")
         assert len(metrics)==2 and abs(metrics[0]['width']-metrics[1]['width'])<1, metrics
-        assert all(m['border']=='0px' and m['shadow']=='none' and m['weight']=='300' and m['position']=='relative' and 'story-' in m['photoURL'] and 0<=m['left']<m['right']<=width for m in metrics),metrics
+        assert all(m['border']=='0px' and m['shadow']=='none' and m['weight']=='300' and m['position']=='relative' and 'choice-' in m['photoURL'] and 0<=m['left']<m['right']<=width for m in metrics),metrics
+        for name in ['journey','stars']:
+            assert page.evaluate("""async name => {
+                const img=new Image(); img.src='./assets/choice-'+name+'-v238.webp';
+                await img.decode(); return img.naturalWidth===540 && img.naturalHeight===960;
+            }""", name)
         assert page.locator('#choiceTitle').evaluate("e=>getComputedStyle(e).letterSpacing") in ['normal','0px']
         assert page.locator('#storyChoice .choice-card-meta').evaluate_all("els=>els.every(e=>Number(getComputedStyle(e).opacity)>=.9)")
         assert 'brightness' in page.locator('#chooseJourney').evaluate("e=>getComputedStyle(e,'::before').filter")
