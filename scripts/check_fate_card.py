@@ -70,7 +70,12 @@ Object.defineProperty(navigator,'share',{configurable:true,value:async ({files})
         print(story, 'visible label:', repr(btn.inner_text()), flush=True)
         assert btn.inner_text()=='Поделиться'
         page.wait_for_function("(id)=>!document.getElementById(id).disabled",arg='fateSaveBtn' if story=='fate' else 'storySaveBtn')
-        if story=='fate': assert not page.locator('#fateReturnBtn').is_visible()
+        if story=='fate':
+            assert not page.locator('#fateReturnBtn').is_visible()
+            assert page.locator('#fateFinale .fate-finale-actions button:visible').count()==1
+        else:
+            assert not page.locator('#finaleStayBtn').is_visible()
+            assert page.locator('#finaleActions button:visible').count()==1
         assert page.evaluate("document.fonts.check('400 48px \"YS Card Georgia\"','Свобода')")
         page.screenshot(path=str(OUT/f'{story}.png'))
         page.evaluate("window.__cardShare=null")

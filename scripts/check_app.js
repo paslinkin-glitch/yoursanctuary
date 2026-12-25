@@ -1006,12 +1006,12 @@ check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
 const diagnosticsSource = read('diagnostics.js');
-check('version: shell, manifest and diagnostics are synchronized at v231',
-  VERSION === '231' &&
-  /sanctuary-shell-v231/.test(swSource) &&
-  /PANEL_VERSION = '231'/.test(diagnosticsSource) &&
-  /application shell \(v231\)/.test(appSource) &&
-  manifest.icons.every((icon) => /\?v=231$/.test(icon.src)) &&
+check('version: shell, manifest and diagnostics are synchronized at v232',
+  VERSION === '232' &&
+  /sanctuary-shell-v232/.test(swSource) &&
+  /PANEL_VERSION = '232'/.test(diagnosticsSource) &&
+  /application shell \(v232\)/.test(appSource) &&
+  manifest.icons.every((icon) => /\?v=232$/.test(icon.src)) &&
   !/\.\/manifest\.json\?v=/.test(indexHtml) &&
   !/\?v=(?:202|203|204|205|206|207|208|209|210|211|212|213|214|215|216|217|218|219|220|221)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json'].forEach((file) => {
@@ -1118,8 +1118,8 @@ check('story choice: equal portrait cards, restrained border and shadow use the 
   /#storyChoice \.choice-cards\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/.test(indexHtml) &&
   /#storyChoice \.choice-card\{min-height:clamp\(220px,41dvh,450px\);[^}]*border:1px solid rgba\(var\(--player-gold-rgb\),\.24\);border-radius:8px;box-shadow:0 10px 26px rgba\(0,0,0,\.30\)/.test(indexHtml));
 check('story choice: corrected stars photo is versioned on the card and first-frame poster',
-  indexHtml.includes("background-image:url('./assets/story-stars.webp?v=231')") &&
-  appSource.includes("return './assets/story-stars.webp?v=231'") && exists('assets/story-stars.webp'));
+  indexHtml.includes("background-image:url('./assets/story-stars.webp?v=232')") &&
+  appSource.includes("return './assets/story-stars.webp?v=232'") && exists('assets/story-stars.webp'));
 check('HUD: the icon row is pointer-transparent except for its buttons',
   /\.stage \.stage-controls \{ pointer-events:none; \}/.test(styleSource) &&
   /\.stage-controls \.stage-audio,\s*\.stage-controls \.stage-hold-hint,\s*\.stage-controls \.stage-share \{[\s\S]*?pointer-events:\s*auto;[\s\S]*?touch-action:\s*none;/.test(styleSource) &&
@@ -7186,14 +7186,14 @@ async function auditFinaleChoreography() {
   h.player.onStart(state.session.clips[19]);
   h.player.onEnd(state.session.clips[19]);
   await h.wait(30);
-  check('finale flow: the stars finale offers the stay loop instead of the stars bridge',
+  check('finale flow: the stars finale hides the legacy stay action and stars bridge',
     state.finaleOpen === true && h.element('finalePhrase').textContent.length > 0 &&
-    h.element('finaleStayBtn').hidden === false && h.element('finaleStarsBtn').hidden === true &&
+    h.element('finaleStayBtn').hidden === true && h.element('finaleStarsBtn').hidden === true &&
     h.element('finaleHope').hidden === true);
 
   h.element('finaleStayBtn').fire('click');
   await h.wait(20);
-  check('finale flow: staying loops the last frame with its score',
+  check('finale flow: the retired stay handler remains internally safe',
     state.stars.staying === true && h.element('finale').classList.contains('is-staying') &&
     h.activeVideo.loop === true && h.activeVideo.playCalls > 0 &&
     h.audioCalls[h.audioCalls.length - 1] === 20);

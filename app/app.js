@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v231). */
+/* Yoursanctuary — application shell (v232). */
 (function () {
   'use strict';
 
@@ -1368,7 +1368,7 @@
   function firstFramePoster(route) {
     var name = routeName(route);
     if (name === 'journey') return './assets/story-journey.webp';
-    if (name === 'stars') return './assets/story-stars.webp?v=231';
+    if (name === 'stars') return './assets/story-stars.webp?v=232';
     return '';
   }
 
@@ -2623,7 +2623,7 @@
     if (el.finaleStayBtn) {
       el.finaleStayBtn.textContent = pack.finaleStayAction || 'Stay a little longer';
       el.finaleStayBtn.setAttribute('aria-label', pack.finaleStayAria || pack.finaleStayAction || 'Stay a little longer');
-      el.finaleStayBtn.hidden = state.route !== 'stars';
+      el.finaleStayBtn.hidden = true;
     }
   }
 
@@ -3550,7 +3550,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=231', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=232', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
