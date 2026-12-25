@@ -36,7 +36,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install boto3 pillow playwright
-      - name: Verify one-phase finale, visible label and PNG sharing in Chrome
+      - name: Verify clean entrance, first-frame transition, typography and PNG sharing in Chrome
         run: |
           set -e
           if ! command -v google-chrome && ! command -v google-chrome-stable; then

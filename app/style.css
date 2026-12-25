@@ -2744,7 +2744,8 @@ body:not(.is-inside) .stage-controls { visibility:hidden; pointer-events:none; }
   letter-spacing:-.035em; text-shadow:0 1px 8px rgba(0,0,0,.22);
   pointer-events:none;
 }
-#entry .entry-minimal-wordmark span { display:block; }
+#entry .entry-minimal-wordmark span { display:block; font-weight:300; font-family:"YS Story Helvetica",Helvetica,sans-serif; }
+.boot-wordmark { font-weight:300; }
 #entry .entry-minimal-wordmark span + span { margin-top:4px; }
 #entry .entry-head,#entry .entry-brand-mark,#entry .landing-wordmark,
 #entry #entryFeedback,#entry .entry-note { display:none!important; }
