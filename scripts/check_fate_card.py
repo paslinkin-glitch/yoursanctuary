@@ -15,7 +15,7 @@ base=f'http://127.0.0.1:{server.server_port}'
 with sync_playwright() as p:
     chrome=shutil.which('google-chrome') or shutil.which('google-chrome-stable')
     browser=p.chromium.launch(executable_path=chrome,headless=True,args=['--no-sandbox'])
-    context=browser.new_context(viewport={'width':390,'height':844},device_scale_factor=2,is_mobile=True,has_touch=True,reduced_motion='reduce',accept_downloads=True,service_workers='block')
+    context=browser.new_context(viewport={'width':390,'height':844},device_scale_factor=2,is_mobile=True,has_touch=True,reduced_motion='no-preference',accept_downloads=True,service_workers='block')
     page=context.new_page()
     def route(r):
         url=r.request.url
@@ -29,13 +29,13 @@ with sync_playwright() as p:
               state.fate.response = fateResponse(kind); state.finaleOpen = true; state.inside = false;
               el.fateFinale.hidden = route !== 'fate'; el.finale.hidden = route === 'fate';
               var target = route==='fate'?el.fateFinale:el.finale;
-              target.classList.remove('is-closing','is-staying'); target.classList.add('is-settled','is-actions');
+              target.classList.remove('is-closing','is-staying','is-settled','is-actions');
               document.body.classList.add('is-finale-open'); el.stage.inert = true;
               if (el.sceneError) el.sceneError.hidden=true;
               var splash=document.getElementById('bootSplash'); if(splash)splash.hidden=true;
               document.body.classList.toggle('is-stars-finale',route==='stars');
               document.body.classList.toggle('is-fate-finale',route==='fate');
-              renderLanguage(); drawFateCard(kind);
+              if(route==='fate')openFateFinale(kind); else if(route==='stars')openStarsFinale(); else openFinale();
             }; window.__testFateLock = function(){return state.locked;};"""
             start="  if (document.readyState === 'loading') {"
             source=source.replace(start,hook+"\n"+start)
@@ -59,7 +59,15 @@ Object.defineProperty(navigator,'share',{configurable:true,value:async ({files})
         btn=page.locator('#fateSaveBtn' if story=='fate' else '#storySaveBtn')
         assert canvas.evaluate('(e)=>[e.width,e.height]')==[1080,1350]
         assert btn.inner_text()=='Поделиться'
+        selector='#fateFinale' if story=='fate' else '#finale'
+        quote='#fateFinalePhrase' if story=='fate' else '#finalePhrase'
+        assert page.locator(selector).evaluate("(e)=>e.classList.contains('is-closing')")
+        assert page.locator(quote).evaluate("(e)=>getComputedStyle(e).clipPath")== 'inset(50%)'
+        page.wait_for_function("(sel)=>document.querySelector(sel).classList.contains('is-settled')",arg=selector,timeout=7000)
+        assert page.locator(selector).evaluate("(e)=>e.classList.contains('is-actions')"),'card and share must arrive together'
+        assert page.locator(quote).evaluate("(e)=>getComputedStyle(e).clipPath")== 'inset(50%)'
         btn.wait_for(state='visible',timeout=8000)
+        page.wait_for_timeout(700)
         page.wait_for_function("(id)=>!document.getElementById(id).disabled",arg='fateSaveBtn' if story=='fate' else 'storySaveBtn')
         if story=='fate': assert not page.locator('#fateReturnBtn').is_visible()
         assert page.evaluate("document.fonts.check('400 48px \"YS Card Georgia\"','Свобода')")
@@ -72,8 +80,13 @@ Object.defineProperty(navigator,'share',{configurable:true,value:async ({files})
         assert shared['type']=='image/png' and shared['signature']==[137,80,78,71,13,10,26,10] and shared['size']>10000
     # Desktop/older WebView fallback still exports full PNG, not a URL.
     page.evaluate("Object.defineProperty(navigator,'share',{configurable:true,value:undefined})")
+    downloads=[]
+    page.on('download',lambda d:downloads.append(d))
+    page.locator('#storySaveBtn').click()
+    assert page.locator('#storySaveBtn').inner_text()=='Скачать PNG'
+    assert page.locator('#storyShareNotice').is_visible() and not downloads
     with page.expect_download() as captured: page.locator('#storySaveBtn').click()
     exported=Image.open(captured.value.path()); assert exported.size==(1080,1350)
     browser.close()
 server.shutdown()
-print('PASS: all three mobile cards, Georgian font, real PNG sharing and fallback download')
+print('PASS: all three mobile cards, Georgian font, one-phase reveal, real PNG sharing and explicit fallback')

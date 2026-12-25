@@ -2704,3 +2704,30 @@ body:not(.is-inside) .stage-controls { visibility:hidden; pointer-events:none; }
 }
 #finale #storySaveBtn:disabled { opacity: .45; }
 #finale.is-staying #storySaveBtn { display:none; }
+
+/* v231: the quote exists only inside the card. One stable layout, one fade
+   after the curtain; no text-only intermediate frame or reflow. */
+#finale .finale-phrase,
+#fateFinale .fate-finale-phrase {
+  position:absolute; width:1px; height:1px; margin:-1px; padding:0;
+  overflow:hidden; clip-path: inset(50%); white-space:nowrap;
+}
+#finale.is-closing .finale-inner,
+#fateFinale.is-closing .fate-finale-inner { visibility:hidden; }
+#finale.is-settled:not(.is-staying) .finale-inner,
+#fateFinale.is-settled .fate-finale-inner { animation:cardFinaleReveal 650ms ease-out both; }
+@keyframes cardFinaleReveal { from { opacity:0; } to { opacity:1; } }
+#fateFinale:not([hidden]) .fate-finale-brand,
+#fateFinale:not([hidden]) .fate-card-frame,
+#fateFinale:not([hidden]) .fate-finale-actions { animation:none !important; }
+#finale.is-actions:not(.is-staying) .finale-actions { transition:none; }
+#fateFinale .fate-finale-actions { flex-direction:column; }
+#finale .card-share-notice, #fateFinale .card-share-notice {
+  max-width:32ch; color:#b9bab2; font:400 12px/1.45 "YS Story Helvetica",Helvetica,sans-serif;
+  margin:0; text-align:center;
+}
+#finale .card-share-notice[hidden], #fateFinale .card-share-notice[hidden] { display:none !important; }
+@media(prefers-reduced-motion:reduce) {
+  #finale.is-settled:not(.is-staying) .finale-inner,
+  #fateFinale.is-settled .fate-finale-inner { animation:none; }
+}

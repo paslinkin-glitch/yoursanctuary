@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v230). */
+/* Yoursanctuary — application shell (v231). */
 (function () {
   'use strict';
 
@@ -31,7 +31,6 @@
   var FINAL_HOLD_MS = 700;
   var FINAL_CURTAIN_MS = 3500;
   var FINAL_DARK_MS = FINAL_HOLD_MS + FINAL_CURTAIN_MS;
-  var FINAL_ACTIONS_DELAY_MS = 2400;
   var FINAL_FREEZE_WAIT_MS = 520;
   var FINAL_TAIL_SCENES = 3;
   var TOTAL = 20;
@@ -165,6 +164,8 @@
       fateFinaleKicker: 'THE SECOND CIRCLE IS COMPLETE · 60 OF 60',
       fateCardSummary: '60 SCENES · TWO CIRCLES',
       fateSave: 'Share',
+      cardShareUnsupported: 'Your browser cannot share image files. You can save the PNG instead.',
+      cardDownloadFallback: 'Download PNG',
       fateLockKicker: 'The space is resting',
       fateLockHint: 'The door will open by itself. Or swipe right to step in sooner.',
       fateResponses: {
@@ -243,6 +244,8 @@
       fateFinaleKicker: 'ВТОРОЙ КРУГ ЗАВЕРШЁН · 60 ИЗ 60',
       fateCardSummary: '60 СЦЕН · ДВА КРУГА',
       fateSave: 'Поделиться',
+      cardShareUnsupported: 'Браузер не может отправить изображение. Можно сохранить PNG.',
+      cardDownloadFallback: 'Скачать PNG',
       fateLockKicker: 'Пространство отдыхает',
       fateLockHint: 'Дверь откроется сама. Или свайпните вправо, если захочется войти раньше.',
       fateResponses: {
@@ -1365,7 +1368,7 @@
   function firstFramePoster(route) {
     var name = routeName(route);
     if (name === 'journey') return './assets/story-journey.webp';
-    if (name === 'stars') return './assets/story-stars.webp?v=230';
+    if (name === 'stars') return './assets/story-stars.webp?v=231';
     return '';
   }
 
@@ -2643,13 +2646,8 @@
       if (!state.finaleOpen) return;
       if (el.finale) {
         el.finale.classList.remove('is-closing');
-        el.finale.classList.add('is-settled');
+        el.finale.classList.add('is-settled', 'is-actions');
       }
-      state.finaleActionsTimer = window.setTimeout(function () {
-        state.finaleActionsTimer = 0;
-        if (!state.finaleOpen) return;
-        if (el.finale) el.finale.classList.add('is-actions');
-      }, reduce ? 0 : FINAL_ACTIONS_DELAY_MS);
     }, reduce ? 0 : FINAL_DARK_MS);
   }
 
@@ -2837,6 +2835,9 @@
   function drawFateCard(kind) {
     var canvas = state.route === 'fate' ? el.fateCard : el.storyCard;
     var saveButton = state.route === 'fate' ? el.fateSaveBtn : el.storySaveBtn;
+    var notice = state.route === 'fate' ? el.fateShareNotice : el.storyShareNotice;
+    if (notice) notice.hidden = true;
+    if (saveButton && saveButton.dataset) delete saveButton.dataset.cardFallback;
     if (!canvas || !canvas.getContext) return;
     var ctx = canvas.getContext('2d');
     if (!ctx) return;
@@ -2942,24 +2943,30 @@
       state.finaleSettleTimer = 0;
       if (!state.finaleOpen || state.route !== 'fate') return;
       el.fateFinale.classList.remove('is-closing');
-      el.fateFinale.classList.add('is-settled');
-      state.finaleActionsTimer = window.setTimeout(function () {
-        state.finaleActionsTimer = 0;
-        if (!state.finaleOpen || state.route !== 'fate') return;
-        el.fateFinale.classList.add('is-actions');
-        if (el.fateSaveBtn) { try { el.fateSaveBtn.focus({ preventScroll: true }); } catch (_) {} }
-      }, reduce ? 0 : FINAL_ACTIONS_DELAY_MS);
+      el.fateFinale.classList.add('is-settled', 'is-actions');
+      if (el.fateSaveBtn) { try { el.fateSaveBtn.focus({ preventScroll: true }); } catch (_) {} }
     }, reduce ? 0 : FINAL_DARK_MS);
   }
 
-  // Share the exact PNG rather than a website link. Desktop/unsupported
-  // browsers retain the old image download as a graceful fallback.
+  // The Share action never silently downloads a file. Expose an explicit
+  // PNG download only if native file sharing is disabled or unsupported.
   function downloadFateCard() {
     var canvas = state.route === 'fate' ? el.fateCard : el.storyCard;
-    if (!canvas || !canvas.toDataURL) return;
+    var button = state.route === 'fate' ? el.fateSaveBtn : el.storySaveBtn;
+    var notice = state.route === 'fate' ? el.fateShareNotice : el.storyShareNotice;
+    if (!canvas || !canvas.toDataURL || !button) return;
+    var pack = I18N[state.lang] || I18N.en;
+    var filename = 'yoursanctuary-' + state.route + '-' + String(state.fate.number || '000').replace(/[^A-Za-z0-9-]/g, '') + '.png';
+    function offerDownload() {
+      if (notice) {
+        notice.textContent = pack.cardShareUnsupported;
+        notice.hidden = false;
+      }
+      button.textContent = pack.cardDownloadFallback;
+      if (button.dataset) button.dataset.cardFallback = filename;
+    }
     try {
       var dataUrl = canvas.toDataURL('image/png');
-      var filename = 'yoursanctuary-' + state.route + '-' + String(state.fate.number || '000').replace(/[^A-Za-z0-9-]/g, '') + '.png';
       function saveImage() {
         var link = document.createElement('a');
         link.href = dataUrl;
@@ -2969,23 +2976,27 @@
         document.body.removeChild(link);
         track('fate_card_save', { number: state.fate.number, route: state.route });
       }
-      if (typeof File === 'function' && typeof atob === 'function' && navigator.share && navigator.canShare) {
+      if (button.dataset && button.dataset.cardFallback === filename) {
+        saveImage();
+        return;
+      }
+      if (typeof File === 'function' && typeof atob === 'function' && typeof navigator.share === 'function') {
         var binary = atob(dataUrl.split(',')[1]);
         var bytes = new Uint8Array(binary.length);
         for (var i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
         var file = new File([bytes], filename, {type:'image/png'});
         var payload = {files:[file]};
-        if (navigator.canShare(payload)) {
+        if (!navigator.canShare || navigator.canShare(payload)) {
           navigator.share(payload).then(function () {
             track('card_share', { number: state.fate.number, route: state.route });
           }, function (error) {
-            if (!error || error.name !== 'AbortError') saveImage();
+            if (!error || error.name !== 'AbortError') offerDownload();
           });
           return;
         }
       }
-      saveImage();
-    } catch (_) {}
+      offerDownload();
+    } catch (_) { offerDownload(); }
   }
 
   function returnToEntry() {
@@ -3539,7 +3550,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=230', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=231', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }
@@ -3582,6 +3593,8 @@
     el.fateCard = byId('fateCard');
     el.storyCard = byId('storyCard');
     el.storySaveBtn = byId('storySaveBtn');
+    el.storyShareNotice = byId('storyShareNotice');
+    el.fateShareNotice = byId('fateShareNotice');
     el.fateCardNumber = byId('fateCardNumber');
     el.fateFinalePhrase = byId('fateFinalePhrase');
     el.fateSaveBtn = byId('fateSaveBtn');

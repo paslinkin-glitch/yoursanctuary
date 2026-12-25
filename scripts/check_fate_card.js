@@ -27,7 +27,8 @@ const vm=require('vm');
 const shareCode=js.slice(js.indexOf('  function downloadFateCard() {'),js.indexOf('  function returnToEntry()'));
 let shared, saved, events=[];
 const canvas={toDataURL(){return 'data:image/png;base64,iVBORw0KGgo=';}};
-const box={state:{route:'journey',fate:{number:'P-537-25'}},el:{storyCard:canvas},File,atob,Uint8Array,
+const button={dataset:{},textContent:'Поделиться'},notice={hidden:true};
+const box={state:{route:'journey',lang:'ru',fate:{number:'P-537-25'}},el:{storyCard:canvas,storySaveBtn:button,storyShareNotice:notice},I18N:{ru:{cardShareUnsupported:'Недоступно',cardDownloadFallback:'Скачать PNG'}},File,atob,Uint8Array,
   navigator:{canShare(payload){return payload.files[0].type==='image/png';},share(payload){shared=payload;return Promise.resolve();}},
   document:{createElement(){return {click(){saved=this.download;}}},body:{appendChild(){},removeChild(){}}},
   track(...args){events.push(args);}};
@@ -36,5 +37,7 @@ assert(shared.files[0].name==='yoursanctuary-journey-P-537-25.png');
 assert(shared.files[0].size===8 && shared.files[0].type==='image/png');
 assert(!saved);
 box.navigator={};vm.runInNewContext('downloadFateCard()',box);
+assert(!saved && !notice.hidden && button.textContent==='Скачать PNG');
+vm.runInNewContext('downloadFateCard()',box);
 assert(saved==='yoursanctuary-journey-P-537-25.png');
-console.log('PASS: file sharing sends exact PNG and unsupported browsers download it');
+console.log('PASS: file sharing sends exact PNG and unsupported browsers offer explicit download');

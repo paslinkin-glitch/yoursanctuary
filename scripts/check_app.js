@@ -1006,12 +1006,12 @@ check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
 const diagnosticsSource = read('diagnostics.js');
-check('version: shell, manifest and diagnostics are synchronized at v230',
-  VERSION === '230' &&
-  /sanctuary-shell-v230/.test(swSource) &&
-  /PANEL_VERSION = '230'/.test(diagnosticsSource) &&
-  /application shell \(v230\)/.test(appSource) &&
-  manifest.icons.every((icon) => /\?v=230$/.test(icon.src)) &&
+check('version: shell, manifest and diagnostics are synchronized at v231',
+  VERSION === '231' &&
+  /sanctuary-shell-v231/.test(swSource) &&
+  /PANEL_VERSION = '231'/.test(diagnosticsSource) &&
+  /application shell \(v231\)/.test(appSource) &&
+  manifest.icons.every((icon) => /\?v=231$/.test(icon.src)) &&
   !/\.\/manifest\.json\?v=/.test(indexHtml) &&
   !/\?v=(?:202|203|204|205|206|207|208|209|210|211|212|213|214|215|216|217|218|219|220|221)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json'].forEach((file) => {
@@ -1118,8 +1118,8 @@ check('story choice: equal portrait cards, restrained border and shadow use the 
   /#storyChoice \.choice-cards\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/.test(indexHtml) &&
   /#storyChoice \.choice-card\{min-height:clamp\(220px,41dvh,450px\);[^}]*border:1px solid rgba\(var\(--player-gold-rgb\),\.24\);border-radius:8px;box-shadow:0 10px 26px rgba\(0,0,0,\.30\)/.test(indexHtml));
 check('story choice: corrected stars photo is versioned on the card and first-frame poster',
-  indexHtml.includes("background-image:url('./assets/story-stars.webp?v=230')") &&
-  appSource.includes("return './assets/story-stars.webp?v=230'") && exists('assets/story-stars.webp'));
+  indexHtml.includes("background-image:url('./assets/story-stars.webp?v=231')") &&
+  appSource.includes("return './assets/story-stars.webp?v=231'") && exists('assets/story-stars.webp'));
 check('HUD: the icon row is pointer-transparent except for its buttons',
   /\.stage \.stage-controls \{ pointer-events:none; \}/.test(styleSource) &&
   /\.stage-controls \.stage-audio,\s*\.stage-controls \.stage-hold-hint,\s*\.stage-controls \.stage-share \{[\s\S]*?pointer-events:\s*auto;[\s\S]*?touch-action:\s*none;/.test(styleSource) &&
@@ -1160,10 +1160,10 @@ check('finale: the quiet screen carries the summary, the route actions and the r
   finaleHtml.includes('id="finalePhrase"') && finaleHtml.includes('id="finaleHope"') &&
   finaleHtml.includes('id="finaleStarsBtn"') && finaleHtml.includes('id="finaleStayBtn"') &&
   finaleHtml.includes('id="restartBtn"') && !/finaleCaption|cardButton|giftBtn|finaleFeedback/.test(finaleHtml));
-check('finale: the closing sequence holds the frame, fades to black and delays the actions',
+check('finale: the closing sequence holds the frame, fades to black and reveals card and actions together',
   /var FINAL_HOLD_MS = 700;/.test(appSource) &&
   /var FINAL_CURTAIN_MS = 3500;/.test(appSource) &&
-  /var FINAL_ACTIONS_DELAY_MS = 2400;/.test(appSource) &&
+  /el\.finale\.classList\.add\('is-settled', 'is-actions'\)/.test(appSource) &&
   /var FINAL_CLOSING_FADE_MS = 4\.2;/.test(appSource) &&
   /function beginFinaleClosing/.test(appSource) &&
   /is-closing/.test(appSource) && /is-settled/.test(appSource) && /is-actions/.test(appSource));
@@ -1186,7 +1186,7 @@ check('entry: the app boots straight into the feed without a blocking overlay',
   !/<main class="stage"[^>]*\binert\b/.test(indexHtml) &&
   /if \(el\.entry\) \{\s*el\.entry\.hidden = true;\s*el\.entry\.inert = true;\s*\}\s*bootIntoApp\(\);/.test(appSource));
 check('finale: Fate uses the same closing timeline',
-  /fateClosing 4200ms/.test(styleSource) && /el\.fateFinale\.classList\.add\('is-actions'\)/.test(appSource));
+  /fateClosing 4200ms/.test(styleSource) && /el\.fateFinale\.classList\.add\('is-settled', 'is-actions'\)/.test(appSource));
 check('fate finale: no countdown or time lock remains',
   !/id="fateFinaleTimer"/.test(indexHtml) && !/var LOCK_MS =|storageSet\(LOCK_KEY/.test(appSource));
 check('fate finale: one accessible keepsake, no counter and one download action',
@@ -7168,11 +7168,9 @@ async function auditFinaleChoreography() {
     h.stopCalls[h.stopCalls.length - 1] === 4.2, String(h.stopCalls[h.stopCalls.length - 1]));
 
   await h.wait(4300);
-  check('finale flow: the phrase arrives with the black screen, the actions still wait',
+  check('finale flow: card and actions arrive together after the curtain',
     h.element('finale').classList.contains('is-settled') &&
-    !h.element('finale').classList.contains('is-actions'));
-  await h.wait(2500);
-  check('finale flow: the actions arrive after the phrase', h.element('finale').classList.contains('is-actions'));
+    h.element('finale').classList.contains('is-actions'));
 
   h.element('restartBtn').fire('click');
   await h.wait(20);
