@@ -111,14 +111,56 @@
     'sc-21': { size: 24820758, size720: 7965039, duration: 19.58 },
     'px-19-16193169': { size: 25782283, size720: 7629037, duration: 29.68 },
     'sc-26': { size: 15485490, size720: 4511616, duration: 14.06 },
-    'sc-13': { size: 9279225, size720: 2711933, duration: 10.84 },
+    'sc-13': { size: 6552667, size720: 2639711, duration: 10.84 },
     'px-09-28992162': { size: 12467549, size720: 3583505, duration: 14.35 },
     'px-08-8859850': { size: 9909869, size720: 2757432, duration: 12.96 },
     'sc-05': { size: 16197727, size720: 4351829, duration: 12.95 },
     'px-13-31862745': { size: 10726533, size720: 1557949, duration: 12.79 },
     'px-28-26974682': { size: 14729719, size720: 2895024, duration: 14.96 },
     'sc-25': { size: 20112921, size720: 5582273, duration: 22.0 },
-    'px-07-36805605': { size: 24985745, size720: 8693770, duration: 20.6 }
+    'px-07-36805605': { size: 24985745, size720: 8693770, duration: 20.6 },
+    'sc-10': { size: 6069816, size720: 2095066, duration: 7 },
+    'px-17-35319003': { size: 6193597, size720: 2075726, duration: 7 },
+    'sc-09': { size: 6188214, size720: 2071765, duration: 7 },
+    'px-03-30682768': { size: 6139888, size720: 2102445, duration: 7 },
+    'sc-02': { size: 4219897, size720: 1481037, duration: 7 },
+    'sc-07': { size: 6263593, size720: 2104810, duration: 7 },
+    'ar-03': { size: 8107058, size720: 3000553, duration: 7 },
+    'px-16-32039323': { size: 6206633, size720: 2156194, duration: 7 },
+    'ar-05': { size: 8529807, size720: 3025553, duration: 7 },
+    'sc-08': { size: 6269458, size720: 2083217, duration: 7 },
+    'ar-06': { size: 8600601, size720: 3025719, duration: 7 },
+    'sc-18': { size: 6215012, size720: 2099192, duration: 7 },
+    'px-06-27692774': { size: 6160134, size720: 2115177, duration: 7 },
+    'px-18-16546157': { size: 6238253, size720: 2066457, duration: 7 },
+    'sc-14': { size: 6183624, size720: 2095680, duration: 7 },
+    'ar-07': { size: 4654383, size720: 1973103, duration: 7 },
+    'sc-28': { size: 4670889, size720: 1532559, duration: 7 },
+    'sc-15': { size: 6287805, size720: 2117358, duration: 7 },
+    'sc-17': { size: 8053465, size720: 3049039, duration: 7 },
+    'px-22-40384693': { size: 8044351, size720: 3032489, duration: 7 },
+    'px-24-32282066': { size: 6266588, size720: 2061544, duration: 7 },
+    'ar-08': { size: 8506596, size720: 3053547, duration: 7 },
+    'px-10-38952301': { size: 6210363, size720: 2064793, duration: 7 },
+    'sc-24': { size: 4636605, size720: 1969168, duration: 7 },
+    'sc-20': { size: 8059118, size720: 3054137, duration: 7 },
+    'px-11-40323728': { size: 6171195, size720: 2097533, duration: 7 },
+    'sc-19': { size: 6245124, size720: 2091759, duration: 7 },
+    'px-25-32043628': { size: 6165319, size720: 2096420, duration: 7 },
+    'ar-10': { size: 8555268, size720: 2994725, duration: 7 },
+    'px-12-28903256': { size: 6164302, size720: 2094090, duration: 7 },
+    'sc-04': { size: 6283259, size720: 2091756, duration: 7 },
+    'px-26-40346192': { size: 8014243, size720: 3052035, duration: 7 },
+    'sc-23': { size: 6290423, size720: 2118489, duration: 7 },
+    'px-27-30830800': { size: 6195180, size720: 2105513, duration: 7 },
+    'px-29-27977624': { size: 5528041, size720: 2084527, duration: 7 },
+    'sc-29': { size: 6170028, size720: 2100287, duration: 7 },
+    'sc-27': { size: 6251834, size720: 2078590, duration: 7 },
+    'sc-30': { size: 6155488, size720: 2094361, duration: 7 },
+    'sc-01': { size: 6256155, size720: 2082655, duration: 7 },
+    'ar-11': { size: 8198928, size720: 3007292, duration: 7 },
+    'sc-11': { size: 8007987, size720: 3050507, duration: 7 },
+    'px-23-32995163': { size: 6123444, size720: 2096616, duration: 7 }
   };
 
   function fateFile(id) {
@@ -380,7 +422,7 @@
       id: 'p02-01', order: 1, kind: 'ys-prod-02', sourceId: 'ys14-01-17360918', sourcePage: 'https://www.pexels.com/video/17360918/',
       title: "Forest seen from a dark cave", source: 'pexels', credit: 'Pexels', license: 'Pexels License',
       url: PROD_ROOT + '1-01.mp4', url1080: PROD_ROOT + '1-01-1080.mp4', url720: PROD_ROOT + '1-01-720.mp4',
-      size: 1352004, size720: 899626, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
+      size: 8012596, size720: 3041707, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'entry', archetype: 'ENTRY', stageLabel: { en: 'ENTRY', ru: 'ВХОД' }, is_finale: false, is_surreal: false,
       soundCategory: 'fog', trackId: 'fog-01', caption_en: "It's lighter beyond the opening", caption_ru: "За проёмом светлее"
     },
@@ -388,7 +430,7 @@
       id: 'p02-02', order: 2, kind: 'ys-prod-02', sourceId: 'ys14-02-5473790', sourcePage: 'https://www.pexels.com/video/5473790/',
       title: "A trail between a boulder and a leaning trunk", source: 'pexels', credit: 'Pexels', license: 'Pexels License',
       url: PROD_ROOT + '1-02.mp4', url1080: PROD_ROOT + '1-02-1080.mp4', url720: PROD_ROOT + '1-02-720.mp4',
-      size: 1384231, size720: 925580, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
+      size: 7923266, size720: 2867438, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'entry', archetype: 'ENTRY', stageLabel: { en: 'ENTRY', ru: 'ВХОД' }, is_finale: false, is_surreal: false,
       soundCategory: 'road', trackId: 'road-01', caption_en: "you step into the light", caption_ru: "я выхожу на свет"
     },
@@ -396,7 +438,7 @@
       id: 'p02-03', order: 3, kind: 'ys-prod-02', sourceId: 'ys14-03-31808047', sourcePage: 'https://www.pexels.com/video/31808047/',
       title: "Forest trail", source: 'pexels', credit: 'Pexels', license: 'Pexels License',
       url: PROD_ROOT + '1-03.mp4', url1080: PROD_ROOT + '1-03-1080.mp4', url720: PROD_ROOT + '1-03-720.mp4',
-      size: 3324777, size720: 2201546, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
+      size: 7472115, size720: 3794460, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'shadow', archetype: 'SHADOW', stageLabel: { en: 'SHADOW', ru: 'ТЕНЬ' }, is_finale: false, is_surreal: false,
       soundCategory: 'road', trackId: 'road-02', caption_en: "the path leads into the woods", caption_ru: "тропа ведёт в лес"
     },
@@ -404,7 +446,7 @@
       id: 'p02-04', order: 4, kind: 'ys-prod-02', sourceId: 'ys14-04-11514997', sourcePage: 'https://www.pexels.com/video/11514997/',
       title: "Dark trail with fog ahead", source: 'pexels', credit: 'Pexels', license: 'Pexels License',
       url: PROD_ROOT + '1-04.mp4', url1080: PROD_ROOT + '1-04-1080.mp4', url720: PROD_ROOT + '1-04-720.mp4',
-      size: 4956928, size720: 2289546, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
+      size: 7497720, size720: 3803653, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'shadow', archetype: 'SHADOW', stageLabel: { en: 'SHADOW', ru: 'ТЕНЬ' }, is_finale: false, is_surreal: false,
       soundCategory: 'fog', trackId: 'fog-03', caption_en: "ahead, the path is barely visible", caption_ru: "дальше тропу едва видно"
     },
@@ -412,7 +454,7 @@
       id: 'p02-05', order: 5, kind: 'ys-prod-02', sourceId: 'px-15-36687354', sourcePage: 'https://www.pexels.com/video/36687354/',
       title: "Serene foggy forest path in autumn woods", source: 'pexels', credit: 'Pexels', license: 'Pexels License',
       url: PROD_ROOT + '1-05.mp4', url1080: PROD_ROOT + '1-05-1080.mp4', url720: PROD_ROOT + '1-05-720.mp4',
-      size: 3415482, size720: 2242289, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
+      size: 8041245, size720: 3030814, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'threshold', archetype: 'THRESHOLD', stageLabel: { en: 'THRESHOLD', ru: 'ПОРОГ' }, is_finale: false, is_surreal: false,
       soundCategory: 'fog', trackId: 'fog-02', caption_en: "only what's close is clear", caption_ru: "я различаю только то, что рядом"
     },
@@ -420,7 +462,7 @@
       id: 'p02-06', order: 6, kind: 'ys-prod-02', sourceId: 'px-02-38839630', sourcePage: 'https://www.pexels.com/video/38839630/',
       title: "Eerie misty landscape with fog and trees", source: 'pexels', credit: 'Pexels', license: 'Pexels License',
       url: PROD_ROOT + '1-06.mp4', url1080: PROD_ROOT + '1-06-1080.mp4', url720: PROD_ROOT + '1-06-720.mp4',
-      size: 3756737, size720: 2295392, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
+      size: 7892487, size720: 2986292, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'shadow', archetype: 'SHADOW', stageLabel: { en: 'SHADOW', ru: 'ТЕНЬ' }, is_finale: false, is_surreal: false,
       soundCategory: 'fog', trackId: 'fog-02', caption_en: "that's enough for one step", caption_ru: "этого хватает на один шаг"
     },
@@ -428,7 +470,7 @@
       id: 'p02-07', order: 7, kind: 'ys-prod-02', sourceId: 'px-4k-06', sourcePage: 'https://pixabay.com/videos/id-208837/',
       title: "Light Falling Through the Canopy", source: 'pixabay', credit: 'Pixabay', license: 'Pixabay Content License',
       url: PROD_ROOT + '1-07.mp4', url1080: PROD_ROOT + '1-07-1080.mp4', url720: PROD_ROOT + '1-07-720.mp4',
-      size: 757507, size720: 428132, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
+      size: 5807596, size720: 1911842, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'awakening', archetype: 'AWAKENING', stageLabel: { en: 'AWAKENING', ru: 'ПРОБУЖДЕНИЕ' }, is_finale: false, is_surreal: false,
       soundCategory: 'space', trackId: 'space-02', caption_en: "light comes through the branches", caption_ru: "между ветвями проступает свет"
     },
@@ -436,7 +478,7 @@
       id: 'p02-08', order: 8, kind: 'ys-prod-02', sourceId: 'px-14-17701266', sourcePage: 'https://www.pexels.com/video/17701266/',
       title: "The sun is setting over a river and a mountain", source: 'pexels', credit: 'Pexels', license: 'Pexels License',
       url: PROD_ROOT + '1-08.mp4', url1080: PROD_ROOT + '1-08-1080.mp4', url720: PROD_ROOT + '1-08-720.mp4',
-      size: 2249409, size720: 1505623, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
+      size: 8028968, size720: 3030507, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'awakening', archetype: 'AWAKENING', stageLabel: { en: 'AWAKENING', ru: 'ПРОБУЖДЕНИЕ' }, is_finale: false, is_surreal: false,
       soundCategory: 'space', trackId: 'space-01', caption_en: "a little warmth lingers by the water", caption_ru: "у воды ещё держится тепло"
     },
@@ -444,7 +486,7 @@
       id: 'p02-09', order: 9, kind: 'ys-prod-02', sourceId: 'sc-16', sourcePage: 'https://pixabay.com/videos/id-272770/',
       title: "Light Cuts Through the Dark Canopy", source: 'pixabay', credit: 'Pixabay', license: 'Pixabay Content License',
       url: PROD_ROOT + '1-09.mp4', url1080: PROD_ROOT + '1-09-1080.mp4', url720: PROD_ROOT + '1-09-720.mp4',
-      size: 766939, size720: 433838, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
+      size: 7909445, size720: 2357447, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'awakening', archetype: 'AWAKENING', stageLabel: { en: 'AWAKENING', ru: 'ПРОБУЖДЕНИЕ' }, is_finale: false, is_surreal: false,
       soundCategory: 'fog', trackId: 'fog-05', caption_en: "you want to stay here a little longer", caption_ru: "здесь хочется задержаться"
     },
@@ -452,7 +494,7 @@
       id: 'p02-10', order: 10, kind: 'ys-prod-02', sourceId: 'sc-22', sourcePage: 'https://pixabay.com/videos/id-231589/',
       title: "Grey Clouds Without Any Sound", source: 'pixabay', credit: 'Pixabay', license: 'Pixabay Content License',
       url: PROD_ROOT + '1-10.mp4', url1080: PROD_ROOT + '1-10-1080.mp4', url720: PROD_ROOT + '1-10-720.mp4',
-      size: 1740276, size720: 1155163, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
+      size: 7897204, size720: 2925995, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'awakening', archetype: 'AWAKENING', stageLabel: { en: 'AWAKENING', ru: 'ПРОБУЖДЕНИЕ' }, is_finale: false, is_surreal: false,
       soundCategory: 'space', trackId: 'space-01', caption_en: "but the light fades", caption_ru: "но свет уходит"
     },
@@ -460,7 +502,7 @@
       id: 'p02-11', order: 11, kind: 'ys-prod-02', sourceId: 'px-01-28716851', sourcePage: 'https://www.pexels.com/video/28716851/',
       title: "Misty forest with lush greenery", source: 'pexels', credit: 'Pexels', license: 'Pexels License',
       url: PROD_ROOT + '1-11.mp4', url1080: PROD_ROOT + '1-11-1080.mp4', url720: PROD_ROOT + '1-11-720.mp4',
-      size: 835010, size720: 555186, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
+      size: 8028112, size720: 3027275, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'awakening', archetype: 'AWAKENING', stageLabel: { en: 'AWAKENING', ru: 'ПРОБУЖДЕНИЕ' }, is_finale: false, is_surreal: false,
       soundCategory: 'fog', trackId: 'fog-01', caption_en: "you look back to where the light was", caption_ru: "я оглядываюсь туда, где было светло"
     },
@@ -468,7 +510,7 @@
       id: 'p02-12', order: 12, kind: 'ys-prod-02', sourceId: 'px-04-28462206', sourcePage: 'https://www.pexels.com/video/28462206/',
       title: "A foggy forest with trees and fog", source: 'pexels', credit: 'Pexels', license: 'Pexels License',
       url: PROD_ROOT + '1-12.mp4', url1080: PROD_ROOT + '1-12-1080.mp4', url720: PROD_ROOT + '1-12-720.mp4',
-      size: 773180, size720: 431731, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
+      size: 8031738, size720: 3021700, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'awakening', archetype: 'AWAKENING', stageLabel: { en: 'AWAKENING', ru: 'ПРОБУЖДЕНИЕ' }, is_finale: false, is_surreal: false,
       soundCategory: 'fog', trackId: 'fog-03', caption_en: "now there's only mist behind you", caption_ru: "теперь за спиной только туман"
     },
@@ -476,7 +518,7 @@
       id: 'p02-13', order: 13, kind: 'ys-prod-02', sourceId: 'sc-03', sourcePage: 'https://pixabay.com/videos/id-171443/',
       title: "Rain Falling Through Black Spruce", source: 'pixabay', credit: 'Pixabay', license: 'Pixabay Content License',
       url: PROD_ROOT + '1-13.mp4', url1080: PROD_ROOT + '1-13-1080.mp4', url720: PROD_ROOT + '1-13-720.mp4',
-      size: 762254, size720: 428806, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
+      size: 7090372, size720: 1720397, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'awakening', archetype: 'AWAKENING', stageLabel: { en: 'AWAKENING', ru: 'ПРОБУЖДЕНИЕ' }, is_finale: false, is_surreal: false,
       soundCategory: 'rain', trackId: 'rain-01', caption_en: "beneath the rain, you hear a river", caption_ru: "за шумом дождя слышна река"
     },
@@ -484,7 +526,7 @@
       id: 'p02-14', order: 14, kind: 'ys-prod-02', sourceId: 'px-05-5873218', sourcePage: 'https://www.pexels.com/video/5873218/',
       title: "A rocky river in a forest", source: 'pexels', credit: 'Pexels', license: 'Pexels License',
       url: PROD_ROOT + '1-14.mp4', url1080: PROD_ROOT + '1-14-1080.mp4', url720: PROD_ROOT + '1-14-720.mp4',
-      size: 761805, size720: 428332, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
+      size: 7396687, size720: 1905807, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'awakening', archetype: 'AWAKENING', stageLabel: { en: 'AWAKENING', ru: 'ПРОБУЖДЕНИЕ' }, is_finale: false, is_surreal: false,
       soundCategory: 'water', trackId: 'water-01', caption_en: "you follow the sound", caption_ru: "я иду на звук"
     },
@@ -492,7 +534,7 @@
       id: 'p02-15', order: 15, kind: 'ys-prod-02', sourceId: 'sc-06', sourcePage: 'https://pixabay.com/videos/id-188746/',
       title: "Fog Drifts Through Dark Woods", source: 'pixabay', credit: 'Pixabay', license: 'Pixabay Content License',
       url: PROD_ROOT + '1-15.mp4', url1080: PROD_ROOT + '1-15-1080.mp4', url720: PROD_ROOT + '1-15-720.mp4',
-      size: 1429701, size720: 952841, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
+      size: 7821094, size720: 2979243, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'awakening', archetype: 'AWAKENING', stageLabel: { en: 'AWAKENING', ru: 'ПРОБУЖДЕНИЕ' }, is_finale: false, is_surreal: false,
       soundCategory: 'fog', trackId: 'fog-05', caption_en: "the path disappears again", caption_ru: "тропа снова исчезает"
     },
@@ -500,7 +542,7 @@
       id: 'p02-16', order: 16, kind: 'ys-prod-02', sourceId: 'ys14-15-8303295', sourcePage: 'https://www.pexels.com/video/8303295/',
       title: "Caucasus valley", source: 'pexels', credit: 'Pexels', license: 'Pexels License',
       url: PROD_ROOT + '1-16.mp4', url1080: PROD_ROOT + '1-16-1080.mp4', url720: PROD_ROOT + '1-16-720.mp4',
-      size: 5162298, size720: 2323759, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
+      size: 7992139, size720: 3078898, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'path', archetype: 'PATH', stageLabel: { en: 'PATH', ru: 'ПУТЬ' }, is_finale: false, is_surreal: false,
       soundCategory: 'space', trackId: 'space-01', caption_en: "beyond the mist, a valley opens up", caption_ru: "за туманом открывается долина"
     },
@@ -508,7 +550,7 @@
       id: 'p02-17', order: 17, kind: 'ys-prod-02', sourceId: 'ys14-16-40531225', sourcePage: 'https://www.pexels.com/video/40531225/',
       title: "Coastal cliffs under a cloudy sky", source: 'pexels', credit: 'Pexels', license: 'Pexels License',
       url: PROD_ROOT + '1-17.mp4', url1080: PROD_ROOT + '1-17-1080.mp4', url720: PROD_ROOT + '1-17-720.mp4',
-      size: 756666, size720: 426146, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
+      size: 7987660, size720: 2809895, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'horizon', archetype: 'HORIZON', stageLabel: { en: 'HORIZON', ru: 'ГОРИЗОНТ' }, is_finale: false, is_surreal: false,
       soundCategory: 'water', trackId: 'water-01', caption_en: "beyond the cliffs, the sea roars", caption_ru: "за скалами гремит море"
     },
@@ -516,7 +558,7 @@
       id: 'p02-18', order: 18, kind: 'ys-prod-02', sourceId: 'ys14-17-16072994', sourcePage: 'https://www.pexels.com/video/16072994/',
       title: "Storm beach from the air", source: 'pexels', credit: 'Pexels', license: 'Pexels License',
       url: PROD_ROOT + '1-18.mp4', url1080: PROD_ROOT + '1-18-1080.mp4', url720: PROD_ROOT + '1-18-720.mp4',
-      size: 3409781, size720: 2280234, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
+      size: 8016622, size720: 3052855, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'horizon', archetype: 'HORIZON', stageLabel: { en: 'HORIZON', ru: 'ГОРИЗОНТ' }, is_finale: false, is_surreal: false,
       soundCategory: 'water', trackId: 'water-02', caption_en: "the waves reach farther up the shore", caption_ru: "волны доходят всё дальше"
     },
@@ -524,7 +566,7 @@
       id: 'p02-19', order: 19, kind: 'ys-prod-02', sourceId: 'ys14-18-20363746', sourcePage: 'https://www.pexels.com/video/20363746/',
       title: "A powerful wave", source: 'pexels', credit: 'Pexels', license: 'Pexels License',
       url: PROD_ROOT + '1-19.mp4', url1080: PROD_ROOT + '1-19-1080.mp4', url720: PROD_ROOT + '1-19-720.mp4',
-      size: 2851615, size720: 1901781, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
+      size: 8038112, size720: 3054500, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'horizon', archetype: 'HORIZON', stageLabel: { en: 'HORIZON', ru: 'ГОРИЗОНТ' }, is_finale: false, is_surreal: false,
       soundCategory: 'water', trackId: 'water-03', caption_en: "for a moment, even the horizon disappears", caption_ru: "на миг исчезает даже горизонт"
     },
@@ -532,7 +574,7 @@
       id: 'p02-20', order: 20, kind: 'ys-prod-02', sourceId: 'px-21-20545943', sourcePage: 'https://www.pexels.com/video/20545943/',
       title: "Niagara", source: 'pexels', credit: 'Pexels', license: 'Pexels License',
       url: PROD_ROOT + '1-20.mp4', url1080: PROD_ROOT + '1-20-1080.mp4', url720: PROD_ROOT + '1-20-720.mp4',
-      size: 767926, size720: 477454, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
+      size: 6995912, size720: 3026297, width: 1080, height: 1920, duration: 7.0, tier: '1080', vertical: true,
       stage: 'horizon', archetype: 'HORIZON', stageLabel: { en: 'HORIZON', ru: 'ГОРИЗОНТ' }, is_finale: true, is_surreal: false,
       soundCategory: 'water', trackId: 'water-04', caption_en: "the water falls, and you take a step.", caption_ru: "вода падает, и я делаю шаг."
     }
@@ -550,16 +592,16 @@
     37291881, 27835798
   ];
   var STARS_SIZES = [
-    [4814527, 1916243], [2046410, 1367503],
-    [753997, 426397], [4809502, 2348971],
-    [1191671, 794501], [1988452, 1335152],
-    [768265, 433021], [3339609, 2229541],
-    [908402, 606554], [1382020, 913756],
-    [867894, 575112], [1012309, 672236],
-    [1154637, 779111], [756766, 425215],
-    [3492192, 2325772], [1428771, 953571],
-    [4070235, 2316951], [2509678, 1669021],
-    [872311, 584435], [783484, 508927]
+    [4814527, 1916243], [8045636, 3044500],
+    [7973290, 2990661], [8054017, 3049018],
+    [8032183, 3038611], [8009183, 3047074],
+    [7944241, 2957406], [8034360, 3050274],
+    [8036003, 3047421], [8040140, 2902994],
+    [7806548, 2696816], [7917600, 2888305],
+    [7986499, 2971050], [8018174, 2307150],
+    [8001295, 3027462], [7891136, 2962004],
+    [8046431, 3051001], [8007155, 3027225],
+    [7991688, 3031589], [783484, 508927]
   ];
   var STARS_TITLES = [
     'First step into the dark', 'Eyes on the sky', 'Cold light above', 'The first star',
