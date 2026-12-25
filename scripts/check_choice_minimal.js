@@ -14,4 +14,8 @@ assert(/id="chooseJourneyTitle">Путь</.test(html) && /chooseJourneyTitle'\)\
 for (const id of ['chooseJourney','chooseStars','continueFlow','choiceExit']) {
   assert(new RegExp('<button id="'+id+'"[^>]*type="button"').test(html), id+' is a real button');
 }
+assert(/#storyChoice \.choice-title\s*\{[^}]*letter-spacing:0;/.test(style),'natural title tracking');
+assert(/#storyChoice \.choice-card-meta\s*\{[^}]*opacity:\.9;/.test(style),'readable descriptions');
+assert(/#storyChoice \.choice-journey::before\s*\{[^}]*filter:brightness/.test(style) && /#storyChoice \.choice-stars::before\s*\{[^}]*filter:saturate/.test(style),'individual restrained still grading');
+assert(/#storyChoice \.choice-continue::after\s*\{[^}]*width:18px;[^}]*mask:/.test(style),'consistent vector arrow');
 console.log('PASS: minimal choice screen, embedded typography, route labels and preserved actions');

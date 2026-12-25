@@ -50,6 +50,12 @@ with sync_playwright() as p:
         metrics=page.locator('#storyChoice .choice-card').evaluate_all("""els=>els.map(e=>{const b=e.getBoundingClientRect(),s=getComputedStyle(e),p=getComputedStyle(e,'::before');return{left:b.left,right:b.right,top:b.top,bottom:b.bottom,width:b.width,border:s.borderWidth,shadow:s.boxShadow,weight:s.fontWeight,photo:p.height,photoURL:p.backgroundImage,position:p.position}})""")
         assert len(metrics)==2 and abs(metrics[0]['width']-metrics[1]['width'])<1, metrics
         assert all(m['border']=='0px' and m['shadow']=='none' and m['weight']=='300' and m['position']=='relative' and 'story-' in m['photoURL'] and 0<=m['left']<m['right']<=width for m in metrics),metrics
+        assert page.locator('#choiceTitle').evaluate("e=>getComputedStyle(e).letterSpacing") in ['normal','0px']
+        assert page.locator('#storyChoice .choice-card-meta').evaluate_all("els=>els.every(e=>Number(getComputedStyle(e).opacity)>=.9)")
+        assert 'brightness' in page.locator('#chooseJourney').evaluate("e=>getComputedStyle(e,'::before').filter")
+        assert 'saturate' in page.locator('#chooseStars').evaluate("e=>getComputedStyle(e,'::before').filter")
+        assert page.locator('#continueFlow').evaluate("e=>getComputedStyle(e,'::after').width")=='18px'
+        assert page.locator('#continueFlow').evaluate("e=>getComputedStyle(e,'::after').maskImage")!='none'
         assert page.locator('#chooseJourneyTitle').inner_text()=='Путь'
         assert page.locator('#chooseStarsTitle').inner_text()=='К звёздам'
         for id in ['chooseJourney','chooseStars','continueFlow','choiceExit']:
