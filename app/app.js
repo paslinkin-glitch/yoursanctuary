@@ -508,7 +508,7 @@
     var description = russian ? SEO_DESC_RU : SEO_DESC_EN;
     document.title = title;
     function setMeta(selector, value) {
-      var node = document.head ? document.head.querySelector(selector) : null;
+      var node = document.head && typeof document.head.querySelector === 'function' ? document.head.querySelector(selector) : null;
       if (node) node.setAttribute('content', value);
     }
     setMeta('meta[name="description"]', description);
