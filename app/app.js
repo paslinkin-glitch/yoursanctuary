@@ -533,7 +533,17 @@
   function applyLanguage(lang, persist) {
     state.lang = lang === 'ru' ? 'ru' : 'en';
     document.documentElement.lang = state.lang;
-    if (persist) storageSet(LANG_KEY, state.lang);
+    if (persist) {
+      storageSet(LANG_KEY, state.lang);
+      try {
+        var url = new URL(window.location.href);
+        url.searchParams.set('lang', state.lang);
+        if (window.history && typeof window.history.replaceState === 'function') {
+          window.history.replaceState(window.history.state, '', url.toString());
+        }
+      } catch (_) {}
+      syncSeoForLanguage(state.lang);
+    }
     renderLanguage();
   }
 
@@ -542,6 +552,7 @@
     var feedback = byId('entryFeedback');
     if (feedback) feedback.textContent = state.lang === 'ru' ? 'Обратная связь' : 'Feedback';
     if (el.lang) {
+      el.lang.setAttribute('aria-label', state.lang === 'ru' ? 'Язык' : 'Language');
       Array.prototype.forEach.call(el.lang.querySelectorAll('[data-lang]'), function (node) {
         var active = node.getAttribute('data-lang') === state.lang;
         node.classList.toggle('is-active', active);
@@ -549,6 +560,19 @@
       });
     }
     if (el.entryTitle) el.entryTitle.textContent = pack.brand;
+    var wordmark = byId('entryMinimalWordmark');
+    var visibleBrand = state.lang === 'ru' ? 'Твое пространство' : 'Your sanctuary';
+    if (wordmark) {
+      var wordmarkParts = wordmark.querySelectorAll ? wordmark.querySelectorAll('span') : [];
+      if (wordmarkParts.length === 2) {
+        wordmarkParts[0].textContent = state.lang === 'ru' ? 'Твое' : 'Your';
+        wordmarkParts[1].textContent = state.lang === 'ru' ? 'пространство' : 'sanctuary';
+      }
+      wordmark.setAttribute('aria-label', visibleBrand);
+    }
+    var bootWordmark = document.querySelector ? document.querySelector('.boot-wordmark') : null;
+    if (bootWordmark) bootWordmark.textContent = visibleBrand;
+    if (el.entry) el.entry.setAttribute('aria-label', state.lang === 'ru' ? 'Твое пространство' : 'Your sanctuary');
     var tagline = document.getElementById('portalTagline');
     if (tagline) tagline.textContent = pack.subtitle === 'Смени мир свайпом' ? 'Две минуты за пределами повседневности' : 'Two minutes beyond the everyday';
     if (el.entrySubtitle) {
@@ -2164,6 +2188,10 @@
 
   function bindGestures() {
     on(el.entry, 'touchstart', function (event) {
+      if (event.target && event.target.closest && event.target.closest('#lang')) {
+        state.pointer = null;
+        return;
+      }
       if (!event.touches || !event.touches.length) return;
       if (isSystemBottomTouch(event.touches[0])) {
         state.pointer = null;
@@ -3684,7 +3712,7 @@
     }
 
     applyLanguage(readLanguage(), false);
-    if (readLangParam()) syncSeoForLanguage(state.lang);
+    syncSeoForLanguage(state.lang);
 
     // Clear legacy locks written by older releases; Freedom is always available.
     storageRemove(LOCK_KEY);

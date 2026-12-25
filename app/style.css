@@ -2785,3 +2785,15 @@ body.is-pwa #entry:not([hidden]) .entry-swipe-hint { display:inline-flex!importa
 @media(display-mode:standalone) {
   #entry:not([hidden]) .entry-swipe-hint { display:inline-flex!important; }
 }
+
+/* v238 — discreet, standalone language preference, no interference with the entry gesture. */
+#entry > .entry-lang { position:absolute;top:calc(env(safe-area-inset-top,0px) + 13px);right:max(14px,env(safe-area-inset-right,0px));z-index:8;display:flex;align-items:center;gap:0;opacity:1;font:400 12px/1 "YS Story Helvetica",Helvetica,sans-serif;letter-spacing:.04em;touch-action:manipulation; }
+#entry > .entry-lang .entry-lang-btn { width:44px;height:44px;min-width:44px;min-height:44px;font:inherit;color:rgba(239,239,234,.53);background:none;border:0;box-shadow:none; }
+#entry > .entry-lang .entry-lang-btn.is-active { color:#efefea; }
+#entry > .entry-lang .entry-lang-btn::after { display:none; }
+#entry > .entry-lang .entry-lang-sep { color:rgba(239,239,234,.30);font-weight:300; }
+#entry > .entry-lang .entry-lang-btn:focus-visible { outline:1px solid #efefea;outline-offset:-5px;border-radius:5px; }
+#entry > .entry-lang .entry-lang-btn:active { opacity:.65; }
+@media(prefers-reduced-motion:reduce) { #entry > .entry-lang .entry-lang-btn { transition:none; } }
+
+@media(hover:hover) and (pointer:fine) { #entry .entry-menu{left:max(14px,env(safe-area-inset-left,0px));right:auto;} #entry .entry-menu nav{left:0;right:auto;} }

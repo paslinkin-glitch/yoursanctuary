@@ -27,20 +27,56 @@ with sync_playwright() as p:
                 source=(ROOT/'app/app.js').read_text()
                 start="  if (document.readyState === 'loading') {"
                 hook="""window.__testChoice = function(){
-                  state.lang='ru';
                   var splash=document.getElementById('bootSplash'); if(splash)splash.hidden=true;
                   el.entry.hidden=true;
                   document.body.classList.add("is-inside"); el.stage.inert=false;
                   el.stage.hidden=false;
                   openStoryChoice();
-                };"""
+                }; window.__testLanguageEntry = function(){abortSession("test-language");}; window.__testCloseChoice = function(){closeStoryChoice();el.entry.hidden=false;el.entry.inert=false;el.stage.inert=true;document.body.classList.remove("is-inside");}; window.__testInside = function(){return state.inside;};"""
                 assert start in source
                 return r.fulfill(status=200,content_type='application/javascript',body=source.replace(start,hook+'\n'+start))
             return r.continue_()
         page.route('**/*',route)
-        page.goto(base+'/?app=1&route=fate',wait_until='domcontentloaded')
+        page.goto(base+'/?app=1&route=fate&lang=ru',wait_until='domcontentloaded')
         page.wait_for_function("typeof window.__testChoice === 'function'")
         page.locator('#bootSplash').wait_for(state='hidden',timeout=12000)
+        page.evaluate('window.__testLanguageEntry()')
+        page.locator('#entry').wait_for(state='visible')
+        page.evaluate('document.fonts.ready')
+        switch=page.locator('#lang')
+        assert switch.is_visible()
+        assert switch.evaluate("e=>e.parentElement.id")=='entry'
+        ru=switch.locator('[data-lang="ru"]')
+        en=switch.locator('[data-lang="en"]')
+        assert ru.get_attribute('aria-pressed')=='true'
+        assert en.bounding_box()['width']>=44 and en.bounding_box()['height']>=44
+        page.screenshot(path=str(OUT/f'entry-{width}-ru.png'))
+        en.tap()
+        assert en.get_attribute('aria-pressed')=='true'
+        assert page.evaluate("document.documentElement.lang")=='en'
+        assert page.locator('#entryMinimalWordmark').inner_text()=='Your sanctuary'
+        assert page.evaluate("localStorage.getItem('sanctuary.lang')")=='en'
+        assert page.evaluate("new URL(location.href).searchParams.get('lang')")=='en'
+        assert not page.evaluate('window.__testInside()')
+        page.screenshot(path=str(OUT/f'entry-{width}-en.png'))
+        # A new entry without an explicit lang parameter restores the choice.
+        page.goto(base+'/?app=1&route=fate',wait_until='domcontentloaded')
+        page.wait_for_function("typeof window.__testLanguageEntry === 'function'")
+        page.locator('#bootSplash').wait_for(state='hidden',timeout=12000)
+        page.evaluate('window.__testLanguageEntry()')
+        page.locator('#entry').wait_for(state='visible')
+        assert page.evaluate("document.documentElement.lang")=='en'
+        assert page.locator('#lang [data-lang="en"]').get_attribute('aria-pressed')=='true'
+        page.evaluate('window.__testChoice()')
+        assert page.locator('#choiceTitle').inner_text()=='Choose your path'
+        assert page.locator('#chooseJourneyTitle').inner_text()=='Journey'
+        assert page.locator('#continueFlow').inner_text()=='Stay in the flow'
+        page.evaluate('window.__testCloseChoice()')
+        page.locator('#entry').wait_for(state='visible')
+        page.locator('#lang [data-lang="ru"]').tap()
+        assert page.evaluate("localStorage.getItem('sanctuary.lang')")=='ru'
+        assert page.locator('#entryMinimalWordmark').inner_text()=='Твое пространство'
+        assert not page.evaluate('window.__testInside()')
         page.evaluate('window.__testChoice()')
         choice=page.locator('#storyChoice')
         choice.wait_for(state='visible')

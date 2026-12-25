@@ -21,4 +21,7 @@ for(const f of ['index.html','landing/index.html']){
 assert(/#entry \.entry-swipe-hint #swipeHintText\s*\{[^}]*clip-path:inset\(50%\)/.test(css),'visible instruction replaced by an accessible gesture cue');
 assert(/@keyframes entry-gesture-rise/.test(css),'upward gesture cue animates');
 assert(/@media\(prefers-reduced-motion:reduce\)\s*\{\s*#entry \.entry-swipe-arrow\s*\{[^}]*animation:none!important/.test(css),'reduced motion stops cue');
+assert(/id="lang" role="group"[^>]*>[\s\S]*?data-lang="ru"[\s\S]*?data-lang="en"[\s\S]*?<\/div>\s*<img class="entry-brand-mark"/.test(html),'visible RU / EN control outside hidden menu');
+assert(/#entry > \.entry-lang\s*\{[^}]*z-index:8/.test(css),'standalone language switch');
+assert(js.includes("url.searchParams.set('lang', state.lang)")&&js.includes("event.target.closest('#lang')"),'manual locale survives query and does not enter by swipe');
 console.log('PASS: minimal entry, embedded Helvetica, preserved route and swipe architecture');
