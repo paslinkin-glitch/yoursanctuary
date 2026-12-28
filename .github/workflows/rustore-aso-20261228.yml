@@ -32,7 +32,7 @@ jobs:
           update = {
               "shortDescription": "Сбежать на две минуты. Листаешь, и вокруг уже другое место",
               "fullDescription": "Хочется сбежать, а нельзя? Откройте и листайте. Очередь, автобус или офис останутся где-то там, а вокруг будут горы, море, лес и звёзды.\n\nОдна история идёт 2 минуты 20 секунд. Без регистрации. Лучше в наушниках.",
-              "seoTagIds": [130, 171]
+              "seoTagIds": [116, 157]
           }
           assert len(update["shortDescription"]) <= 80
           def main():
@@ -60,11 +60,13 @@ jobs:
               if old.get("seoTagIds") is None:
                   print("SAFE_STOP=missing active tag data"); return
               print("CURRENT_TAG_IDS="+str(old.get("seoTagIds")))
+              if active != [2065033385] or drafts != [2065071655] or set(old.get("seoTagIds") or []) != {116,103,109,157,110}:
+                  print("SAFE_STOP=unexpected baseline"); return
               if versions()!=state: raise RuntimeError("Version state changed")
               if drafts:
                   draft=drafts[0]
                   d0=detail(draft)
-                  if d0.get("appName")!=old["appName"] or d0.get("testingType") not in (None,"PRODUCTION"):
+                  if d0.get("appName")!=old["appName"] or str(d0.get("testingType") or "PRODUCTION").upper() not in ("PRODUCTION","RELEASE"):
                       print("SAFE_STOP=unrelated draft"); return
                   print("DRAFT_EXISTING="+str(draft))
               else:
@@ -84,7 +86,7 @@ jobs:
                   raise RuntimeError("Draft package or name changed")
               if versions().get(active[0])!="ACTIVE" or metadata(detail(active[0]))!=metadata(old):
                   raise RuntimeError("Active version changed unexpectedly")
-              print("DRAFT_READBACK=PASS; ACTIVE_UNCHANGED=PASS; TAG_IDS=[130,171]")
+              print("DRAFT_READBACK=PASS; ACTIVE_UNCHANGED=PASS; TAG_IDS=[116,157]")
               print("DRAFT_APK_COUNT="+str(len(d1.get("packages") or [])))
               print("APK_UPLOAD=NONE; MODERATION=NONE; PUBLISH=NONE")
           try:
