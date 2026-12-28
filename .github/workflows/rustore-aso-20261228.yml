@@ -52,7 +52,7 @@ jobs:
               print("VERSION_STATES="+str(state))
               active=[i for i,s in state.items() if s=="ACTIVE"]
               drafts=[i for i,s in state.items() if s=="DRAFT"]
-              if len(active)!=1 or len(drafts)>1 or any(s not in {"ACTIVE","DRAFT","ARCHIVE","ARCHIVED"} for s in state.values()):
+              if len(active)!=1 or len(drafts)>1 or any(s not in {"ACTIVE","DRAFT","ARCHIVE","ARCHIVED","PREVIOUS_ACTIVE"} for s in state.values()):
                   print("SAFE_STOP=unexpected version status"); return
               old=detail(active[0])
               if old.get("appName")!="Твое пространство":
