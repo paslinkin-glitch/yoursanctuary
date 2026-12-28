@@ -1,0 +1,69 @@
+name: Publish app link preview
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-app-link-preview-20261228.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: timeweb-app-deploy
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install boto3 pillow
+      - name: Verify preview-only change and live shell
+        run: |
+          set -e
+          base=https://digital-sanctuary.website.twcstorage.ru
+          curl -fsSL --retry 3 "$base/index.html?previewcheck=$GITHUB_SHA" -o "$RUNNER_TEMP/live-index.html"
+          live="$(git hash-object "$RUNNER_TEMP/live-index.html")"
+          expected="$(git hash-object app/index.html)"
+          test "$live" = "be75c4912745fd696cf9dd37b1207bd473b17cb9" || test "$live" = "$expected"
+          python -c 'from PIL import Image; i=Image.open("app/og-freedom-20261227.jpg"); assert i.format=="JPEG" and i.size==(1200,630); i.verify()'
+          grep -Fq 'property="og:image" content="https://digital-sanctuary.website.twcstorage.ru/og-freedom-20261227.jpg"' app/index.html
+          grep -Fq 'name="twitter:image" content="https://digital-sanctuary.website.twcstorage.ru/og-freedom-20261227.jpg"' app/index.html
+          grep -Fq 'app.js?v=240' app/index.html
+      - name: Publish JPEG first, then only index.html; backup changed objects
+        env:
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+        run: |
+          set -e
+          test -n "$S3_ACCESS_KEY" && test -n "$S3_SECRET_KEY"
+          mkdir -p "$RUNNER_TEMP/preview-image" "$RUNNER_TEMP/preview-index"
+          cp app/og-freedom-20261227.jpg "$RUNNER_TEMP/preview-image/"
+          cp app/index.html "$RUNNER_TEMP/preview-index/"
+          python scripts/deploy_app.py --apply --app-dir "$RUNNER_TEMP/preview-image" --bucket digital-sanctuary --endpoint https://s3.twcstorage.ru --region ru-1 --backup-dir "$RUNNER_TEMP/preview-image-backup" --public-url https://digital-sanctuary.website.twcstorage.ru/
+          python scripts/deploy_app.py --apply --app-dir "$RUNNER_TEMP/preview-index" --bucket digital-sanctuary --endpoint https://s3.twcstorage.ru --region ru-1 --backup-dir "$RUNNER_TEMP/preview-index-backup" --public-url https://digital-sanctuary.website.twcstorage.ru/
+      - name: Confirm public image and unchanged runtime
+        run: |
+          set -e
+          base=https://digital-sanctuary.website.twcstorage.ru
+          curl -fsSL --retry 3 "$base/og-freedom-20261227.jpg?verify=$GITHUB_SHA" -o "$RUNNER_TEMP/preview-live.jpg"
+          cmp app/og-freedom-20261227.jpg "$RUNNER_TEMP/preview-live.jpg"
+          for f in app.js player.js audio.js; do
+            curl -fsSL --retry 3 "$base/$f?v=240&verify=$GITHUB_SHA" -o "$RUNNER_TEMP/live-$f"
+            cmp "app/$f" "$RUNNER_TEMP/live-$f"
+          done
+          for route in fate journey stars; do
+            curl -fsSL --retry 3 -A 'facebookexternalhit/1.1' "$base/?app=1&route=$route&verify=$GITHUB_SHA" -o "$RUNNER_TEMP/live-$route.html"
+            cmp app/index.html "$RUNNER_TEMP/live-$route.html"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: link-preview-deployment-backup
+          path: |
+            ${{ runner.temp }}/preview-image-backup
+            ${{ runner.temp }}/preview-index-backup
+          if-no-files-found: ignore
+          retention-days: 14
