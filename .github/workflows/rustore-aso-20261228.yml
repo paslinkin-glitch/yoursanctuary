@@ -1,0 +1,98 @@
+name: RuStore approved ASO metadata draft
+on:
+  push:
+    branches: [integration/rustore-aso-20261228]
+    paths: ['.github/workflows/rustore-aso-20261228.yml']
+permissions:
+  contents: read
+concurrency:
+  group: rustore-release
+  cancel-in-progress: false
+jobs:
+  approved-metadata:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Apply approved text and tags to draft only
+        shell: bash
+        env:
+          RUSTORE_KEY_ID: ${{ secrets.RUSTORE_KEY_ID }}
+          RUSTORE_PRIVATE_KEY: ${{ secrets.RUSTORE_PRIVATE_KEY }}
+          RUSTORE_API_BASE: https://public-api.rustore.ru
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from scripts.rustore.rustore_api import client_from_env, _unwrap_payload, RuStoreAPIError
+          package = "ru.yoursanctuary.android"
+          p1 = f"/public/v1/application/{package}/version"
+          p2 = f"/public/v2/application/{package}/version"
+          update = {
+              "shortDescription": "Сбежать на две минуты. Листаешь, и вокруг уже другое место",
+              "fullDescription": "Хочется сбежать, а нельзя? Откройте и листайте. Очередь, автобус или офис останутся где-то там, а вокруг будут горы, море, лес и звёзды.\n\nОдна история идёт 2 минуты 20 секунд. Без регистрации. Лучше в наушниках.",
+              "seoTagIds": [130, 171]
+          }
+          assert len(update["shortDescription"]) <= 80
+          def main():
+              client = client_from_env()
+              client.authenticate()
+              print("AUTH=PASS")
+              def req(method, path, body=None, params=None):
+                  return _unwrap_payload(client._request_json(method,path,body=body,params=params,attempts=1 if method != "GET" else 3))
+              def versions():
+                  data = req("GET",p1,params={"filterTestingType":"ALL","page":0,"size":100})
+                  items = data["content"]
+                  if len(items)>=100 or data.get("totalPages",1)>1: raise RuntimeError("Version list not exhaustive")
+                  return {int(x["versionId"]):x["versionStatus"] for x in items}
+              def detail(vid): return req("GET",f"{p2}/{vid}")
+              def metadata(d): return {k:d.get(k) for k in ("appName","shortDescription","fullDescription","seoTagIds","packages")}
+              state=versions()
+              print("VERSION_STATES="+str(state))
+              active=[i for i,s in state.items() if s=="ACTIVE"]
+              drafts=[i for i,s in state.items() if s=="DRAFT"]
+              if len(active)!=1 or len(drafts)>1 or any(s not in {"ACTIVE","DRAFT","ARCHIVE","ARCHIVED"} for s in state.values()):
+                  print("SAFE_STOP=unexpected version status"); return
+              old=detail(active[0])
+              if old.get("appName")!="Твое пространство":
+                  print("SAFE_STOP=unexpected name"); return
+              if old.get("seoTagIds") is None:
+                  print("SAFE_STOP=missing active tag data"); return
+              print("CURRENT_TAG_IDS="+str(old.get("seoTagIds")))
+              if versions()!=state: raise RuntimeError("Version state changed")
+              if drafts:
+                  draft=drafts[0]
+                  d0=detail(draft)
+                  if d0.get("appName")!=old["appName"] or d0.get("testingType") not in (None,"PRODUCTION"):
+                      print("SAFE_STOP=unrelated draft"); return
+                  print("DRAFT_EXISTING="+str(draft))
+              else:
+                  result=req("POST",p1,{"publishType":"MANUAL","appName":old["appName"],**update})
+                  draft=int(result["versionId"] if isinstance(result,dict) else result)
+                  print("DRAFT_CREATED="+str(draft))
+                  if draft in state: raise RuntimeError("Unexpected draft ID")
+                  if versions().get(draft)!="DRAFT": raise RuntimeError("New version not DRAFT")
+                  d0=detail(draft)
+              if versions().get(draft)!="DRAFT": raise RuntimeError("Draft unavailable")
+              if any(d0.get(k)!=v for k,v in update.items()):
+                  req("PATCH",f"{p2}/{draft}",update)
+              d1=detail(draft)
+              if d1.get("shortDescription")!=update["shortDescription"] or d1.get("fullDescription")!=update["fullDescription"] or set(d1.get("seoTagIds") or [])!=set(update["seoTagIds"]):
+                  raise RuntimeError("Readback mismatch")
+              if d1.get("appName")!=old["appName"] or d1.get("packages")!=d0.get("packages"):
+                  raise RuntimeError("Draft package or name changed")
+              if versions().get(active[0])!="ACTIVE" or metadata(detail(active[0]))!=metadata(old):
+                  raise RuntimeError("Active version changed unexpectedly")
+              print("DRAFT_READBACK=PASS; ACTIVE_UNCHANGED=PASS; TAG_IDS=[130,171]")
+              print("DRAFT_APK_COUNT="+str(len(d1.get("packages") or [])))
+              print("APK_UPLOAD=NONE; MODERATION=NONE; PUBLISH=NONE")
+          try:
+              main()
+          except RuStoreAPIError as e:
+              print(f"API_FAILURE http={e.status} code={e.code} path={e.path}")
+              raise SystemExit(1)
+          except Exception as e:
+              print("CHECK_FAILED="+type(e).__name__)
+              raise SystemExit(1)
+          PY
