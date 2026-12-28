@@ -1,0 +1,63 @@
+name: Publish web Russian default v241
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-web-russian-v241.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: timeweb-app-deploy
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify web locale, caption and player regressions
+        run: |
+          set -e
+          for file in app/*.js; do node --check "$file"; done
+          node scripts/check_entrance_typography.js
+          node scripts/check_choice_minimal.js
+          node scripts/check_story_caption.js
+          node scripts/check_finale_transition.js
+          node scripts/check_app.js
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install boto3
+      - name: Publish only web shell language and cache files with rollback backup
+        env:
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+        run: |
+          set -e
+          test -n "$S3_ACCESS_KEY" && test -n "$S3_SECRET_KEY"
+          mkdir -p "$RUNNER_TEMP/web-russian-shell"
+          cp app/{index.html,app.js,sw.js,manifest.json,diagnostics.js} "$RUNNER_TEMP/web-russian-shell/"
+          python scripts/deploy_app.py --apply --app-dir "$RUNNER_TEMP/web-russian-shell" --bucket digital-sanctuary --endpoint https://s3.twcstorage.ru --region ru-1 --backup-dir "$RUNNER_TEMP/web-russian-backup" --public-url https://digital-sanctuary.website.twcstorage.ru/
+      - name: Verify production bytes and unchanged player and media catalogue
+        run: |
+          set -e
+          base=https://digital-sanctuary.website.twcstorage.ru
+          for f in app.js sw.js manifest.json diagnostics.js player.js audio.js style.css videos-data.js videos-pexels.js videos-unified.js; do
+            curl -fsSL --retry 3 --max-time 30 "$base/$f?v=241&verify=$GITHUB_SHA" -o "$RUNNER_TEMP/live-$f"
+            cmp "app/$f" "$RUNNER_TEMP/live-$f"
+          done
+          for route in fate journey stars; do
+            curl -fsSL --retry 3 --max-time 30 "$base/?app=1&route=$route&verify=$GITHUB_SHA" -o "$RUNNER_TEMP/live-$route.html"
+            cmp app/index.html "$RUNNER_TEMP/live-$route.html"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-russian-v241-rollback-backup
+          path: ${{ runner.temp }}/web-russian-backup
+          if-no-files-found: ignore
+          retention-days: 14

@@ -1,10 +1,11 @@
-/* Yoursanctuary — application shell (v240). */
+/* Yoursanctuary — application shell (v241). */
 (function () {
   'use strict';
 
   var LOCK_KEY = 'sanctuary.fate.door.until';
   var LEGACY_LOCK_KEY = 'sanctuary.door.until';
   var LANG_KEY = 'sanctuary.lang';
+  var WEB_LANG_KEY = 'sanctuary.web.lang.v241';
   var SEO_TITLE_RU = 'Твое пространство — пространство для эмоционального отдыха';
   var SEO_DESC_RU = 'Атмосферные путешествия через природу, музыку и кинематографические образы. Возможность отвлечься от повседневности.';
   var SEO_TITLE_EN = 'Твое пространство — a space for emotional rest';
@@ -522,8 +523,27 @@
     setMeta('meta[name="twitter:image:alt"]', title);
   }
 
+  function isPublicWebLanguageHost() {
+    var host = window.location.hostname || '';
+    return host === 'digital-sanctuary.website.twcstorage.ru' ||
+      host === 'yoursanctuary.ru' || host === 'www.yoursanctuary.ru';
+  }
+
   function readLanguage() {
     var requested = readLangParam();
+    if (isPublicWebLanguageHost()) {
+      // Start the web feed in Russian even on devices carrying a legacy EN
+      // setting or an old app link. Only a new explicit choice enables EN.
+      // The standalone English SEO landing remains an intentional EN entry.
+      if (requested === 'ru') return 'ru';
+      var webSaved = storageGet(WEB_LANG_KEY);
+      if (webSaved === 'ru' || webSaved === 'en') return webSaved;
+      try {
+        var params = new URLSearchParams(window.location.search);
+        if (requested === 'en' && !params.has('app') && !params.has('route')) return 'en';
+      } catch (_) {}
+      return 'ru';
+    }
     if (requested) return requested;
     var saved = storageGet(LANG_KEY);
     if (saved === 'ru' || saved === 'en') return saved;
@@ -535,6 +555,7 @@
     document.documentElement.lang = state.lang;
     if (persist) {
       storageSet(LANG_KEY, state.lang);
+      if (isPublicWebLanguageHost()) storageSet(WEB_LANG_KEY, state.lang);
       try {
         var url = new URL(window.location.href);
         url.searchParams.set('lang', state.lang);
@@ -1394,7 +1415,7 @@
   function firstFramePoster(route) {
     var name = routeName(route);
     if (name === 'journey') return './assets/story-journey.webp';
-    if (name === 'stars') return './assets/story-stars.webp?v=240';
+    if (name === 'stars') return './assets/story-stars.webp?v=241';
     return '';
   }
 
@@ -3593,7 +3614,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=240', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=241', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

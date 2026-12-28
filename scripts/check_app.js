@@ -1006,12 +1006,12 @@ check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
 const diagnosticsSource = read('diagnostics.js');
-check('version: shell, manifest and diagnostics are synchronized at v240',
-  VERSION === '240' &&
-  /sanctuary-shell-v240/.test(swSource) &&
-  /PANEL_VERSION = '240'/.test(diagnosticsSource) &&
-  /application shell \(v240\)/.test(appSource) &&
-  manifest.icons.every((icon) => /\?v=240$/.test(icon.src)) &&
+check('version: shell, manifest and diagnostics are synchronized at v241',
+  VERSION === '241' &&
+  /sanctuary-shell-v241/.test(swSource) &&
+  /PANEL_VERSION = '241'/.test(diagnosticsSource) &&
+  /application shell \(v241\)/.test(appSource) &&
+  manifest.icons.every((icon) => /\?v=241$/.test(icon.src)) &&
   !/\.\/manifest\.json\?v=/.test(indexHtml) &&
   !/\?v=(?:202|203|204|205|206|207|208|209|210|211|212|213|214|215|216|217|218|219|220|221)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json'].forEach((file) => {
@@ -1123,7 +1123,7 @@ check('story choice: separate scene photograph covers preserve the original firs
   indexHtml.includes("background-image:url('./assets/choice-journey-v239.webp')") &&
   indexHtml.includes("background-image:url('./assets/choice-stars-v239.webp')") &&
   exists('assets/choice-journey-v239.webp') && exists('assets/choice-stars-v239.webp') &&
-  appSource.includes("return './assets/story-stars.webp?v=240'") && exists('assets/story-stars.webp'));
+  appSource.includes("return './assets/story-stars.webp?v=241'") && exists('assets/story-stars.webp'));
 check('HUD: the icon row is pointer-transparent except for its buttons',
   /\.stage \.stage-controls \{ pointer-events:none; \}/.test(styleSource) &&
   /\.stage-controls \.stage-audio,\s*\.stage-controls \.stage-hold-hint,\s*\.stage-controls \.stage-share \{[\s\S]*?pointer-events:\s*auto;[\s\S]*?touch-action:\s*none;/.test(styleSource) &&
@@ -4257,6 +4257,36 @@ async function auditEntrance() {
   check('door: old saved lock cannot block the new session',
     locked.state().inside === true && locked.state().route === 'fate');
   locked.cleanup();
+
+  // Web locale migration: the old key and stale deep links must no longer
+  // select English in the public video feed. Only an explicit switch may do so.
+  const publicHost = 'digital-sanctuary.website.twcstorage.ru';
+  const oldEnglish = createAppHarness({ fresh: true, hostname: publicHost,
+    search: '?app=1&route=journey&lang=en', storage: { 'sanctuary.lang': 'en' } });
+  check('web language: old English setting and stale deep link reset to Russian',
+    oldEnglish.state().lang === 'ru' && oldEnglish.document.documentElement.lang === 'ru');
+  oldEnglish.app().applyLanguage('en', true);
+  check('web language: explicit EN stores the new preference',
+    oldEnglish.state().lang === 'en' && oldEnglish.storage.get('sanctuary.web.lang.v241') === 'en');
+  oldEnglish.cleanup();
+  const optedIn = createAppHarness({ fresh: true, hostname: publicHost,
+    search: '?app=1&route=journey', storage: { 'sanctuary.web.lang.v241': 'en' } });
+  check('web language: explicit EN remains selected after reopening', optedIn.state().lang === 'en');
+  optedIn.app().applyLanguage('ru', true);
+  check('web language: explicit RU stores Russian', optedIn.state().lang === 'ru' &&
+    optedIn.storage.get('sanctuary.web.lang.v241') === 'ru');
+  optedIn.cleanup();
+  const russian = createAppHarness({ fresh: true, hostname: publicHost,
+    search: '?app=1&route=stars&lang=en', storage: { 'sanctuary.web.lang.v241': 'ru' } });
+  check('web language: stale EN link cannot override the new RU selection', russian.state().lang === 'ru');
+  russian.cleanup();
+  const seoEnglish = createAppHarness({ fresh: true, hostname: publicHost, search: '?lang=en' });
+  check('web language: intentional English SEO entry remains available', seoEnglish.state().lang === 'en');
+  seoEnglish.cleanup();
+  const nativeLanguage = createAppHarness({ fresh: true, hostname: 'localhost',
+    storage: { 'sanctuary.lang': 'en' } });
+  check('native app language behavior is unchanged', nativeLanguage.state().lang === 'en');
+  nativeLanguage.cleanup();
 
   const lang = createAppHarness({ fresh: true });
   lang.app().applyLanguage('ru', false);
