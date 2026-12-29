@@ -361,8 +361,8 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
     </div>
     <div class="hero-scrim" aria-hidden="true"></div>
     <div class="hero-content">
-      <h1 id="headline">Сбежать на две минуты</h1>
-      <p class="hero-desc" id="desc">Листаешь, и вокруг уже другое место.</p>
+      <h1 id="headline">Выдохни после тяжёлого рабочего дня</h1>
+      <p class="hero-desc" id="desc">Неспешное путешествие от лесных троп к открытому морю. Без спешки и суеты.</p>
       <div class="plot-heading"><span>Выберите сюжет</span><p class="counter" id="counter" aria-live="polite">01 / 03</p></div>
       <div class="slide-tabs" role="group" aria-label="Выбор сюжета">
         <button class="slide-tab active" type="button" data-slide="0" aria-pressed="true">Путь</button>
@@ -370,7 +370,7 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
         <button class="slide-tab" type="button" data-slide="2" aria-pressed="false">Свобода</button>
       </div>
       <div class="actions">
-        <a class="primary" id="watch-now" href="https://digital-sanctuary.website.twcstorage.ru/?app=1&amp;route=journey" data-app-href="https://digital-sanctuary.website.twcstorage.ru/?app=1&amp;route=journey" aria-label="Войти в пространство"><span>Войти в пространство</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
+        <a class="primary" id="watch-now" href="https://digital-sanctuary.website.twcstorage.ru/?app=1&amp;route=journey" data-app-href="https://digital-sanctuary.website.twcstorage.ru/?app=1&amp;route=journey" aria-label="Спокойствие — Путь"><span>Спокойствие</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
         <p class="action-note" id="entry-note">Без регистрации и установки</p>
       </div>
     </div>
@@ -460,9 +460,9 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
 (function () {
   var APP_BASE = 'https://digital-sanctuary.website.twcstorage.ru/?app=1';
   var slides = [
-    { label: 'Путь', headline: 'Сбежать на две минуты', desc: 'Листаешь, и вокруг уже другое место.', image: 'assets/slide-journey.webp', route: '&route=journey' },
-    { label: 'К звёздам', headline: 'Ближе к звёздам.', desc: 'Короткие сцены космоса и музыка — вдали от привычного мира.', image: 'assets/slide-stars.webp', route: '&route=stars' },
-    { label: 'Свобода', headline: 'Мир может подождать.', desc: 'Меняйте пейзажи свайпом: природа, музыка и новые места.', image: 'assets/slide-freedom.webp', route: '' }
+    { label: 'Путь', emotion: 'Спокойствие', headline: 'Выдохни после тяжёлого рабочего дня', desc: 'Неспешное путешествие от лесных троп к открытому морю. Без спешки и суеты.', image: 'assets/slide-journey.webp', route: '&route=journey' },
+    { label: 'К звёздам', emotion: 'Вдохновение', headline: 'Отпусти мысли перед сном', desc: 'Неспешное путешествие от земли к ночному небу. Только видео и музыка.', image: 'assets/slide-stars.webp', route: '&route=stars' },
+    { label: 'Свобода', emotion: 'Облегчение', headline: 'Смени обстановку между делами', desc: 'Новое пространство с каждым свайпом. Ты решаешь, где задержаться.', image: 'assets/slide-freedom.webp', route: '' }
   ];
   var current = 0;
   var preloaded = [];
@@ -540,7 +540,9 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
       var preview = document.documentElement.getAttribute('data-entry-mode') === 'preview';
       watch.setAttribute('data-app-href', appHref);
       watch.href = preview ? '#entry-preview' : appHref;
-      watch.setAttribute('aria-label', 'Войти в пространство — ' + item.label);
+      var ctaText = watch.querySelector('span');
+      if (ctaText) ctaText.textContent = item.emotion;
+      watch.setAttribute('aria-label', item.emotion + ' — ' + item.label);
       if (preview) {
         watch.setAttribute('aria-haspopup', 'dialog');
         watch.setAttribute('aria-controls', 'entry-preview');
