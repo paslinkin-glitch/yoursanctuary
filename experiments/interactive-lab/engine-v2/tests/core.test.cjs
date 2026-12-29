@@ -1,0 +1,15 @@
+const {test}=require('node:test'),a=require('node:assert/strict');
+const {Journey,selectNext,zoneAt,fitCover,screenToVideo,pointInPolygon,environment}=require('../core.js');
+const fs=require('fs'),path=require('path');
+const c=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/video-metadata.json')));
+const g=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/scene-graph.json')));
+const hs=JSON.parse(fs.readFileSync(path.join(__dirname,'../data/hotspots.json')));
+const scenes=Object.fromEntries(c.scenes.filter(s=>g.summary.prototype.includes(s.id)).map(s=>[s.id,s]));
+const adj=g.prototypeAdjacency;
+test('all 15 prototype nodes present; all 3540 directed pairs and strong connection',()=>{a.equal(Object.keys(scenes).length,15);a.equal(g.pairs.length,3540);a.ok(g.summary.prototypeStronglyConnected);for(const id in scenes){a.ok(adj[id].length);for(const e of adj[id])a.ok(e.allowed&&scenes[e.to]&&e.to!==id);}});
+test('choosing a mountain never silently selects a non-mountain',()=>{let n=selectNext({current:'u-30',adj,scenes,visited:new Set(['u-30']),blocked:new Set(),object:'mountain',env:environment(new Date(2026,11,29,12))});a.ok(n);a.ok(scenes[n].objects.includes('mountain'));});
+test('visited and broken scenes excluded; impossible object returns null',()=>{a.equal(selectNext({current:'u-30',adj,scenes,visited:new Set(Object.keys(scenes)),blocked:new Set(),object:'water'}),null);a.equal(selectNext({current:'u-30',adj,scenes,visited:new Set(),blocked:new Set(Object.keys(scenes)),object:null}),null);a.equal(selectNext({current:'u-30',adj,scenes,visited:new Set(),blocked:new Set(),object:'unicorn'}),null);});
+test('history records actual commit, back and save validation preserve visited',()=>{const j=new Journey({scenes,adj,start:'u-30'});let n=j.next('water');a.ok(n);a.equal(j.current,'u-30');j.commit(n,'water');a.equal(j.current,n);a.equal(j.previous(),'u-30');j.back();a.equal(j.current,'u-30');a.ok(j.visited.has(n));const restored=new Journey({scenes,adj,start:'u-30',saved:j.serialize()});a.deepEqual(restored.serialize(),j.serialize());const bad=new Journey({scenes,adj,start:'u-30',saved:{v:1,history:['missing'],visited:['missing']}});a.equal(bad.current,'u-30');});
+test('hotspots interpolate normalized coordinates and disappear outside observed interval',()=>{const z=hs.scenes['u-30'][0],k=z.keyframes;a.equal(zoneAt(z,z.from-.01),null);a.equal(zoneAt(z,z.to+.01),null);let p=zoneAt(z,(k[0].t+k[1].t)/2);a.ok(Math.abs(p[0][0]-(k[0].points[0][0]+k[1].points[0][0])/2)<1e-8);a.ok(pointInPolygon([.4,.37],p));});
+test('portrait cover maps viewport center to video center, clipped edge correctly',()=>{const f=fitCover(400,800,720,1280);a.ok(f.x<0&&f.y===0);let p=screenToVideo(200,400,f);a.deepEqual(p,[.5,.5]);a.ok(screenToVideo(0,0,f)[0]>0);});
+test('environment time and season use local date not geography',()=>{a.equal(environment(new Date(2026,11,29,21)).phase,'night');a.equal(environment(new Date(2026,11,29,21)).season,'winter');a.equal(environment(new Date(2026,5,29,8)).phase,'morning');});

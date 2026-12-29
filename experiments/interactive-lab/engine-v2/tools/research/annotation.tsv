@@ -1,0 +1,60 @@
+01	storm	cloud,horizon,ground	wide	level	advance	overcast	storm	day	tense	1.0	Широкий грозовой горизонт, светлая фактурная поверхность; тип поверхности неоднозначен.	cloud
+02	forest	tree,grass,fog	medium	level	pan	fog	fog	morning	calm	0.24	Туманное поле, одинокие деревья; боковое движение.	wind
+03	forest	tree,path,snow	wide	level	advance	dim	clear	twilight	calm	0.32	Заснеженная тропа среди сосен, центральная перспектива.	wind
+04	forest	tree,grass,fog,sky,horizon	wide	level	pan	sun	fog	morning	calm	0.28	Солнечная поляна и стелющийся туман, лес в глубине.	wind
+05	forest	tree,moss,ground	wide	level	pan	dappled	clear	day	calm	0.23	Боковой ход между высокими соснами, мох и световые пятна.	wind
+06	macro	tree,branch,water	 close	level	detail	dappled	rain	day	calm	0.19	Хвоя с каплями, малая глубина резкости; движение ветвей.	rain
+07	forest	tree,fog	wide	level	static	dim	fog	twilight	tense	0.48	Сумрачный густой лес, почти статично.	wind
+08	field	cloud,sky,horizon,building,field	wide	aerial	advance	warm	cloud	sunset	calm	0.29	Руины на переднем плане, равнина и закат.	wind
+09	forest	tree,sky,cloud	wide	up	tilt	dim	cloud	twilight	tense	0.46	Кроны снизу, тёмно-синий туман; движение вверх.	wind
+10	forest	tree,branch,fog	medium	up	static	overcast	fog	day	calm	0.30	Верхушки и ствол в серой дымке, близкая статика.	wind
+11	forest	tree,mountain,fog,sky,building	wide	aerial	advance	overcast	fog	day	calm	0.36	Пролёт над лесом и домами в направлении туманного горного хребта.	wind
+12	forest	tree,fog,cloud	wide	aerial	advance	dim	fog	twilight	tense	0.48	Кроны почти скрыты плотной дымкой; мягкое продвижение.	wind
+13	forest	tree,branch,sky	wide	up	tilt	overcast	fog	day	calm	0.26	Снизу кроны высоких деревьев, рассеянный свет.	wind
+14	river	tree,water,rock	wide	level	pan	warm	clear	day	calm	0.37	Осенний лесной поток, камни, боковое движение.	river
+15	forest	tree,branch,sky	wide	up	pan	overcast	fog	day	calm	0.22	Кроны над камерой, плавный поворот.	wind
+16	river	water,rock,waterfall,sky	wide	level	static	overcast	mist	day	tense	0.77	Мощный водопад, туман водяной пыли, неподвижная камера.	river
+17	mountain	mountain,sky,cloud,building,field	wide	aerial	advance	dim	cloud	day	calm	0.32	Снежный хребет, посёлок и долина; дрон проходит мимо домов.	wind
+18	coast	water,rock,foam	wide	top	unknown	dappled	clear	day	tense	0.8	Волны обтекают скалу сверху, движение воды сильнее камеры.	ocean
+19	river	tree,water,rock,waterfall	wide	level	static	dim	clear	day	calm	0.37	Ручей-каскад в зелёной чаще; камера статична.	river
+20	river	tree,water,rock,mountain,sky	wide	level	static	overcast	cloud	day	calm	0.31	Каменистая мелкая река, хвойные деревья, горы и серое небо.	river
+21	river	tree,water,rock,waterfall	wide	level	advance	dim	clear	day	calm	0.51	Многоступенчатый водопад в лесном ущелье; плавное отдаление.	river
+22	urban	tree,path,water,sky,building	wide	level	static	overcast	rain	day	calm	0.3	Мокрая аллея/площадка с деревьями и скамьями.	rain
+23	fire	fire,rock,smoke,mountain	wide	level	static	warm	smoke	day	tense	1.0	Раскалённая лава и дым, не совместимо со спокойными сценами.	other
+24	coast	water,rock,foam,sky,horizon	wide	aerial	advance	overcast	cloud	day	tense	0.76	Прибой у обрывистой скалы, дрон над берегом.	ocean
+25	coast	water,tree,beach,sky,horizon	wide	aerial	static	overcast	mist	day	calm	0.46	Влажная тропическая береговая линия и пальмы.	ocean
+26	river	water,moss,rock	 close	level	static	dappled	clear	day	calm	0.36	Деталь мха и потока воды; камера почти неподвижна.	river
+27	river	water,rock,foam	 close	top	static	dappled	clear	day	tense	0.69	Поток в узком каменном канале, бурная вода.	river
+28	coast	water,rock,foam	wide	top	advance	overcast	clear	day	tense	0.62	Риф/скалы сверху, волны; дрейф камеры.	ocean
+29	coast	water,rock,foam	wide	top	static	overcast	clear	day	tense	0.75	Пена между камнями сверху, камера почти статична.	ocean
+30	lake	water,tree,mountain,cloud,sky	wide	aerial	advance	dappled	cloud	day	calm	0.28	Горное озеро, лесистый полуостров и облака; дрон движется.	water
+31	coast	water,mountain,beach,foam,cloud,sky	wide	aerial	advance	overcast	cloud	day	calm	0.52	Залив, прибой и хребет на горизонте; дрон вдоль берега.	ocean
+32	lake	water,tree,sky	wide	level	pan	sun	clear	day	calm	0.22	Спокойный пруд, отражения и насыщенное синее небо.	water
+33	forest	tree,path,grass,sky	wide	level	advance	warm	clear	morning	calm	0.25	Тропа с лучами низкого солнца, движение вперёд.	wind
+34	lake	water,tree,sky	wide	level	static	warm	clear	day	calm	0.18	Осенние деревья отражаются в воде, спокойная статика.	water
+35	field	tree,grass,fog,sky	wide	level	static	dappled	mist	morning	calm	0.24	Поляна под ветвями, дымка на дальнем плане.	wind
+36	lake	water,tree,mountain,cloud,sky	wide	aerial	advance	dappled	cloud	day	calm	0.22	Альпийское озеро с отражением, горы и лес, слабое продвижение.	water
+37	lake	water,tree,mountain,sky	wide	level	pan	sun	clear	day	calm	0.2	Бирюзовое озеро обрамлено соснами, горная стена.	water
+38	macro	dew,web,grass	 close	level	pan	warm	clear	morning	calm	0.22	Роса на паутине; боковое движение и уход из фокуса.	wind
+39	mountain	mountain,tree,grass,path,building,sky	wide	aerial	pan	sun	cloud	day	calm	0.3	Альпийская деревня и дорога, склон, хребты.	wind
+40	lake	water,mountain,cloud,sky	wide	level	pan	overcast	cloud	day	calm	0.33	Суровое горное озеро/фьорд, серая вода и облака.	water
+41	forest	tree,fog,mountain,sky,cloud	wide	aerial	advance	warm	fog	morning	calm	0.26	Лесистая долина над полосой тумана при низком солнце.	wind
+42	macro	moss,tree,water,ground	 close	top	static	dappled	clear	day	calm	0.25	Мох и лесной ручей сверху в пятнистом свете.	river
+43	field	grass,tree,field	wide	aerial	pan	warm	clear	day	calm	0.19	Дрон над зелёными полями и длинными тенями.	wind
+44	coast	water,rock,foam,beach	wide	top	unknown	overcast	cloud	day	calm	0.46	Серые волны и кромка каменистого берега сверху.	ocean
+45	coast	water,horizon,sky,sun,foam	wide	level	static	warm	clear	sunset	calm	0.25	Солнце над волнами на уровне воды; вода активно движется.	ocean
+46	coast	water,horizon,sky,sun	wide	level	static	warm	clear	sunset	calm	0.2	Закатный горизонт и спокойная поверхность моря.	ocean
+47	mountain	mountain,path,sky,building,field	wide	aerial	pan	sun	clear	day	calm	0.32	Снежный хребет, долина и извилистая дорога.	wind
+48	forest	tree,ground,light	wide	level	pan	dappled	mist	morning	calm	0.24	Сосновый лес, лучи света сквозь дымку, боковое движение.	wind
+49	mountain	mountain,path,cloud,sky,fog	wide	aerial	advance	overcast	cloud	day	calm	0.4	Горная долина с извилистой дорогой и облаками.	wind
+50	urban	building,tree,water,bridge,sky	wide	aerial	advance	sun	cloud	day	calm	0.35	Городской мост, крыши и набережная; дрон.	other
+51	forest	tree,mountain,fog,cloud	wide	aerial	static	overcast	fog	day	calm	0.34	Туман окутывает лесистые холмы; движение облаков.	wind
+52	forest	tree,mountain,sky,snow	wide	aerial	advance	dim	clear	twilight	calm	0.34	Снежный лес и горы под синими сумерками.	wind
+53	lake	water,mountain,tree,snow,sky,cloud	wide	aerial	advance	sun	clear	day	calm	0.25	Снежные горы, лес и холодное озеро с ледяной поверхностью.	water
+54	mountain	mountain,water,rock,sky	wide	aerial	advance	dim	cloud	twilight	calm	0.46	Каньон с извилистой бирюзовой водой; вечерняя панорама.	water
+55	macro	snow,grass,sun,sky	 close	level	pan	dim	clear	morning	calm	0.21	Покрытые инеем растения против солнца, малая ГРИП.	wind
+56	lake	water,tree,sky	wide	level	pan	overcast	cloud	day	calm	0.18	Река/пруд с отражением островка, боковое скольжение.	water
+57	mountain	mountain,path,grass,building,snow,sky	wide	aerial	pan	overcast	cloud	day	calm	0.31	Зелёная долина, асфальтовая дорога, снежные склоны.	wind
+58	coast	water,beach,sky,sun,horizon,foam	wide	level	static	warm	cloud	sunset	calm	0.23	Закат, волны и мокрый песок.	ocean
+59	coast	water,beach,horizon,sky	wide	aerial	advance	sun	clear	day	calm	0.2	Дрон вдоль пустого пляжа, спокойное море.	ocean
+60	field	grass,sky,sun,horizon,turbine	wide	aerial	pan	warm	clear	sunset	calm	0.28	Ветряные турбины на закате, вращение лопастей.	wind

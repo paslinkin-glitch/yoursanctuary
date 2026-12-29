@@ -1,0 +1,377 @@
+{
+  "mode": "local",
+  "mobileEmulation": true,
+  "checks": {
+    "two_video_slots": true,
+    "first_frame_decoded": true,
+    "forward_history": true,
+    "back_restores": true,
+    "reload_preserves": true,
+    "hotspot_semantic": true,
+    "rapid_slots": true,
+    "rapid_history_unique": true,
+    "no_page_errors": true
+  },
+  "metrics": {
+    "initial": {
+      "displayed": "u-53",
+      "pending": null,
+      "queued": null,
+      "history": [
+        "u-53"
+      ],
+      "visited": [
+        "u-53"
+      ],
+      "objects": [
+        "water",
+        "mountain",
+        "tree",
+        "snow",
+        "sky",
+        "cloud"
+      ],
+      "width": 720,
+      "height": 1280,
+      "readyState": 4,
+      "time": 0,
+      "paused": false,
+      "quality": "720",
+      "videoSlots": 2,
+      "videoQuality": {
+        "frames": 2,
+        "dropped": 0
+      },
+      "playerStats": {
+        "loads": 1,
+        "cuts": 1,
+        "pending": false,
+        "pendingMs": 0,
+        "timers": 1,
+        "waiters": 0,
+        "held": 0,
+        "coalesced": 0,
+        "storm": false,
+        "deferred": false,
+        "kills": 0,
+        "transitionMs": 671,
+        "resets": 1,
+        "direction": "forward",
+        "warm": "u-36",
+        "intent": false,
+        "rapid": false
+      },
+      "audio": {
+        "enabled": false,
+        "key": "",
+        "position": 0,
+        "unlocked": false
+      },
+      "environment": {
+        "phase": "day",
+        "season": "winter"
+      },
+      "metrics": {
+        "firstFrameMs": 677,
+        "switches": [
+          {
+            "from": null,
+            "to": "u-53",
+            "ms": 674,
+            "width": 720,
+            "quality": "720",
+            "kind": "initial"
+          }
+        ],
+        "gestureResponses": [],
+        "errors": [],
+        "audioErrors": [],
+        "jsHeapBytes": 10000000
+      }
+    },
+    "second": {
+      "displayed": "u-36",
+      "pending": null,
+      "queued": null,
+      "history": [
+        "u-53",
+        "u-36"
+      ],
+      "visited": [
+        "u-53",
+        "u-36"
+      ],
+      "objects": [
+        "water",
+        "tree",
+        "mountain",
+        "cloud",
+        "sky"
+      ],
+      "width": 720,
+      "height": 1280,
+      "readyState": 3,
+      "time": 0.056,
+      "paused": false,
+      "quality": "720",
+      "videoSlots": 2,
+      "videoQuality": {
+        "frames": 6,
+        "dropped": 0
+      },
+      "playerStats": {
+        "loads": 2,
+        "cuts": 2,
+        "pending": false,
+        "pendingMs": 0,
+        "timers": 2,
+        "waiters": 0,
+        "held": 0,
+        "coalesced": 0,
+        "storm": false,
+        "deferred": false,
+        "kills": 0,
+        "transitionMs": 1029,
+        "resets": 2,
+        "direction": "forward",
+        "warm": "u-30",
+        "intent": false,
+        "rapid": false
+      },
+      "audio": {
+        "enabled": false,
+        "key": "",
+        "position": 0,
+        "unlocked": false
+      },
+      "environment": {
+        "phase": "day",
+        "season": "winter"
+      },
+      "metrics": {
+        "firstFrameMs": 677,
+        "switches": [
+          {
+            "from": null,
+            "to": "u-53",
+            "ms": 674,
+            "width": 720,
+            "quality": "720",
+            "kind": "initial"
+          },
+          {
+            "from": "u-53",
+            "to": "u-36",
+            "ms": 1029,
+            "width": 720,
+            "quality": "720",
+            "kind": "next"
+          }
+        ],
+        "gestureResponses": [
+          3
+        ],
+        "errors": [],
+        "audioErrors": [],
+        "jsHeapBytes": 10000000
+      }
+    },
+    "hotspot": {
+      "displayed": "u-37",
+      "pending": null,
+      "queued": null,
+      "history": [
+        "u-53",
+        "u-37"
+      ],
+      "visited": [
+        "u-53",
+        "u-36",
+        "u-37"
+      ],
+      "objects": [
+        "water",
+        "tree",
+        "mountain",
+        "sky"
+      ],
+      "width": 720,
+      "height": 1280,
+      "readyState": 3,
+      "time": 0,
+      "paused": false,
+      "quality": "720",
+      "videoSlots": 2,
+      "videoQuality": {
+        "frames": 2,
+        "dropped": 0
+      },
+      "playerStats": {
+        "loads": 2,
+        "cuts": 2,
+        "pending": false,
+        "pendingMs": 0,
+        "timers": 2,
+        "waiters": 0,
+        "held": 0,
+        "coalesced": 0,
+        "storm": false,
+        "deferred": false,
+        "kills": 0,
+        "transitionMs": 790,
+        "resets": 2,
+        "direction": "forward",
+        "warm": "u-40",
+        "intent": false,
+        "rapid": false
+      },
+      "audio": {
+        "enabled": false,
+        "key": "",
+        "position": 0,
+        "unlocked": false
+      },
+      "environment": {
+        "phase": "day",
+        "season": "winter"
+      },
+      "metrics": {
+        "firstFrameMs": 596,
+        "switches": [
+          {
+            "from": null,
+            "to": "u-53",
+            "ms": 594,
+            "width": 720,
+            "quality": "720",
+            "kind": "initial"
+          },
+          {
+            "from": "u-53",
+            "to": "u-37",
+            "ms": 791,
+            "width": 720,
+            "quality": "720",
+            "kind": "next"
+          }
+        ],
+        "gestureResponses": [
+          7
+        ],
+        "errors": [],
+        "audioErrors": [],
+        "jsHeapBytes": 10000000
+      }
+    },
+    "final": {
+      "displayed": "u-40",
+      "pending": "u-30",
+      "queued": null,
+      "history": [
+        "u-53",
+        "u-37",
+        "u-40"
+      ],
+      "visited": [
+        "u-53",
+        "u-36",
+        "u-37",
+        "u-40"
+      ],
+      "objects": [
+        "water",
+        "mountain",
+        "cloud",
+        "sky"
+      ],
+      "width": 720,
+      "height": 1280,
+      "readyState": 2,
+      "time": 0.1799,
+      "paused": false,
+      "quality": "720",
+      "videoSlots": 2,
+      "videoQuality": {
+        "frames": 8,
+        "dropped": 4
+      },
+      "playerStats": {
+        "loads": 4,
+        "cuts": 3,
+        "pending": true,
+        "pendingMs": 49,
+        "timers": 0,
+        "waiters": 0,
+        "held": 0,
+        "coalesced": 0,
+        "storm": false,
+        "deferred": false,
+        "kills": 0,
+        "transitionMs": 1691,
+        "resets": 4,
+        "direction": "forward",
+        "warm": "u-30",
+        "intent": false,
+        "rapid": false
+      },
+      "audio": {
+        "enabled": false,
+        "key": "",
+        "position": 0,
+        "unlocked": false
+      },
+      "environment": {
+        "phase": "day",
+        "season": "winter"
+      },
+      "metrics": {
+        "firstFrameMs": 596,
+        "switches": [
+          {
+            "from": null,
+            "to": "u-53",
+            "ms": 594,
+            "width": 720,
+            "quality": "720",
+            "kind": "initial"
+          },
+          {
+            "from": "u-53",
+            "to": "u-37",
+            "ms": 791,
+            "width": 720,
+            "quality": "720",
+            "kind": "next"
+          },
+          {
+            "from": "u-37",
+            "to": "u-40",
+            "ms": 1693,
+            "width": 720,
+            "quality": "720",
+            "kind": "next"
+          }
+        ],
+        "gestureResponses": [
+          7,
+          24,
+          1,
+          14,
+          1,
+          18,
+          9,
+          36
+        ],
+        "errors": [],
+        "audioErrors": [],
+        "jsHeapBytes": 10000000
+      }
+    },
+    "fixtureTransfer": {
+      "bytes": 15331066,
+      "requests": 6
+    },
+    "emulatedMbps": 4.0
+  },
+  "errors": []
+}

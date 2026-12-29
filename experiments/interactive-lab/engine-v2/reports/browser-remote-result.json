@@ -1,0 +1,84 @@
+{
+  "error": "first frame timeout",
+  "snapshot": {
+    "displayed": null,
+    "pending": null,
+    "queued": null,
+    "history": [
+      "u-53"
+    ],
+    "visited": [
+      "u-53"
+    ],
+    "objects": [],
+    "width": 0,
+    "height": 0,
+    "readyState": 0,
+    "time": 0,
+    "paused": false,
+    "quality": "1080",
+    "videoSlots": 2,
+    "videoQuality": {
+      "frames": 0,
+      "dropped": 0
+    },
+    "playerStats": {
+      "loads": 3,
+      "cuts": 0,
+      "pending": false,
+      "pendingMs": 0,
+      "timers": 0,
+      "waiters": 0,
+      "held": 0,
+      "coalesced": 0,
+      "storm": false,
+      "deferred": false,
+      "kills": 0,
+      "transitionMs": 0,
+      "resets": 1,
+      "direction": "forward",
+      "warm": null,
+      "intent": false,
+      "rapid": false
+    },
+    "audio": {
+      "enabled": false,
+      "key": "",
+      "position": 0,
+      "unlocked": false
+    },
+    "environment": {
+      "phase": "day",
+      "season": "winter"
+    },
+    "metrics": {
+      "firstFrameMs": null,
+      "switches": [],
+      "gestureResponses": [],
+      "errors": [
+        {
+          "id": "u-53",
+          "message": "Ошибка загрузки или декодирования",
+          "ms": 51
+        }
+      ],
+      "audioErrors": [],
+      "jsHeapBytes": 10000000
+    }
+  },
+  "failedRequests": [
+    {
+      "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/anima_animus/sc-27-720.mp4",
+      "failure": "net::ERR_EMPTY_RESPONSE"
+    },
+    {
+      "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/anima_animus/sc-27-720.mp4",
+      "failure": "net::ERR_EMPTY_RESPONSE"
+    },
+    {
+      "url": "https://s3.twcstorage.ru/digital-sanctuary/new_relise_v2/anima_animus/sc-27-720.mp4",
+      "failure": "net::ERR_EMPTY_RESPONSE"
+    }
+  ],
+  "pageErrors": []
+}

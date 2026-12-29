@@ -1,0 +1,307 @@
+[
+  {
+    "repo": "IDEA-Research/GroundingDINO",
+    "license": "Apache-2.0",
+    "pushed_at": "2024-08-12T08:52:02Z",
+    "created_at": "2023-03-09T06:14:41Z",
+    "open_issues_and_prs": 327,
+    "sample_open_items": [
+      {
+        "number": 469,
+        "title": "Prefer exact class names when mapping detected phrases",
+        "kind": "pr",
+        "url": "https://github.com/IDEA-Research/GroundingDINO/pull/469"
+      },
+      {
+        "number": 468,
+        "title": "problems with the https://groundingdino.org/ web page",
+        "kind": "issue",
+        "url": "https://github.com/IDEA-Research/GroundingDINO/issues/468"
+      },
+      {
+        "number": 467,
+        "title": "Fix NaNs in pairwise box IoU and GIoU for zero-area boxes",
+        "kind": "pr",
+        "url": "https://github.com/IDEA-Research/GroundingDINO/pull/467"
+      }
+    ]
+  },
+  {
+    "repo": "facebookresearch/sam2",
+    "license": "Apache-2.0",
+    "pushed_at": "2026-05-30T02:29:40Z",
+    "created_at": "2024-07-29T21:48:23Z",
+    "open_issues_and_prs": 504,
+    "sample_open_items": [
+      {
+        "number": 798,
+        "title": "fix(utils): close PIL Image file handle with context manager in _load_img_as_tensor",
+        "kind": "pr",
+        "url": "https://github.com/facebookresearch/sam2/pull/798"
+      },
+      {
+        "number": 797,
+        "title": "SCB",
+        "kind": "issue",
+        "url": "https://github.com/facebookresearch/sam2/issues/797"
+      },
+      {
+        "number": 796,
+        "title": "Config mismatch for `sam2.1_hiera_tiny.pt`: `feat_sizes` is `[32, 32]` in HF YAML but `[64, 64]` in HF `config.json` and GitHub main",
+        "kind": "issue",
+        "url": "https://github.com/facebookresearch/sam2/issues/796"
+      }
+    ]
+  },
+  {
+    "repo": "IDEA-Research/Grounded-SAM-2",
+    "license": "Apache-2.0",
+    "pushed_at": "2025-11-11T12:16:57Z",
+    "created_at": "2024-08-01T06:56:29Z",
+    "open_issues_and_prs": 61,
+    "sample_open_items": [
+      {
+        "number": 135,
+        "title": "[SVI-216326] Security baseline: CODEOWNERS, SEC-SCS, SEC-SIS",
+        "kind": "pr",
+        "url": "https://github.com/IDEA-Research/Grounded-SAM-2/pull/135"
+      },
+      {
+        "number": 134,
+        "title": "Add GitHub practice note",
+        "kind": "pr",
+        "url": "https://github.com/IDEA-Research/Grounded-SAM-2/pull/134"
+      },
+      {
+        "number": 133,
+        "title": "ANY plan for SAM3?",
+        "kind": "issue",
+        "url": "https://github.com/IDEA-Research/Grounded-SAM-2/issues/133"
+      }
+    ]
+  },
+  {
+    "repo": "mlfoundations/open_clip",
+    "license": "NOASSERTION",
+    "pushed_at": "2026-12-29T15:10:21Z",
+    "created_at": "2021-07-28T23:24:39Z",
+    "open_issues_and_prs": 41,
+    "sample_open_items": [
+      {
+        "number": 1363,
+        "title": "Use the same WebDataset image and text keys for filtering and renaming",
+        "kind": "pr",
+        "url": "https://github.com/mlfoundations/open_clip/pull/1363"
+      },
+      {
+        "number": 1362,
+        "title": "Fix synthetic validation with the default square image transform",
+        "kind": "pr",
+        "url": "https://github.com/mlfoundations/open_clip/pull/1362"
+      },
+      {
+        "number": 1361,
+        "title": "Accumulate CoCa caption loss in FP32 with low-precision logits",
+        "kind": "pr",
+        "url": "https://github.com/mlfoundations/open_clip/pull/1361"
+      }
+    ]
+  },
+  {
+    "repo": "opencv/opencv",
+    "license": "Apache-2.0",
+    "pushed_at": "2026-12-29T19:21:21Z",
+    "created_at": "2012-07-19T09:40:17Z",
+    "open_issues_and_prs": 3185,
+    "sample_open_items": [
+      {
+        "number": 32087,
+        "title": "DNN Resize layer SIGFPE when ONNX Resize target size contains 0",
+        "kind": "issue",
+        "url": "https://github.com/opencv/opencv/issues/32087"
+      },
+      {
+        "number": 32086,
+        "title": "imgproc(ipp): fall back when warpAffine matrix is non-finite",
+        "kind": "pr",
+        "url": "https://github.com/opencv/opencv/pull/32086"
+      },
+      {
+        "number": 32085,
+        "title": "imgproc: fix Canny custom-gradient arithmetic for extreme CV_16S values",
+        "kind": "pr",
+        "url": "https://github.com/opencv/opencv/pull/32085"
+      }
+    ]
+  },
+  {
+    "repo": "FFmpeg/FFmpeg",
+    "license": "NOASSERTION",
+    "pushed_at": "2026-12-29T20:39:23Z",
+    "created_at": "2011-04-14T14:12:38Z",
+    "open_issues_and_prs": 3,
+    "sample_open_items": []
+  },
+  {
+    "repo": "mrdoob/three.js",
+    "license": "MIT",
+    "pushed_at": "2026-12-29T20:59:27Z",
+    "created_at": "2010-03-23T18:58:01Z",
+    "open_issues_and_prs": 416,
+    "sample_open_items": [
+      {
+        "number": 36189,
+        "title": "SSSNode: Fix temporal noise.",
+        "kind": "pr",
+        "url": "https://github.com/mrdoob/three.js/pull/36189"
+      },
+      {
+        "number": 36187,
+        "title": "Node: Add `setupPipeline()`.",
+        "kind": "pr",
+        "url": "https://github.com/mrdoob/three.js/pull/36187"
+      },
+      {
+        "number": 36180,
+        "title": "WebGPURenderer: Prevent deleteNodeAttributes() from deleting detached geometry attributes.",
+        "kind": "pr",
+        "url": "https://github.com/mrdoob/three.js/pull/36180"
+      }
+    ]
+  },
+  {
+    "repo": "w3c/media-source",
+    "license": "NOASSERTION",
+    "pushed_at": "2026-11-30T19:33:37Z",
+    "created_at": "2014-11-13T03:02:25Z",
+    "open_issues_and_prs": 119,
+    "sample_open_items": [
+      {
+        "number": 390,
+        "title": "isTypeSupported() relies on \"valid MIME type string\"",
+        "kind": "issue",
+        "url": "https://github.com/w3c/media-source/issues/390"
+      },
+      {
+        "number": 389,
+        "title": "Fix Initialization Segment Received algorithm",
+        "kind": "pr",
+        "url": "https://github.com/w3c/media-source/pull/389"
+      },
+      {
+        "number": 388,
+        "title": "Specify task source",
+        "kind": "issue",
+        "url": "https://github.com/w3c/media-source/issues/388"
+      }
+    ]
+  },
+  {
+    "repo": "w3c/webcodecs",
+    "license": "NOASSERTION",
+    "pushed_at": "2026-12-29T17:35:31Z",
+    "created_at": "2019-06-21T22:04:18Z",
+    "open_issues_and_prs": 171,
+    "sample_open_items": [
+      {
+        "number": 1031,
+        "title": "Fix nested IDL blocks in the AVC and Opus codec registrations",
+        "kind": "pr",
+        "url": "https://github.com/w3c/webcodecs/pull/1031"
+      },
+      {
+        "number": 1030,
+        "title": "Match the active orientation description to VideoEncoder.encode()",
+        "kind": "pr",
+        "url": "https://github.com/w3c/webcodecs/pull/1030"
+      },
+      {
+        "number": 1028,
+        "title": "Return the cloned dictionary from Clone Configuration",
+        "kind": "pr",
+        "url": "https://github.com/w3c/webcodecs/pull/1028"
+      }
+    ]
+  },
+  {
+    "repo": "WebAudio/web-audio-api",
+    "license": "NOASSERTION",
+    "pushed_at": "2026-12-21T16:22:08Z",
+    "created_at": "2013-08-30T11:29:49Z",
+    "open_issues_and_prs": 133,
+    "sample_open_items": [
+      {
+        "number": 2744,
+        "title": "Fix mathematical formula for Blackman window",
+        "kind": "pr",
+        "url": "https://github.com/WebAudio/web-audio-api/pull/2744"
+      },
+      {
+        "number": 2743,
+        "title": "Correct the compressor graph label and the PeriodicWave imaginary coefficient link",
+        "kind": "pr",
+        "url": "https://github.com/WebAudio/web-audio-api/pull/2743"
+      },
+      {
+        "number": 2742,
+        "title": "Fix ambiguous links to AudioContext.setSinkId()",
+        "kind": "pr",
+        "url": "https://github.com/WebAudio/web-audio-api/pull/2742"
+      }
+    ]
+  },
+  {
+    "repo": "KhronosGroup/WebGL",
+    "license": "MIT",
+    "pushed_at": "2026-12-23T17:48:22Z",
+    "created_at": "2012-07-27T17:21:51Z",
+    "open_issues_and_prs": 253,
+    "sample_open_items": [
+      {
+        "number": 3817,
+        "title": "Correct the WebGL 1.0 name in the list of extensions promoted to core",
+        "kind": "pr",
+        "url": "https://github.com/KhronosGroup/WebGL/pull/3817"
+      },
+      {
+        "number": 3816,
+        "title": "Correct the WebGL 2 program parameter and buffer references",
+        "kind": "pr",
+        "url": "https://github.com/KhronosGroup/WebGL/pull/3816"
+      },
+      {
+        "number": 3815,
+        "title": "Correct the TexImageSource overload of texImage3D in WebGL 2",
+        "kind": "pr",
+        "url": "https://github.com/KhronosGroup/WebGL/pull/3815"
+      }
+    ]
+  },
+  {
+    "repo": "whatwg/html",
+    "license": "NOASSERTION",
+    "pushed_at": "2026-12-21T19:22:30Z",
+    "created_at": "2013-08-08T06:26:07Z",
+    "open_issues_and_prs": 2852,
+    "sample_open_items": [
+      {
+        "number": 13547,
+        "title": "Editorial: Fix duplicate wording and a navigation.reload() typo",
+        "kind": "pr",
+        "url": "https://github.com/whatwg/html/pull/13547"
+      },
+      {
+        "number": 13546,
+        "title": "Fix the iframe URL in the first PaymentRequest example",
+        "kind": "pr",
+        "url": "https://github.com/whatwg/html/pull/13546"
+      },
+      {
+        "number": 13545,
+        "title": "Editorial: Name the accessed browsing context in the COOP none case",
+        "kind": "pr",
+        "url": "https://github.com/whatwg/html/pull/13545"
+      }
+    ]
+  }
+]

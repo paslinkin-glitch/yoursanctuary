@@ -1,0 +1,2191 @@
+{
+  "version": 1,
+  "coordinates": "normalized source video x,y; transform through object-fit:cover before hit test",
+  "method": "Conservative manually reviewed temporal boxes; actual 3 time anchors, not full object masks, not ML segmentation. Hide outside time range.",
+  "scenes": {
+    "u-04": [
+      {
+        "id": "u-04-fog",
+        "object": "fog",
+        "label": "К туману",
+        "from": 0.567,
+        "to": 6.4,
+        "keyframes": [
+          {
+            "t": 0.567,
+            "points": [
+              [
+                0.19,
+                0.45
+              ],
+              [
+                0.69,
+                0.45
+              ],
+              [
+                0.69,
+                0.63
+              ],
+              [
+                0.19,
+                0.63
+              ]
+            ]
+          },
+          {
+            "t": 3.467,
+            "points": [
+              [
+                0.12,
+                0.45
+              ],
+              [
+                0.64,
+                0.45
+              ],
+              [
+                0.64,
+                0.63
+              ],
+              [
+                0.12,
+                0.63
+              ]
+            ]
+          },
+          {
+            "t": 6.4,
+            "points": [
+              [
+                0.12,
+                0.44
+              ],
+              [
+                0.64,
+                0.44
+              ],
+              [
+                0.64,
+                0.61
+              ],
+              [
+                0.12,
+                0.61
+              ]
+            ]
+          }
+        ],
+        "interpolation": "linear",
+        "provenance": "manual-safe-interior-reviewed-on-real-keyframes",
+        "confidence": "prototype"
+      },
+      {
+        "id": "u-04-sky",
+        "object": "sky",
+        "label": "К небу",
+        "from": 0.567,
+        "to": 6.4,
+        "keyframes": [
+          {
+            "t": 0.567,
+            "points": [
+              [
+                0.25,
+                0.12
+              ],
+              [
+                0.75,
+                0.12
+              ],
+              [
+                0.75,
+                0.32
+              ],
+              [
+                0.25,
+                0.32
+              ]
+            ]
+          },
+          {
+            "t": 3.467,
+            "points": [
+              [
+                0.25,
+                0.12
+              ],
+              [
+                0.75,
+                0.12
+              ],
+              [
+                0.75,
+                0.32
+              ],
+              [
+                0.25,
+                0.32
+              ]
+            ]
+          },
+          {
+            "t": 6.4,
+            "points": [
+              [
+                0.25,
+                0.12
+              ],
+              [
+                0.75,
+                0.12
+              ],
+              [
+                0.75,
+                0.32
+              ],
+              [
+                0.25,
+                0.32
+              ]
+            ]
+          }
+        ],
+        "interpolation": "linear",
+        "provenance": "manual-safe-interior-reviewed-on-real-keyframes",
+        "confidence": "prototype"
+      }
+    ],
+    "u-11": [
+      {
+        "id": "u-11-tree",
+        "object": "tree",
+        "label": "В лес",
+        "from": 0.567,
+        "to": 6.4,
+        "keyframes": [
+          {
+            "t": 0.567,
+            "points": [
+              [
+                0.19,
+                0.48
+              ],
+              [
+                0.67,
+                0.48
+              ],
+              [
+                0.67,
+                0.6
+              ],
+              [
+                0.19,
+                0.6
+              ]
+            ]
+          },
+          {
+            "t": 3.467,
+            "points": [
+              [
+                0.18,
+                0.55
+              ],
+              [
+                0.73,
+                0.55
+              ],
+              [
+                0.73,
+                0.68
+              ],
+              [
+                0.18,
+                0.68
+              ]
+            ]
+          },
+          {
+            "t": 6.4,
+            "points": [
+              [
+                0.18,
+                0.68
+              ],
+              [
+                0.78,
+                0.68
+              ],
+              [
+                0.78,
+                0.82
+              ],
+              [
+                0.18,
+                0.82
+              ]
+            ]
+          }
+        ],
+        "interpolation": "linear",
+        "provenance": "manual-safe-interior-reviewed-on-real-keyframes",
+        "confidence": "prototype"
+      },
+      {
+        "id": "u-11-mountain",
+        "object": "mountain",
+        "label": "К горам",
+        "from": 0.567,
+        "to": 6.4,
+        "keyframes": [
+          {
+            "t": 0.567,
+            "points": [
+              [
+                0.21,
+                0.29
+              ],
+              [
+                0.74,
+                0.29
+              ],
+              [
+                0.74,
+                0.43
+              ],
+              [
+                0.21,
+                0.43
+              ]
+            ]
+          },
+          {
+            "t": 3.467,
+            "points": [
+              [
+                0.18,
+                0.31
+              ],
+              [
+                0.71,
+                0.31
+              ],
+              [
+                0.71,
+                0.45
+              ],
+              [
+                0.18,
+                0.45
+              ]
+            ]
+          },
+          {
+            "t": 6.4,
+            "points": [
+              [
+                0.18,
+                0.34
+              ],
+              [
+                0.73,
+                0.34
+              ],
+              [
+                0.73,
+                0.48
+              ],
+              [
+                0.18,
+                0.48
+              ]
+            ]
+          }
+        ],
+        "interpolation": "linear",
+        "provenance": "manual-safe-interior-reviewed-on-real-keyframes",
+        "confidence": "prototype"
+      }
+    ],
+    "u-12": [
+      {
+        "id": "u-12-fog",
+        "object": "fog",
+        "label": "К туману",
+        "from": 0.567,
+        "to": 6.4,
+        "keyframes": [
+          {
+            "t": 0.567,
+            "points": [
+              [
+                0.18,
+                0.19
+              ],
+              [
+                0.78,
+                0.19
+              ],
+              [
+                0.78,
+                0.44
+              ],
+              [
+                0.18,
+                0.44
+              ]
+            ]
+          },
+          {
+            "t": 3.467,
+            "points": [
+              [
+                0.16,
+                0.23
+              ],
+              [
+                0.74,
+                0.23
+              ],
+              [
+                0.74,
+                0.48
+              ],
+              [
+                0.16,
+                0.48
+              ]
+            ]
+          },
+          {
+            "t": 6.4,
+            "points": [
+              [
+                0.18,
+                0.22
+              ],
+              [
+                0.79,
+                0.22
+              ],
+              [
+                0.79,
+                0.46
+              ],
+              [
+                0.18,
+                0.46
+              ]
+            ]
+          }
+        ],
+        "interpolation": "linear",
+        "provenance": "manual-safe-interior-reviewed-on-real-keyframes",
+        "confidence": "prototype"
+      },
+      {
+        "id": "u-12-tree",
+        "object": "tree",
+        "label": "В лес",
+        "from": 0.567,
+        "to": 6.4,
+        "keyframes": [
+          {
+            "t": 0.567,
+            "points": [
+              [
+                0.2,
+                0.67
+              ],
+              [
+                0.75,
+                0.67
+              ],
+              [
+                0.75,
+                0.85
+              ],
+              [
+                0.2,
+                0.85
+              ]
+            ]
+          },
+          {
+            "t": 3.467,
+            "points": [
+              [
+                0.18,
+                0.68
+              ],
+              [
+                0.7,
+                0.68
+              ],
+              [
+                0.7,
+                0.84
+              ],
+              [
+                0.18,
+                0.84
+              ]
+            ]
+          },
+          {
+            "t": 6.4,
+            "points": [
+              [
+                0.18,
+                0.68
+              ],
+              [
+                0.73,
+                0.68
+              ],
+              [
+                0.73,
+                0.83
+              ],
+              [
+                0.18,
+                0.83
+              ]
+            ]
+          }
+        ],
+        "interpolation": "linear",
+        "provenance": "manual-safe-interior-reviewed-on-real-keyframes",
+        "confidence": "prototype"
+      }
+    ],
+    "u-13": [
+      {
+        "id": "u-13-tree",
+        "object": "tree",
+        "label": "В лес",
+        "from": 0.567,
+        "to": 6.4,
+        "keyframes": [
+          {
+            "t": 0.567,
+            "points": [
+              [
+                0.1,
+                0.53
+              ],
+              [
+                0.65,
+                0.53
+              ],
+              [
+                0.65,
+                0.81
+              ],
+              [
+                0.1,
+                0.81
+              ]
+            ]
+          },
+          {
+            "t": 3.467,
+            "points": [
+              [
+                0.1,
+                0.55
+              ],
+              [
+                0.65,
+                0.55
+              ],
+              [
+                0.65,
+                0.83
+              ],
+              [
+                0.1,
+                0.83
+              ]
+            ]
+          },
+          {
+            "t": 6.4,
+            "points": [
+              [
+                0.1,
+                0.57
+              ],
+              [
+                0.65,
+                0.57
+              ],
+              [
+                0.65,
+                0.84
+              ],
+              [
+                0.1,
+                0.84
+              ]
+            ]
+          }
+        ],
+        "interpolation": "linear",
+        "provenance": "manual-safe-interior-reviewed-on-real-keyframes",
+        "confidence": "prototype"
+      },
+      {
+        "id": "u-13-sky",
+        "object": "sky",
+        "label": "К небу",
+        "from": 0.567,
+        "to": 6.4,
+        "keyframes": [
+          {
+            "t": 0.567,
+            "points": [
+              [
+                0.35,
+                0.14
+              ],
+              [
+                0.7,
+                0.14
+              ],
+              [
+                0.7,
+                0.34
+              ],
+              [
+                0.35,
+                0.34
+              ]
+            ]
+          },
+          {
+            "t": 3.467,
+            "points": [
+              [
+                0.35,
+                0.16
+              ],
+              [
+                0.7,
+                0.16
+              ],
+              [
+                0.7,
+                0.34
+              ],
+              [
+                0.35,
+                0.34
+              ]
+            ]
+          },
+          {
+            "t": 6.4,
+            "points": [
+              [
+                0.34,
+                0.17
+              ],
+              [
+                0.7,
+                0.17
+              ],
+              [
+                0.7,
+                0.36
+              ],
+              [
+                0.34,
+                0.36
+              ]
+            ]
+          }
+        ],
+        "interpolation": "linear",
+        "provenance": "manual-safe-interior-reviewed-on-real-keyframes",
+        "confidence": "prototype"
+      }
+    ],
+    "u-20": [
+      {
+        "id": "u-20-water",
+        "object": "water",
+        "label": "К воде",
+        "from": 1.042,
+        "to": 11.875,
+        "keyframes": [
+          {
+            "t": 1.042,
+            "points": [
+              [
+                0.29,
+                0.7
+              ],
+              [
+                0.77,
+                0.7
+              ],
+              [
+                0.77,
+                0.89
+              ],
+              [
+                0.29,
+                0.89
+              ]
+            ]
+          },
+          {
+            "t": 6.458,
+            "points": [
+              [
+                0.29,
+                0.7
+              ],
+              [
+                0.77,
+                0.7
+              ],
+              [
+                0.77,
+                0.89
+              ],
+              [
+                0.29,
+                0.89
+              ]
+            ]
+          },
+          {
+            "t": 11.875,
+            "points": [
+              [
+                0.29,
+                0.7
+              ],
+              [
+                0.77,
+                0.7
+              ],
+              [
+                0.77,
+                0.89
+              ],
+              [
+                0.29,
+                0.89
+              ]
+            ]
+          }
+        ],
+        "interpolation": "linear",
+        "provenance": "manual-safe-interior-reviewed-on-real-keyframes",
+        "confidence": "prototype"
+      },
+      {
+        "id": "u-20-tree",
+        "object": "tree",
+        "label": "В лес",
+        "from": 1.042,
+        "to": 11.875,
+        "keyframes": [
+          {
+            "t": 1.042,
+            "points": [
+              [
+                0.12,
+                0.38
+              ],
+              [
+                0.35,
+                0.38
+              ],
+              [
+                0.35,
+                0.58
+              ],
+              [
+                0.12,
+                0.58
+              ]
+            ]
+          },
+          {
+            "t": 6.458,
+            "points": [
+              [
+                0.1,
+                0.4
+              ],
+              [
+                0.33,
+                0.4
+              ],
+              [
+                0.33,
+                0.6
+              ],
+              [
+                0.1,
+                0.6
+              ]
+            ]
+          },
+          {
+            "t": 11.875,
+            "points": [
+              [
+                0.11,
+                0.39
+              ],
+              [
+                0.35,
+                0.39
+              ],
+              [
+                0.35,
+                0.59
+              ],
+              [
+                0.11,
+                0.59
+              ]
+            ]
+          }
+        ],
+        "interpolation": "linear",
+        "provenance": "manual-safe-interior-reviewed-on-real-keyframes",
+        "confidence": "prototype"
+      }
+    ],
+    "u-30": [
+      {
+        "id": "u-30-water",
+        "object": "water",
+        "label": "К воде",
+        "from": 0.567,
+        "to": 6.4,
+        "keyframes": [
+          {
+            "t": 0.567,
+            "points": [
+              [
+                0.07,
+                0.33
+              ],
+              [
+                0.51,
+                0.33
+              ],
+              [
+                0.51,
+                0.43
+              ],
+              [
+                0.07,
+                0.43
+              ]
+            ]
+          },
+          {
+            "t": 3.467,
+            "points": [
+              [
+                0.1,
+                0.33
+              ],
+              [
+                0.64,
+                0.33
+              ],
+              [
+                0.64,
+                0.43
+              ],
+              [
+                0.1,
+                0.43
+              ]
+            ]
+          },
+          {
+            "t": 6.4,
+            "points": [
+              [
+                0.35,
+                0.29
+              ],
+              [
+                0.82,
+                0.29
+              ],
+              [
+                0.82,
+                0.4
+              ],
+              [
+                0.35,
+                0.4
+              ]
+            ]
+          }
+        ],
+        "interpolation": "linear",
+        "provenance": "manual-safe-interior-reviewed-on-real-keyframes",
+        "confidence": "prototype"
+      },
+      {
+        "id": "u-30-mountain",
+        "object": "mountain",
+        "label": "К горам",
+        "from": 0.567,
+        "to": 6.4,
+        "keyframes": [
+          {
+            "t": 0.567,
+            "points": [
+              [
+                0.23,
+                0.13
+              ],
+              [
+                0.76,
+                0.13
+              ],
+              [
+                0.76,
+                0.24
+              ],
+              [
+                0.23,
+                0.24
+              ]
+            ]
+          },
+          {
+            "t": 3.467,
+            "points": [
+              [
+                0.23,
+                0.13
+              ],
+              [
+                0.74,
+                0.13
+              ],
+              [
+                0.74,
+                0.24
+              ],
+              [
+                0.23,
+                0.24
+              ]
+            ]
+          },
+          {
+            "t": 6.4,
+            "points": [
+              [
+                0.22,
+                0.13
+              ],
+              [
+                0.76,
+                0.13
+              ],
+              [
+                0.76,
+                0.24
+              ],
+              [
+                0.22,
+                0.24
+              ]
+            ]
+          }
+        ],
+        "interpolation": "linear",
+        "provenance": "manual-safe-interior-reviewed-on-real-keyframes",
+        "confidence": "prototype"
+      }
+    ],
+    "u-36": [
+      {
+        "id": "u-36-water",
+        "object": "water",
+        "label": "К воде",
+        "from": 0.567,
+        "to": 6.4,
+        "keyframes": [
+          {
+            "t": 0.567,
+            "points": [
+              [
+                0.24,
+                0.6
+              ],
+              [
+                0.77,
+                0.6
+              ],
+              [
+                0.77,
+                0.84
+              ],
+              [
+                0.24,
+                0.84
+              ]
+            ]
+          },
+          {
+            "t": 3.467,
+            "points": [
+              [
+                0.24,
+                0.6
+              ],
+              [
+                0.77,
+                0.6
+              ],
+              [
+                0.77,
+                0.84
+              ],
+              [
+                0.24,
+                0.84
+              ]
+            ]
+          },
+          {
+            "t": 6.4,
+            "points": [
+              [
+                0.24,
+                0.6
+              ],
+              [
+                0.77,
+                0.6
+              ],
+              [
+                0.77,
+                0.84
+              ],
+              [
+                0.24,
+                0.84
+              ]
+            ]
+          }
+        ],
+        "interpolation": "linear",
+        "provenance": "manual-safe-interior-reviewed-on-real-keyframes",
+        "confidence": "prototype"
+      },
+      {
+        "id": "u-36-mountain",
+        "object": "mountain",
+        "label": "К горам",
+        "from": 0.567,
+        "to": 6.4,
+        "keyframes": [
+          {
+            "t": 0.567,
+            "points": [
+              [
+                0.17,
+                0.1
+              ],
+              [
+                0.7,
+                0.1
+              ],
+              [
+                0.7,
+                0.27
+              ],
+              [
+                0.17,
+                0.27
+              ]
+            ]
+          },
+          {
+            "t": 3.467,
+            "points": [
+              [
+                0.17,
+                0.1
+              ],
+              [
+                0.7,
+                0.1
+              ],
+              [
+                0.7,
+                0.27
+              ],
+              [
+                0.17,
+                0.27
+              ]
+            ]
+          },
+          {
+            "t": 6.4,
+            "points": [
+              [
+                0.17,
+                0.1
+              ],
+              [
+                0.7,
+                0.1
+              ],
+              [
+                0.7,
+                0.27
+              ],
+              [
+                0.17,
+                0.27
+              ]
+            ]
+          }
+        ],
+        "interpolation": "linear",
+        "provenance": "manual-safe-interior-reviewed-on-real-keyframes",
+        "confidence": "prototype"
+      }
+    ],
+    "u-37": [
+      {
+        "id": "u-37-water",
+        "object": "water",
+        "label": "К воде",
+        "from": 0.567,
+        "to": 6.4,
+        "keyframes": [
+          {
+            "t": 0.567,
+            "points": [
+              [
+                0.32,
+                0.52
+              ],
+              [
+                0.59,
+                0.52
+              ],
+              [
+                0.59,
+                0.72
+              ],
+              [
+                0.32,
+                0.72
+              ]
+            ]
+          },
+          {
+            "t": 3.467,
+            "points": [
+              [
+                0.32,
+                0.53
+              ],
+              [
+                0.59,
+                0.53
+              ],
+              [
+                0.59,
+                0.73
+              ],
+              [
+                0.32,
+                0.73
+              ]
+            ]
+          },
+          {
+            "t": 6.4,
+            "points": [
+              [
+                0.32,
+                0.52
+              ],
+              [
+                0.59,
+                0.52
+              ],
+              [
+                0.59,
+                0.72
+              ],
+              [
+                0.32,
+                0.72
+              ]
+            ]
+          }
+        ],
+        "interpolation": "linear",
+        "provenance": "manual-safe-interior-reviewed-on-real-keyframes",
+        "confidence": "prototype"
+      },
+      {
+        "id": "u-37-mountain",
+        "object": "mountain",
+        "label": "К горам",
+        "from": 0.567,
+        "to": 6.4,
+        "keyframes": [
+          {
+            "t": 0.567,
+            "points": [
+              [
+                0.16,
+                0.18
+              ],
+              [
+                0.65,
+                0.18
+              ],
+              [
+                0.65,
+                0.31
+              ],
+              [
+                0.16,
+                0.31
+              ]
+            ]
+          },
+          {
+            "t": 3.467,
+            "points": [
+              [
+                0.15,
+                0.18
+              ],
+              [
+                0.63,
+                0.18
+              ],
+              [
+                0.63,
+                0.31
+              ],
+              [
+                0.15,
+                0.31
+              ]
+            ]
+          },
+          {
+            "t": 6.4,
+            "points": [
+              [
+                0.16,
+                0.18
+              ],
+              [
+                0.64,
+                0.18
+              ],
+              [
+                0.64,
+                0.31
+              ],
+              [
+                0.16,
+                0.31
+              ]
+            ]
+          }
+        ],
+        "interpolation": "linear",
+        "provenance": "manual-safe-interior-reviewed-on-real-keyframes",
+        "confidence": "prototype"
+      }
+    ],
+    "u-40": [
+      {
+        "id": "u-40-water",
+        "object": "water",
+        "label": "К воде",
+        "from": 1.627,
+        "to": 18.936,
+        "keyframes": [
+          {
+            "t": 1.627,
+            "points": [
+              [
+                0.23,
+                0.67
+              ],
+              [
+                0.76,
+                0.67
+              ],
+              [
+                0.76,
+                0.85
+              ],
+              [
+                0.23,
+                0.85
+              ]
+            ]
+          },
+          {
+            "t": 10.26,
+            "points": [
+              [
+                0.23,
+                0.67
+              ],
+              [
+                0.76,
+                0.67
+              ],
+              [
+                0.76,
+                0.85
+              ],
+              [
+                0.23,
+                0.85
+              ]
+            ]
+          },
+          {
+            "t": 18.936,
+            "points": [
+              [
+                0.23,
+                0.67
+              ],
+              [
+                0.76,
+                0.67
+              ],
+              [
+                0.76,
+                0.85
+              ],
+              [
+                0.23,
+                0.85
+              ]
+            ]
+          }
+        ],
+        "interpolation": "linear",
+        "provenance": "manual-safe-interior-reviewed-on-real-keyframes",
+        "confidence": "prototype"
+      },
+      {
+        "id": "u-40-mountain",
+        "object": "mountain",
+        "label": "К горам",
+        "from": 1.627,
+        "to": 18.936,
+        "keyframes": [
+          {
+            "t": 1.627,
+            "points": [
+              [
+                0.25,
+                0.28
+              ],
+              [
+                0.74,
+                0.28
+              ],
+              [
+                0.74,
+                0.5
+              ],
+              [
+                0.25,
+                0.5
+              ]
+            ]
+          },
+          {
+            "t": 10.26,
+            "points": [
+              [
+                0.23,
+                0.27
+              ],
+              [
+                0.72,
+                0.27
+              ],
+              [
+                0.72,
+                0.48
+              ],
+              [
+                0.23,
+                0.48
+              ]
+            ]
+          },
+          {
+            "t": 18.936,
+            "points": [
+              [
+                0.23,
+                0.27
+              ],
+              [
+                0.72,
+                0.27
+              ],
+              [
+                0.72,
+                0.48
+              ],
+              [
+                0.23,
+                0.48
+              ]
+            ]
+          }
+        ],
+        "interpolation": "linear",
+        "provenance": "manual-safe-interior-reviewed-on-real-keyframes",
+        "confidence": "prototype"
+      }
+    ],
+    "u-41": [
+      {
+        "id": "u-41-fog",
+        "object": "fog",
+        "label": "К туману",
+        "from": 0.567,
+        "to": 6.4,
+        "keyframes": [
+          {
+            "t": 0.567,
+            "points": [
+              [
+                0.16,
+                0.32
+              ],
+              [
+                0.83,
+                0.32
+              ],
+              [
+                0.83,
+                0.48
+              ],
+              [
+                0.16,
+                0.48
+              ]
+            ]
+          },
+          {
+            "t": 3.467,
+            "points": [
+              [
+                0.16,
+                0.33
+              ],
+              [
+                0.83,
+                0.33
+              ],
+              [
+                0.83,
+                0.48
+              ],
+              [
+                0.16,
+                0.48
+              ]
+            ]
+          },
+          {
+            "t": 6.4,
+            "points": [
+              [
+                0.16,
+                0.34
+              ],
+              [
+                0.83,
+                0.34
+              ],
+              [
+                0.83,
+                0.49
+              ],
+              [
+                0.16,
+                0.49
+              ]
+            ]
+          }
+        ],
+        "interpolation": "linear",
+        "provenance": "manual-safe-interior-reviewed-on-real-keyframes",
+        "confidence": "prototype"
+      },
+      {
+        "id": "u-41-tree",
+        "object": "tree",
+        "label": "В лес",
+        "from": 0.567,
+        "to": 6.4,
+        "keyframes": [
+          {
+            "t": 0.567,
+            "points": [
+              [
+                0.2,
+                0.63
+              ],
+              [
+                0.79,
+                0.63
+              ],
+              [
+                0.79,
+                0.86
+              ],
+              [
+                0.2,
+                0.86
+              ]
+            ]
+          },
+          {
+            "t": 3.467,
+            "points": [
+              [
+                0.2,
+                0.63
+              ],
+              [
+                0.79,
+                0.63
+              ],
+              [
+                0.79,
+                0.86
+              ],
+              [
+                0.2,
+                0.86
+              ]
+            ]
+          },
+          {
+            "t": 6.4,
+            "points": [
+              [
+                0.2,
+                0.63
+              ],
+              [
+                0.79,
+                0.63
+              ],
+              [
+                0.79,
+                0.86
+              ],
+              [
+                0.2,
+                0.86
+              ]
+            ]
+          }
+        ],
+        "interpolation": "linear",
+        "provenance": "manual-safe-interior-reviewed-on-real-keyframes",
+        "confidence": "prototype"
+      }
+    ],
+    "u-48": [
+      {
+        "id": "u-48-tree",
+        "object": "tree",
+        "label": "В лес",
+        "from": 0.567,
+        "to": 6.4,
+        "keyframes": [
+          {
+            "t": 0.567,
+            "points": [
+              [
+                0.42,
+                0.42
+              ],
+              [
+                0.76,
+                0.42
+              ],
+              [
+                0.76,
+                0.72
+              ],
+              [
+                0.42,
+                0.72
+              ]
+            ]
+          },
+          {
+            "t": 3.467,
+            "points": [
+              [
+                0.43,
+                0.41
+              ],
+              [
+                0.77,
+                0.41
+              ],
+              [
+                0.77,
+                0.72
+              ],
+              [
+                0.43,
+                0.72
+              ]
+            ]
+          },
+          {
+            "t": 6.4,
+            "points": [
+              [
+                0.45,
+                0.42
+              ],
+              [
+                0.8,
+                0.42
+              ],
+              [
+                0.8,
+                0.72
+              ],
+              [
+                0.45,
+                0.72
+              ]
+            ]
+          }
+        ],
+        "interpolation": "linear",
+        "provenance": "manual-safe-interior-reviewed-on-real-keyframes",
+        "confidence": "prototype"
+      }
+    ],
+    "u-51": [
+      {
+        "id": "u-51-fog",
+        "object": "fog",
+        "label": "К туману",
+        "from": 0.567,
+        "to": 6.4,
+        "keyframes": [
+          {
+            "t": 0.567,
+            "points": [
+              [
+                0.22,
+                0.33
+              ],
+              [
+                0.77,
+                0.33
+              ],
+              [
+                0.77,
+                0.53
+              ],
+              [
+                0.22,
+                0.53
+              ]
+            ]
+          },
+          {
+            "t": 3.467,
+            "points": [
+              [
+                0.2,
+                0.35
+              ],
+              [
+                0.8,
+                0.35
+              ],
+              [
+                0.8,
+                0.55
+              ],
+              [
+                0.2,
+                0.55
+              ]
+            ]
+          },
+          {
+            "t": 6.4,
+            "points": [
+              [
+                0.19,
+                0.32
+              ],
+              [
+                0.78,
+                0.32
+              ],
+              [
+                0.78,
+                0.53
+              ],
+              [
+                0.19,
+                0.53
+              ]
+            ]
+          }
+        ],
+        "interpolation": "linear",
+        "provenance": "manual-safe-interior-reviewed-on-real-keyframes",
+        "confidence": "prototype"
+      },
+      {
+        "id": "u-51-tree",
+        "object": "tree",
+        "label": "В лес",
+        "from": 0.567,
+        "to": 6.4,
+        "keyframes": [
+          {
+            "t": 0.567,
+            "points": [
+              [
+                0.19,
+                0.65
+              ],
+              [
+                0.77,
+                0.65
+              ],
+              [
+                0.77,
+                0.85
+              ],
+              [
+                0.19,
+                0.85
+              ]
+            ]
+          },
+          {
+            "t": 3.467,
+            "points": [
+              [
+                0.19,
+                0.65
+              ],
+              [
+                0.77,
+                0.65
+              ],
+              [
+                0.77,
+                0.85
+              ],
+              [
+                0.19,
+                0.85
+              ]
+            ]
+          },
+          {
+            "t": 6.4,
+            "points": [
+              [
+                0.19,
+                0.65
+              ],
+              [
+                0.77,
+                0.65
+              ],
+              [
+                0.77,
+                0.85
+              ],
+              [
+                0.19,
+                0.85
+              ]
+            ]
+          }
+        ],
+        "interpolation": "linear",
+        "provenance": "manual-safe-interior-reviewed-on-real-keyframes",
+        "confidence": "prototype"
+      }
+    ],
+    "u-52": [
+      {
+        "id": "u-52-tree",
+        "object": "tree",
+        "label": "В лес",
+        "from": 0.567,
+        "to": 6.4,
+        "keyframes": [
+          {
+            "t": 0.567,
+            "points": [
+              [
+                0.18,
+                0.6
+              ],
+              [
+                0.78,
+                0.6
+              ],
+              [
+                0.78,
+                0.82
+              ],
+              [
+                0.18,
+                0.82
+              ]
+            ]
+          },
+          {
+            "t": 3.467,
+            "points": [
+              [
+                0.18,
+                0.6
+              ],
+              [
+                0.78,
+                0.6
+              ],
+              [
+                0.78,
+                0.82
+              ],
+              [
+                0.18,
+                0.82
+              ]
+            ]
+          },
+          {
+            "t": 6.4,
+            "points": [
+              [
+                0.18,
+                0.6
+              ],
+              [
+                0.78,
+                0.6
+              ],
+              [
+                0.78,
+                0.82
+              ],
+              [
+                0.18,
+                0.82
+              ]
+            ]
+          }
+        ],
+        "interpolation": "linear",
+        "provenance": "manual-safe-interior-reviewed-on-real-keyframes",
+        "confidence": "prototype"
+      },
+      {
+        "id": "u-52-sky",
+        "object": "sky",
+        "label": "К небу",
+        "from": 0.567,
+        "to": 6.4,
+        "keyframes": [
+          {
+            "t": 0.567,
+            "points": [
+              [
+                0.22,
+                0.17
+              ],
+              [
+                0.78,
+                0.17
+              ],
+              [
+                0.78,
+                0.39
+              ],
+              [
+                0.22,
+                0.39
+              ]
+            ]
+          },
+          {
+            "t": 3.467,
+            "points": [
+              [
+                0.22,
+                0.17
+              ],
+              [
+                0.78,
+                0.17
+              ],
+              [
+                0.78,
+                0.39
+              ],
+              [
+                0.22,
+                0.39
+              ]
+            ]
+          },
+          {
+            "t": 6.4,
+            "points": [
+              [
+                0.22,
+                0.17
+              ],
+              [
+                0.78,
+                0.17
+              ],
+              [
+                0.78,
+                0.39
+              ],
+              [
+                0.22,
+                0.39
+              ]
+            ]
+          }
+        ],
+        "interpolation": "linear",
+        "provenance": "manual-safe-interior-reviewed-on-real-keyframes",
+        "confidence": "prototype"
+      }
+    ],
+    "u-53": [
+      {
+        "id": "u-53-water",
+        "object": "water",
+        "label": "К озеру",
+        "from": 0.567,
+        "to": 6.4,
+        "keyframes": [
+          {
+            "t": 0.567,
+            "points": [
+              [
+                0.43,
+                0.52
+              ],
+              [
+                0.87,
+                0.52
+              ],
+              [
+                0.87,
+                0.73
+              ],
+              [
+                0.43,
+                0.73
+              ]
+            ]
+          },
+          {
+            "t": 3.467,
+            "points": [
+              [
+                0.42,
+                0.54
+              ],
+              [
+                0.87,
+                0.54
+              ],
+              [
+                0.87,
+                0.74
+              ],
+              [
+                0.42,
+                0.74
+              ]
+            ]
+          },
+          {
+            "t": 6.4,
+            "points": [
+              [
+                0.41,
+                0.55
+              ],
+              [
+                0.86,
+                0.55
+              ],
+              [
+                0.86,
+                0.75
+              ],
+              [
+                0.41,
+                0.75
+              ]
+            ]
+          }
+        ],
+        "interpolation": "linear",
+        "provenance": "manual-safe-interior-reviewed-on-real-keyframes",
+        "confidence": "prototype"
+      },
+      {
+        "id": "u-53-mountain",
+        "object": "mountain",
+        "label": "К горам",
+        "from": 0.567,
+        "to": 6.4,
+        "keyframes": [
+          {
+            "t": 0.567,
+            "points": [
+              [
+                0.2,
+                0.28
+              ],
+              [
+                0.78,
+                0.28
+              ],
+              [
+                0.78,
+                0.4
+              ],
+              [
+                0.2,
+                0.4
+              ]
+            ]
+          },
+          {
+            "t": 3.467,
+            "points": [
+              [
+                0.2,
+                0.29
+              ],
+              [
+                0.78,
+                0.29
+              ],
+              [
+                0.78,
+                0.4
+              ],
+              [
+                0.2,
+                0.4
+              ]
+            ]
+          },
+          {
+            "t": 6.4,
+            "points": [
+              [
+                0.2,
+                0.29
+              ],
+              [
+                0.78,
+                0.29
+              ],
+              [
+                0.78,
+                0.4
+              ],
+              [
+                0.2,
+                0.4
+              ]
+            ]
+          }
+        ],
+        "interpolation": "linear",
+        "provenance": "manual-safe-interior-reviewed-on-real-keyframes",
+        "confidence": "prototype"
+      }
+    ],
+    "u-56": [
+      {
+        "id": "u-56-water",
+        "object": "water",
+        "label": "К воде",
+        "from": 0.567,
+        "to": 6.4,
+        "keyframes": [
+          {
+            "t": 0.567,
+            "points": [
+              [
+                0.06,
+                0.68
+              ],
+              [
+                0.41,
+                0.68
+              ],
+              [
+                0.41,
+                0.84
+              ],
+              [
+                0.06,
+                0.84
+              ]
+            ]
+          },
+          {
+            "t": 3.467,
+            "points": [
+              [
+                0.17,
+                0.68
+              ],
+              [
+                0.57,
+                0.68
+              ],
+              [
+                0.57,
+                0.84
+              ],
+              [
+                0.17,
+                0.84
+              ]
+            ]
+          },
+          {
+            "t": 6.4,
+            "points": [
+              [
+                0.4,
+                0.68
+              ],
+              [
+                0.77,
+                0.68
+              ],
+              [
+                0.77,
+                0.84
+              ],
+              [
+                0.4,
+                0.84
+              ]
+            ]
+          }
+        ],
+        "interpolation": "linear",
+        "provenance": "manual-safe-interior-reviewed-on-real-keyframes",
+        "confidence": "prototype"
+      },
+      {
+        "id": "u-56-tree",
+        "object": "tree",
+        "label": "К деревьям",
+        "from": 0.567,
+        "to": 3.467,
+        "keyframes": [
+          {
+            "t": 0.567,
+            "points": [
+              [
+                0.66,
+                0.34
+              ],
+              [
+                0.9,
+                0.34
+              ],
+              [
+                0.9,
+                0.57
+              ],
+              [
+                0.66,
+                0.57
+              ]
+            ]
+          },
+          {
+            "t": 3.467,
+            "points": [
+              [
+                0.72,
+                0.34
+              ],
+              [
+                0.94,
+                0.34
+              ],
+              [
+                0.94,
+                0.57
+              ],
+              [
+                0.72,
+                0.57
+              ]
+            ]
+          }
+        ],
+        "interpolation": "linear",
+        "provenance": "manual-safe-interior-reviewed-on-real-keyframes",
+        "confidence": "prototype"
+      }
+    ]
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "mode": "local",
+  "checks": {
+    "initial_failed_no_display": true,
+    "initial_skip_only_commits_shown": true
+  },
+  "metrics": {
+    "displayed": "u-36",
+    "pending": null,
+    "queued": null,
+    "history": [
+      "u-36"
+    ],
+    "visited": [
+      "u-36"
+    ],
+    "objects": [
+      "water",
+      "tree",
+      "mountain",
+      "cloud",
+      "sky"
+    ],
+    "width": 720,
+    "height": 1280,
+    "readyState": 4,
+    "time": 0.1006,
+    "paused": false,
+    "quality": "720",
+    "videoSlots": 2,
+    "videoQuality": {
+      "frames": 6,
+      "dropped": 0
+    },
+    "playerStats": {
+      "loads": 4,
+      "cuts": 1,
+      "pending": false,
+      "pendingMs": 0,
+      "timers": 0,
+      "waiters": 0,
+      "held": 0,
+      "coalesced": 0,
+      "storm": false,
+      "deferred": false,
+      "kills": 0,
+      "transitionMs": 329,
+      "resets": 2,
+      "direction": "forward",
+      "warm": "u-30",
+      "intent": false,
+      "rapid": true
+    },
+    "audio": {
+      "enabled": false,
+      "key": "",
+      "position": 0,
+      "unlocked": false
+    },
+    "environment": {
+      "phase": "day",
+      "season": "winter"
+    },
+    "metrics": {
+      "firstFrameMs": 605,
+      "switches": [
+        {
+          "from": null,
+          "to": "u-36",
+          "ms": 331,
+          "width": 720,
+          "quality": "720",
+          "kind": "restart"
+        }
+      ],
+      "gestureResponses": [
+        12
+      ],
+      "errors": [
+        {
+          "id": "u-53",
+          "message": "Ошибка загрузки или декодирования",
+          "ms": 123
+        }
+      ],
+      "audioErrors": [],
+      "jsHeapBytes": 10000000
+    }
+  },
+  "errors": []
+}

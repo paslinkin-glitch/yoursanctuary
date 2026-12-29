@@ -1,0 +1,45 @@
+{
+  "scenes": 60,
+  "directedPairs": 3540,
+  "allowedPairs": 1870,
+  "excludedPairs": 1670,
+  "fullIsolated": [
+    "u-23"
+  ],
+  "prototype": [
+    "u-04",
+    "u-11",
+    "u-12",
+    "u-13",
+    "u-20",
+    "u-30",
+    "u-36",
+    "u-37",
+    "u-40",
+    "u-41",
+    "u-48",
+    "u-51",
+    "u-52",
+    "u-53",
+    "u-56"
+  ],
+  "prototypeOutDegrees": {
+    "u-04": 13,
+    "u-11": 12,
+    "u-12": 7,
+    "u-13": 13,
+    "u-20": 12,
+    "u-30": 13,
+    "u-36": 12,
+    "u-37": 12,
+    "u-40": 11,
+    "u-41": 14,
+    "u-48": 13,
+    "u-51": 13,
+    "u-52": 3,
+    "u-53": 12,
+    "u-56": 12
+  },
+  "meanPrototypeTopChoice": 0.849,
+  "prototypeStronglyConnected": true
+}
