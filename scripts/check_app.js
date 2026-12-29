@@ -1006,12 +1006,12 @@ check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
 const diagnosticsSource = read('diagnostics.js');
-check('version: shell, manifest and diagnostics are synchronized at v241',
-  VERSION === '241' &&
-  /sanctuary-shell-v241/.test(swSource) &&
-  /PANEL_VERSION = '241'/.test(diagnosticsSource) &&
-  /application shell \(v241\)/.test(appSource) &&
-  manifest.icons.every((icon) => /\?v=241$/.test(icon.src)) &&
+check('version: shell, manifest and diagnostics are synchronized at v242',
+  VERSION === '242' &&
+  /sanctuary-shell-v242/.test(swSource) &&
+  /PANEL_VERSION = '242'/.test(diagnosticsSource) &&
+  /application shell \(v242\)/.test(appSource) &&
+  manifest.icons.every((icon) => /\?v=242$/.test(icon.src)) &&
   !/\.\/manifest\.json\?v=/.test(indexHtml) &&
   !/\?v=(?:202|203|204|205|206|207|208|209|210|211|212|213|214|215|216|217|218|219|220|221)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json'].forEach((file) => {
@@ -1123,7 +1123,7 @@ check('story choice: separate scene photograph covers preserve the original firs
   indexHtml.includes("background-image:url('./assets/choice-journey-v239.webp')") &&
   indexHtml.includes("background-image:url('./assets/choice-stars-v239.webp')") &&
   exists('assets/choice-journey-v239.webp') && exists('assets/choice-stars-v239.webp') &&
-  appSource.includes("return './assets/story-stars.webp?v=241'") && exists('assets/story-stars.webp'));
+  appSource.includes("return './assets/story-stars.webp?v=242'") && exists('assets/story-stars.webp'));
 check('HUD: the icon row is pointer-transparent except for its buttons',
   /\.stage \.stage-controls \{ pointer-events:none; \}/.test(styleSource) &&
   /\.stage-controls \.stage-audio,\s*\.stage-controls \.stage-hold-hint,\s*\.stage-controls \.stage-share \{[\s\S]*?pointer-events:\s*auto;[\s\S]*?touch-action:\s*none;/.test(styleSource) &&
@@ -1196,7 +1196,7 @@ check('fate finale: no countdown or time lock remains',
 check('fate finale: one accessible keepsake, no counter and one download action',
   /#fateFinale \.fate-card-number,\s*#fateFinale\.is-actions \.fate-finale-phrase \{[^}]*clip-path: inset\(50%\)/.test(styleSource) &&
   !/ctx\.fillText\(pack\.fateCardSummary/.test(appSource) &&
-  /fateSave: 'Поделиться'/.test(appSource) && /id="fateReturnBtn"[^>]*hidden/.test(indexHtml) &&
+  appSource.includes("fateSave: 'Эти две минуты были для тебя.\\nХочешь подарить их кому-то, кто сейчас устал?'") && /id="fateReturnBtn"[^>]*hidden/.test(indexHtml) &&
   /#fateFinale #fateReturnBtn \{ display: none !important; \}/.test(styleSource));
 check('finale: the stars route closes on the stay loop',
   /finaleStayAction: 'Stay a little longer'/.test(appSource) &&

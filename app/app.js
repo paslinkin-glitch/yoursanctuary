@@ -1,4 +1,4 @@
-/* Yoursanctuary — application shell (v241). */
+/* Yoursanctuary — application shell (v242). */
 (function () {
   'use strict';
 
@@ -164,7 +164,7 @@
       fateWhisper: 'The first circle is complete. Now the dream sinks deeper.',
       fateFinaleKicker: 'THE SECOND CIRCLE IS COMPLETE · 60 OF 60',
       fateCardSummary: '60 SCENES · TWO CIRCLES',
-      fateSave: 'Share',
+      fateSave: 'These two minutes were for you.\nWant to give them to someone who is tired right now?',
       cardShareUnsupported: 'Your browser cannot share image files. You can save the PNG instead.',
       cardDownloadFallback: 'Download PNG',
       fateLockKicker: 'The space is resting',
@@ -244,7 +244,7 @@
       fateWhisper: 'Первый круг завершён. Теперь сон опускается глубже.',
       fateFinaleKicker: 'ВТОРОЙ КРУГ ЗАВЕРШЁН · 60 ИЗ 60',
       fateCardSummary: '60 СЦЕН · ДВА КРУГА',
-      fateSave: 'Поделиться',
+      fateSave: 'Эти две минуты были для тебя.\nХочешь подарить их кому-то, кто сейчас устал?',
       cardShareUnsupported: 'Браузер не может отправить изображение. Можно сохранить PNG.',
       cardDownloadFallback: 'Скачать PNG',
       fateLockKicker: 'Пространство отдыхает',
@@ -1415,7 +1415,7 @@
   function firstFramePoster(route) {
     var name = routeName(route);
     if (name === 'journey') return './assets/story-journey.webp';
-    if (name === 'stars') return './assets/story-stars.webp?v=241';
+    if (name === 'stars') return './assets/story-stars.webp?v=242';
     return '';
   }
 
@@ -3614,7 +3614,7 @@
           });
         }
 
-        navigator.serviceWorker.register('./sw.js?v=241', { updateViaCache: 'none' }).then(function (registration) {
+        navigator.serviceWorker.register('./sw.js?v=242', { updateViaCache: 'none' }).then(function (registration) {
           if (registration.waiting && navigator.serviceWorker.controller) {
             registration.waiting.postMessage('SKIP_WAITING');
           }

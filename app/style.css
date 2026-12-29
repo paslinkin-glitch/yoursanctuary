@@ -2797,3 +2797,50 @@ body.is-pwa #entry:not([hidden]) .entry-swipe-hint { display:inline-flex!importa
 @media(prefers-reduced-motion:reduce) { #entry > .entry-lang .entry-lang-btn { transition:none; } }
 
 @media(hover:hover) and (pointer:fine) { #entry .entry-menu{left:max(14px,env(safe-area-inset-left,0px));right:auto;} #entry .entry-menu nav{left:0;right:auto;} }
+
+/* v242 — the existing keepsake share is a quiet invitation, not an ad. */
+#finale .finale-actions,
+#fateFinale .fate-finale-actions {
+  width: min(100%, 340px);
+}
+#finale #storySaveBtn,
+#fateFinale #fateSaveBtn {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 340px;
+  min-height: 48px;
+  padding: 10px 8px 13px;
+  margin: 0 auto;
+  color: #D7D7D1;
+  font: 400 clamp(14px, 3.8vw, 17px)/1.55 "YS Story Helvetica", Helvetica, sans-serif;
+  white-space: pre-line;
+  text-align: center;
+  text-wrap: balance;
+  border: 0;
+  border-bottom: 1px solid rgba(215, 215, 209, .24);
+  border-radius: 0;
+  background: transparent;
+  text-shadow: none;
+  letter-spacing: 0;
+}
+#finale #storySaveBtn:hover:not(:disabled),
+#fateFinale #fateSaveBtn:hover:not(:disabled),
+#finale #storySaveBtn:focus-visible,
+#fateFinale #fateSaveBtn:focus-visible {
+  color: #F0F0EA;
+  border-bottom-color: rgba(215, 215, 209, .62);
+}
+#finale.is-staying #storySaveBtn { display: none; }
+@media (max-height: 700px) {
+  #finale.is-actions:not(.is-staying) .story-card-frame,
+  #fateFinale .fate-card-frame {
+    width: min(84vw, 340px, calc((100dvh - 255px) * .8));
+  }
+  #finale.is-actions:not(.is-staying) .finale-inner,
+  #fateFinale .fate-finale-inner { gap: 10px; }
+}
+@media (max-height: 380px) {
+  #finale.is-actions:not(.is-staying) .story-card-frame,
+  #fateFinale .fate-card-frame { width: min(74vw, 160px); }
+}
