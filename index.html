@@ -164,10 +164,13 @@ html.moment-modal-open,html.moment-modal-open body{overflow:hidden}
 .menu-toggle svg{width:20px;height:20px}
 .hero{position:relative;isolation:isolate;display:flex;flex-direction:column;min-height:100svh;min-height:100dvh;overflow:hidden;touch-action:pan-y;background:linear-gradient(180deg,#0d0c0b 0%,var(--graphite) 78%,var(--graphite) 100%)}
 .photo{position:absolute;inset:0;z-index:0;overflow:hidden;background:var(--graphite)}
-.photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%;filter:saturate(.82) brightness(.94) contrast(1.02);transition:opacity .4s ease;-webkit-mask-image:linear-gradient(180deg,#000 0%,#000 70%,rgba(0,0,0,.88) 88%,transparent 100%);mask-image:linear-gradient(180deg,#000 0%,#000 70%,rgba(0,0,0,.88) 88%,transparent 100%)}
-.scene img{width:100%;height:100%;display:block;object-fit:cover}
-#photo[data-slide="0"] .scene-image{object-position:30% 56%}
-#photo[data-slide="1"] .scene-image{object-position:50% 50%}
+.photo img,.photo video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%;filter:saturate(.82) brightness(.94) contrast(1.02);transition:opacity .4s ease;-webkit-mask-image:linear-gradient(180deg,#000 0%,#000 70%,rgba(0,0,0,.88) 88%,transparent 100%);mask-image:linear-gradient(180deg,#000 0%,#000 70%,rgba(0,0,0,.88) 88%,transparent 100%)}
+.scene img,.scene video{width:100%;height:100%;display:block;object-fit:cover}
+.scene-video{opacity:0;pointer-events:none;transition:opacity .5s ease!important}
+.scene-video.is-playing{opacity:1}
+#hero .photo{animation:none!important;transform:none!important}
+#photo[data-slide="0"] .scene-image,#photo[data-slide="0"] .scene-video{object-position:30% 56%}
+#photo[data-slide="1"] .scene-image,#photo[data-slide="1"] .scene-video{object-position:50% 50%}
 .scene-image.is-switching{animation:scene-in .7s cubic-bezier(.22,.61,.36,1) both}
 @keyframes scene-in{from{opacity:.35;transform:scale(1.025)}to{opacity:1;transform:scale(1)}}
 .hero-scrim{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,rgba(16,15,14,.13) 0%,transparent 24%,rgba(16,15,14,.05) 38%,rgba(16,15,14,.75) 59%,rgba(16,15,14,.90) 88%,var(--graphite) 100%)}
@@ -356,7 +359,8 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
 <main class="page-main">
   <section class="hero" id="hero" aria-labelledby="headline">
     <div class="photo scene" id="photo" data-slide="0">
-      <img class="scene-image" src="assets/slide-journey.webp" alt="" width="1600" height="1067" decoding="async" fetchpriority="high">
+      <img class="scene-image" src="assets/landing-journey-20261229.webp" alt="" width="1600" height="900" decoding="async" fetchpriority="high">
+      <video class="scene-video" muted playsinline loop preload="none" aria-hidden="true" tabindex="-1" disablepictureinpicture></video>
     </div>
     <div class="hero-scrim" aria-hidden="true"></div>
     <div class="hero-content">
@@ -459,9 +463,9 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
 (function () {
   var APP_BASE = 'https://digital-sanctuary.website.twcstorage.ru/?app=1';
   var slides = [
-    { label: 'Путь', emotion: 'Успокоиться', headline: 'Выдохни после тяжёлого рабочего дня', desc: 'Неспешный путь от лесных троп к открытому морю', image: 'assets/slide-journey.webp', route: '&route=journey' },
-    { label: 'К звёздам', emotion: 'Вдохновиться', headline: 'Отпусти мысли перед сном', desc: 'Неспешное путешествие от земли к ночному небу', image: 'assets/slide-stars.webp', route: '&route=stars' },
-    { label: 'Свобода', emotion: 'Переключиться', headline: 'Смени обстановку между делами', desc: 'Новая сцена с каждым свайпом. Ты сам решаешь, где остановиться.', image: 'assets/slide-freedom.webp', route: '' }
+    { label: 'Путь', emotion: 'Успокоиться', headline: 'Выдохни после тяжёлого рабочего дня', desc: 'Неспешный путь от лесных троп к открытому морю', image: 'assets/landing-journey-20261229.webp', video: 'assets/landing-journey-20261229.mp4', route: '&route=journey' },
+    { label: 'К звёздам', emotion: 'Вдохновиться', headline: 'Отпусти мысли перед сном', desc: 'Неспешное путешествие от земли к ночному небу', image: 'assets/landing-stars-20261229.webp', video: 'assets/landing-stars-20261229.mp4', route: '&route=stars' },
+    { label: 'Свобода', emotion: 'Переключиться', headline: 'Смени обстановку между делами', desc: 'Новая сцена с каждым свайпом. Ты сам решаешь, где остановиться.', image: 'assets/landing-freedom-20261229.webp', video: 'assets/landing-freedom-20261229.mp4', route: '' }
   ];
   var current = 0;
   var preloaded = [];
@@ -471,6 +475,7 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
   var headline = document.getElementById('headline');
   var desc = document.getElementById('desc');
   var photoImage = document.querySelector('.scene-image');
+  var photoVideo = document.querySelector('.scene-video');
   var counter = document.getElementById('counter');
   var watch = document.getElementById('watch-now');
   var entryNote = document.getElementById('entry-note');
@@ -520,6 +525,39 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
     photoImage.classList.add('is-switching');
   }
 
+  // Only the active background is requested. The matching WebP remains visible
+  // until playback starts, and works without autoplay, video support or bandwidth.
+  function syncBackgroundVideo() {
+    if (!photoVideo) return;
+    var connection = navigator.connection;
+    var allowed = !reduceMotion.matches && !(connection && (connection.saveData || /^(slow-2g|2g)$/.test(connection.effectiveType || '')));
+    var next = slides[current].video;
+    if (!allowed) {
+      photoVideo.classList.remove('is-playing');
+      photoVideo.pause();
+      if (photoVideo.hasAttribute('src')) { photoVideo.removeAttribute('src'); photoVideo.load(); }
+      return;
+    }
+    if (document.hidden) { photoVideo.pause(); return; }
+    if (photoVideo.getAttribute('src') !== next) {
+      photoVideo.classList.remove('is-playing');
+      photoVideo.pause();
+      photoVideo.muted = true;
+      photoVideo.src = next;
+    }
+    var playback = photoVideo.play();
+    if (playback && typeof playback.catch === 'function') playback.catch(function () {});
+  }
+  if (photoVideo) {
+    photoVideo.addEventListener('playing', function () {
+      if (!photoVideo.paused && photoVideo.getAttribute('src') === slides[current].video) photoVideo.classList.add('is-playing');
+    });
+    photoVideo.addEventListener('error', function () { photoVideo.classList.remove('is-playing'); });
+    document.addEventListener('visibilitychange', syncBackgroundVideo);
+    if (reduceMotion.addEventListener) reduceMotion.addEventListener('change', syncBackgroundVideo);
+    if (navigator.connection && navigator.connection.addEventListener) navigator.connection.addEventListener('change', syncBackgroundVideo);
+  }
+
   function slide(index) {
     current = (index + slides.length) % slides.length;
     var item = slides[current];
@@ -560,6 +598,7 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
         animatePhoto();
       }
     }
+    syncBackgroundVideo();
     tabs.forEach(function (tab) {
       var active = Number(tab.getAttribute('data-slide')) === current;
       tab.classList.toggle('active', active);
