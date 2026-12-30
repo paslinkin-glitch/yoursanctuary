@@ -103,7 +103,8 @@
 <!-- Yandex Metrika: anonymous traffic and explicitly named goals -->
 <script>
 (function () {
-  if (!/^(www\.)?yoursanctuary\.ru$/i.test(location.hostname) ||
+  if (new URLSearchParams(location.search).has('verify') ||
+      !/^(www\.)?yoursanctuary\.ru$/i.test(location.hostname) ||
       navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl === true) return;
   var enabled = true;
   try {
@@ -123,7 +124,8 @@
 <!-- Google Analytics 4: basic traffic -->
 <script>
 (function () {
-  if (!/^(www\.)?yoursanctuary\.ru$/i.test(location.hostname) ||
+  if (new URLSearchParams(location.search).has('verify') ||
+      !/^(www\.)?yoursanctuary\.ru$/i.test(location.hostname) ||
       navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl === true) return;
   window.dataLayer = window.dataLayer || [];
   window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
@@ -569,6 +571,8 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
       try {
         var source = new URLSearchParams(location.search);
         var target = new URL(appHref);
+        // Verification sessions must remain uncounted after crossing origins.
+        if (source.has('verify')) target.searchParams.set('verify', '1');
         ['utm_source','utm_medium','utm_campaign','utm_content','utm_term'].forEach(function (key) {
           if (source.has(key)) target.searchParams.set(key, source.get(key).slice(0,200));
         });

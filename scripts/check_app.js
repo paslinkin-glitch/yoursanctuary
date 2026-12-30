@@ -7325,6 +7325,11 @@ function auditMetrika() {
       check('metrika: scene carries route '+route, events().some(a=>a[2]==='ys_view'&&a[3].route===route));
     } finally { h.cleanup(); }
   }
+  for (const host of ['digital-sanctuary.website.twcstorage.ru', 'yoursanctuary.ru']) {
+    const technical = createAppHarness({hostname:host,search:'?route=journey&verify=technical'});
+    check('analytics: verification traffic disabled on '+host, !technical.document.head.children.some(n=>/mc\.yandex|umami/.test(n.src)));
+    technical.cleanup();
+  }
   const privateMode = createAppHarness({hostname:'digital-sanctuary.website.twcstorage.ru',dnt:'1'});
   check('metrika: DNT blocks all requests', !privateMode.document.head.children.some(n=>/mc\.yandex/.test(n.src)));
   privateMode.cleanup();

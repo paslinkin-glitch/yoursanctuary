@@ -3553,7 +3553,8 @@
 
   function attachAnalytics() {
     var originalHost = /^(www\.)?yoursanctuary\.ru$/i.test(location.hostname);
-    if ((!originalHost && !/^(app\.yoursanctuary\.ru|digital-sanctuary\.website\.twcstorage\.ru)$/i.test(location.hostname)) ||
+    if (new URLSearchParams(location.search).has('verify') ||
+        (!originalHost && !/^(app\.yoursanctuary\.ru|digital-sanctuary\.website\.twcstorage\.ru)$/i.test(location.hostname)) ||
         navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl === true) {
       pendingAnalytics = null;
       return;

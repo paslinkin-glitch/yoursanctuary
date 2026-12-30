@@ -2844,3 +2844,25 @@ body.is-pwa #entry:not([hidden]) .entry-swipe-hint { display:inline-flex!importa
   #finale.is-actions:not(.is-staying) .story-card-frame,
   #fateFinale .fate-card-frame { width: min(74vw, 160px); }
 }
+
+/* Desktop web: one centered portrait canvas, no change for touch-first screens.
+   Paint containment keeps fixed HUD/curtain descendants inside the same stage. */
+@media (hover: hover) and (pointer: fine) and (min-aspect-ratio: 9/16) {
+  #stage, #finale, #fateFinale {
+    width: min(100vw, 56.25vh);
+    width: min(100vw, 56.25dvh);
+    margin-inline: auto;
+    contain: paint;
+    --gutter: clamp(16px, min(4.5vw, 2.53125dvh), 28px);
+  }
+  #stage .stage-hint { max-width: calc(100% - 40px); }
+  #stage:not(.is-fate-route) #caption {
+    font-size: clamp(17px, min(5vw, 2.8125dvh), 24px);
+  }
+  #stage #storyChoice .choice-card {
+    font-size: clamp(18px, min(5.5vw, 3.09375dvh), 26px);
+  }
+  #finale .finale-inner, #fateFinale .fate-finale-inner {
+    width: min(calc(100% - 2 * var(--gutter)), 30rem);
+  }
+}
