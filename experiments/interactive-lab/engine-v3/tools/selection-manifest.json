@@ -1,0 +1,437 @@
+{
+  "date": "2026-12-29",
+  "selection": "Laboratory only; production unchanged",
+  "licenses": "Mixkit Stock Video Free License per clip. No standalone stock redistribution.",
+  "original_catalogue_comparison": "Perceptual hashes of 3 time samples, 60 current Freedom clips. Visual matches 2187 and 22728 rejected. No guarantee globally unique.",
+  "clips": [
+    {
+      "id": 3308,
+      "title_ru": "Снежные горы, туман",
+      "source_page": "https://mixkit.co/free-stock-video/mist-at-the-base-of-a-snowy-mountain-3308/",
+      "license": "Mixkit Stock Video Free License",
+      "license_url": "https://mixkit.co/license/modal/videoFree/",
+      "download_url": "https://assets.mixkit.co/videos/3308/3308-1080.mp4",
+      "filename": "3308-1080.mp4",
+      "sha256": "30e5ae71d39f3b15448c9299b56e5a9974e331ca8f3f9f4394ecc132c243c90c",
+      "nearest_current_60": [
+        [
+          22,
+          "u-24-720"
+        ],
+        [
+          22,
+          "u-34-720"
+        ],
+        [
+          22,
+          "u-39-720"
+        ]
+      ],
+      "full_decode_ok": true,
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 1080,
+          "height": 1920,
+          "avg_frame_rate": "25/1"
+        }
+      ],
+      "format": {
+        "duration": "10.040000",
+        "size": "31029062"
+      }
+    },
+    {
+      "id": 51791,
+      "title_ru": "Горизонт и долина",
+      "source_page": "https://mixkit.co/free-stock-video/huge-forest-with-mountains-in-the-distance-in-an-aerial-51791/",
+      "license": "Mixkit Stock Video Free License",
+      "license_url": "https://mixkit.co/license/modal/videoFree/",
+      "download_url": "https://assets.mixkit.co/videos/51791/51791-1080.mp4",
+      "filename": "51791-1080.mp4",
+      "sha256": "75b564b7c46b8726535bf8a318c2f265b08da2375b958ab51ec573872ffc94b6",
+      "nearest_current_60": [
+        [
+          22,
+          "u-49-720"
+        ],
+        [
+          24,
+          "u-04-720"
+        ],
+        [
+          24,
+          "u-31-720"
+        ]
+      ],
+      "full_decode_ok": true,
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 1080,
+          "height": 1920,
+          "avg_frame_rate": "24/1"
+        }
+      ],
+      "format": {
+        "duration": "11.833333",
+        "size": "44661075"
+      }
+    },
+    {
+      "id": 100177,
+      "title_ru": "Скала, простор, птицы",
+      "source_page": "https://mixkit.co/free-stock-video/birds-soaring-above-a-rocky-cliff-and-green-foliage-100177/",
+      "license": "Mixkit Stock Video Free License",
+      "license_url": "https://mixkit.co/license/modal/videoFree/",
+      "download_url": "https://assets.mixkit.co/active_storage/video_items/100177/1721167467/100177-video-1080.mp4",
+      "filename": "100177-1080.mp4",
+      "sha256": "aaf3426381663f638fed4834c4b95a879bb4cab29520ce7a1242075f0c9e6b95",
+      "nearest_current_60": [
+        [
+          20,
+          "u-24-720"
+        ],
+        [
+          20,
+          "u-25-720"
+        ],
+        [
+          20,
+          "u-33-720"
+        ]
+      ],
+      "full_decode_ok": true,
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 1080,
+          "height": 1920,
+          "avg_frame_rate": "24000/1001"
+        }
+      ],
+      "format": {
+        "duration": "10.176833",
+        "size": "39119395"
+      }
+    },
+    {
+      "id": 41401,
+      "title_ru": "Каньон и река",
+      "source_page": "https://mixkit.co/free-stock-video/fly-over-a-huge-canyon-covered-in-vegetation-41401/",
+      "license": "Mixkit Stock Video Free License",
+      "license_url": "https://mixkit.co/license/modal/videoFree/",
+      "download_url": "https://assets.mixkit.co/videos/41401/41401-2160.mp4",
+      "filename": "41401-2160.mp4",
+      "sha256": "a47d4d74139855108911ff361da2faa5728d219f83043359e3d1977de8aff16f",
+      "nearest_current_60": [
+        [
+          22,
+          "u-01-720"
+        ],
+        [
+          22,
+          "u-02-720"
+        ],
+        [
+          22,
+          "u-21-720"
+        ]
+      ],
+      "full_decode_ok": true,
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 3840,
+          "height": 2160,
+          "avg_frame_rate": "24000/1001"
+        }
+      ],
+      "format": {
+        "duration": "27.694333",
+        "size": "124045921"
+      }
+    },
+    {
+      "id": 100415,
+      "title_ru": "Горная долина в облаках",
+      "source_page": "https://mixkit.co/free-stock-video/lush-green-mountains-under-cloudy-skies-100415/",
+      "license": "Mixkit Stock Video Free License",
+      "license_url": "https://mixkit.co/license/modal/videoFree/",
+      "download_url": "https://assets.mixkit.co/active_storage/video_items/100415/1724198576/100415-video-2160.mp4",
+      "filename": "100415-2160.mp4",
+      "sha256": "845aca77e676f3cc60d927139edeeafad3ab79a773f20e8d7c455743def64ce4",
+      "nearest_current_60": [
+        [
+          20,
+          "u-03-720"
+        ],
+        [
+          20,
+          "u-24-720"
+        ],
+        [
+          20,
+          "u-28-720"
+        ]
+      ],
+      "full_decode_ok": true,
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 3840,
+          "height": 2160,
+          "avg_frame_rate": "24000/1001"
+        }
+      ],
+      "format": {
+        "duration": "20.603917",
+        "size": "102058588"
+      }
+    },
+    {
+      "id": 51501,
+      "title_ru": "Тихий водоём",
+      "source_page": "https://mixkit.co/free-stock-video/flying-over-a-green-mangrove-swamp-with-mountain-in-the-51501/",
+      "license": "Mixkit Stock Video Free License",
+      "license_url": "https://mixkit.co/license/modal/videoFree/",
+      "download_url": "https://assets.mixkit.co/videos/51501/51501-1080.mp4",
+      "filename": "51501-1080.mp4",
+      "sha256": "f82fcca4ba9a0b6fbc383a71a8cd5d2fc37e51deb3e60f2b9483703bdb3f8382",
+      "nearest_current_60": [
+        [
+          18,
+          "u-20-720"
+        ],
+        [
+          20,
+          "u-08-720"
+        ],
+        [
+          20,
+          "u-29-720"
+        ]
+      ],
+      "full_decode_ok": true,
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 1080,
+          "height": 1920,
+          "avg_frame_rate": "24000/1001"
+        }
+      ],
+      "format": {
+        "duration": "12.178833",
+        "size": "41745159"
+      }
+    },
+    {
+      "id": 100174,
+      "title_ru": "Водопад и скалы",
+      "source_page": "https://mixkit.co/free-stock-video/waterfall-between-green-hills-100174/",
+      "license": "Mixkit Stock Video Free License",
+      "license_url": "https://mixkit.co/license/modal/videoFree/",
+      "download_url": "https://assets.mixkit.co/active_storage/video_items/100174/1721166924/100174-video-1080.mp4",
+      "filename": "100174-1080.mp4",
+      "sha256": "70c1258a54a002357a8c585bd0b3feaafc38983a608cc91644398fb02d9ea935",
+      "nearest_current_60": [
+        [
+          20,
+          "u-12-720"
+        ],
+        [
+          20,
+          "u-18-720"
+        ],
+        [
+          22,
+          "u-34-720"
+        ]
+      ],
+      "full_decode_ok": true,
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 1080,
+          "height": 1920,
+          "avg_frame_rate": "24000/1001"
+        }
+      ],
+      "format": {
+        "duration": "15.432083",
+        "size": "57901883"
+      }
+    },
+    {
+      "id": 100176,
+      "title_ru": "Вода на скале",
+      "source_page": "https://mixkit.co/free-stock-video/cascading-waterfall-with-lush-greenery-100176/",
+      "license": "Mixkit Stock Video Free License",
+      "license_url": "https://mixkit.co/license/modal/videoFree/",
+      "download_url": "https://assets.mixkit.co/active_storage/video_items/100176/1721167150/100176-video-1080.mp4",
+      "filename": "100176-1080.mp4",
+      "sha256": "3d7f1c0a929c9093b40f848f5433e8b74229ac346110ce7fdb1aa7311b8e1e30",
+      "nearest_current_60": [
+        [
+          20,
+          "u-39-720"
+        ],
+        [
+          20,
+          "u-43-720"
+        ],
+        [
+          22,
+          "u-06-720"
+        ]
+      ],
+      "full_decode_ok": true,
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 1080,
+          "height": 1920,
+          "avg_frame_rate": "24000/1001"
+        }
+      ],
+      "format": {
+        "duration": "12.679333",
+        "size": "49377191"
+      }
+    },
+    {
+      "id": 51502,
+      "title_ru": "Берег и камни",
+      "source_page": "https://mixkit.co/free-stock-video/overhead-view-of-a-rocky-coast-and-waves-crashing-51502/",
+      "license": "Mixkit Stock Video Free License",
+      "license_url": "https://mixkit.co/license/modal/videoFree/",
+      "download_url": "https://assets.mixkit.co/videos/51502/51502-1080.mp4",
+      "filename": "51502-1080.mp4",
+      "sha256": "9f17b98dda3363dc37032758c543a3e846f1cc908148ec934a49ff86af4e62a6",
+      "nearest_current_60": [
+        [
+          18,
+          "u-59-720"
+        ],
+        [
+          22,
+          "u-01-720"
+        ],
+        [
+          22,
+          "u-04-720"
+        ]
+      ],
+      "full_decode_ok": true,
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 1080,
+          "height": 1920,
+          "avg_frame_rate": "24000/1001"
+        }
+      ],
+      "format": {
+        "duration": "15.932583",
+        "size": "62858476"
+      }
+    },
+    {
+      "id": 51506,
+      "title_ru": "Скала в прибое",
+      "source_page": "https://mixkit.co/free-stock-video/aerial-view-of-sea-waves-crash-at-a-rock-51506/",
+      "license": "Mixkit Stock Video Free License",
+      "license_url": "https://mixkit.co/license/modal/videoFree/",
+      "download_url": "https://assets.mixkit.co/videos/51506/51506-1080.mp4",
+      "filename": "51506-1080.mp4",
+      "sha256": "6fbe5475bb5aac27bc5d354a8d962b1102dd86c5da36ee9ebce5237fd4c80987",
+      "nearest_current_60": [
+        [
+          16,
+          "u-12-720"
+        ],
+        [
+          20,
+          "u-27-720"
+        ],
+        [
+          22,
+          "u-03-720"
+        ]
+      ],
+      "full_decode_ok": true,
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 1080,
+          "height": 1920,
+          "avg_frame_rate": "24000/1001"
+        }
+      ],
+      "format": {
+        "duration": "24.566208",
+        "size": "82852920"
+      }
+    },
+    {
+      "id": 51505,
+      "title_ru": "Прибой на песке",
+      "source_page": "https://mixkit.co/free-stock-video/foaming-waves-on-the-shore-of-a-beach-51505/",
+      "license": "Mixkit Stock Video Free License",
+      "license_url": "https://mixkit.co/license/modal/videoFree/",
+      "download_url": "https://assets.mixkit.co/videos/51505/51505-1080.mp4",
+      "filename": "51505-1080.mp4",
+      "sha256": "cf93a2d40151e2a37e7e0c33cf844bfb056f8c8e78026d789c6362f6356c961e",
+      "nearest_current_60": [
+        [
+          18,
+          "u-53-720"
+        ],
+        [
+          22,
+          "u-01-720"
+        ],
+        [
+          22,
+          "u-02-720"
+        ]
+      ],
+      "full_decode_ok": true,
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 1080,
+          "height": 1920,
+          "avg_frame_rate": "24000/1001"
+        }
+      ],
+      "format": {
+        "duration": "21.229542",
+        "size": "78430747"
+      }
+    }
+  ]
+}
