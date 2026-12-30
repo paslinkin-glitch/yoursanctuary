@@ -76,17 +76,21 @@ P.onReady=clip=>{
  const delay=Math.round(performance.now()-f.t),v=P.active();
  if(perf.firstFrameMs===null)perf.firstFrameMs=Math.round(performance.now()-perf.bootAt);
  perf.switches.push({from:f.from,to:clip.id,ms:delay,width:v&&v.videoWidth||0,quality:P.level(),kind:f.kind});
- remember();navButtons();clearProblem();notify('');audioFor(clip.id);
+ remember();navButtons();clearProblem();notify('');audioFor(clip.id);showExplore();
  if(queued){const q=queued;queued=null;setTimeout(()=>{if(!pending)action(q.type,q.object);},80);}
 };
 P.onError=clip=>{if(clip)fail(clip.id,'Ошибка загрузки или декодирования')};
 function newTrip(){if(pending){notify('Подождите завершения загрузки');return;}const start=initialScene();request(start,'restart');}
-function hideExplore(){explore=false;exploreUntil=0;spots.replaceChildren();el('explore').setAttribute('aria-pressed','false');}
+function hideExplore(){explore=false;exploreUntil=0;spots.replaceChildren();el('explore').setAttribute('aria-pressed','false');el('hint').textContent='Исследуйте пейзаж';}
+function showExplore(){
+ if(!displayed||pending)return;
+ explore=true;exploreUntil=Infinity;el('explore').setAttribute('aria-pressed','true');
+ el('hint').textContent='Нажмите на светящуюся точку';renderZones();
+}
 function toggleExplore(){
  if(!displayed||pending)return;
- el('hint').textContent='';
  if(explore){hideExplore();return;}
- explore=true;exploreUntil=performance.now()+9000;el('explore').setAttribute('aria-pressed','true');notify('Выберите точку в пейзаже',2000);renderZones();
+ showExplore();
 }
 function visibleZones(){
  if(!explore||!displayed||pending)return [];
@@ -108,7 +112,7 @@ function renderZones(){
 function tap(x,y){
  if(!explore){toggleExplore();return;}
  for(const q of visibleZones()){const p=C.screenToVideo(x,y,q.fit);if(C.pointInPolygon(p,q.poly)){action('next',q.z.object);return;}}
- notify('Коснитесь точки в пейзаже',1300);
+ notify('Нажмите на светящуюся точку',1300);
 }
 stage.addEventListener('pointerdown',e=>{if(e.target.closest('button,aside,#problem'))return;gesture={id:e.pointerId,x:e.clientX,y:e.clientY};try{stage.setPointerCapture(e.pointerId);}catch(_){}});
 stage.addEventListener('pointercancel',()=>{gesture=null});
@@ -133,6 +137,6 @@ function tick(t){
  if(t-tickAt>=100){tickAt=t;if(explore)renderZones();if(!el('diagnostics').hidden)showMetrics();}
  requestAnimationFrame(tick);
 }
-window.YSLab={snapshot,visibleZones:()=>visibleZones().map(z=>({id:z.z.id,object:z.z.object,center:z.center})),version:'3.0-lab'};
+window.YSLab={snapshot,visibleZones:()=>visibleZones().map(z=>({id:z.z.id,object:z.z.object,center:z.center})),version:'3.1-lab'};
 navButtons();el('poster').src=posterFor(history.current);request(history.current,'initial');requestAnimationFrame(tick);
 })();
