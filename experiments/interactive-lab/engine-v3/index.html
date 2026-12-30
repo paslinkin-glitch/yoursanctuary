@@ -4,9 +4,9 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="color-scheme" content="dark">
 <title>Твое пространство · Лаборатория</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3.1">
 <script defer src="data/runtime-data.js"></script><script defer src="core.js"></script>
-<script defer src="vendor/player.js"></script><script defer src="vendor/audio.js"></script><script defer src="app.js"></script>
+<script defer src="vendor/player.js"></script><script defer src="vendor/audio.js"></script><script defer src="app.js?v=3.1"></script>
 </head>
 <body>
 <main id="stage" aria-label="Интерактивное путешествие">
@@ -21,7 +21,7 @@
   <div id="hotspots" aria-label="Продолжения путешествия"></div>
   <div id="notice" role="status" aria-live="polite"></div>
   <section id="problem" hidden role="alert"><p id="problemText"></p><div><button id="retry" type="button">Повторить</button><button id="skip" type="button">Дальше</button><button id="restart" type="button">Начать заново</button></div></section>
-  <div class="bottom"><div id="hint">Коснитесь пейзажа, чтобы выбрать направление</div>
+  <div class="bottom"><div id="hint">Нажмите на светящуюся точку</div>
   <nav aria-label="Управление путешествием">
     <button class="icon" id="back" aria-label="Назад" title="Назад"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>
     <button class="icon" id="play" aria-label="Пауза" title="Пауза"><svg viewBox="0 0 24 24"><path d="M9 5v14m6-14v14"/></svg></button>
