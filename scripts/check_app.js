@@ -1689,6 +1689,10 @@ async function auditHiResTier() {
   check('hi-res: the swap never announces the scene a second time', starts.length === 1 && starts[0] === clip, String(starts.length));
   check('hi-res: the current 1080p frame stays on screen',
     first.classList.contains('is-current') === true);
+  // PlaybackVideo has no clock. Model normal playback so the prewarm test
+  // doesn't accidentally simulate the silent freeze covered separately.
+  first.currentTime = 1.6;
+  first.fire('timeupdate');
   await h.wait(1400);
   check('hi-res: the following scene is preloaded without a quality swap',
     h.inactive().getAttribute('src') === following.url1080,
@@ -1912,6 +1916,7 @@ function createPlaybackHarness(options) {
       return new Promise((resolve) => later(resolve, ms));
     },
     cleanup() {
+      sandbox.SanctuaryPlayer.reset();
       timers.forEach((id) => clearTimeout(id));
       timers.clear();
     }
