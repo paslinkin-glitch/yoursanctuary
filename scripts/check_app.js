@@ -3797,6 +3797,7 @@ function createAppHarness(options) {
     'suspendRuntime: suspendRuntime };\n})();'
   );
   vm.createContext(sandbox);
+  if (opts.search && opts.search.includes('freedomLab=1')) vm.runInContext(read('freedom-experiment.js'), sandbox, { filename: 'freedom-experiment.js' });
   vm.runInContext(source, sandbox, { filename: 'app.js' });
 
   return {
@@ -7476,7 +7477,44 @@ function auditUmami() {
   } finally { offline.cleanup(); }
 }
 
+async function auditFreedomExperiment() {
+  for (const choice of ['water','mountain','default']) {
+    const h=createAppHarness({search:'?freedomLab=1'});
+    try {
+      h.app().enter('fate');
+      const s=h.state(), initial=s.session.clips.slice(), prefix=initial.slice(0,20).map(sourceKey).join(',');
+      check('lab: thirty distinct sources', initial.length===30 && new Set(initial.map(sourceKey)).size===30);
+      h.player.onReady(initial[0]); await h.wait(850);
+      h.app().showFrame(18);
+      h.player.onReady(initial[18]); h.app().nextFrame();
+      check('lab: scene 20 anchor, next not guessed', s.index===19 && h.lastShow().clip.id==='u-37' && h.lastShow().following===null);
+      check('lab: no premature hotspot', h.element('freedomChoice').hidden===true);
+      h.player.onReady(initial[19]);
+      check('lab: hotspots on ready scene 20', h.element('freedomChoice').hidden===false && !s.storyActive);
+      if(choice==='default') h.app().nextFrame();
+      else h.element(choice==='water'?'freedomWater':'freedomMountain').fire('click');
+      check('lab: choice leads to scene 21', s.index===20 && h.element('freedomChoice').hidden===true && s.session.clips.length===30);
+      check('lab: prefix unchanged', s.session.clips.slice(0,20).map(sourceKey).join(',')===prefix);
+      check('lab: chosen branch', choice==='default' || s.session.clips[20].soundCategory===(choice==='water'?'water':'space'));
+      const decided=s.session.clips.map(sourceKey).join(',');
+      h.player.onReady(s.session.clips[20]); h.app().previousFrame(); h.player.onReady(s.session.clips[19]);
+      check('lab: no repeated choice when returning', h.element('freedomChoice').hidden===true);
+      h.app().nextFrame();
+      check('lab: repeat navigation stable', s.index===20 && s.session.clips.map(sourceKey).join(',')===decided);
+      h.app().showFrame(29); h.player.onReady(s.session.clips[29]); h.app().nextFrame();
+      check('lab: after scene 30 session closes', s.finaleOpen===true);
+    } finally {h.cleanup();}
+  }
+}
+
 (async () => {
+  if (process.argv.includes('--freedom-only')) {
+    await auditFreedomExperiment();
+    console.log(failures.length?'FAILED '+failures.join(' / '):'OK '+passed+' checks');
+    if(failures.length)process.exitCode=1;
+    return;
+  }
+  await auditFreedomExperiment();
   auditMetrika();
   auditUmami();
   if (ONLINE) await onlineAudit();

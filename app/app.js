@@ -701,6 +701,7 @@
   }
 
   function routeCircle() {
+    if (freedomExperiment()) return window.YSFreedomExperiment.first;
     if (state.route === 'fate') return FATE_CIRCLE;
     if (state.route === 'stars') return STARS_TOTAL;
     return ACT_SCENES;
@@ -1366,8 +1367,29 @@
     return out;
   }
 
+  function freedomLabEnabled() {
+    try {
+      return Boolean(window.YSFreedomExperiment && new URLSearchParams(location.search).get('freedomLab') === '1');
+    } catch (_) { return false; }
+  }
+
+  function freedomExperiment() {
+    return state.route === 'fate' && freedomLabEnabled();
+  }
+
+  function freedomBoundary(index) {
+    return freedomExperiment() && index === window.YSFreedomExperiment.first - 1 && !state.fate.boundaryOpened;
+  }
+
   function buildFateSession() {
     var pool = gatherFatePool();
+    if (freedomExperiment()) {
+      var experimental = window.YSFreedomExperiment.build(pool, fateSourceKey);
+      state.fate.available = experimental.length === window.YSFreedomExperiment.total;
+      state.fate.missing = Math.max(0, window.YSFreedomExperiment.total - experimental.length);
+      state.fate.maxSeen = 0;
+      return experimental.map(copyClip);
+    }
     if (pool.length < FATE_TOTAL) {
       state.fate.available = false;
       state.fate.missing = FATE_TOTAL - pool.length;
@@ -1500,6 +1522,7 @@
     state.fate.whisperShown = false;
     state.fate.whisperPending = false;
     state.fate.boundaryOpened = false;
+    hideFreedomChoice();
     state.fate.idlePaused = false;
     state.fate.idleRemaining = 0;
     state.fate.idleDueAt = 0;
@@ -1580,6 +1603,7 @@
 
   function warmFollowingFrame() {
     if (!state.inside || state.paused || state.finaleOpen || !state.session || document.hidden) return;
+    if (freedomBoundary(state.index)) return;
     if (state.index >= state.session.clips.length - FINAL_TAIL_SCENES) return;
     var following = state.session.clips[state.index + 1];
     if (!following) return;
@@ -1604,6 +1628,7 @@
     if (!clip || clip !== currentClip()) return;
     if (!state.inside) return;
     state.frameReady = true;
+    if (freedomBoundary(state.index)) showFreedomChoice();
     if (el.stage && window.SanctuaryPlayer && typeof window.SanctuaryPlayer.level === 'function') {
       el.stage.dataset.quality = window.SanctuaryPlayer.level();
     }
@@ -1666,6 +1691,7 @@
 
   function showSceneError(clip) {
     if (!state.session || state.finaleOpen) return;
+    hideFreedomChoice();
     resetSwipeDrag();
     state.errorOpen = true;
     state.frameReady = false;
@@ -1710,6 +1736,7 @@
       abortSession('scene-skip');
       return;
     }
+    if (freedomBoundary(state.index)) lockFreedomChoice('default');
     showFrame(state.index + 1, { fadeMs: 220 });
     track('scene_skip', { index: state.index });
   }
@@ -1747,6 +1774,7 @@
     var clips = state.session.clips;
     if (index < 0 || index >= clips.length) return;
     var fromIndex = state.index;
+    hideFreedomChoice();
     hideSceneError();
     if (state.index !== index && state.inside) {
       state.dwell.push(Math.max(0, nowMs() - state.frameStartedAt));
@@ -1764,7 +1792,7 @@
       el.stage.dataset.quality = quality && quality === (clip && clip.url1080) ? '1080' : '720';
       el.stage.classList.toggle('is-deep-shadow', isDeepShadowFrame(clip));
     }
-    var following = clips[index + 1] || null;
+    var following = freedomBoundary(index) ? null : (clips[index + 1] || null);
     var quietTail = index >= clips.length - FINAL_TAIL_SCENES;
     /* Nothing is warmed past the tail: the closing frame is the only picture
        left, so the spare must not spend a decoder or the last of the channel
@@ -1809,7 +1837,7 @@
     updateStageHud(index, clip);
     updateStageAudio(clip);
 
-    if (state.route === 'fate' && index === FATE_SECOND && state.fate.whisperPending && !state.fate.whisperShown) {
+    if (!freedomExperiment() && state.route === 'fate' && index === FATE_SECOND && state.fate.whisperPending && !state.fate.whisperShown) {
       state.fate.whisperPending = false;
       scheduleFateWhisper(420);
     }
@@ -1874,7 +1902,51 @@
     }
   }
 
+  // Overlay is solely presentation. Its anchors are from Lab v2's reviewed
+  // u-37 polygons; the actual video continues through the unchanged player.
+  function hideFreedomChoice() {
+    var panel = byId('freedomChoice');
+    if (panel) panel.hidden = true;
+  }
+
+  function showFreedomChoice() {
+    var panel = byId('freedomChoice');
+    if (!panel || !state.frameReady || !freedomBoundary(state.index)) return;
+    var clip = currentClip();
+    if (!clip || clip.id !== window.YSFreedomExperiment.anchor) return;
+    byId('freedomWater').textContent = state.lang === 'ru' ? 'К воде' : 'To the water';
+    byId('freedomMountain').textContent = state.lang === 'ru' ? 'К горам' : 'To the mountains';
+    panel.hidden = false;
+    // Scale normalized video coordinates through the same cover fit.
+    var video = window.SanctuaryPlayer.active();
+    if (!el.stage || !video || !video.videoWidth || !video.videoHeight) return;
+    var w=el.stage.clientWidth, h=el.stage.clientHeight;
+    if (!w || !h) return;
+    var scale=Math.max(w/video.videoWidth,h/video.videoHeight);
+    var vw=video.videoWidth*scale, vh=video.videoHeight*scale;
+    [['freedomWater',.455,.625],['freedomMountain',.405,.25]].forEach(function(z) {
+      var button=byId(z[0]);
+      button.style.left=(w/2+(z[1]-.5)*vw)+'px';
+      button.style.top=(h/2+(z[2]-.5)*vh)+'px';
+    });
+  }
+
+  function lockFreedomChoice(choice) {
+    if (!freedomBoundary(state.index) || !state.session) return;
+    state.session.clips = window.YSFreedomExperiment.choose(state.session.clips, choice);
+    state.fate.boundaryOpened = true;
+    hideFreedomChoice();
+    track('freedom_lab_choice', { choice: choice, position: state.index + 1 });
+  }
+
+  function chooseFreedomDirection(choice) {
+    if (!state.inside || state.paused || state.errorOpen || !state.frameReady || !freedomBoundary(state.index)) return;
+    lockFreedomChoice(choice);
+    nextFrame();
+  }
+
   function closeStoryChoice() {
+    hideFreedomChoice();
     var panel = byId('storyChoice');
     if (panel) panel.hidden = true;
     if (el.stage) el.stage.classList.remove('is-story-active');
@@ -1935,7 +2007,10 @@
       return;
     }
     var nextIndex = state.index + 1;
-    if (state.route === 'fate') {
+    if (freedomExperiment()) {
+      if (freedomBoundary(state.index)) lockFreedomChoice('default');
+      state.fate.maxSeen = Math.max(state.fate.maxSeen, nextIndex);
+    } else if (state.route === 'fate') {
       if (state.index === FATE_BOUNDARY && nextIndex === FATE_SECOND && !state.fate.boundaryOpened) {
         state.fate.boundaryOpened = true;
         state.fate.whisperPending = false;
@@ -1973,6 +2048,7 @@
      A drag that ends without a swipe hands the spare back to the frame on screen. */
   function intendSwipe(direction) {
     if (!state.session || !state.inside || state.paused || state.finaleOpen || state.storyActive) return false;
+    if (direction > 0 && freedomBoundary(state.index)) return false;
     if (state.index >= state.session.clips.length - FINAL_TAIL_SCENES) return false;
     var player = window.SanctuaryPlayer;
     if (!player || typeof player.intend !== 'function') return false;
@@ -3384,6 +3460,14 @@
   }
 
   function bindCompass() {
+    on(byId('freedomWater'), 'click', function(event) {
+      if (event.stopPropagation) event.stopPropagation();
+      if (!consumeControlSwipeClick()) chooseFreedomDirection('water');
+    });
+    on(byId('freedomMountain'), 'click', function(event) {
+      if (event.stopPropagation) event.stopPropagation();
+      if (!consumeControlSwipeClick()) chooseFreedomDirection('mountain');
+    });
     on(byId('chooseJourney'), 'click', function () { selectStory('journey'); });
     on(byId('chooseStars'), 'click', function () { selectStory('stars'); });
     on(byId('continueFlow'), 'click', function () { continueRandom(); });
@@ -3548,7 +3632,7 @@
 
   function attachAnalytics() {
     var originalHost = /^(www\.)?yoursanctuary\.ru$/i.test(location.hostname);
-    if (new URLSearchParams(location.search).has('verify') ||
+    if (freedomLabEnabled() || new URLSearchParams(location.search).has('verify') ||
         (!originalHost && !/^(app\.yoursanctuary\.ru|digital-sanctuary\.website\.twcstorage\.ru)$/i.test(location.hostname)) ||
         navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl === true) {
       pendingAnalytics = null;
@@ -3584,6 +3668,7 @@
   }
 
   function attachServiceWorker() {
+    if (freedomLabEnabled()) return;
     window.addEventListener('load', function () {
       window.setTimeout(function () {
         if (!('serviceWorker' in navigator)) return;
@@ -3764,6 +3849,7 @@
       };
     }
     on(window, 'resize', refitVisibleStoryCaption);
+    if (freedomLabEnabled()) on(window, 'resize', showFreedomChoice);
     if (document.fonts && typeof document.fonts.addEventListener === 'function') {
       document.fonts.addEventListener('loadingdone', refitVisibleStoryCaption);
     }

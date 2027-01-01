@@ -232,6 +232,10 @@ new MutationObserver(format).observe(el,{childList:true,characterData:true,subtr
       <p class="stage-hint-gift" id="stageHintGift" hidden></p>
       <p class="stage-hint-line"><span id="stageHintSwipe">Листайте вверх/вниз</span></p>
     </div>
+    <div id="freedomChoice" class="freedom-choice" hidden role="group" aria-label="Выбрать направление">
+      <button id="freedomWater" type="button">К воде</button>
+      <button id="freedomMountain" type="button">К горам</button>
+    </div>
     <section id="storyChoice" class="story-choice" hidden aria-label="Choose a story">
       <div class="choice-panel" id="choicePanel" tabindex="-1">
         <p class="choice-title" id="choiceTitle">Выбери свой путь</p>
@@ -366,6 +370,7 @@ new MutationObserver(format).observe(el,{childList:true,characterData:true,subtr
   <script src="./player.js?v=242" defer></script>
   <script src="./buffer.js?v=242" defer></script>
   <script src="./audio.js?v=242" defer></script>
+  <script src="./freedom-experiment.js?v=242" defer></script>
   <script src="./app.js?v=242" defer></script>
   <script src="./diagnostics.js?v=242" defer></script></body>
 </html>
