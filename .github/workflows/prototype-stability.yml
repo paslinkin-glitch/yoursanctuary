@@ -28,13 +28,18 @@ jobs:
           for file in index.html app.js style.css sw.js manifest.json diagnostics.js freedom-v2.js player.js buffer.js audio.js videos-data.js videos-pexels.js videos-unified.js; do
             curl -fsSL --retry 3 --max-time 30 "$PROTOTYPE_URL$file" -o "app/$file"
           done
+          for file in player.js buffer.js audio.js videos-data.js videos-pexels.js videos-unified.js; do
+            git show HEAD:app/$file | cmp - app/$file
+          done
           grep -q 'prototype.yoursanctuary.ru/release-candidate/' app/index.html
-          grep -q 'freedom-v2.js?v=243' app/index.html
+          grep -q 'freedom-v2.js?v=244' app/index.html
           python - <<'PY'
           from pathlib import Path
           p=Path('scripts/check_app.js')
           s=p.read_text().replace("check('seo: the app canonical is the live S3 address',\n  indexHtml.indexOf('<link rel=\"canonical\" href=\"' + LIVE_APP_URL + '\">')", "check('seo: prototype has isolated canonical',\n  indexHtml.indexOf('<link rel=\"canonical\" href=\"https://prototype.yoursanctuary.ru/release-candidate/\">')").replace("/'noindex, follow'/.test(indexHtml)", "/'noindex, nofollow'/.test(indexHtml) && /content=\"noindex, nofollow\"/.test(indexHtml)")
+          s=s.replace('v243','v244').replace("'243'","'244'").replace('?v=243','?v=244')
           p.write_text(s)
+          p=Path('scripts/check_choice_minimal.js');p.write_text(p.read_text().replace('v243','v244'))
           PY
       - name: Exact production test suite (prototype SEO expectation only adapted)
         run: |
