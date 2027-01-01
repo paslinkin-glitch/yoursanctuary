@@ -1074,6 +1074,13 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     if (video.style) video.style.setProperty('--fade-ms', '0ms');
     video.classList.remove('is-outgoing');
     video.classList.remove('is-sealed');
+    // Pausing alone may leave the old transfer running. Detach only after
+    // the outgoing image is fully hidden, never while it covers a cold load.
+    if (reserveLinkForPlayback()) {
+      if (video === next) nextSrc = '';
+      releaseSlot(video);
+      return;
+    }
     if (!backgroundLoadAllowed()) {
       /* The cancelled frame leaves the screen by pause, not by a teardown:
          no new load, no removed src, no second decoder. */
@@ -1714,12 +1721,21 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
 
   /* The spare slot is only rewritten once the new frame is comfortable, so the
      pipeline rebuild never lands on top of the first frames of the cut. */
+  // Let the active stream keep the full link on a metered or slow radio.
+  // A reported 4G downlink can greatly exceed sustained throughput.
+  function reserveLinkForPlayback() {
+    var info = connectionInfo();
+    return info.type === 'cellular' || info.saveData ||
+      /^(slow-2g|2g|3g)$/.test(info.effectiveType) ||
+      (info.downlink > 0 && info.downlink < 2);
+  }
+
   function schedulePrewarm(forward) {
     window.clearTimeout(warmTimer);
     warmTimer = 0;
     var clip = warmTargetFor(forward);
     warmClip = clip;
-    if (!clip) {
+    if (!clip || reserveLinkForPlayback()) {
       warmWanted = false;
       return;
     }
@@ -1737,7 +1753,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     var tries = 0;
     function attempt() {
       warmTimer = 0;
-      if (!clip || clip !== warmClip) return;
+      if (!clip || clip !== warmClip || reserveLinkForPlayback()) return;
       if (document.hidden || manualPaused || frozen || isSuspended()) return;
       if (!canPrewarm()) {
         tries += 1;
@@ -1837,6 +1853,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
      lifts. The visible slot is never touched, and a real show() supersedes the
      hint. Without it the first step back can only start after the swipe. */
   function intend(clip) {
+    if (reserveLinkForPlayback()) return false;
     if (!clip || !initiated || !current || !next) return false;
     cancelLoopCrossfade(false);
     if (document.hidden || manualPaused || frozen || isSuspended()) return false;
