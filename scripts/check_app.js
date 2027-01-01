@@ -7509,8 +7509,7 @@ async function auditFreedomV2() {
 }
 
 (async () => {
-  await auditFreedomV2();
-  if(process.argv.includes('--freedom-v2-only')) {console.log(failures.length?'FAILED '+failures.join('\n'):'OK '+passed+' freedom V2 checks');process.exitCode=failures.length?1:0;return;}
+  if(process.argv.includes('--freedom-v2-only')) {await auditFreedomV2();console.log(failures.length?'FAILED '+failures.join('\n'):'OK '+passed+' freedom V2 checks');process.exitCode=failures.length?1:0;return;}
   auditMetrika();
   auditUmami();
   if (ONLINE) await onlineAudit();
@@ -7554,6 +7553,7 @@ async function auditFreedomV2() {
   await auditServiceWorker();
   await auditShareAndRouteAudio();
   await auditKeyboard();
+  await auditFreedomV2();
   const total = passed + failures.length;
   if (failures.length) {
     const summary = 'FAILED ' + failures.length + ' of ' + total;
