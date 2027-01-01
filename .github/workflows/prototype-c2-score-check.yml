@@ -1,0 +1,54 @@
+name: Prototype C2 — verify temporary score on three routes
+on:
+  push:
+    branches: ['ys/freedom-c-preview-20270101']
+    paths: ['.github/workflows/prototype-c2-score-check.yml']
+permissions:
+  contents: read
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        route: ['journey','stars','fate']
+    env:
+      ROUTE: ${{ matrix.route }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Verify live route and actual audio playback
+        run: |
+          cat > score-check.cjs <<'JS'
+          const {chromium,devices}=require('playwright');const assert=require('node:assert/strict');
+          const route=process.env.ROUTE,expected=route==='fate'?null:'prototype_'+route;
+          async function run(){
+            const browser=await chromium.launch();
+            try{
+              const ctx=await browser.newContext({...devices['Pixel 7'],serviceWorkers:'allow'});
+              const p=await ctx.newPage();const audio=[],errors=[];
+              p.on('pageerror',e=>errors.push(String(e)));p.on('response',r=>{if(r.url().includes('.m4a'))audio.push({url:r.url(),status:r.status()});});
+              await p.goto('https://prototype.yoursanctuary.ru/release-candidate/?app=1&route='+route+'&lang=ru&freedomV2=1&verify=score-test',{waitUntil:'domcontentloaded'});
+              await p.waitForFunction(()=>document.querySelector('script[src*="audio.js?v=250-c2"]'),null,{timeout:45000});
+              async function ready(old=''){await p.waitForFunction(old=>{const v=document.querySelector('video.is-current');return v&&v.currentSrc&&v.currentSrc!==old&&v.readyState>=2&&!v.paused&&v.currentTime>.05;},old,{timeout:45000});return p.locator('video.is-current').evaluate(v=>v.currentSrc);}
+              let src=await ready();
+              const btn=p.locator('#stageHoldHint');
+              await btn.click();await p.waitForFunction(()=>document.querySelector('video.is-current')?.paused,null,{timeout:10000});await btn.click();await p.waitForFunction(()=>!document.querySelector('video.is-current')?.paused,null,{timeout:12000});
+              await p.waitForFunction(expected=>{const s=window.SanctuaryAudio?.snapshot?.();return s?.playing&&s.music&&(expected?s.music===expected:!s.music.includes('prototype_'));},expected,{timeout:25000});
+              const start=await p.evaluate(()=>SanctuaryAudio.snapshot());
+              assert.equal(start.route,route);
+              for(let i=0;i<5;i++){await p.locator('body').press('ArrowDown');src=await ready(src);await p.waitForFunction(key=>window.SanctuaryAudio?.snapshot?.().music===key&&window.SanctuaryAudio?.snapshot?.().playing,start.music,{timeout:15000});}
+              const end=await p.evaluate(()=>SanctuaryAudio.snapshot());assert(end.offset>start.offset&&end.music===start.music&&end.master===false);
+              if(expected){assert(audio.some(r=>r.url.includes('/prototype/temporary-score-20270101/'+route+'-prototype.m4a')&&(r.status===200||r.status===206)),'new M4A not loaded');assert(!audio.some(r=>r.url.includes('/audio-v2/music/story/')),'original score still loaded');}
+              else assert(!audio.some(r=>r.url.includes('/prototype/temporary-score-20270101/')),'Freedom loaded temporary score');
+              assert(!errors.length,errors.join('\n'));console.log('PASS '+JSON.stringify({route,key:end.music,offsetStart:start.offset,offsetEnd:end.offset,playing:end.playing,scenes:6,audio,errors}));
+            }finally{await browser.close();}
+          }run().catch(e=>{console.error(e);process.exitCode=1});
+          JS
+          node --check score-check.cjs
+          node score-check.cjs
