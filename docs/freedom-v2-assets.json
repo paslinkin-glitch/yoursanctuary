@@ -1,0 +1,326 @@
+[
+  {
+    "filename": "hd02-1080.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/hd02-1080.mp4",
+    "size": 8759522,
+    "sha256": "6dffa181666d8197a0c497f9c3bb4409f160a3094d2463e0f61a5f3329ff045e",
+    "scene": "hd02",
+    "source": "https://www.pexels.com/video/two-people-walking-in-winter-seen-from-above-11024368/",
+    "license": "Pexels License, free use"
+  },
+  {
+    "filename": "hd02-720.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/hd02-720.mp4",
+    "size": 3773433,
+    "sha256": "0e9f6763b3a9b3d14f116b58b082b4aa95b5110a3a66bc8eb821c6fcc8b75f10",
+    "scene": "hd02",
+    "source": "https://www.pexels.com/video/two-people-walking-in-winter-seen-from-above-11024368/",
+    "license": "Pexels License, free use"
+  },
+  {
+    "filename": "hd05-1080.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/hd05-1080.mp4",
+    "size": 9444894,
+    "sha256": "0f2169b89b94e7c6c1b328c675fb6bb9826eba86bce673d01a475dcf27380b2f",
+    "scene": "hd05",
+    "source": "https://www.pexels.com/video/aerial-view-of-shipwreck-on-rocky-shoreline-35681197/",
+    "license": "Pexels License, free use"
+  },
+  {
+    "filename": "hd05-720.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/hd05-720.mp4",
+    "size": 4649165,
+    "sha256": "78b54f13c850ec60f486b3c4b15a78ecf70fee426d63dfe1b116508bf3c641ca",
+    "scene": "hd05",
+    "source": "https://www.pexels.com/video/aerial-view-of-shipwreck-on-rocky-shoreline-35681197/",
+    "license": "Pexels License, free use"
+  },
+  {
+    "filename": "hd06-1080.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/hd06-1080.mp4",
+    "size": 8918906,
+    "sha256": "9802d226e97669da49328347750f247d14c5ce1b8a7ce091a0745b835908e9cf",
+    "scene": "hd06",
+    "source": "https://www.pexels.com/video/scenic-train-crossing-over-mountain-viaduct-29743808/",
+    "license": "Pexels License, free"
+  },
+  {
+    "filename": "hd06-720.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/hd06-720.mp4",
+    "size": 3747201,
+    "sha256": "fa2b903abc96b972c72165fd2132aa7911cc5dca07b30f68fdd58711febd88b1",
+    "scene": "hd06",
+    "source": "https://www.pexels.com/video/scenic-train-crossing-over-mountain-viaduct-29743808/",
+    "license": "Pexels License, free"
+  },
+  {
+    "filename": "coh07-1080.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/coh07-1080.mp4",
+    "size": 2896193,
+    "sha256": "258b8f54e76eb6a9839402b9b288d200442c6153950cd7ef2e262861acc90b71",
+    "scene": "u-55",
+    "source": "https://www.pexels.com/video/serene-sunset-stroll-on-reflective-beach-37761814/",
+    "license": "Pexels License; private experimental prototype only"
+  },
+  {
+    "filename": "coh07-720.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/coh07-720.mp4",
+    "size": 1011320,
+    "sha256": "4569711156ab48851a6fa6e91eaba0b949e398c51888721b2d1794430ba76bdf",
+    "scene": "u-55",
+    "source": "https://www.pexels.com/video/serene-sunset-stroll-on-reflective-beach-37761814/",
+    "license": "Pexels License; private experimental prototype only"
+  },
+  {
+    "filename": "coh09-1080.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/coh09-1080.mp4",
+    "size": 10313568,
+    "sha256": "3f1858025cf8d3bb4eae2391e66c37d09621b8272c3512392494f1f5862b9c74",
+    "scene": "u-38",
+    "source": "https://www.pexels.com/video/a-large-flock-of-birds-flying-over-a-city-27792740/",
+    "license": "Pexels License; private experimental prototype only"
+  },
+  {
+    "filename": "coh09-720.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/coh09-720.mp4",
+    "size": 4064455,
+    "sha256": "a8bc5b0cd83dcc06ef77205c5833c05abe772e8bb7ddc2d25763935b44c0f904",
+    "scene": "u-38",
+    "source": "https://www.pexels.com/video/a-large-flock-of-birds-flying-over-a-city-27792740/",
+    "license": "Pexels License; private experimental prototype only"
+  },
+  {
+    "filename": "hd10-1080.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/hd10-1080.mp4",
+    "size": 5366885,
+    "sha256": "091f58f02bb6c513df22ccf6dd6f3e02be78ef0cce87a9e3f7a5e4ca8edf9eb4",
+    "scene": "hd10",
+    "source": "https://www.pexels.com/video/drone-over-peruvian-sand-dunes-at-sunrise-32055580/",
+    "license": "Pexels License (Free)"
+  },
+  {
+    "filename": "hd10-720.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/hd10-720.mp4",
+    "size": 2097310,
+    "sha256": "18ab7c28df5ba2ad6867623ed2403134d09d0d9993c423a73360c53ec60d5acf",
+    "scene": "hd10",
+    "source": "https://www.pexels.com/video/drone-over-peruvian-sand-dunes-at-sunrise-32055580/",
+    "license": "Pexels License (Free)"
+  },
+  {
+    "filename": "arch11-1080.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/arch11-1080.mp4",
+    "size": 3552012,
+    "sha256": "78874cdd937c562aa67302a98a1189060a3c9c731652d7e80505cdb041461805",
+    "scene": "arch11",
+    "source": "https://mixkit.co/free-stock-video/pedestrian-bridge-of-a-river-in-an-aerial-view-49864/",
+    "license": "Mixkit Stock Video Free License; private editorial prototype only"
+  },
+  {
+    "filename": "arch11-720.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/arch11-720.mp4",
+    "size": 1006584,
+    "sha256": "3842a87457c295e7b4a9e46d2ca893490a772947f6d6c68b893379db4c288866",
+    "scene": "arch11",
+    "source": "https://mixkit.co/free-stock-video/pedestrian-bridge-of-a-river-in-an-aerial-view-49864/",
+    "license": "Mixkit Stock Video Free License; private editorial prototype only"
+  },
+  {
+    "filename": "coh12-1080.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/coh12-1080.mp4",
+    "size": 9761666,
+    "sha256": "a9895257d0a9b632b613fa3e5162b7f2a61d459d0bd63be70a3c38462cd90431",
+    "scene": "arch12",
+    "source": "https://www.pexels.com/video/spiral-architectural-view-with-central-tree-34463972/",
+    "license": "Pexels License; private experimental prototype only"
+  },
+  {
+    "filename": "coh12-720.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/coh12-720.mp4",
+    "size": 4060722,
+    "sha256": "b05be60902e01ce35cfb95309c946c114fd8c9abcbeabb566dad75b85f76ddb0",
+    "scene": "arch12",
+    "source": "https://www.pexels.com/video/spiral-architectural-view-with-central-tree-34463972/",
+    "license": "Pexels License; private experimental prototype only"
+  },
+  {
+    "filename": "coh16-1080.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/coh16-1080.mp4",
+    "size": 5902014,
+    "sha256": "0229c61af19aac4f75b3ef5eff6d00c181413052c574955b18910d88ebc57cbf",
+    "scene": "hd16",
+    "source": "https://www.pexels.com/video/aerial-view-of-breaking-ice-on-dark-water-36298433/",
+    "license": "Pexels License; private experimental prototype only"
+  },
+  {
+    "filename": "coh16-720.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/coh16-720.mp4",
+    "size": 2499089,
+    "sha256": "c59eacc113691d1e5bd5c49968f315b076c38d3e2e68051e196b678f0a21b500",
+    "scene": "hd16",
+    "source": "https://www.pexels.com/video/aerial-view-of-breaking-ice-on-dark-water-36298433/",
+    "license": "Pexels License; private experimental prototype only"
+  },
+  {
+    "filename": "arch17-1080.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/arch17-1080.mp4",
+    "size": 6667821,
+    "sha256": "7659e05320ae2586d04b8f265b3ac0e9b082c173c0e99567bb698c62c6bc7b01",
+    "scene": "arch17",
+    "source": "https://www.pexels.com/video/the-interior-of-a-church-with-a-sun-shining-through-the-windows-16668211/",
+    "license": "Pexels License"
+  },
+  {
+    "filename": "arch17-720.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/arch17-720.mp4",
+    "size": 2297202,
+    "sha256": "e67111e4c82c46dc3fe866910ef2281f1030cbfaef877237cb3a3af7cf791092",
+    "scene": "arch17",
+    "source": "https://www.pexels.com/video/the-interior-of-a-church-with-a-sun-shining-through-the-windows-16668211/",
+    "license": "Pexels License"
+  },
+  {
+    "filename": "hd18-1080.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/hd18-1080.mp4",
+    "size": 8818726,
+    "sha256": "fd5fabc56e3864367271e724e532b22ac59e7b8f7c6ed056a0dff3e07a556c84",
+    "scene": "hd18",
+    "source": "https://mixkit.co/free-stock-video/experienced-mountain-climber-climbing-a-rock-43322/",
+    "license": "Mixkit Stock Video Free License"
+  },
+  {
+    "filename": "hd18-720.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/hd18-720.mp4",
+    "size": 3781614,
+    "sha256": "d94fb08940435bddba09ac68d74bffc8a38a5bd55296b958be02e6204138365f",
+    "scene": "hd18",
+    "source": "https://mixkit.co/free-stock-video/experienced-mountain-climber-climbing-a-rock-43322/",
+    "license": "Mixkit Stock Video Free License"
+  },
+  {
+    "filename": "choice20-photo-1080.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/choice20-photo-1080.mp4",
+    "size": 4233694,
+    "sha256": "5cbd29f37f58aa14ee8bb215ee2320dfb14d2c18cd8c01945d715635b19f4278",
+    "scene": "u-37",
+    "source": "https://www.pexels.com/photo/dirt-road-under-starry-sky-1497304/",
+    "license": "Pexels License"
+  },
+  {
+    "filename": "choice20-photo-720.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/choice20-photo-720.mp4",
+    "size": 1812947,
+    "sha256": "cacb2fbe26c03e6d16ce3da94ec809ea3c8ca73155948ade02441a95b809ea34",
+    "scene": "u-37",
+    "source": "https://www.pexels.com/photo/dirt-road-under-starry-sky-1497304/",
+    "license": "Pexels License"
+  },
+  {
+    "filename": "hd21-1080.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/hd21-1080.mp4",
+    "size": 9007165,
+    "sha256": "7add409f917e1fbdfe9f90f716e550b35116336446d9223cbf751caa0ad0beae",
+    "scene": "hd21",
+    "source": "https://www.pexels.com/video/aerial-view-of-golden-gate-bridge-in-fog-30846618/",
+    "license": "Pexels License (Free)"
+  },
+  {
+    "filename": "hd21-720.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/hd21-720.mp4",
+    "size": 3265589,
+    "sha256": "4937c45e9ed3ba2dca1959b61939c38ed449614d77a02eb8c9e97041ea89430a",
+    "scene": "hd21",
+    "source": "https://www.pexels.com/video/aerial-view-of-golden-gate-bridge-in-fog-30846618/",
+    "license": "Pexels License (Free)"
+  },
+  {
+    "filename": "hd23-1080.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/hd23-1080.mp4",
+    "size": 6504350,
+    "sha256": "c5ca94993267be775685ce26afd0a00bf6164e926b72aa453fc5f8a9c51fd7e5",
+    "scene": "hd23",
+    "source": "https://www.pexels.com/video/wild-horses-running-through-snowy-landscape-29291314/",
+    "license": "Pexels License, free; downloaded official endpoint"
+  },
+  {
+    "filename": "hd23-720.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/hd23-720.mp4",
+    "size": 3770171,
+    "sha256": "7c0f2c4f9569ef7a50957523c4c24a3663e40eac0514fdc982b6d43aec414c04",
+    "scene": "hd23",
+    "source": "https://www.pexels.com/video/wild-horses-running-through-snowy-landscape-29291314/",
+    "license": "Pexels License, free; downloaded official endpoint"
+  },
+  {
+    "filename": "hd24-1080.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/hd24-1080.mp4",
+    "size": 9632048,
+    "sha256": "a9e68b22c4cb0a08090acbafd1a42e375d465863848350a6d0970159aa6fe847",
+    "scene": "hd24",
+    "source": "https://www.pexels.com/video/flock-of-birds-flying-over-the-sea-12374658/",
+    "license": "Pexels License, free; downloaded official endpoint"
+  },
+  {
+    "filename": "hd24-720.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/hd24-720.mp4",
+    "size": 3862489,
+    "sha256": "562314a8b84bdbb576266cd5740521e4f50ea086142fd7addb92b80fcee1277e",
+    "scene": "hd24",
+    "source": "https://www.pexels.com/video/flock-of-birds-flying-over-the-sea-12374658/",
+    "license": "Pexels License, free; downloaded official endpoint"
+  },
+  {
+    "filename": "hd25-1080.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/hd25-1080.mp4",
+    "size": 8495589,
+    "sha256": "bea8330c5932133d439a6ba6ec2728ed006a698b32c5faf214cfd77939b32895",
+    "scene": "hd25",
+    "source": "https://www.pexels.com/video/hikers-exploring-mountain-valley-landscape-34174003/",
+    "license": "Pexels License (Free)"
+  },
+  {
+    "filename": "hd25-720.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/hd25-720.mp4",
+    "size": 4532972,
+    "sha256": "43f61764903f0f32cfb37f198e06982de5ef5b5c0647a1e31f5f7cb91c9a5593",
+    "scene": "hd25",
+    "source": "https://www.pexels.com/video/hikers-exploring-mountain-valley-landscape-34174003/",
+    "license": "Pexels License (Free)"
+  },
+  {
+    "filename": "coh27-1080.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/coh27-1080.mp4",
+    "size": 4389155,
+    "sha256": "8080bde1ace20357a4a6d7e5e536afc1ea7a287a126bdc9e63fc1b728284d404",
+    "scene": "hd27",
+    "source": "https://www.pexels.com/video/man-walking-on-a-dusty-road-15308532/",
+    "license": "Pexels License; private experimental prototype only"
+  },
+  {
+    "filename": "coh27-720.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/coh27-720.mp4",
+    "size": 1733854,
+    "sha256": "8a7d390232d8b43dc1bc984dd40f0cc185acafff6d25776426abde751b1d3771",
+    "scene": "hd27",
+    "source": "https://www.pexels.com/video/man-walking-on-a-dusty-road-15308532/",
+    "license": "Pexels License; private experimental prototype only"
+  },
+  {
+    "filename": "arch28-1080.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/arch28-1080.mp4",
+    "size": 7324710,
+    "sha256": "dbca826d14b88f861997e7cb67d64327f5125584c2e66e653159b73c3ad798aa",
+    "scene": "arch28",
+    "source": "https://www.pexels.com/video/diver-exploring-underwater-cave-with-sun-rays-33994571/",
+    "license": "Pexels License"
+  },
+  {
+    "filename": "arch28-720.mp4",
+    "s3_key": "new_relise_v2/freedom_dramaturgy_20270101/arch28-720.mp4",
+    "size": 3314483,
+    "sha256": "22f064bb2acc921614ec6fdd861393bf95599203e6400c0e3462b724dcb1dbdf",
+    "scene": "arch28",
+    "source": "https://www.pexels.com/video/diver-exploring-underwater-cave-with-sun-rays-33994571/",
+    "license": "Pexels License"
+  }
+]

@@ -2890,3 +2890,19 @@ body.is-pwa #entry:not([hidden]) .entry-swipe-hint { display:inline-flex!importa
     width: min(calc(100% - 2 * var(--gutter)), 30rem);
   }
 }
+
+/* Freedom experiment overlay: the lake remains the actual current video. */
+.freedom-choice[hidden]{display:none!important}
+.freedom-choice{position:absolute;inset:0;z-index:12;pointer-events:none}
+.freedom-choice button{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;min-width:64px;min-height:62px;display:grid;justify-items:center;align-content:center;gap:7px;padding:4px;color:#fff;background:none;border:0;font:400 15px/1.4 "YS Story Helvetica",Helvetica,sans-serif;text-shadow:0 1px 5px #000;letter-spacing:.025em}
+#freedomWater{left:50%;top:62%}
+#freedomMountain{left:60%;top:24%}
+.freedom-choice button::before{content:'';width:11px;height:11px;border-radius:50%;background:#fff7e0;border:1px solid #fffdf2;box-shadow:0 0 0 4px #faf1db36,0 0 12px 4px #fff1c99c,0 0 25px 8px #f0d8a53b;animation:freedom-glow 2.8s ease-in-out infinite}
+.freedom-choice button:focus-visible::before{outline:2px solid white;outline-offset:6px}
+@keyframes freedom-glow{50%{opacity:.6;transform:scale(.86)}}
+@media(prefers-reduced-motion:reduce){.freedom-choice button::before{animation:none}}
+
+/* Freedom choice: remain in the existing 30-scene session. */
+#freedomContinue{left:50%;top:78%;min-width:140px;min-height:44px;font-weight:300;opacity:.95;text-shadow:0 1px 8px #000,0 0 14px #0008}
+#freedomContinue::before{display:none}
+#freedomContinue:focus-visible{outline:1px solid #fffe;outline-offset:3px}
