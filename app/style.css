@@ -2398,6 +2398,30 @@ body.is-pwa.is-hint-gone .entry-swipe-hint{display:none!important}
 .stage-hint-gift{max-width:30ch;margin:0 0 3px;font-family:var(--serif);font-style:italic;font-weight:400;font-size:clamp(16px,4.4vw,21px);line-height:1.35;letter-spacing:.01em;text-transform:none;color:var(--player-gold);}
 .stage-hint-line{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 10px;margin:0;}
 body:not(.is-inside) .stage-hint{display:none!important}
+/* Keep the gesture separate from the captions and bottom actions. */
+#stage .stage-hint { top:30%; bottom:auto; }
+.stage-hint .stage-hint-line {
+  flex-direction:column;
+  gap:8px;
+  max-width:min(82vw,340px);
+  color:#fff;
+  text-shadow:0 1px 4px #000,0 1px 14px #000;
+  font-size:clamp(12px,1.6dvh,14px);
+  text-transform:none;
+  letter-spacing:.025em;
+}
+.stage-hint-line::before {
+  content:"";
+  width:11px;
+  height:11px;
+  border-top:1.5px solid currentColor;
+  border-left:1.5px solid currentColor;
+  rotate:45deg;
+  filter:drop-shadow(0 1px 3px #000);
+}
+@media (prefers-reduced-motion:no-preference) {
+  .stage-hint-line::before { animation:entry-gesture-rise 1.8s ease-in-out 2; }
+}
 
 
 /* v216 — one fixed stage with full-bleed video layers; the HUD is a

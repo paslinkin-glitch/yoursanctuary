@@ -3172,6 +3172,56 @@ async function auditBackwardSwipe() {
 
 /* ------------------------------------- stalled playback (runtime) */
 
+async function auditFastNavigationAndSilentFreeze() {
+  const assert = require('node:assert/strict');
+  for (const route of ['journey', 'stars', 'fate']) {
+    const h = createAppHarness({ search: '?app=1&route=' + route });
+    try {
+      const state = h.state();
+      assert.equal(state.route, route);
+      h.player.onReady(state.session.clips[0]);
+      fireTap(h, 195, 420);
+      assert.equal(h.element('stageHint').hidden, false, route + ': tap preserves hint');
+      for (let i = 0; i < 3; i++) {
+        fireSwipe(h, 590, 320);
+        assert.equal(state.index, i + 1, route + ': separate swipe');
+        assert.equal(h.element('stageHint').hidden, true);
+        await h.wait(140);
+      }
+      const stage = h.element('stage');
+      stage.fire('wheel', { deltaY: -100 });
+      stage.fire('wheel', { deltaY: -8 });
+      assert.equal(state.index, 2, route + ': ignore inertia');
+      await h.wait(160);
+      stage.fire('wheel', { deltaY: -100 });
+      assert.equal(state.index, 1, route + ': accept new wheel gesture');
+    } finally { h.cleanup(); }
+  }
+
+  const frozen = createPlaybackHarness();
+  const paused = createPlaybackHarness();
+  const moving = createPlaybackHarness();
+  const clip = sceneClip('silent-freeze');
+  const players = [frozen, paused, moving];
+  try {
+    for (const h of players) h.player.show(clip);
+    await frozen.wait(150);
+    for (const h of players) h.current().currentTime = 2.2;
+    paused.player.pause();
+    for (let i = 0; i < 9; i++) {
+      moving.current().currentTime += 0.3;
+      await frozen.wait(500);
+    }
+    assert.equal(frozen.player.level(), '720', 'recover without waiting or stalled');
+    assert.equal(frozen.current().currentTime, 2.2, 'restore the same timestamp');
+    assert.equal(paused.player.level(), '1080', 'respect manual pause');
+    assert.equal(paused.current().paused, true);
+    assert.equal(moving.player.level(), '1080', 'keep progressing stream');
+  } finally {
+    for (const h of players) { h.player.reset(); h.cleanup(); }
+  }
+}
+
 async function auditStallRecovery() {
   /* 3. A 1080p frame that starts and then freezes must switch to the 720p
    * version of the same clip through the spare slot, keeping the last frame. */
@@ -7424,6 +7474,7 @@ function auditUmami() {
   await auditSwipeStorm();
   await auditMobilePrewarm();
   await auditBackwardSwipe();
+  await auditFastNavigationAndSilentFreeze();
   await auditStallRecovery();
   await auditStallPause();
   await auditThresholdFog();
