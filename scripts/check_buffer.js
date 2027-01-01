@@ -67,9 +67,13 @@ check('css: the veil sits above the picture and below the HUD',
   /\.video-buffer-veil\s*\{[^}]*z-index:\s*4/.test(css) &&
   /\.video-buffer-note\s*\{[^}]*z-index:\s*4/.test(css) &&
   /\.hud\s*\{[^}]*z-index:\s*5/.test(css));
+// Match the veil and note in every media query, including their pseudo-elements.
+// A version comment cannot delimit CSS after a stylesheet reorganization.
+const bufferRules = css.replace(/\/\*[\s\S]*?\*\//g, '')
+  .match(/[^{}]*\.video-buffer-(?:veil|note)\b[^{}]*\{[^{}]*\}/g) || [];
 check('css: no spinner, blur or blend mode is introduced',
-  !/@keyframes|animation:[^;]*(?:spin|rotate|pulse)/i.test(css.slice(css.indexOf('.video-buffer-veil'), css.indexOf('v166'))) &&
-  !/filter\s*:|backdrop-filter|mix-blend-mode/.test(css.slice(css.indexOf('.video-buffer-veil'), css.indexOf('v166'))));
+  bufferRules.length >= 4 && bufferRules.every(rule =>
+    !/(?:animation(?:-name)?|filter|mix-blend-mode)\s*:/i.test(rule)));
 check('css: reduced motion keeps the plain, instant change',
   /@media\(prefers-reduced-motion:reduce\) \{\s*\.video-buffer-veil,\.video-buffer-note \{ transition:none; \}/.test(css));
 
