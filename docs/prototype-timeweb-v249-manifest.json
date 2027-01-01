@@ -1,0 +1,334 @@
+{
+  "version": 249,
+  "origin": "https://s3.twcstorage.ru/digital-sanctuary/prototype/site-v249/",
+  "public": "https://prototype.yoursanctuary.ru/",
+  "worker": "ys-prototype-timeweb",
+  "sourceCommit": "0355580c0eecfc169280ca8e010c0397317227d9",
+  "files": [
+    {
+      "name": "index.html",
+      "size": 681,
+      "sha256": "5bdd2744edbd160586cc0371cfe7f0c93bde8d7abe9145f553fd4065dce1f4bb",
+      "type": "text/html"
+    },
+    {
+      "name": "release-candidate/app.js",
+      "size": 154765,
+      "sha256": "d756afd441207cc10ef0f37f9661c648a60a75fc9abade3df92c8c45c6b94bb5",
+      "type": "application/javascript"
+    },
+    {
+      "name": "release-candidate/apple-touch-icon.png",
+      "size": 2754,
+      "sha256": "26baf9f603836010d31783c72dd3024a06b2b5800ebaced85279859c2844e946",
+      "type": "image/png"
+    },
+    {
+      "name": "release-candidate/assets/brand-icon.svg",
+      "size": 507,
+      "sha256": "dd9c8a0267405c78c510e170a84e4b7ae161b84dfbe9f49dcfaf35440ed0e505",
+      "type": "image/svg+xml"
+    },
+    {
+      "name": "release-candidate/assets/choice-journey-v238.webp",
+      "size": 42632,
+      "sha256": "d05df3c63febf68f67f857d9323c20dba0b7384d548edace49ac944db7a31ae4",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/choice-journey-v239.webp",
+      "size": 39080,
+      "sha256": "5449ccf32292818cdf1dee20d378700954ed8c304ffed638fc6ca3501b365e75",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/choice-stars-v238.webp",
+      "size": 94446,
+      "sha256": "f1144b29cde759c6d07547849a9f29455d7aeb636dca6531255395e2bba17c66",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/choice-stars-v239.webp",
+      "size": 70082,
+      "sha256": "c1fa1b04d20d5961599a1bf488235cfe6dc06979f6d24590c26abe0d796d25ff",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/entry-bay.jpg",
+      "size": 203377,
+      "sha256": "726b1a45385abc003708f8fd1e29d2d4e3d5f0fbaca55c057267b11d37ab0572",
+      "type": "image/jpeg"
+    },
+    {
+      "name": "release-candidate/assets/entry-portal-v233.webp",
+      "size": 217308,
+      "sha256": "070829e073e2ac3354868fe9194107c6264d4e17b2bc0e8b2e112c1b4143fe65",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/entry-portal-v234.webp",
+      "size": 104804,
+      "sha256": "fa6d26313531db3326c93c1f3473d5fca296881573d6dc41c4e4e474fbe0db3c",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/fate-card-01.webp",
+      "size": 37506,
+      "sha256": "80fc6c071d55577a132c2848f5f94f112dc4728a4d0b326bd044428bac746722",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/fate-card-02.webp",
+      "size": 107534,
+      "sha256": "68a247ac730442983e08121f6ad51c85d10c56927612e15a6181f8b3b21e5c6c",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/fate-card-03.webp",
+      "size": 67566,
+      "sha256": "fec6836b957f4e369c5accb8a33995428f3f2160e3ed2ab3d0a8d558aacd9a73",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/journey-card-03.webp",
+      "size": 146652,
+      "sha256": "d92c4b399e6c45542fcbd0e72fac2ca403ea624146a782e695a51ed092c3a6e8",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/journey-card-11.webp",
+      "size": 91222,
+      "sha256": "acdfdc49a6644079f60b3d9d6ef7edb0ead16f9a73095dd9e39371bc5bb65fa9",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/journey-card-16.webp",
+      "size": 94518,
+      "sha256": "9f987a6e5292f872c2e1e047585478f6bfca0df508a0f69d553ff2479e692b9d",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/main-bg.webp",
+      "size": 324026,
+      "sha256": "aaa54b663d9719592e4d5e421a1e5d925c81ff0b53f7a15b63164b3c1955ad94",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/sanctuary-mark.svg",
+      "size": 422,
+      "sha256": "e864037cbf744c28fac904cf74a37da8bcaeff03eb1c9ab61b806bb9c90bc7a2",
+      "type": "image/svg+xml"
+    },
+    {
+      "name": "release-candidate/assets/stars-card-07.webp",
+      "size": 11426,
+      "sha256": "98af6730571f4c861ce3ad633756ca12ac6c69b237bf2e58a3cbd294a393b23a",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/stars-card-19.webp",
+      "size": 115490,
+      "sha256": "ec167cc1a369f3f9c056f6665b42f3c5e49b33c140aab7e16a8f5b2584131fec",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/stars-card-20.webp",
+      "size": 17174,
+      "sha256": "80407a8be25923539797396c58cbda294f3079d160f1b2717aba7d5fc8b3471d",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/story-journey.webp",
+      "size": 71716,
+      "sha256": "828d6a27e3ee2b17dfb7f8adf9dde2cf3e197beb31a643f6df7731be86e34726",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/story-stars.webp",
+      "size": 200816,
+      "sha256": "bac1ffe9d4dc86926e65cfdc990aac3e288dac6ae1e626e2556c2588add78db9",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/audio.js",
+      "size": 68451,
+      "sha256": "dccd9279d7a7ed912a948f37b9a4eac47b6a7d505389389d4a2d80937ae5810c",
+      "type": "application/javascript"
+    },
+    {
+      "name": "release-candidate/buffer.js",
+      "size": 5025,
+      "sha256": "2009b32d2c276296085fbaee2bde762412d5cb49bc9b10a403f4e4f6e99809a3",
+      "type": "application/javascript"
+    },
+    {
+      "name": "release-candidate/diagnostics.js",
+      "size": 4992,
+      "sha256": "4b67c332797e9dda5d06eb407040c01a5a1938da648be8c9d8c5c961ff87a356",
+      "type": "application/javascript"
+    },
+    {
+      "name": "release-candidate/favicon-48.png",
+      "size": 785,
+      "sha256": "bfc5df14da513f6acdb04a9d9a89fc0ddcb62ae1fc1f9dea53aa371c340cd271",
+      "type": "image/png"
+    },
+    {
+      "name": "release-candidate/favicon.ico",
+      "size": 15086,
+      "sha256": "f5b216e075d00721d020d6ad405542edba49d72bd42c244189556294d4ce99b6",
+      "type": "image/vnd.microsoft.icon"
+    },
+    {
+      "name": "release-candidate/fog-interaction.js",
+      "size": 5782,
+      "sha256": "93ecaf3a29803dc064ddfd011b83ec2db5005ca602c504f9d78d1e5aedd5833f",
+      "type": "application/javascript"
+    },
+    {
+      "name": "release-candidate/fonts/OFL-Cormorant-Garamond.txt",
+      "size": 4387,
+      "sha256": "60700d351cac4650c51f3f9db318d2a420f8b45052dba2715eb5fec41f0f6956",
+      "type": "text/plain"
+    },
+    {
+      "name": "release-candidate/fonts/OFL-Manrope.txt",
+      "size": 4387,
+      "sha256": "58172e0c0fac2cda8a37b348164bb55e44b0e69051e557e92b1d3f6910141f7b",
+      "type": "text/plain"
+    },
+    {
+      "name": "release-candidate/fonts/cormorant-garamond-cyrillic.woff2",
+      "size": 21168,
+      "sha256": "017fab69b4be8ffc08ca312823327989ade6dc3d948f0afa125e12ec2e5e7ca1",
+      "type": "font/woff2"
+    },
+    {
+      "name": "release-candidate/fonts/cormorant-garamond-latin.woff2",
+      "size": 37640,
+      "sha256": "d80df8ff5aecd299a61549f9e29ab1ed0b9b05f4ea71d50fe978e07d5240b235",
+      "type": "font/woff2"
+    },
+    {
+      "name": "release-candidate/fonts/georgia-card-regular.woff2",
+      "size": 67564,
+      "sha256": "8befef9d3ac13bf42bd23213431d4d993d581c26af7dd5dedf50965ee3fddf40",
+      "type": "font/woff2"
+    },
+    {
+      "name": "release-candidate/fonts/helvetica-story-light.woff2",
+      "size": 50736,
+      "sha256": "46bc1a8c5fdf3346c53a29cf0f7c8415d5ff94ebb0973e00e6bee402e4cf42cc",
+      "type": "font/woff2"
+    },
+    {
+      "name": "release-candidate/fonts/helvetica-story-regular.woff2",
+      "size": 73912,
+      "sha256": "484cf9e28e1a6a4e88b30c12dec691a841be6de63072721a15e1b99ee709de87",
+      "type": "font/woff2"
+    },
+    {
+      "name": "release-candidate/fonts/manrope-cyrillic.woff2",
+      "size": 14352,
+      "sha256": "447c49583b1b735cc6f566151db1d24354cec41076c55dd98455cfbde9e806c1",
+      "type": "font/woff2"
+    },
+    {
+      "name": "release-candidate/fonts/manrope-latin.woff2",
+      "size": 24532,
+      "sha256": "8c2def024c1bf31aacf3624ae3c4d701269b4ec3dc765c04830839f0d36b2d9e",
+      "type": "font/woff2"
+    },
+    {
+      "name": "release-candidate/freedom-v2.js",
+      "size": 38591,
+      "sha256": "4e134712c4c713c65cfdb699f20a3823e734325a5f1051de8ea474286f1c6275",
+      "type": "application/javascript"
+    },
+    {
+      "name": "release-candidate/icon-192.png",
+      "size": 2919,
+      "sha256": "e3733512fc19d19504168f92ab24a8be88ebcf65bf28d99c9947d310df952b03",
+      "type": "image/png"
+    },
+    {
+      "name": "release-candidate/icon-512-maskable.png",
+      "size": 8577,
+      "sha256": "f92b73d34ebaaf6a2630bab85a1964f5903bcf76bb9870a2dc0c25f9bf077de9",
+      "type": "image/png"
+    },
+    {
+      "name": "release-candidate/icon-512.png",
+      "size": 8577,
+      "sha256": "f92b73d34ebaaf6a2630bab85a1964f5903bcf76bb9870a2dc0c25f9bf077de9",
+      "type": "image/png"
+    },
+    {
+      "name": "release-candidate/index.html",
+      "size": 31348,
+      "sha256": "7fc30f24af79c5c1e43ea29c8692159a84846c2ede8d4b599dfe839bc827939b",
+      "type": "text/html"
+    },
+    {
+      "name": "release-candidate/manifest.json",
+      "size": 1154,
+      "sha256": "bba7e9d908c58dc4adf5646344cf64dd896b3a1ee0dc3b495184b6784b04265f",
+      "type": "application/json"
+    },
+    {
+      "name": "release-candidate/og-freedom-20261227.jpg",
+      "size": 209549,
+      "sha256": "bf211cf9a8d3ab7ea06405eb6c9a3693196ce098ee7bf6d579e358cfafc56ab0",
+      "type": "image/jpeg"
+    },
+    {
+      "name": "release-candidate/og-preview.png",
+      "size": 5633,
+      "sha256": "1a7d363ecb7b3598db9e9fecabd9e966a5d5bcbd57e7e9ffb925a713eb8ff7c3",
+      "type": "image/png"
+    },
+    {
+      "name": "release-candidate/player.js",
+      "size": 93739,
+      "sha256": "fc7ec1c947daee460e8e4f42189493b017c113bd4416feff977275a0c3b3ae14",
+      "type": "application/javascript"
+    },
+    {
+      "name": "release-candidate/privacy.html",
+      "size": 5522,
+      "sha256": "db263430f527f088dce4ed14fd01322259fc26bfd27c30bc863df317eb42b1df",
+      "type": "text/html"
+    },
+    {
+      "name": "release-candidate/style.css",
+      "size": 101734,
+      "sha256": "07bca1b94da69b3faf8d20d1ab104078f3283b0e0d03cc77babca724f4e6d351",
+      "type": "text/css"
+    },
+    {
+      "name": "release-candidate/sw.js",
+      "size": 7638,
+      "sha256": "c861606927cf29feb199525f638de3b1a243613e4e4ee5194f78d28ac0e585e4",
+      "type": "application/javascript"
+    },
+    {
+      "name": "release-candidate/videos-data.js",
+      "size": 29299,
+      "sha256": "b336fbdc0582d3215577393f10a19d7eb7a5dd4102e16bf0090e90876a7ce3e6",
+      "type": "application/javascript"
+    },
+    {
+      "name": "release-candidate/videos-pexels.js",
+      "size": 32696,
+      "sha256": "d51cd18b25151da84229e2e497de3d8dcaa7b7dc73b89360857934a0ed433b2b",
+      "type": "application/javascript"
+    },
+    {
+      "name": "release-candidate/videos-unified.js",
+      "size": 39537,
+      "sha256": "4d78e60163406d05dbcd864a4190121ce1505baf8dd7ac20195703b4dd3e7f53",
+      "type": "application/javascript"
+    }
+  ],
+  "cacheQuery": 249
+}

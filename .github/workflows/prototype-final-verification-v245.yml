@@ -1,0 +1,130 @@
+name: Prototype v245 — regression and recovery
+on:
+  push:
+    branches: ['ys/freedom-v2-release-candidate']
+    paths: ['.github/workflows/prototype-final-verification-v245.yml']
+permissions:
+  contents: read
+jobs:
+  production-regression-on-deployed-shell:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch deployed v245 and verify unchanged engines
+        run: |
+          base=https://prototype.yoursanctuary.ru/release-candidate/
+          for file in index.html app.js style.css sw.js manifest.json diagnostics.js freedom-v2.js player.js buffer.js audio.js videos-data.js videos-pexels.js videos-unified.js; do
+            curl -fsSL --retry 3 --max-time 30 "$base$file" -o "app/$file"
+          done
+          for file in player.js buffer.js audio.js videos-data.js videos-pexels.js videos-unified.js; do git show HEAD:app/$file | cmp - app/$file; done
+          grep -q 'freedom-v2.js?v=245' app/index.html
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('scripts/check_app.js')
+          s=p.read_text().replace("check('seo: the app canonical is the live S3 address',\n  indexHtml.indexOf('<link rel=\"canonical\" href=\"' + LIVE_APP_URL + '\">')", "check('seo: prototype has isolated canonical',\n  indexHtml.indexOf('<link rel=\"canonical\" href=\"https://prototype.yoursanctuary.ru/release-candidate/\">')").replace("/'noindex, follow'/.test(indexHtml)", "/'noindex, nofollow'/.test(indexHtml) && /content=\"noindex, nofollow\"/.test(indexHtml)")
+          s=s.replace('v243','v245').replace("'243'","'245'").replace('?v=243','?v=245')
+          p.write_text(s)
+          p=Path('scripts/check_choice_minimal.js');p.write_text(p.read_text().replace('v243','v245'))
+          PY
+      - name: Run actual production regression on the deployed prototype shell
+        run: |
+          set -e
+          for file in app/*.js; do node --check "$file"; done
+          node scripts/check_app.js --freedom-v2-only
+          node scripts/check_app.js --online
+          node scripts/check_buffer.js
+          node scripts/check_cellular_video.js
+          node scripts/check_choice_minimal.js
+          node scripts/check_entrance_typography.js
+          node scripts/check_story_caption.js
+          node scripts/check_finale_transition.js
+          node scripts/check_moments_landing.js
+          node --test scripts/stock/test/*.test.mjs
+          python -m unittest discover -s scripts/tests -p 'test_*.py' -v
+  audio-and-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: desktop, phone: 'false', kbps: 15000, latency: 40}
+          - {name: phone-4g, phone: 'true', kbps: 3000, latency: 100}
+          - {name: phone-weak, phone: 'true', kbps: 1500, latency: 200}
+    env:
+      CASE: ${{ matrix.name }}
+      PHONE: ${{ matrix.phone }}
+      KBPS: ${{ matrix.kbps }}
+      LATENCY: ${{ matrix.latency }}
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install playwright
+      - run: npx playwright install --with-deps chromium
+      - name: First-scene audio, resize and reconnect through actual UI
+        run: |
+          cat > recovery.cjs <<'JS'
+          const {chromium,devices}=require('playwright'),fs=require('fs'),assert=require('assert/strict');
+          const phone=process.env.PHONE==='true',kbps=+process.env.KBPS,latency=+process.env.LATENCY;
+          const r={name:process.env.CASE,kbps,firstAudio:[],errors:[],checks:{}};
+          (async()=>{
+            const browser=await chromium.launch();
+            try{
+              const ctx=await browser.newContext(phone?{...devices['Pixel 7'],serviceWorkers:'allow'}:{viewport:{width:1280,height:800},serviceWorkers:'allow'});
+              const p=await ctx.newPage(),cdp=await ctx.newCDPSession(p);
+              await cdp.send('Network.enable');
+              const network=async off=>cdp.send('Network.emulateNetworkConditions',{offline:off,latency,downloadThroughput:Math.round(kbps*1000/8),uploadThroughput:Math.round(kbps*1000/32),connectionType:kbps<=3000?'cellular4g':'wifi'});
+              await network(false);p.on('pageerror',e=>r.errors.push(String(e)));
+              await p.goto('https://yoursanctuary.ru/?verify=recovery-'+r.name,{waitUntil:'domcontentloaded',timeout:45000});
+              await p.locator('#watch-now').click();await p.waitForURL(/prototype\.yoursanctuary\.ru\/release-candidate\//,{timeout:45000});
+              const ready=async (old='',wait=45000)=>{await p.waitForFunction(old=>{const v=document.querySelector('video.is-current');return v&&v.currentSrc&&v.currentSrc!==old&&v.readyState>=2&&!v.paused&&v.currentTime>.05&&Number(getComputedStyle(v).opacity)>.95},old,{timeout:wait});return p.locator('video.is-current').evaluate(v=>v.currentSrc);};
+              let src=await ready();
+              for(const delay of [0,2000,4000,6000]){
+                if(delay)await p.waitForTimeout(delay);
+                r.firstAudio.push(await p.evaluate(()=>{let a=window.SanctuaryAudio?.snapshot?.();return{playing:a?.playing,gesture:a?.gesture,pending:a?.pending,music:a?.music,offset:a?.offset,scene:a?.scene,firstVideo:document.querySelector('video.is-current')?.currentSrc};}));
+              }
+              r.checks.audioStartsWithoutSecondGesture=r.firstAudio.some(x=>x.playing);
+              if(!r.checks.audioStartsWithoutSecondGesture){
+                await p.locator('#stageHoldHint').click();
+                await p.locator('#stageHoldHint').click();
+                try{await p.waitForFunction(()=>window.SanctuaryAudio?.snapshot?.().playing,null,{timeout:12000});r.checks.audioAfterGesture=true;}catch(e){r.checks.audioAfterGesture=false;}
+              }else r.checks.audioAfterGesture=true;
+              assert(r.checks.audioAfterGesture,'Audio did not recover after user gesture');
+              if(phone){
+                const initial=p.viewportSize();await p.setViewportSize({width:initial.height,height:initial.width});
+                await p.waitForTimeout(650);
+                r.landscape=await p.evaluate(()=>{const b=document.querySelector('#stage').getBoundingClientRect();return{width:b.width,height:b.height,viewportWidth:innerWidth,viewportHeight:innerHeight,overflow:document.documentElement.scrollWidth-innerWidth,videoReady:document.querySelector('video.is-current')?.readyState};});
+                await p.setViewportSize(initial);assert(r.landscape.overflow<=2&&r.landscape.width<=r.landscape.viewportWidth+2&&r.landscape.height<=r.landscape.viewportHeight+2,'Landscape overflow');
+                r.checks.resize=true;
+              }
+              const swipe=async()=>{if(!phone){await p.locator('body').press('ArrowDown');return;}const{width,height}=p.viewportSize(),x=Math.round(width*.5),y=Math.round(height*.76),d=Math.round(height*.45);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});for(let i=1;i<=6;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y-Math.round(d*i/6)}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});};
+              await network(true);
+              for(let i=0;i<3;i++){await swipe();await p.waitForTimeout(1800);}
+              r.offline=await p.evaluate(()=>{const v=document.querySelector('video.is-current');return{src:v?.currentSrc,ready:v?.readyState,error:!document.querySelector('#sceneError')?.hidden,splash:!document.querySelector('#bootSplash')?.classList.contains('is-ready')};});
+              await network(false);
+              let recovered=false;
+              for(let i=0;i<3&&!recovered;i++){
+                if(await p.locator('#sceneRetryBtn').isVisible())await p.locator('#sceneRetryBtn').click();else await swipe();
+                try{src=await ready(src,20000);recovered=true;}catch(_){}
+              }
+              r.recoveredSrc=src;r.checks.reconnected=recovered;assert(recovered,'Playback did not resume after reconnect');
+              await swipe();r.nextSrc=await ready(src,30000);r.checks.nextSwipe=true;
+              assert(r.errors.length===0,'Unhandled JavaScript error');
+              r.passed=true;
+            }finally{await browser.close();}
+          })().catch(e=>{r.passed=false;r.failure=String(e.stack||e);process.exitCode=1}).finally(()=>{fs.writeFileSync('recovery.json',JSON.stringify(r,null,2));console.log('RESULT '+JSON.stringify(r));});
+          JS
+          node recovery.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prototype-recovery-${{ matrix.name }}
+          path: recovery.json

@@ -1,0 +1,124 @@
+name: Prototype v249 — smoother mobile transitions with throttled network
+on:
+  push:
+    branches: ['ys/freedom-v2-release-candidate']
+    paths: ['.github/workflows/stage-prototype-v249-fade.yml']
+permissions:
+  contents: read
+concurrency:
+  group: stage-prototype-v249
+  cancel-in-progress: false
+jobs:
+  verify-and-stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install boto3
+      - run: npm install playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Fetch exact v248 and measure original fade
+        run: |
+          python - <<'PY'
+          import json,hashlib,urllib.request,concurrent.futures
+          from pathlib import Path
+          m=json.load(open('docs/prototype-timeweb-v248-manifest.json'))
+          def copy(row):
+              p=Path('qa-dist')/row['name'];p.parent.mkdir(parents=True,exist_ok=True)
+              with urllib.request.urlopen(m['origin']+row['name'],timeout=45) as r:d=r.read()
+              assert len(d)==row['size'] and hashlib.sha256(d).hexdigest()==row['sha256'],row['name'];p.write_bytes(d)
+          with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:list(ex.map(copy,m['files']))
+          PY
+          cat > mobile-fade.cjs <<'JS'
+          const {chromium,devices}=require('playwright');const assert=require('node:assert/strict');
+          const mode=process.argv[2],kbps=Number(process.argv[3]||15000),latency=kbps===1500?200:kbps===3000?100:35;
+          async function run(){
+           const browser=await chromium.launch();
+           try{
+           const ctx=await browser.newContext({...devices['Pixel 7'],serviceWorkers:'block'});const p=await ctx.newPage(),cdp=await ctx.newCDPSession(p);
+           await cdp.send('Network.enable');await cdp.send('Network.emulateNetworkConditions',{offline:false,latency,downloadThroughput:Math.round(kbps*1000/8),uploadThroughput:Math.round(kbps*1000/32),connectionType:kbps<=3000?'cellular4g':'wifi'});
+           const errors=[];p.on('pageerror',e=>errors.push(String(e)));
+           await p.addInitScript(()=>{Math.random=()=>.999;window.__qa={blankMax:0,blankSince:0,ramp:0,cuts:[]};
+           function frame(){const q=window.__qa;if(document.body?.classList.contains('is-inside')){
+           const boot=document.querySelector('#bootSplash'),covered=boot&&getComputedStyle(boot).visibility!=='hidden'&&Number(getComputedStyle(boot).opacity)>.03;
+           const vs=[...document.querySelectorAll('.video-slots video')],shown=vs.some(v=>v.readyState>=2&&Number(getComputedStyle(v).opacity)>.02);
+           if(!covered&&!shown){q.blankSince=q.blankSince||performance.now();q.blankMax=Math.max(q.blankMax,performance.now()-q.blankSince);}else q.blankSince=0;
+           const v=vs.find(v=>v.classList.contains('is-current')),op=v?Number(getComputedStyle(v).opacity):0;
+           if(v&&op>.02&&op<.98&&vs.some(o=>o.classList.contains('is-outgoing')&&Number(getComputedStyle(o).opacity)>.95))q.ramp++;
+           }requestAnimationFrame(frame);}requestAnimationFrame(frame);});
+           await p.goto('http://127.0.0.1:8765/release-candidate/?app=1&route=fate&lang=ru&freedomV2=1&verify=1',{waitUntil:'domcontentloaded'});
+           async function ready(old=''){await p.waitForFunction(old=>{const v=document.querySelector('video.is-current');return v&&v.currentSrc&&v.currentSrc!==old&&v.readyState>=2&&!v.paused&&v.currentTime>.05&&Number(getComputedStyle(v).opacity)>.97;},old,{timeout:45000});return p.evaluate(()=>{const v=document.querySelector('video.is-current');return {src:v.currentSrc,fade:parseFloat(v.style.getPropertyValue('--fade-ms')),scene:document.querySelector('#stageCounterCurrent').textContent};});}
+           async function swipe(){const r=await p.locator('#stage').boundingBox(),x=Math.round(r.x+r.width*.5),a=Math.round(r.y+r.height*.83),b=Math.round(r.y+r.height*.36);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y:a}]});for(let i=1;i<=6;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:Math.round(a+(b-a)*i/6)}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
+           let v=await ready(),fades=[],times=[];const count=mode==='red'?2:10;
+           for(let i=0;i<count;i++){await p.waitForTimeout(360);const t=Date.now(),old=v.src;await swipe();v=await ready(old);times.push(Date.now()-t);fades.push(v.fade);}
+           const quality=await p.evaluate(()=>document.querySelector('#stage').dataset.quality);
+           const q=await p.evaluate(()=>window.__qa);console.log('RESULT',JSON.stringify({mode,kbps,fades,quality,maxTransition:Math.max(...times),rampSamples:q.ramp,blankMax:q.blankMax,errors}));
+           assert(fades.every(f=>f===(mode==='red'?100:280)),'Unexpected mobile fade durations '+fades);
+           assert(q.ramp>0,'No actual crossfade samples');
+           assert(q.blankMax<=500,'Uncovered frame gap '+q.blankMax);assert.equal(errors.length,0,errors.join('\n'));if(kbps<=3000)assert.equal(quality,'720');
+           }finally{await browser.close();}}
+          run().catch(e=>{console.error(e);process.exitCode=1;});
+          JS
+          python -m http.server 8765 --bind 127.0.0.1 --directory qa-dist > /tmp/ys-http.log 2>&1 &
+          node mobile-fade.cjs red 15000
+      - name: Change one mobile fade constant and update cache version
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          root=Path('qa-dist/release-candidate')
+          p=root/'player.js';old=p.read_text();assert old.count('var MOBILE_FADE_MS = 100;')==1
+          p.write_text(old.replace('var MOBILE_FADE_MS = 100;','var MOBILE_FADE_MS = 280;'))
+          assert p.read_text().replace('var MOBILE_FADE_MS = 280;','var MOBILE_FADE_MS = 100;')==old
+          for name in ['index.html','app.js','style.css','sw.js','manifest.json','privacy.html']:
+              p=root/name;s=p.read_text().replace('v248','v249').replace("'248'","'249'").replace('?v=247','?v=249')
+              p.write_text(s)
+          assert 'fog-interaction.js?v=249' in (root/'index.html').read_text()
+          assert "const VERSION = '249'" in (root/'sw.js').read_text()
+          PY
+          for f in qa-dist/release-candidate/*.js; do node --check "$f"; done
+          node mobile-fade.cjs green 15000 & p1=$!
+          node mobile-fade.cjs green 3000 & p2=$!
+          node mobile-fade.cjs green 1500 & p3=$!
+          wait "$p1"; wait "$p2"; wait "$p3"
+      - name: Run existing cellular decoder regression
+        run: |
+          cp qa-dist/release-candidate/player.js app/player.js
+          node scripts/check_cellular_video.js
+      - name: Stage v249 into separate Timeweb prefix
+        env:
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+        run: |
+          python - <<'PY'
+          import boto3,concurrent.futures,hashlib,json,os,urllib.request
+          from pathlib import Path
+          from botocore.config import Config
+          from botocore.exceptions import ClientError
+          m=json.load(open('docs/prototype-timeweb-v248-manifest.json'));rows=m['files'];bucket='digital-sanctuary';prefix='prototype/site-v249/'
+          s3=boto3.client('s3',endpoint_url='https://s3.twcstorage.ru',region_name='ru-1',aws_access_key_id=os.environ['S3_ACCESS_KEY'],aws_secret_access_key=os.environ['S3_SECRET_KEY'],config=Config(request_checksum_calculation='when_required',response_checksum_validation='when_required'))
+          permitted={'release-candidate/'+n for n in ['app.js','style.css','index.html','sw.js','manifest.json','privacy.html','player.js']}
+          def stage(row):
+              name=row['name'];d=(Path('qa-dist')/name).read_bytes();h=hashlib.sha256(d).hexdigest();key=prefix+name
+              if name not in permitted:assert h==row['sha256'],name
+              try:
+                  old=s3.head_object(Bucket=bucket,Key=key);assert old['ContentLength']==len(d) and old.get('Metadata',{}).get('sha256')==h,key
+              except ClientError as e:
+                  if str(e.response.get('Error',{}).get('Code')) not in ('404','NoSuchKey','NotFound'):raise
+                  s3.put_object(Bucket=bucket,Key=key,Body=d,ContentType=row['type'],CacheControl='no-cache' if name.endswith(('.html','sw.js')) else 'public,max-age=86400',Metadata={'sha256':h},IfNoneMatch='*')
+              with urllib.request.urlopen('https://s3.twcstorage.ru/'+bucket+'/'+key,timeout=40) as r:assert r.status==200 and hashlib.sha256(r.read()).hexdigest()==h,key
+              return dict(name=name,size=len(d),type=row['type'],sha256=h)
+          with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:out=list(ex.map(stage,rows))
+          print('VERIFIED v249',len(out),'files; media unchanged, only mobile fade constant changed in player')
+          Path('prototype-v249-manifest.json').write_text(json.dumps(out,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: prototype-v249-manifest
+          path: prototype-v249-manifest.json

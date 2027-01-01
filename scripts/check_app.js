@@ -1013,12 +1013,12 @@ check('manifest: both ordinary and maskable icons are present and exist',
   Array.isArray(manifest.icons) && manifest.icons.length >= 3 && manifest.icons.some(icon => icon.purpose === 'maskable') && manifest.icons.some(icon => icon.purpose === 'any') &&
   manifest.icons.every((icon) => icon.src.indexOf('./') === 0 && exists(icon.src.replace(/^\.\//, '').replace(/\?.*$/, ''))));
 const diagnosticsSource = read('diagnostics.js');
-check('version: shell, manifest and diagnostics are synchronized at v242',
-  VERSION === '242' &&
-  /sanctuary-shell-v242/.test(swSource) &&
-  /PANEL_VERSION = '242'/.test(diagnosticsSource) &&
-  /application shell \(v242\)/.test(appSource) &&
-  manifest.icons.every((icon) => /\?v=242$/.test(icon.src)) &&
+check('version: shell, manifest and diagnostics are synchronized at v243',
+  VERSION === '243' &&
+  /sanctuary-shell-v243/.test(swSource) &&
+  /PANEL_VERSION = '243'/.test(diagnosticsSource) &&
+  /application shell \(v243\)/.test(appSource) &&
+  manifest.icons.every((icon) => /\?v=243$/.test(icon.src)) &&
   !/\.\/manifest\.json\?v=/.test(indexHtml) &&
   !/\?v=(?:202|203|204|205|206|207|208|209|210|211|212|213|214|215|216|217|218|219|220|221)/.test(indexHtml + swSource + styleSource + appSource + JSON.stringify(manifest)));
 ['index.html', 'style.css', 'app.js', 'player.js', 'audio.js', 'videos-data.js', 'videos-pexels.js', 'videos-unified.js', 'manifest.json'].forEach((file) => {
@@ -1130,7 +1130,7 @@ check('story choice: separate scene photograph covers preserve the original firs
   indexHtml.includes("background-image:url('./assets/choice-journey-v239.webp')") &&
   indexHtml.includes("background-image:url('./assets/choice-stars-v239.webp')") &&
   exists('assets/choice-journey-v239.webp') && exists('assets/choice-stars-v239.webp') &&
-  appSource.includes("return './assets/story-stars.webp?v=242'") && exists('assets/story-stars.webp'));
+  appSource.includes("return './assets/story-stars.webp?v=243'") && exists('assets/story-stars.webp'));
 check('HUD: the icon row is pointer-transparent except for its buttons',
   /\.stage \.stage-controls \{ pointer-events:none; \}/.test(styleSource) &&
   /\.stage-controls \.stage-audio,\s*\.stage-controls \.stage-hold-hint,\s*\.stage-controls \.stage-share \{[\s\S]*?pointer-events:\s*auto;[\s\S]*?touch-action:\s*none;/.test(styleSource) &&
@@ -3797,6 +3797,7 @@ function createAppHarness(options) {
     'suspendRuntime: suspendRuntime };\n})();'
   );
   vm.createContext(sandbox);
+  if (opts.freedomV2 && exists('freedom-v2.js')) vm.runInContext(read('freedom-v2.js'), sandbox, { filename: 'freedom-v2.js' });
   vm.runInContext(source, sandbox, { filename: 'app.js' });
 
   return {
@@ -7476,7 +7477,39 @@ function auditUmami() {
   } finally { offline.cleanup(); }
 }
 
+async function auditFreedomV2() {
+  const roles=['persona','shadow','trickster','anima_animus','self'];
+  for (const route of ['continue','journey','stars','swipe']) {
+    const h=createAppHarness({fullscreen:true,search:'?route=fate&freedomV2=1&verify=1',freedomV2:true});
+    try {
+      h.app().enter('fate');
+      const st=h.state(), list=st.session.clips;
+      check('freedom V2 30 distinct clips: '+route,list.length===30&&new Set(list.map(x=>x.id)).size===30);
+      if(list.length!==30)continue;
+      check('freedom V2 archetypes: '+route,list.every((x,i)=>x.archetype===roles[i%5]));
+      check('freedom V2 choice anchor: '+route,list[19].id==='u-37');
+      h.app().showFrame(19); h.player.onReady(list[19]); await h.wait(30);
+      check('freedom V2 choice visible: '+route,h.element('freedomChoice').hidden===false);
+      const original=list.map(c=>c.id).join(',');
+      if(route==='swipe')h.app().nextFrame();
+      else h.element({continue:'freedomContinue',journey:'freedomWater',stars:'freedomMountain'}[route]).fire('click');
+      await h.wait(30);
+      if(route==='continue'||route==='swipe'){
+        check('freedom V2 continue exactly one scene: '+route,st.route==='fate'&&st.index===20&&st.session.clips.map(c=>c.id).join(',')===original);
+        h.player.onReady(st.session.clips[20]);
+        h.app().showFrame(29);h.player.onReady(st.session.clips[29]);h.app().nextFrame();
+        await h.wait(30);
+        check('freedom V2 end on 30: '+route,st.finaleOpen&&st.index===29);
+      }else{
+        check('freedom V2 story seam: '+route,st.route===route&&st.index===0&&st.session.clips.length===20);
+      }
+      check('freedom V2 choice hidden after action: '+route,h.element('freedomChoice').hidden===true);
+    } finally {h.cleanup();}
+  }
+}
+
 (async () => {
+  if(process.argv.includes('--freedom-v2-only')) {await auditFreedomV2();console.log(failures.length?'FAILED '+failures.join('\n'):'OK '+passed+' freedom V2 checks');process.exitCode=failures.length?1:0;return;}
   auditMetrika();
   auditUmami();
   if (ONLINE) await onlineAudit();
@@ -7520,6 +7553,7 @@ function auditUmami() {
   await auditServiceWorker();
   await auditShareAndRouteAudio();
   await auditKeyboard();
+  await auditFreedomV2();
   const total = passed + failures.length;
   if (failures.length) {
     const summary = 'FAILED ' + failures.length + ' of ' + total;

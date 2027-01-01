@@ -1,0 +1,66 @@
+name: Stage approved Freedom v2 prototype media
+on:
+  push:
+    branches: ['ys/freedom-v2-release-candidate']
+    paths: ['.github/workflows/stage-prototype-freedom-v2-20270101.yml']
+permissions:
+  contents: read
+concurrency:
+  group: prototype-freedom-media-20270101
+  cancel-in-progress: false
+jobs:
+  stage:
+    if: github.ref == 'refs/heads/ys/freedom-v2-release-candidate'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install boto3
+      - name: Stage the 36 explicitly authorized files only
+        env:
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+        run: |
+          python - <<'PY'
+          import boto3,concurrent.futures,hashlib,json,os,urllib.request
+          from botocore.config import Config
+          from botocore.exceptions import ClientError
+          from pathlib import Path
+          rows=json.load(open('docs/freedom-v2-assets.json'))
+          assert len(rows)==36 and len({x['filename'] for x in rows})==36
+          prefix='prototype/freedom-v2-20270101/'
+          bucket='digital-sanctuary'
+          root=Path('/tmp/prototype-media');root.mkdir(exist_ok=True)
+          def download(row):
+              name=row['filename'];assert Path(name).name==name and name.endswith('.mp4')
+              url='https://prototype.yoursanctuary.ru/freedom-balance/media/'+name
+              with urllib.request.urlopen(url,timeout=120) as r:
+                  assert r.status==200 and r.headers.get('Content-Type','').split(';')[0]=='video/mp4',name
+                  data=r.read(row['size']+1)
+              assert len(data)==row['size'] and hashlib.sha256(data).hexdigest()==row['sha256'],name
+              (root/name).write_bytes(data)
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as e:list(e.map(download,rows))
+          print('All 36 approved source hashes match.')
+          s3=boto3.client('s3',endpoint_url='https://s3.twcstorage.ru',region_name='ru-1',aws_access_key_id=os.environ['S3_ACCESS_KEY'],aws_secret_access_key=os.environ['S3_SECRET_KEY'],config=Config(request_checksum_calculation='when_required',response_checksum_validation='when_required'))
+          missing=[]
+          for row in rows:
+              key=prefix+row['filename']
+              try:h=s3.head_object(Bucket=bucket,Key=key)
+              except ClientError as err:
+                  if str(err.response.get('Error',{}).get('Code')) not in ('404','NoSuchKey','NotFound'):raise
+                  missing.append(row);continue
+              assert h['ContentLength']==row['size'] and h.get('Metadata',{}).get('sha256')==row['sha256'],'Existing key conflict: '+key
+          for row in missing:
+              key=prefix+row['filename'];data=(root/row['filename']).read_bytes()
+              s3.put_object(Bucket=bucket,Key=key,Body=data,ContentType='video/mp4',CacheControl='public,max-age=31536000,immutable',Metadata={'sha256':row['sha256']},IfNoneMatch='*')
+          for row in rows:
+              key=prefix+row['filename'];h=s3.head_object(Bucket=bucket,Key=key)
+              assert h['ContentLength']==row['size'] and h.get('Metadata',{}).get('sha256')==row['sha256'] and h.get('ContentType')=='video/mp4',key
+              assert h.get('ContentEncoding','') in ('','identity'),key
+              with urllib.request.urlopen(urllib.request.Request('https://s3.twcstorage.ru/'+bucket+'/'+key,headers={'Range':'bytes=0-0'}),timeout=25) as r:
+                  assert r.status==206 and r.headers.get('Content-Type','').split(';')[0]=='video/mp4' and len(r.read(2))==1,key
+          print('VERIFIED: 36/36 prototype-only S3 objects, correct bytes and 206 ranges; uploaded:',len(missing))
+          PY
