@@ -1,0 +1,63 @@
+name: Extend isolated prototype clips
+on:
+  push:
+    branches: ['ys/freedom-longer-20270102']
+permissions:
+  contents: read
+concurrency:
+  group: freedom-longer-20270102
+  cancel-in-progress: false
+jobs:
+  extend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install video verification tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          python -m pip install boto3 numpy opencv-python-headless
+      - name: Extend only verified original scenes
+        env:
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+        run: python scripts/stage_longer.py --manifest docs/freedom-longer-manifest.json --group ${{ matrix.group }} --out /tmp/longer-group
+      - uses: actions/upload-artifact@v4
+        with:
+          name: longer-group-${{ matrix.group }}
+          path: /tmp/longer-group/group-*.json
+          retention-days: 3
+  assemble:
+    needs: extend
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: longer-group-*
+          path: /tmp/longer-groups
+          merge-multiple: true
+      - run: python -m pip install boto3 numpy opencv-python-headless
+      - name: Verify full catalogue and publish only separate staging catalogue
+        env:
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+        run: python scripts/stage_longer.py --manifest docs/freedom-longer-manifest.json --combine /tmp/longer-groups --out /tmp/longer-catalog
+      - uses: actions/upload-artifact@v4
+        with:
+          name: longer-resolved-catalog
+          path: /tmp/longer-catalog/
+          retention-days: 3
