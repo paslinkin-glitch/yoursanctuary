@@ -452,6 +452,7 @@ async function checkLoopCrossfade(origin, width, height) {
   });
   await send('Emulation.setCPUThrottlingRate', { rate: 1 });
   try {
+    await evaluate("localStorage.removeItem('sanctuary.hint.seen')");
     await openApp(origin + '/?route=journey');
     const started = await waitFor(`(() => {
       const player = window.SanctuaryPlayer;
@@ -460,6 +461,19 @@ async function checkLoopCrossfade(origin, width, height) {
       return { clip: player.snapshot().clip, duration: video.duration, loop: video.loop,
         videoCount: document.querySelectorAll('video').length };
     })()`, 15000, 'real video playback did not start');
+    const hint = await waitFor(`(() => {
+      const node = document.getElementById('stageHint');
+      if (node.hidden) return null;
+      const box = node.getBoundingClientRect();
+      const caption = document.getElementById('caption').getBoundingClientRect();
+      return { width: box.width, height: box.height, bottom: box.bottom, top: box.top,
+        left: box.left, right: box.right, captionTop: caption.top,
+        pointer: getComputedStyle(node).pointerEvents };
+    })()`, 2000, 'missing first swipe hint');
+    assert(hint.width > 0 && hint.height > 0 && hint.left >= 0 && hint.right <= width &&
+      hint.top > 0 && hint.bottom < hint.captionTop && hint.pointer === 'none',
+      'first swipe hint overlaps captions or captures gestures: ' + JSON.stringify(hint));
+    console.log('SWIPE_HINT_PASS', width, JSON.stringify(hint));
     assert.equal(started.videoCount, 3, 'the loop pass did not have the ghost layer');
     assert.equal(started.loop, true, 'an ordinary frame lost its native loop');
     assert.equal(await evaluate(`document.getElementById('loopGhostVideo').getAttribute('src') ===
@@ -1065,12 +1079,13 @@ async function run() {
       return { clip: snapshot.clip, scene: match ? Number(match[1]) : null };
     })()`);
     const burstBefore = await readScene();
+    // quickSwipe waits 90 ms, so every release is outside the 80 ms guard.
     for (let step = 0; step < 3; step += 1) {
       await quickSwipe(width, Math.round(height * 0.62), Math.round(height * 0.36));
+      assert.equal((await readScene()).scene, burstBefore.scene + step + 1,
+        width + ': each completed swipe must advance exactly one scene');
     }
     const burstAfter = await readScene();
-    assert.equal(burstAfter.scene, burstBefore.scene + 1,
-      width + ': a rapid swipe burst during the animation skipped or overlapped scenes');
     assert.notEqual(burstAfter.clip, burstBefore.clip, width + ': the first rapid swipe did not advance');
     const burstFrame = await evaluate(appSnapshot());
     for (const layer of burstFrame.videos) {

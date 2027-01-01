@@ -1,10 +1,11 @@
 name: Desktop portrait viewport and clean verification analytics
 on:
   push:
-    branches: [main, 'fix/desktop-viewport-analytics']
+    branches: [main, 'fix/desktop-viewport-analytics', 'fix/player-swipe-recovery-hint']
     paths:
       - 'app/style.css'
       - 'app/app.js'
+      - 'app/player.js'
       - 'index.html'
       - 'landing/index.html'
       - 'scripts/check_desktop_isolation.cjs'
@@ -27,19 +28,7 @@ jobs:
         run: |
           set -e
           for file in app/*.js; do node --check "$file"; done
-          # Two legacy landing assertions already fail on the untouched main:
-          # previously approved CTA copy and video backgrounds. Do not waive any new failure.
-          set +e
-          node scripts/check_app.js > /tmp/ys-app-check.log 2>&1
-          result=$?
-          set -e
-          cat /tmp/ys-app-check.log
-          if [ "$result" -ne 0 ]; then
-            grep -Fx 'FAILED 2 of 2053' /tmp/ys-app-check.log
-            test "$(grep -c '^  - ' /tmp/ys-app-check.log)" -eq 2
-            grep -Fx '  - links: the main-domain landing offers one watch CTA and an install link in the menu' /tmp/ys-app-check.log
-            grep -Fx '  - background: both landing mirrors use local slide photographs and no background video' /tmp/ys-app-check.log
-          fi
+          node scripts/check_app.js
       - name: Verify portrait layout and analytics in real Chromium without network tracking
         run: |
           set -e
@@ -62,10 +51,10 @@ jobs:
         run: |
           set -e
           base=https://digital-sanctuary.website.twcstorage.ru
-          for f in index.html sw.js player.js buffer.js audio.js videos-data.js videos-pexels.js videos-unified.js; do
+          for f in index.html sw.js buffer.js audio.js videos-data.js videos-pexels.js videos-unified.js; do
             curl -fsSL --retry 3 --max-time 30 "$base/$f?verify=$GITHUB_SHA-before" -o "$RUNNER_TEMP/before-$f"
           done
-      - name: Publish only the verified style and analytics guard with backup
+      - name: Publish the verified player scripts and style with backup
         env:
           S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
           S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
@@ -73,17 +62,17 @@ jobs:
           set -e
           test -n "$S3_ACCESS_KEY" && test -n "$S3_SECRET_KEY"
           mkdir -p "$RUNNER_TEMP/desktop-shell"
-          cp app/{style.css,app.js} "$RUNNER_TEMP/desktop-shell/"
+          cp app/{style.css,app.js,player.js} "$RUNNER_TEMP/desktop-shell/"
           python scripts/deploy_app.py --apply --app-dir "$RUNNER_TEMP/desktop-shell" --bucket digital-sanctuary --endpoint https://s3.twcstorage.ru --region ru-1 --backup-dir "$RUNNER_TEMP/desktop-backup" --public-url https://digital-sanctuary.website.twcstorage.ru/
-      - name: Verify live CSS and guard, and byte-identical player and other shell files
+      - name: Verify all three published files and unchanged shell dependencies
         run: |
           set -e
           base=https://digital-sanctuary.website.twcstorage.ru
-          for f in style.css app.js; do
+          for f in style.css app.js player.js; do
             curl -fsSL --retry 3 --max-time 30 "$base/$f?verify=$GITHUB_SHA-after" -o "$RUNNER_TEMP/live-$f"
             cmp "app/$f" "$RUNNER_TEMP/live-$f"
           done
-          for f in index.html sw.js player.js buffer.js audio.js videos-data.js videos-pexels.js videos-unified.js; do
+          for f in index.html sw.js buffer.js audio.js videos-data.js videos-pexels.js videos-unified.js; do
             curl -fsSL --retry 3 --max-time 30 "$base/$f?verify=$GITHUB_SHA-after" -o "$RUNNER_TEMP/after-$f"
             cmp "$RUNNER_TEMP/before-$f" "$RUNNER_TEMP/after-$f"
           done
