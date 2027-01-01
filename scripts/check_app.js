@@ -452,7 +452,11 @@ const landingCtaCheck = (source) => {
     watch.indexOf('data-app-href="' + LIVE_APP_URL + '?app=1&amp;route=journey"') !== -1 &&
     /data-entry-mode="(?:preview|live)"/.test(source) &&
     source.includes('id="entry-preview"') &&
-    /Войти в пространство/.test(watch) &&
+    (source === rootLandingSource
+      ? watch.includes('<span>Успокоиться</span>') && watch.includes('aria-label="Успокоиться — Путь"') &&
+        source.includes("watch.setAttribute('aria-label', item.emotion + ' — ' + item.label)") &&
+        source.includes("emotion: 'Вдохновиться'") && source.includes("emotion: 'Переключиться'")
+      : /Войти в пространство/.test(watch)) &&
     store.indexOf('href="' + RUSTORE_URL + '"') !== -1 &&
     /target="_blank"/.test(store) &&
     /rel="noopener"/.test(store) &&
@@ -948,19 +952,22 @@ check('background: internal entrance has CSS ambient light and no video',
    /#entry:not\(\[hidden\]\) \.entry-bg\s*\{[^}]*radial-gradient/.test(styleSource) && !/entry-portal-v23[45]\.webp/.test(styleSource));
 const landingHtml = fs.readFileSync(path.join(ROOT, 'landing', 'index.html'), 'utf8');
 const rootLandingHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-check('background: both landing mirrors use local slide photographs and no background video',
+const liveBackgrounds = Array.from(rootLandingHtml.matchAll(/image: 'assets\/(landing-[\w-]+)\.webp', video: 'assets\/\1\.mp4'/g), m => m[1]);
+check('background: live uses local motion with matching stills, preview keeps static photographs',
+  liveBackgrounds.length === 3 &&
+  ['journey','stars','freedom'].every((route, i) =>
+    liveBackgrounds[i].startsWith('landing-' + route + '-') &&
+    ['.webp','.mp4'].every(ext => fs.statSync(path.join(ROOT, 'assets', liveBackgrounds[i] + ext)).size > 0) &&
+    landingHtml.includes('assets/slide-' + route + '.webp')) &&
+  rootLandingHtml.includes('<img class="scene-image" src="assets/' + liveBackgrounds[0] + '.webp"') &&
+  rootLandingHtml.includes('<video class="scene-video" muted playsinline loop preload="none"') &&
+  rootLandingHtml.includes('!reduceMotion.matches') && rootLandingHtml.includes('connection.saveData') &&
+  rootLandingHtml.includes('photoVideo.src = next') &&
+  /\.scene img,\.scene video\{width:100%;height:100%;display:block;object-fit:cover/.test(rootLandingHtml) &&
   /<img class="scene-image" src="assets\/slide-journey\.webp"/.test(landingHtml) &&
-  /<img class="scene-image" src="assets\/slide-journey\.webp"/.test(rootLandingHtml) &&
-  /assets\/slide-journey\.webp/.test(landingHtml) &&
-  /assets\/slide-journey\.webp/.test(rootLandingHtml) &&
-  /assets\/slide-stars\.webp/.test(landingHtml) &&
-  /assets\/slide-stars\.webp/.test(rootLandingHtml) &&
   !/<video\b|background\.webm|scene-video/.test(landingHtml) &&
-  !/<video\b|background\.webm|scene-video/.test(rootLandingHtml) &&
-  !/images\.unsplash\.com|fonts\.(?:googleapis|gstatic)\.com/.test(landingHtml) &&
-  !/images\.unsplash\.com|fonts\.(?:googleapis|gstatic)\.com/.test(rootLandingHtml) &&
-  /\.scene img\{width:100%;height:100%;display:block;object-fit:cover/.test(landingHtml) &&
-  /\.scene img\{width:100%;height:100%;display:block;object-fit:cover/.test(rootLandingHtml));
+  !/images\.unsplash\.com|fonts\.(?:googleapis|gstatic)\.com/.test(landingHtml + rootLandingHtml) &&
+  /\.scene img\{width:100%;height:100%;display:block;object-fit:cover/.test(landingHtml));
 check('background: the entrance photograph is a web-sized WebP',
   ['app/assets/main-bg.webp', 'landing/main-bg.webp', 'main-bg.webp'].every((file) => {
     const bytes = fs.statSync(path.join(ROOT, file)).size;
@@ -1689,6 +1696,10 @@ async function auditHiResTier() {
   check('hi-res: the swap never announces the scene a second time', starts.length === 1 && starts[0] === clip, String(starts.length));
   check('hi-res: the current 1080p frame stays on screen',
     first.classList.contains('is-current') === true);
+  // PlaybackVideo has no clock. Model normal playback so the prewarm test
+  // doesn't accidentally simulate the silent freeze covered separately.
+  first.currentTime = 1.6;
+  first.fire('timeupdate');
   await h.wait(1400);
   check('hi-res: the following scene is preloaded without a quality swap',
     h.inactive().getAttribute('src') === following.url1080,
@@ -1912,6 +1923,7 @@ function createPlaybackHarness(options) {
       return new Promise((resolve) => later(resolve, ms));
     },
     cleanup() {
+      sandbox.SanctuaryPlayer.reset();
       timers.forEach((id) => clearTimeout(id));
       timers.clear();
     }
@@ -3171,6 +3183,56 @@ async function auditBackwardSwipe() {
 }
 
 /* ------------------------------------- stalled playback (runtime) */
+
+async function auditFastNavigationAndSilentFreeze() {
+  const assert = require('node:assert/strict');
+  for (const route of ['journey', 'stars', 'fate']) {
+    const h = createAppHarness({ search: '?app=1&route=' + route });
+    try {
+      const state = h.state();
+      assert.equal(state.route, route);
+      h.player.onReady(state.session.clips[0]);
+      fireTap(h, 195, 420);
+      assert.equal(h.element('stageHint').hidden, false, route + ': tap preserves hint');
+      for (let i = 0; i < 3; i++) {
+        fireSwipe(h, 590, 320);
+        assert.equal(state.index, i + 1, route + ': separate swipe');
+        assert.equal(h.element('stageHint').hidden, true);
+        await h.wait(140);
+      }
+      const stage = h.element('stage');
+      stage.fire('wheel', { deltaY: -100 });
+      stage.fire('wheel', { deltaY: -8 });
+      assert.equal(state.index, 2, route + ': ignore inertia');
+      await h.wait(160);
+      stage.fire('wheel', { deltaY: -100 });
+      assert.equal(state.index, 1, route + ': accept new wheel gesture');
+    } finally { h.cleanup(); }
+  }
+
+  const frozen = createPlaybackHarness();
+  const paused = createPlaybackHarness();
+  const moving = createPlaybackHarness();
+  const clip = sceneClip('silent-freeze');
+  const players = [frozen, paused, moving];
+  try {
+    for (const h of players) h.player.show(clip);
+    await frozen.wait(150);
+    for (const h of players) h.current().currentTime = 2.2;
+    paused.player.pause();
+    for (let i = 0; i < 9; i++) {
+      moving.current().currentTime += 0.3;
+      await frozen.wait(500);
+    }
+    assert.equal(frozen.player.level(), '720', 'recover without waiting or stalled');
+    assert.equal(frozen.current().currentTime, 2.2, 'restore the same timestamp');
+    assert.equal(paused.player.level(), '1080', 'respect manual pause');
+    assert.equal(paused.current().paused, true);
+    assert.equal(moving.player.level(), '1080', 'keep progressing stream');
+  } finally {
+    for (const h of players) { h.player.reset(); h.cleanup(); }
+  }
+}
 
 async function auditStallRecovery() {
   /* 3. A 1080p frame that starts and then freezes must switch to the 720p
@@ -4763,7 +4825,8 @@ function makeAudioHarness(options) {
   };
 
   const sandbox = {
-    console, Promise, Map, Math, Number, String, Boolean, isFinite, JSON, Object, Array,
+    console, Promise, Map, Number, String, Boolean, isFinite, JSON, Object, Array,
+    Math: opts.random ? Object.assign(Object.create(Math), { random: opts.random }) : Math,
     Float32Array,
     document: doc,
     SanctuaryPlayer: { active: () => (videoAttached ? video : null) },
@@ -5097,7 +5160,10 @@ async function auditFateStream() {
 
   /* The manual Fate control: the prepared take enters with the same dissolve;
      a second press inside the dissolve waits for its end instead of stacking. */
-  const manual = makeAudioHarness();
+  // Exercise a distinct standby track. A random A-B-A choice can reuse
+  // the fading voice, leaving no separate metadata-only element to inspect.
+  const draws = [0.01, 0.25, 0.54, 0.91];
+  const manual = makeAudioHarness({ random: () => draws.shift() ?? 0.7 });
   manual.audio.unlock();
   check('fate next: the control refuses a stream that never started',
     manual.audio.nextFateTrack() === false);
@@ -7424,6 +7490,7 @@ function auditUmami() {
   await auditSwipeStorm();
   await auditMobilePrewarm();
   await auditBackwardSwipe();
+  await auditFastNavigationAndSilentFreeze();
   await auditStallRecovery();
   await auditStallPause();
   await auditThresholdFog();

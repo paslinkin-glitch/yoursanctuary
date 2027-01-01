@@ -17,7 +17,7 @@
   var HOLD_DELAY_MS = 250;
   var SWIPE_MIN = 42;
   var SWIPE_INTENT_MIN = 16;
-  var SWIPE_TRANSITION_LOCK_MS = 320;
+  var SWIPE_TRANSITION_LOCK_MS = 80;
   var ENTRY_SWIPE = -45;
   var ENTRY_DISSOLVE_MS = 760;
   var PRESENCE_MIN = 940;
@@ -154,7 +154,7 @@
       fateAction: 'Open your sanctuary',
       starsAction: 'To the stars',
       entryGroup: 'Choose a route',
-      stageHintSwipe: 'Swipe up or down',
+      stageHintSwipe: 'Swipe up for the next scene',
       choiceTitle: 'Choose your path',
       choiceGroup: 'Choose a story',
       choiceJourneyMeta: '2 min 20 s · from light to storm',
@@ -234,7 +234,7 @@
       fateAction: 'Открыть пространство',
       starsAction: 'К звёздам',
       entryGroup: 'Выберите маршрут',
-      stageHintSwipe: 'Листайте вверх/вниз',
+      stageHintSwipe: 'Листай вверх, чтобы сменить сцену',
       choiceTitle: 'Выбери свой путь',
       choiceGroup: 'Выберите историю',
       choiceJourneyMeta: '2 мин 20 с · от света к буре',
@@ -674,6 +674,7 @@
     if (!el.stageHint || !state.inside || !state.frameReady || state.finaleOpen) return;
     if (state.index !== 0) return;
     if (stageHintSeen()) return;
+    if (document.hidden || state.entryPending || state.storyActive || state.errorOpen) return;
     markStageHintSeen();
     renderStageHintCopy();
     el.stageHint.hidden = false;
@@ -1230,6 +1231,7 @@
   function resumeRuntime() {
     if (document.hidden) return;
     revealEntryOnFirstFrame();
+    if (!state.entryTimer && !state.paused) showStageHint();
     if (state.stars.staying) {
       var stay = window.SanctuaryPlayer && typeof window.SanctuaryPlayer.active === 'function'
         ? window.SanctuaryPlayer.active() : null;
@@ -1493,6 +1495,7 @@
     state.pointer = null;
     state.held = false;
     state.lastWheel = 0;
+    state.swipeLockUntil = 0;
     state.fate.maxSeen = 0;
     state.fate.whisperShown = false;
     state.fate.whisperPending = false;
@@ -1749,6 +1752,7 @@
       state.dwell.push(Math.max(0, nowMs() - state.frameStartedAt));
       state.frameStartedAt = nowMs();
     }
+    if (index !== 0) hideStageHint();
     state.index = index;
     playbackSample = null;
     state.frameReady = false;
@@ -2113,6 +2117,11 @@
   /* ---------------------------------------------------------------- pulses */
 
   function commitSwipe(dy) {
+    // Check the release, so a drag can begin during the previous fade.
+    if (swipeTransitionLocked()) {
+      dropSwipeIntent();
+      return;
+    }
     var before = state.index;
     if (dy < 0) {
       noteSwipe();
@@ -2263,13 +2272,7 @@
       state.lastStageTouch = nowMs();
       state.swallowControlClick = 0;
       resetSwipeDrag();
-      hideStageHint();
       if (!state.inside || state.finaleOpen || state.storyActive) return;
-      if (swipeTransitionLocked()) {
-        state.pointer = null;
-        endHold(false);
-        return;
-      }
       if (!event.touches || event.touches.length !== 1) {
         state.pointer = null;
         endHold(false);
@@ -2363,12 +2366,6 @@
       if (nowMs() - state.lastStageTouch < 750) return;
       state.swallowControlClick = 0;
       if (!state.inside || state.finaleOpen || state.storyActive) return;
-      if (swipeTransitionLocked()) {
-        state.pointer = null;
-        endHold(false);
-        return;
-      }
-      hideStageHint();
       var control = isStageControlTarget(event.target);
       state.pointer = { x: event.clientX, y: event.clientY, at: nowMs(), moved: false, control: control };
       if (!control) beginHold();
@@ -2410,13 +2407,13 @@
 
     on(el.stage, 'wheel', function (event) {
       if (!state.inside || state.finaleOpen || state.paused || state.storyActive) return;
-      if (swipeTransitionLocked()) return;
-      hideStageHint();
-      var delta = event.deltaY;
+      if (event.ctrlKey || !event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
       var time = nowMs();
-      if (time - state.lastWheel < 700) return;
+      var gap = time - state.lastWheel;
       state.lastWheel = time;
-      if (delta > 0) nextFrame();
+      // Ignore the momentum tail of a single trackpad gesture.
+      if (gap < 120 || swipeTransitionLocked()) return;
+      if (event.deltaY > 0) nextFrame();
       else previousFrame();
     }, { passive: true });
 
@@ -2533,11 +2530,9 @@
         if (enterTag !== 'BUTTON' && (enterRoute !== 'fate' || !state.locked)) enter(enterRoute);
       }
       if (event.key === 'ArrowDown' && state.inside && !state.finaleOpen && !state.paused && !state.errorOpen) {
-        hideStageHint();
         nextFrame();
       }
       if (event.key === 'ArrowUp' && state.inside && !state.finaleOpen && !state.paused && !state.errorOpen) {
-        hideStageHint();
         previousFrame();
       }
       if (state.inside && !state.finaleOpen && !state.errorOpen && !state.storyActive) {

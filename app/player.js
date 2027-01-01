@@ -168,6 +168,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
   }
 
   function pauseVideos() {
+    stopProgressWatch();
     clearStallWatch();
     cancelLoopCrossfade(false);
     clearLoopSeam(false);
@@ -190,6 +191,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     if (isSuspended() || manualPaused || frozen || document.hidden) return;
     if (deferredShow && !deferTimer) deferTimer = window.setTimeout(flushDeferred, SETTLE_FRAME_MS);
     applyStallHandover();
+    watchProgress();
     if (pending && pending.paused && (promotingSeq === showSeq || startupReady(pending))) play(pending);
     if (current && current !== pending && current.classList.contains('is-current') && current.paused) play(current);
   }
@@ -441,6 +443,43 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     hiResSwap = window.setTimeout(swap, HI_RES_SWAP_MS);
   }
 
+  // A decoder can stop advancing without firing waiting/stalled. Sample
+  // independently so normal playback never reserves the prewarm slot.
+  var progressTimer = 0;
+  function stopProgressWatch() {
+    window.clearTimeout(progressTimer);
+    progressTimer = 0;
+  }
+
+  function watchProgress() {
+    stopProgressWatch();
+    if (!current || !currentClip || pending || manualPaused || frozen || document.hidden || isSuspended()) return;
+    var video = current;
+    var seq = showSeq;
+    var src = currentSrc;
+    var position = video.currentTime;
+    var since = Date.now();
+    function sample() {
+      progressTimer = 0;
+      if (seq !== showSeq || pending || manualPaused || frozen || document.hidden || isSuspended()) return;
+      if (video !== current || src !== currentSrc) return watchProgress();
+      if (video.paused || video.ended || !video.classList.contains('is-current')) return;
+      var now = Date.now();
+      if (video.currentTime !== position || stallTimer || stallRescue || stallPending ||
+          loopInFlight || loopXfadeActive || loopXfadeHandback || hiResSwap || hiResPending) {
+        position = video.currentTime;
+        since = now;
+      } else if (now - since >= 3000) {
+        since = now;
+        clearLoopSeam(false);
+        rescueStalled(video, seq, src, position);
+        return;
+      }
+      progressTimer = window.setTimeout(sample, 750);
+    }
+    progressTimer = window.setTimeout(sample, 750);
+  }
+
   function clearStallWatch() {
     window.clearTimeout(stallTimer);
     stallTimer = 0;
@@ -496,6 +535,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     }
     if (!spare) return;
     if (!fallback) stallRetries += 1;
+    stopProgressWatch();
     stallRescue = true;
     clearStallWatch();
     window.clearTimeout(warmTimer);
@@ -507,6 +547,14 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     whenReady(spare, READY_TIMEOUT_MS * 2).then(function (ready) {
       if (seq !== showSeq || video !== current || currentSrc !== src || pending) return;
       stallRescue = false;
+      // If playback recovered during the download, keep the original.
+      if (!video.paused && Math.abs(video.currentTime - at) > 0.05) {
+        releaseSlot(spare);
+        nextSrc = '';
+        watchProgress();
+        schedulePrewarm(nextClip);
+        return;
+      }
       if (!ready) {
         releaseSlot(spare);
         nextSrc = '';
@@ -1026,6 +1074,13 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     if (video.style) video.style.setProperty('--fade-ms', '0ms');
     video.classList.remove('is-outgoing');
     video.classList.remove('is-sealed');
+    // Pausing alone may leave the old transfer running. Detach only after
+    // the outgoing image is fully hidden, never while it covers a cold load.
+    if (reserveLinkForPlayback()) {
+      if (video === next) nextSrc = '';
+      releaseSlot(video);
+      return;
+    }
     if (!backgroundLoadAllowed()) {
       /* The cancelled frame leaves the screen by pause, not by a teardown:
          no new load, no removed src, no second decoder. */
@@ -1060,6 +1115,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     if (pending || !current || current.readyState < 2) return;
     if (!currentClip || current.getAttribute('src') !== currentSrc) return;
     if (!current.classList.contains('is-current')) return;
+    if (!progressTimer) watchProgress();
     if (readySeq === showSeq) return;
     readySeq = showSeq;
     if (typeof api.onReady === 'function') {
@@ -1665,12 +1721,21 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
 
   /* The spare slot is only rewritten once the new frame is comfortable, so the
      pipeline rebuild never lands on top of the first frames of the cut. */
+  // Let the active stream keep the full link on a metered or slow radio.
+  // A reported 4G downlink can greatly exceed sustained throughput.
+  function reserveLinkForPlayback() {
+    var info = connectionInfo();
+    return info.type === 'cellular' || info.saveData ||
+      /^(slow-2g|2g|3g)$/.test(info.effectiveType) ||
+      (info.downlink > 0 && info.downlink < 2);
+  }
+
   function schedulePrewarm(forward) {
     window.clearTimeout(warmTimer);
     warmTimer = 0;
     var clip = warmTargetFor(forward);
     warmClip = clip;
-    if (!clip) {
+    if (!clip || reserveLinkForPlayback()) {
       warmWanted = false;
       return;
     }
@@ -1688,7 +1753,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
     var tries = 0;
     function attempt() {
       warmTimer = 0;
-      if (!clip || clip !== warmClip) return;
+      if (!clip || clip !== warmClip || reserveLinkForPlayback()) return;
       if (document.hidden || manualPaused || frozen || isSuspended()) return;
       if (!canPrewarm()) {
         tries += 1;
@@ -1788,6 +1853,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
      lifts. The visible slot is never touched, and a real show() supersedes the
      hint. Without it the first step back can only start after the swipe. */
   function intend(clip) {
+    if (reserveLinkForPlayback()) return false;
     if (!clip || !initiated || !current || !next) return false;
     cancelLoopCrossfade(false);
     if (document.hidden || manualPaused || frozen || isSuspended()) return false;
@@ -2270,6 +2336,7 @@ window.RAW_TEST_MODE = RAW_TEST_MODE;
   }
 
   function resetTransition() {
+    stopProgressWatch();
     resets += 1;
     if (cancelPlayable) cancelPlayable();
     if (cancelPresentation) cancelPresentation();

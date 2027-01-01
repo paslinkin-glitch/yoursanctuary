@@ -329,6 +329,9 @@ function createHarness(connection, options) {
     maxTouchPoints: desktop ? 0 : 5,
     hardwareConcurrency: 8,
     deviceMemory: 8,
+    mediaCapabilities: opts.hdDecoder ? {
+      decodingInfo: async () => ({ supported: true, smooth: true, powerEfficient: true })
+    } : undefined,
     connection
   };
   const sandbox = {
@@ -466,7 +469,7 @@ function check(name, condition, detail) {
 
 /* ------------------------------------------------------------------ quality */
 
-function auditQuality() {
+async function auditQuality() {
   console.log('\nquality: a phone radio never trusts its own downlink');
   const phone = createHarness({ type: 'cellular', effectiveType: '4g', downlink: 50, rtt: 35 });
   const clips = CLIPS;
@@ -485,7 +488,9 @@ function auditQuality() {
     tethered.player.pickUrl({ ...clips[0], url2160: clips[0].url720.replace('-720', '-2160') }) === clips[0].url720);
   tethered.cleanup();
 
-  const wifi = createHarness({ type: 'wifi', effectiveType: '4g', downlink: 50, rtt: 20 });
+  const wifi = createHarness({ type: 'wifi', effectiveType: '4g', downlink: 50, rtt: 20 }, { hdDecoder: true });
+  check('Wi-Fi starts conservatively before the decoder probe', wifi.player.pickUrl(clips[0]) === clips[0].url720);
+  await new Promise(resolve => setImmediate(resolve));
   check('explicit Wi-Fi may still open 1080', wifi.player.pickUrl(clips[0]) === clips[0].url1080);
   wifi.cleanup();
 }
@@ -602,7 +607,7 @@ async function auditModelSensitivity() {
     CLIPS.length + ' scenes, 720p masters up to ' + BUDGET_MBPS.toFixed(2) + ' Mbit/s');
   console.log('catalogue: ' + TOO_HEAVY.length + ' of ' + CATALOG.length +
     ' 720p masters are heavier than the emulated link and cannot play in real time on it');
-  auditQuality();
+  await auditQuality();
   await auditNoPrewarm();
   await auditTenSwipes();
   await auditModelSensitivity();
