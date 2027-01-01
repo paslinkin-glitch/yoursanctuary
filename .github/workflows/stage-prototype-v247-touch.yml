@@ -1,0 +1,297 @@
+name: Prototype v247 — reproduce, fix and stage mobile interactions
+on:
+  push:
+    branches: ['ys/freedom-v2-release-candidate']
+    paths: ['.github/workflows/stage-prototype-v247-touch.yml']
+permissions:
+  contents: read
+concurrency:
+  group: stage-prototype-v247
+  cancel-in-progress: false
+jobs:
+  mobile-fixtures-and-stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install boto3
+      - run: npm install playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Fetch exact Timeweb v246 shell
+        run: |
+          python - <<'PY'
+          import json,hashlib,urllib.request,concurrent.futures
+          from pathlib import Path
+          m=json.load(open('docs/prototype-timeweb-v246-manifest.json'))
+          def copy(row):
+              p=Path('qa-dist')/row['name'];p.parent.mkdir(parents=True,exist_ok=True)
+              with urllib.request.urlopen(m['origin']+row['name'],timeout=45) as r:d=r.read()
+              assert len(d)==row['size'] and hashlib.sha256(d).hexdigest()==row['sha256'],row['name'];p.write_bytes(d)
+          with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:list(ex.map(copy,m['files']))
+          PY
+          cat > touch-unit.cjs <<'JS'
+          const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+          const path=process.argv[2]||'fog-interaction.js';
+          const events={},actions=[];
+          const cls={add(){},remove(){}};
+          const gradient={addColorStop(){}};
+          const ctx={createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)}},putImageData(){},createRadialGradient(){return gradient},fillRect(){actions.push(this.globalCompositeOperation)}};
+          const overlay={hidden:true,classList:cls},canvas={getContext(){return ctx}},hint={hidden:true,textContent:''},stage={addEventListener(n,fn,opts){(events[n]??=[]).push({fn,opts})},getBoundingClientRect(){return {left:0,top:0,width:400,height:800}}};
+          const doc={getElementById(id){return {stage,interactiveMist:overlay,mistCanvas:canvas,mistHint:hint}[id]},body:{classList:{contains(){return true}}}};
+          const win={document:doc,clearTimeout(){},setTimeout(){return 1}};
+          vm.runInNewContext(fs.readFileSync(path,'utf8'),{window:win,document:doc,Math,Uint8ClampedArray});
+          win.SanctuaryFog.show('hd21','ru');
+          function touch(n,x,y){const t={clientX:x,clientY:y,identifier:1};let stopped=false;const e={touches:n==='touchend'?[]:[t],changedTouches:[t],cancelable:true,target:{closest(){return null}},stopImmediatePropagation(){stopped=true},preventDefault(){}};for(const l of events[n]||[])l.fn(e);return stopped;}
+          assert.equal(touch('touchstart',200,480),true,'touch within mist is owned by mist');
+          assert.equal(touch('touchmove',200,250),true,'vertical stroke within mist is not a scene swipe');assert(actions.includes('destination-out'),'mist erased during touch');
+          assert.equal(touch('touchend',200,250),true,'claimed touch end cannot advance');
+          assert.equal(touch('touchstart',200,690),false,'bottom gesture preserves scene navigation');
+          assert.equal(touch('touchend',200,350),false,'bottom swipe end not intercepted');
+          win.SanctuaryFog.hide();assert.equal(touch('touchstart',200,400),false,'other scenes use original gestures');
+          console.log('PASS: touch ownership, vertical brushing, bottom swipe, release and other scenes');
+          
+          JS
+          cat > mobile-touch.cjs <<'JS'
+          const {chromium,devices}=require('playwright');
+          const assert=require('node:assert/strict');
+          const mode=process.argv[2];
+          async function run(){
+           const browser=await chromium.launch();
+           try {
+            const context=await browser.newContext({...devices['Pixel 7'],serviceWorkers:'block'});
+            await context.addInitScript(()=>{Math.random=()=>0;});
+            const p=await context.newPage(),cdp=await context.newCDPSession(p);
+            const errors=[];p.on('pageerror',e=>errors.push(String(e)));
+            await p.goto('http://127.0.0.1:8765/release-candidate/?app=1&route=fate&lang=ru&freedomV2=1&verify=1',{waitUntil:'domcontentloaded'});
+            const current=()=>p.evaluate(()=>({n:document.querySelector('#stageCounterCurrent').textContent,src:document.querySelector('video.is-current')?.currentSrc,fs:!!document.fullscreenElement,enabled:document.fullscreenEnabled,mist:!document.querySelector('#interactiveMist').hidden,alpha:document.querySelector('#mistCanvas').getContext('2d').getImageData(80,142,1,1).data[3],hud:getComputedStyle(document.querySelector('#hud')).visibility,menu:getComputedStyle(document.querySelector('.stage-controls')).visibility,choice:!document.querySelector('#freedomChoice').hidden}));
+            async function ready(old=''){await p.waitForFunction(old=>{const v=document.querySelector('video.is-current');return v?.currentSrc&&v.currentSrc!==old&&v.readyState>=2&&!v.paused&&v.currentTime>.05;},old,{timeout:45000});}
+            async function gesture(x1,y1,x2,y2){const r=await p.locator('#stage').boundingBox();const a={x:Math.round(r.x+r.width*x1),y:Math.round(r.y+r.height*y1)},b={x:Math.round(r.x+r.width*x2),y:Math.round(r.y+r.height*y2)};await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[a]});for(let i=1;i<=9;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:Math.round(a.x+(b.x-a.x)*i/9),y:Math.round(a.y+(b.y-a.y)*i/9)}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
+            await ready();let before=await current();assert(before.src.includes('hd21-'),'Deterministic first scene is bridge');assert(before.mist,'Mist initial state');
+            await gesture(.5,.64,.5,.28);await p.waitForTimeout(900);let after=await current();
+            console.log('GESTURE',JSON.stringify({before,after}));
+            if(mode==='red'){
+             assert(after.n!==before.n||after.alpha>=before.alpha,'v246 unexpectedly handled central touch correctly');
+            }else{
+             assert.equal(after.n,before.n,'Central vertical gesture must not change scene');
+             assert(after.alpha<before.alpha*.4,'Central fog alpha must decrease');
+             if(before.enabled)assert(after.fs,'Fullscreen not entered on first trusted touch release');
+            }
+            if(mode==='green'){
+             await gesture(.18,.50,.85,.50);await gesture(.85,.53,.18,.53);await p.waitForTimeout(900);
+             let done=await current();assert(!done.mist,'Fog clears completely');assert.equal(done.n,before.n);
+            }
+            let s=await current();
+            for(let i=Number(s.n)+1;i<=20;i++){
+             const old=s.src;await gesture(.5,.83,.5,.37);await ready(old);s=await current();
+            }
+            await p.locator('#freedomChoice').waitFor({state:'visible',timeout:15000});let choice=await current();
+            assert.equal(choice.n,'20');console.log('CHOICE',JSON.stringify(choice));
+            if(mode==='green'){assert.equal(choice.menu,'hidden','Player menu hidden at choice');assert.equal(choice.hud,'hidden');}
+            else assert.equal(choice.menu,'visible','v246 menu should reproduce issue');
+            await p.locator('#freedomContinue').click();await ready(choice.src);let next=await current();assert.equal(next.n,'21');assert.equal(next.menu,'visible');assert(!next.choice);assert(!errors.length,errors.join('\n'));
+            console.log('RESULT',JSON.stringify({mode,centralGestureStayed:before.n===after.n,alphaBefore:before.alpha,alphaAfter:after.alpha,fullscreen:after.fs,fullscreenEnabled:before.enabled,choiceMenu:choice.menu,nextMenu:next.menu,errors}));
+           }finally{await browser.close();}
+          }
+          run().catch(e=>{console.error(e);process.exitCode=1;});
+          JS
+          if node touch-unit.cjs qa-dist/release-candidate/fog-interaction.js; then echo 'Old module unexpectedly passed'; exit 1; fi
+          python -m http.server 8765 --bind 127.0.0.1 --directory qa-dist > /tmp/ys-http.log 2>&1 &
+          node mobile-touch.cjs red
+      - name: Apply narrowly scoped mobile fixes
+        run: |
+          cat > patch.py <<'PY'
+          from pathlib import Path
+          root=Path('.')
+          for name in ['index.html','app.js','style.css','sw.js','manifest.json','privacy.html']:
+           p=root/name
+           if not p.exists(): continue
+           s=p.read_text(); s=s.replace('v246','v247').replace("'246'","'247'").replace('?v=246','?v=247')
+           if name=='app.js':
+            old="    if (panel) panel.hidden = true;\n  }\n\n  function showFreedomChoice()"
+            new="    if (panel) panel.hidden = true;\n    if (el.stage) el.stage.classList.remove('is-freedom-choice');\n  }\n\n  function showFreedomChoice()"
+            assert s.count(old)==1;s=s.replace(old,new,1)
+            old="    panel.hidden = false;\n    // Scale normalized video coordinates"
+            new="    panel.hidden = false;\n    if (el.stage) el.stage.classList.add('is-freedom-choice');\n    // Scale normalized video coordinates"
+            assert s.count(old)==1;s=s.replace(old,new,1)
+            old="    on(el.stage, 'touchstart', function (event) {\n      state.lastStageTouch = nowMs();"
+            new="""    // A direct navigation has no activation. Request fullscreen synchronously
+              // on the first genuine mobile touch release, before gesture handlers return.
+              var fullscreenGestureTried = false;
+              on(document, 'touchend', function (event) {
+                if (fullscreenGestureTried || !state.inside || state.finaleOpen ||
+                    !event.isTrusted || !el.stage || !el.stage.contains(event.target) ||
+                    isEmbeddedFrame() || isPwaMode()) return;
+                if (!/Android/i.test(navigator.userAgent || '') && !window.matchMedia('(pointer: coarse)').matches) return;
+                if (event.target.closest && event.target.closest('button,a,input')) return;
+                fullscreenGestureTried = true;
+                requestFullscreen();
+              }, { capture: true, passive: true });
+          
+              on(el.stage, 'touchstart', function (event) {
+                state.lastStageTouch = nowMs();"""
+            assert s.count(old)==1;s=s.replace(old,new,1)
+           if name=='style.css':
+            s+='''\n/* On the interactive choice only, let the scene and its three actions stand alone. */
+          .stage.is-freedom-choice .hud,.stage.is-freedom-choice .stage-share-note,.stage.is-freedom-choice .stage-hint{visibility:hidden!important;pointer-events:none!important;}
+          '''
+           p.write_text(s)
+          
+          PY
+          cat > qa-dist/release-candidate/fog-interaction.js <<'JS'
+          /* Lightweight, optional atmospheric overlay for the bridge scene only. */
+          (function (root) {
+            'use strict';
+            var stage=document.getElementById('stage'), overlay=document.getElementById('interactiveMist'),
+                canvas=document.getElementById('mistCanvas'), hint=document.getElementById('mistHint');
+            if (!stage || !overlay || !canvas || !hint) return;
+            var ctx=canvas.getContext('2d'), shown=false, completed=false, pointer=null, touchClaim=null, distance=0, timer=0;
+            if (!ctx) return;
+            var W=160,H=284;
+            function hash(x,y) {
+              var n=Math.sin(x*127.1+y*311.7+17.3)*43758.5453123;
+              return n-Math.floor(n);
+            }
+            function smooth(t){return t*t*(3-2*t);}
+            function noise(x,y) {
+              var ix=Math.floor(x),iy=Math.floor(y),u=smooth(x-ix),v=smooth(y-iy);
+              var a=hash(ix,iy)*(1-u)+hash(ix+1,iy)*u;
+              var b=hash(ix,iy+1)*(1-u)+hash(ix+1,iy+1)*u;
+              return a*(1-v)+b*v;
+            }
+            function paint(){
+              canvas.width=W;canvas.height=H;
+              var img=ctx.createImageData(W,H),p=img.data;
+              for(var y=0;y<H;y++)for(var x=0;x<W;x++){
+                var nx=x/W,ny=y/H, warp=noise(nx*3.1,ny*5.4);
+                var n=.58*noise(nx*2.8+warp*.6,ny*4.8)+.27*noise(nx*6.1,ny*10.1)+.15*noise(nx*14.7,ny*22.8);
+                var bands=.23+.77*Math.pow(Math.sin(Math.PI*(ny*.86+.08)),1.5);
+                var a=Math.max(0,Math.min(.65,(n-.15)*.91*bands));
+                var i=(y*W+x)*4;
+                p[i]=198+Math.round(n*23);p[i+1]=210+Math.round(n*19);p[i+2]=216+Math.round(n*18);p[i+3]=Math.round(a*255);
+              }
+              ctx.putImageData(img,0,0);
+            }
+            function clearAt(clientX,clientY,rect){
+              var x=(clientX-rect.left)/rect.width*W,y=(clientY-rect.top)/rect.height*H;
+              var r=W*.31;
+              var g=ctx.createRadialGradient(x,y,0,x,y,r);
+              g.addColorStop(0,'rgba(0,0,0,0.93)');g.addColorStop(.38,'rgba(0,0,0,0.78)');g.addColorStop(1,'rgba(0,0,0,0)');
+              ctx.globalCompositeOperation='destination-out';ctx.fillStyle=g;
+              ctx.fillRect(x-r,y-r,r*2,r*2);ctx.globalCompositeOperation='source-over';
+            }
+            function hide(){
+              shown=false;pointer=null;distance=0;root.clearTimeout(timer);timer=0;
+              overlay.hidden=true;overlay.classList.remove('mist-dissolved');hint.hidden=true;
+            }
+            function show(id,lang){
+              if(id!=='hd21'||completed){hide();return;}
+              if(shown)return;
+              paint();distance=0;pointer=null;shown=true;overlay.classList.remove('mist-dissolved');overlay.hidden=false;
+              hint.textContent=lang==='ru'?'Развейте туман':'Dispel the mist';hint.hidden=false;
+              timer=root.setTimeout(function(){hint.hidden=true;},5200);
+            }
+            function start(e){
+              if(e.pointerType==='touch'||!shown||e.isPrimary===false||e.button>0||e.target&&e.target.closest&&e.target.closest('button,a,input,[role="button"]'))return;
+              pointer={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,mode:''};
+            }
+            function move(e){
+              if(e.pointerType==='touch'||!shown||!pointer||e.pointerId!==pointer.id)return;
+              var dx=e.clientX-pointer.x,dy=e.clientY-pointer.y;
+              if(!pointer.mode){
+                if(Math.max(Math.abs(dx),Math.abs(dy))<10)return;
+                pointer.mode=Math.abs(dx)>Math.abs(dy)*1.15?'wipe':'swipe';
+              }
+              if(pointer.mode!=='wipe')return;
+              stroke(pointer,e.clientX,e.clientY);
+            }
+            function stroke(brush,x,y){
+              if(!shown||!brush)return;
+              var rect=stage.getBoundingClientRect();if(!rect.width||!rect.height)return;
+              hint.hidden=true;
+              var x0=brush.lastX,y0=brush.lastY,step=Math.hypot(x-x0,y-y0),count=Math.min(28,Math.max(1,Math.ceil(step/(rect.width*.045))));
+              for(var i=0;i<=count;i++){var t=i/count;clearAt(x0+(x-x0)*t,y0+(y-y0)*t,rect);}
+              distance+=step/rect.width;brush.lastX=x;brush.lastY=y;
+              if(distance>=1.45){
+                shown=false;completed=true;pointer=null;overlay.classList.add('mist-dissolved');
+                root.clearTimeout(timer);timer=root.setTimeout(hide,650);
+              }
+            }
+            // The middle of the image is a touch brush in any direction. A gesture
+            // beginning at the lower edge or sides is still an ordinary player swipe.
+            // Capture a claimed touch through its end, even if the fog clears mid-stroke.
+            function claimEvent(e){e.stopImmediatePropagation();if(e.cancelable)e.preventDefault();}
+            function touchStart(e){
+              if(touchClaim){claimEvent(e);return;}
+              if(!shown||!e.touches||e.touches.length!==1||e.target&&e.target.closest&&e.target.closest('button,a,input,[role="button"]'))return;
+              var t=e.touches[0],r=stage.getBoundingClientRect();
+              if(!r.width||!r.height)return;
+              var x=(t.clientX-r.left)/r.width,y=(t.clientY-r.top)/r.height;
+              if(x<.08||x>.92||y<.12||y>.72)return;
+              touchClaim={id:t.identifier,lastX:t.clientX,lastY:t.clientY};claimEvent(e);
+              stroke(touchClaim,t.clientX,t.clientY);
+            }
+            function touchMove(e){
+              if(!touchClaim)return;claimEvent(e);
+              var t=Array.from(e.touches||[]).find(function(t){return t.identifier===touchClaim.id;});
+              if(t)stroke(touchClaim,t.clientX,t.clientY);
+            }
+            function touchFinish(e){
+              if(!touchClaim)return;claimEvent(e);
+              if(e.type==='touchcancel'||!Array.from(e.touches||[]).some(function(t){return t.identifier===touchClaim.id;}))touchClaim=null;
+            }
+            function finish(){pointer=null;}
+            stage.addEventListener('touchstart',touchStart,{capture:true,passive:false});
+            stage.addEventListener('touchmove',touchMove,{capture:true,passive:false});
+            stage.addEventListener('touchend',touchFinish,{capture:true,passive:false});
+            stage.addEventListener('touchcancel',touchFinish,{capture:true,passive:false});
+            stage.addEventListener('pointerdown',start,{passive:true});
+            stage.addEventListener('pointermove',move,{passive:true});
+            stage.addEventListener('pointerup',finish,{passive:true});
+            stage.addEventListener('pointercancel',finish,{passive:true});
+            stage.addEventListener('pointerleave',finish,{passive:true});
+            root.SanctuaryFog={show:show,hide:hide};
+          })(window);
+          
+          JS
+          (cd qa-dist/release-candidate && python ../../patch.py)
+          for f in qa-dist/release-candidate/*.js; do node --check "$f"; done
+          node touch-unit.cjs qa-dist/release-candidate/fog-interaction.js
+          node mobile-touch.cjs green
+      - name: Stage tested v247 into separate Timeweb prefix
+        env:
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+        run: |
+          python - <<'PY'
+          import boto3,concurrent.futures,hashlib,json,os,urllib.request
+          from pathlib import Path
+          from botocore.config import Config
+          from botocore.exceptions import ClientError
+          m=json.load(open('docs/prototype-timeweb-v246-manifest.json'));rows=m['files'];bucket='digital-sanctuary';prefix='prototype/site-v247/'
+          s3=boto3.client('s3',endpoint_url='https://s3.twcstorage.ru',region_name='ru-1',aws_access_key_id=os.environ['S3_ACCESS_KEY'],aws_secret_access_key=os.environ['S3_SECRET_KEY'],config=Config(request_checksum_calculation='when_required',response_checksum_validation='when_required'))
+          permitted={'release-candidate/'+n for n in ['app.js','style.css','index.html','sw.js','manifest.json','privacy.html','fog-interaction.js']}
+          def stage(row):
+              name=row['name'];d=(Path('qa-dist')/name).read_bytes();h=hashlib.sha256(d).hexdigest();key=prefix+name
+              if name not in permitted:assert h==row['sha256'],name
+              try:
+                  old=s3.head_object(Bucket=bucket,Key=key);assert old['ContentLength']==len(d) and old.get('Metadata',{}).get('sha256')==h,key
+              except ClientError as e:
+                  if str(e.response.get('Error',{}).get('Code')) not in ('404','NoSuchKey','NotFound'):raise
+                  s3.put_object(Bucket=bucket,Key=key,Body=d,ContentType=row['type'],CacheControl='no-cache' if name.endswith(('.html','sw.js')) else 'public,max-age=86400',Metadata={'sha256':h},IfNoneMatch='*')
+              with urllib.request.urlopen('https://s3.twcstorage.ru/'+bucket+'/'+key,timeout=40) as r:assert r.status==200 and hashlib.sha256(r.read()).hexdigest()==h,key
+              return dict(name=name,size=len(d),type=row['type'],sha256=h)
+          with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:out=list(ex.map(stage,rows))
+          print('VERIFIED v247',len(out),'files; media and player engines unchanged')
+          Path('prototype-v247-manifest.json').write_text(json.dumps(out,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: prototype-v247-manifest
+          path: prototype-v247-manifest.json
