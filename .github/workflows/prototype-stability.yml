@@ -1,0 +1,165 @@
+name: Prototype stability (live isolated laboratory)
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths: ['.github/workflows/prototype-stability.yml', 'app/**', 'scripts/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: prototype-stability-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  PROTOTYPE_URL: https://prototype.yoursanctuary.ru/release-candidate/
+jobs:
+  app-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Download exact deployed prototype shell (not source branch approximation)
+        run: |
+          for file in index.html app.js style.css sw.js manifest.json diagnostics.js freedom-v2.js player.js buffer.js audio.js videos-data.js videos-pexels.js videos-unified.js; do
+            curl -fsSL --retry 3 --max-time 30 "$PROTOTYPE_URL$file" -o "app/$file"
+          done
+          grep -q 'prototype.yoursanctuary.ru/release-candidate/' app/index.html
+          grep -q 'freedom-v2.js?v=243' app/index.html
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('scripts/check_app.js')
+          s=p.read_text().replace("check('seo: the app canonical is the live S3 address',\n  indexHtml.indexOf('<link rel=\"canonical\" href=\"' + LIVE_APP_URL + '\">')", "check('seo: prototype has isolated canonical',\n  indexHtml.indexOf('<link rel=\"canonical\" href=\"https://prototype.yoursanctuary.ru/release-candidate/\">')").replace("/'noindex, follow'/.test(indexHtml)", "/'noindex, nofollow'/.test(indexHtml) && /content=\"noindex, nofollow\"/.test(indexHtml)")
+          p.write_text(s)
+          PY
+      - name: Exact production test suite (prototype SEO expectation only adapted)
+        run: |
+          for file in app/*.js; do node --check "$file"; done
+          node scripts/check_app.js --freedom-v2-only
+          node scripts/check_app.js --online
+          node scripts/check_buffer.js
+          node scripts/check_cellular_video.js
+          node scripts/check_choice_minimal.js
+          node scripts/check_entrance_typography.js
+          node scripts/check_story_caption.js
+          node scripts/check_finale_transition.js
+          node scripts/check_moments_landing.js
+          node --test scripts/stock/test/*.test.mjs
+          python -m unittest discover -s scripts/tests -p 'test_*.py' -v
+      - name: Actual prototype video variants, one-byte ranges
+        run: |
+          node - <<'JS' > /tmp/prototype-urls.json
+          const fs=require('fs'),vm=require('vm');const w={},c=vm.createContext({window:w,URLSearchParams,location:{search:'?freedomV2=1'}});vm.runInContext(fs.readFileSync('app/freedom-v2.js','utf8'),c);
+          const l=w.YSFreedomV2.build([],c=>c.sourceId||c.id,()=>.5);
+          if(l.length!==30||l[19].id!=='u-37')throw Error('Wrong prototype sequence');
+          console.log(JSON.stringify(l.flatMap(c=>['url1080','url720'].map(k=>new URL(c[k],process.env.PROTOTYPE_URL).href))));
+          JS
+          python - <<'PY'
+          import json,urllib.request,concurrent.futures
+          urls=json.load(open('/tmp/prototype-urls.json'))
+          def check(u):
+              with urllib.request.urlopen(urllib.request.Request(u,headers={'Range':'bytes=0-0'}),timeout=15) as r:
+                  assert r.status==206 and r.headers.get('Content-Type','').split(';')[0]=='video/mp4' and len(r.read(2))==1,u
+                  return u
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex: print('Verified',len(list(ex.map(check,urls))),'video variants')
+          PY
+  mobile-shell:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Use the live candidate shell
+        run: |
+          for file in index.html app.js style.css sw.js manifest.json diagnostics.js freedom-v2.js player.js buffer.js audio.js videos-data.js videos-pexels.js videos-unified.js; do
+            curl -fsSL --retry 3 --max-time 30 "$PROTOTYPE_URL$file" -o "app/$file"
+          done
+          node scripts/check_mobile_shell.js
+          node scripts/check_landing_motion.js
+  live-swipe-stress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Reuse exact production rapid-swipe stress thresholds on live prototype
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import textwrap,os
+          s=Path('.github/workflows/swipe-stress.yml').read_text()
+          code=textwrap.dedent(s.split("cat > stress.cjs <<'EOF'\n",1)[1].split('\n          EOF',1)[0])
+          code=code.replace("http://127.0.0.1:8765/index.html",os.environ['PROTOTYPE_URL']+"?app=1&route=fate&lang=ru&freedomV2=1&verify=1")
+          Path('prototype-stress.cjs').write_text(code)
+          PY
+          node prototype-stress.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prototype-swipe-stress
+          path: swipe-stress.json
+  mobile-performance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Existing 3G/4G mobile benchmark against production and prototype
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import textwrap,os
+          s=Path('.github/workflows/mobile-performance.yml').read_text()
+          code=textwrap.dedent(s.split("cat > benchmark.cjs <<'EOF'\n",1)[1].split('\n          EOF',1)[0])
+          code=code.replace("'http://127.0.0.1:8765/'+dir+'/app/index.html'", "(dir==='head'?'"+os.environ['PROTOTYPE_URL']+"?app=1&route=fate&lang=ru&freedomV2=1&verify=1':'https://digital-sanctuary.website.twcstorage.ru/?app=1&route=fate&verify=1')")
+          Path('prototype-benchmark.cjs').write_text(code)
+          PY
+          node prototype-benchmark.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prototype-mobile-performance
+          path: performance.json
+  media-engine-benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Existing media engine benchmark (seven scenarios per version)
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import textwrap,os
+          s=Path('.github/workflows/media-engine-bench.yml').read_text()
+          code=textwrap.dedent(s.split("cat > bench.cjs <<'EOF'\n",1)[1].split('\n          EOF',1)[0])
+          code=code.replace("'http://127.0.0.1:8765/' + rev + '/index.html'", "(rev==='head'?'"+os.environ['PROTOTYPE_URL']+"?app=1&route=fate&lang=ru&freedomV2=1&verify=1':'https://digital-sanctuary.website.twcstorage.ru/?app=1&route=fate&verify=1')")
+          code=code.replace("await page.locator('#fateBtn').click({ timeout: 30000 });", "await page.waitForFunction(()=>document.body.classList.contains('is-inside'),null,{timeout:45000});")
+          Path('prototype-engine-bench.cjs').write_text(code)
+          PY
+          node prototype-engine-bench.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prototype-media-engine
+          path: |
+            media-bench.json
+            media-bench.md
