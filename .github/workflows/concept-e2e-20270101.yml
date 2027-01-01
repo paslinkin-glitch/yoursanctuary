@@ -1,0 +1,56 @@
+name: Freedom concept full live verification
+on:
+  push:
+    branches: ['ys/concept-freedom-20270101']
+    paths: ['.github/workflows/concept-e2e-20270101.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/ys/concept-freedom-20270101'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: desktop-wifi, viewport: desktop, kbps: 30000, latency: 25, cpu: 1, route: continue}
+          - {name: phone-wifi, viewport: phone, kbps: 15000, latency: 35, cpu: 2, route: continue}
+          - {name: phone-4g, viewport: phone, kbps: 3000, latency: 100, cpu: 4, route: continue}
+          - {name: phone-weak, viewport: phone, kbps: 1500, latency: 200, cpu: 4, route: continue}
+          - {name: journey-4g, viewport: phone, kbps: 3000, latency: 100, cpu: 4, route: journey}
+          - {name: stars-4g, viewport: phone, kbps: 3000, latency: 100, cpu: 4, route: stars}
+    env:
+      CASE: ${{ matrix.name }}
+      VIEWPORT: ${{ matrix.viewport }}
+      KBPS: ${{ matrix.kbps }}
+      LATENCY: ${{ matrix.latency }}
+      CPU: ${{ matrix.cpu }}
+      ROUTE: ${{ matrix.route }}
+      ENTRY: https://prototype.yoursanctuary.ru/concept/
+      RESULT: concept-e2e-result.json
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Verify isolated concept route is published
+        run: |
+          for n in $(seq 1 20); do
+            if curl -fsSL --max-time 20 -D /tmp/concept-headers https://prototype.yoursanctuary.ru/concept/ -o /tmp/concept-html && grep -qi '^x-ys-hosting: Timeweb-S3-concept-20270101' /tmp/concept-headers && grep -q 'freedom-v2.js?v=concept-r1' /tmp/concept-html; then
+              echo 'Verified isolated concept route'
+              break
+            fi
+            if [ "$n" -eq 20 ]; then exit 1; fi
+            sleep 10
+          done
+      - run: node scripts/e2e-concept.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: concept-e2e-${{ matrix.name }}
+          path: concept-e2e-result.json
+          if-no-files-found: warn
+          retention-days: 2
