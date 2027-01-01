@@ -1,0 +1,566 @@
+{
+  "version": "250-c",
+  "origin": "https://s3.twcstorage.ru/digital-sanctuary/prototype/site-v250-c/",
+  "files": [
+    {
+      "name": "index.html",
+      "size": 681,
+      "sha256": "5bdd2744edbd160586cc0371cfe7f0c93bde8d7abe9145f553fd4065dce1f4bb",
+      "md5": "YREVLHavhcjrvMdSWG/8Gw==",
+      "type": "text/html"
+    },
+    {
+      "name": "release-candidate/app.js",
+      "size": 154765,
+      "sha256": "cb95edb38b1bc5d974c81cba6ed67e9d8d5491028c654b594ec0002fafcabd9d",
+      "md5": "swUZaLiRYrdpGE6OzQxRow==",
+      "type": "application/javascript"
+    },
+    {
+      "name": "release-candidate/apple-touch-icon.png",
+      "size": 2754,
+      "sha256": "26baf9f603836010d31783c72dd3024a06b2b5800ebaced85279859c2844e946",
+      "md5": "t48uyYpRxN352OJ/+Q3JrQ==",
+      "type": "image/png"
+    },
+    {
+      "name": "release-candidate/assets/brand-icon.svg",
+      "size": 507,
+      "sha256": "dd9c8a0267405c78c510e170a84e4b7ae161b84dfbe9f49dcfaf35440ed0e505",
+      "md5": "7DbSWpnrCCOjMr5x/FW6Kw==",
+      "type": "image/svg+xml"
+    },
+    {
+      "name": "release-candidate/assets/choice-journey-v238.webp",
+      "size": 42632,
+      "sha256": "d05df3c63febf68f67f857d9323c20dba0b7384d548edace49ac944db7a31ae4",
+      "md5": "mJRBEq4dukY4oxJ2/wEtLA==",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/choice-journey-v239.webp",
+      "size": 39080,
+      "sha256": "5449ccf32292818cdf1dee20d378700954ed8c304ffed638fc6ca3501b365e75",
+      "md5": "92asKZzGeW07Hypb1h9K2Q==",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/choice-stars-v238.webp",
+      "size": 94446,
+      "sha256": "f1144b29cde759c6d07547849a9f29455d7aeb636dca6531255395e2bba17c66",
+      "md5": "zI2ywm8LNVSwfkLX0kwS3Q==",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/choice-stars-v239.webp",
+      "size": 70082,
+      "sha256": "c1fa1b04d20d5961599a1bf488235cfe6dc06979f6d24590c26abe0d796d25ff",
+      "md5": "insxqhYhfS/Ml7/SwmF6nQ==",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/entry-bay.jpg",
+      "size": 203377,
+      "sha256": "726b1a45385abc003708f8fd1e29d2d4e3d5f0fbaca55c057267b11d37ab0572",
+      "md5": "h+rOy/u2xMoqZBvmG0fMLQ==",
+      "type": "image/jpeg"
+    },
+    {
+      "name": "release-candidate/assets/entry-portal-v233.webp",
+      "size": 217308,
+      "sha256": "070829e073e2ac3354868fe9194107c6264d4e17b2bc0e8b2e112c1b4143fe65",
+      "md5": "+Fz8caPbCWiChheP+ZJXOw==",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/entry-portal-v234.webp",
+      "size": 104804,
+      "sha256": "fa6d26313531db3326c93c1f3473d5fca296881573d6dc41c4e4e474fbe0db3c",
+      "md5": "EuFMwOb5L7/c+pKyAEbroA==",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/fate-card-01.webp",
+      "size": 37506,
+      "sha256": "80fc6c071d55577a132c2848f5f94f112dc4728a4d0b326bd044428bac746722",
+      "md5": "l36tHw+NSDV+Hbo64p/w5Q==",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/fate-card-02.webp",
+      "size": 107534,
+      "sha256": "68a247ac730442983e08121f6ad51c85d10c56927612e15a6181f8b3b21e5c6c",
+      "md5": "xpneEi4OjaXR55k9Mx59Mw==",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/fate-card-03.webp",
+      "size": 67566,
+      "sha256": "fec6836b957f4e369c5accb8a33995428f3f2160e3ed2ab3d0a8d558aacd9a73",
+      "md5": "CcovK95NXhFMt/YUQO0eYQ==",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/journey-card-03.webp",
+      "size": 146652,
+      "sha256": "d92c4b399e6c45542fcbd0e72fac2ca403ea624146a782e695a51ed092c3a6e8",
+      "md5": "RQZTzp6u4OXDb3nL+2Xj5w==",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/journey-card-11.webp",
+      "size": 91222,
+      "sha256": "acdfdc49a6644079f60b3d9d6ef7edb0ead16f9a73095dd9e39371bc5bb65fa9",
+      "md5": "9Dk4BA5RLAq1GsAfWGU3mw==",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/journey-card-16.webp",
+      "size": 94518,
+      "sha256": "9f987a6e5292f872c2e1e047585478f6bfca0df508a0f69d553ff2479e692b9d",
+      "md5": "6m/DQil6RkWtgkxucyb/hg==",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/main-bg.webp",
+      "size": 324026,
+      "sha256": "aaa54b663d9719592e4d5e421a1e5d925c81ff0b53f7a15b63164b3c1955ad94",
+      "md5": "EDmZ0fYpRgxRME0YeE6WaQ==",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/sanctuary-mark.svg",
+      "size": 422,
+      "sha256": "e864037cbf744c28fac904cf74a37da8bcaeff03eb1c9ab61b806bb9c90bc7a2",
+      "md5": "/lptuk418CBjehJO6W7ULQ==",
+      "type": "image/svg+xml"
+    },
+    {
+      "name": "release-candidate/assets/stars-card-07.webp",
+      "size": 11426,
+      "sha256": "98af6730571f4c861ce3ad633756ca12ac6c69b237bf2e58a3cbd294a393b23a",
+      "md5": "3+u3SYSOlsPNV29XLx4uJQ==",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/stars-card-19.webp",
+      "size": 115490,
+      "sha256": "ec167cc1a369f3f9c056f6665b42f3c5e49b33c140aab7e16a8f5b2584131fec",
+      "md5": "01nlfMf0Kj0/8my8Y7sEOQ==",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/stars-card-20.webp",
+      "size": 17174,
+      "sha256": "80407a8be25923539797396c58cbda294f3079d160f1b2717aba7d5fc8b3471d",
+      "md5": "xTBEdhpvxD5GiwkjyckxJg==",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/story-journey.webp",
+      "size": 71716,
+      "sha256": "828d6a27e3ee2b17dfb7f8adf9dde2cf3e197beb31a643f6df7731be86e34726",
+      "md5": "Bn+Un2D5n/1m5Re9UzO2KA==",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/assets/story-stars.webp",
+      "size": 200816,
+      "sha256": "bac1ffe9d4dc86926e65cfdc990aac3e288dac6ae1e626e2556c2588add78db9",
+      "md5": "Hhn+nYHu0d2TORdyhhJa7Q==",
+      "type": "image/webp"
+    },
+    {
+      "name": "release-candidate/audio.js",
+      "size": 68451,
+      "sha256": "dccd9279d7a7ed912a948f37b9a4eac47b6a7d505389389d4a2d80937ae5810c",
+      "md5": "jwLkKZwze4Fz6yRrueKrNA==",
+      "type": "application/javascript"
+    },
+    {
+      "name": "release-candidate/buffer.js",
+      "size": 5025,
+      "sha256": "2009b32d2c276296085fbaee2bde762412d5cb49bc9b10a403f4e4f6e99809a3",
+      "md5": "htPKGTjSGQhSQgvG+uvXug==",
+      "type": "application/javascript"
+    },
+    {
+      "name": "release-candidate/diagnostics.js",
+      "size": 4992,
+      "sha256": "4b67c332797e9dda5d06eb407040c01a5a1938da648be8c9d8c5c961ff87a356",
+      "md5": "7ZvzOYhNvMM/QMxOSgR6oA==",
+      "type": "application/javascript"
+    },
+    {
+      "name": "release-candidate/favicon-48.png",
+      "size": 785,
+      "sha256": "bfc5df14da513f6acdb04a9d9a89fc0ddcb62ae1fc1f9dea53aa371c340cd271",
+      "md5": "7anCGUrpmLwk2xktg+FE9Q==",
+      "type": "image/png"
+    },
+    {
+      "name": "release-candidate/favicon.ico",
+      "size": 15086,
+      "sha256": "f5b216e075d00721d020d6ad405542edba49d72bd42c244189556294d4ce99b6",
+      "md5": "4IvS80Myf/zTZzoaO7bigw==",
+      "type": "image/vnd.microsoft.icon"
+    },
+    {
+      "name": "release-candidate/fog-interaction.js",
+      "size": 5782,
+      "sha256": "93ecaf3a29803dc064ddfd011b83ec2db5005ca602c504f9d78d1e5aedd5833f",
+      "md5": "efypgNb2PQCGar5aPob2IQ==",
+      "type": "application/javascript"
+    },
+    {
+      "name": "release-candidate/fonts/OFL-Cormorant-Garamond.txt",
+      "size": 4387,
+      "sha256": "60700d351cac4650c51f3f9db318d2a420f8b45052dba2715eb5fec41f0f6956",
+      "md5": "YIV2HUtLAxVB5IA4tXAcbw==",
+      "type": "text/plain"
+    },
+    {
+      "name": "release-candidate/fonts/OFL-Manrope.txt",
+      "size": 4387,
+      "sha256": "58172e0c0fac2cda8a37b348164bb55e44b0e69051e557e92b1d3f6910141f7b",
+      "md5": "ohashyPpuVsgTTvGGevKvQ==",
+      "type": "text/plain"
+    },
+    {
+      "name": "release-candidate/fonts/cormorant-garamond-cyrillic.woff2",
+      "size": 21168,
+      "sha256": "017fab69b4be8ffc08ca312823327989ade6dc3d948f0afa125e12ec2e5e7ca1",
+      "md5": "4d8EGQ0bTMbV3v4kWn/mgQ==",
+      "type": "font/woff2"
+    },
+    {
+      "name": "release-candidate/fonts/cormorant-garamond-latin.woff2",
+      "size": 37640,
+      "sha256": "d80df8ff5aecd299a61549f9e29ab1ed0b9b05f4ea71d50fe978e07d5240b235",
+      "md5": "xH/xKIejbaxi+Iem/bUQZg==",
+      "type": "font/woff2"
+    },
+    {
+      "name": "release-candidate/fonts/georgia-card-regular.woff2",
+      "size": 67564,
+      "sha256": "8befef9d3ac13bf42bd23213431d4d993d581c26af7dd5dedf50965ee3fddf40",
+      "md5": "S5F1wZwXBtuQ+OcFxdqCWA==",
+      "type": "font/woff2"
+    },
+    {
+      "name": "release-candidate/fonts/helvetica-story-light.woff2",
+      "size": 50736,
+      "sha256": "46bc1a8c5fdf3346c53a29cf0f7c8415d5ff94ebb0973e00e6bee402e4cf42cc",
+      "md5": "DID9MM9TDsE7+gOasRAofw==",
+      "type": "font/woff2"
+    },
+    {
+      "name": "release-candidate/fonts/helvetica-story-regular.woff2",
+      "size": 73912,
+      "sha256": "484cf9e28e1a6a4e88b30c12dec691a841be6de63072721a15e1b99ee709de87",
+      "md5": "8MmQvBejTnfUgLUDPiLdxA==",
+      "type": "font/woff2"
+    },
+    {
+      "name": "release-candidate/fonts/manrope-cyrillic.woff2",
+      "size": 14352,
+      "sha256": "447c49583b1b735cc6f566151db1d24354cec41076c55dd98455cfbde9e806c1",
+      "md5": "A9QcMjnjSKMOROzpjTHI5w==",
+      "type": "font/woff2"
+    },
+    {
+      "name": "release-candidate/fonts/manrope-latin.woff2",
+      "size": 24532,
+      "sha256": "8c2def024c1bf31aacf3624ae3c4d701269b4ec3dc765c04830839f0d36b2d9e",
+      "md5": "dWBJ8yh1yO4pPuWPodmQ6g==",
+      "type": "font/woff2"
+    },
+    {
+      "name": "release-candidate/freedom-v2.js",
+      "size": 36482,
+      "sha256": "d4562f755df5a50230821d3763b54277a6a5ebf6923a947871bec655514d7b23",
+      "md5": "l5EN/LYb5cF6W0J2TcIFyA==",
+      "type": "application/javascript"
+    },
+    {
+      "name": "release-candidate/icon-192.png",
+      "size": 2919,
+      "sha256": "e3733512fc19d19504168f92ab24a8be88ebcf65bf28d99c9947d310df952b03",
+      "md5": "y6mcNPGJR1hZmvWGSzgbEw==",
+      "type": "image/png"
+    },
+    {
+      "name": "release-candidate/icon-512-maskable.png",
+      "size": 8577,
+      "sha256": "f92b73d34ebaaf6a2630bab85a1964f5903bcf76bb9870a2dc0c25f9bf077de9",
+      "md5": "2eJ3r+W4hGdd/W6FYGyzuw==",
+      "type": "image/png"
+    },
+    {
+      "name": "release-candidate/icon-512.png",
+      "size": 8577,
+      "sha256": "f92b73d34ebaaf6a2630bab85a1964f5903bcf76bb9870a2dc0c25f9bf077de9",
+      "md5": "2eJ3r+W4hGdd/W6FYGyzuw==",
+      "type": "image/png"
+    },
+    {
+      "name": "release-candidate/index.html",
+      "size": 31348,
+      "sha256": "477a1939e3ce4f15a87e6e0f85f16fd777620bbc6f1611e35ff8d96c933d9e05",
+      "md5": "xycQ2hmXGcuWJovATRyTXA==",
+      "type": "text/html"
+    },
+    {
+      "name": "release-candidate/manifest.json",
+      "size": 1154,
+      "sha256": "30711474ce0b5e58a5b33d1e2b798f08f2014db1d0b257bb4aad398b771459fb",
+      "md5": "DTPinmPW2XRnd60WzGyYcw==",
+      "type": "application/json"
+    },
+    {
+      "name": "release-candidate/og-freedom-20261227.jpg",
+      "size": 209549,
+      "sha256": "bf211cf9a8d3ab7ea06405eb6c9a3693196ce098ee7bf6d579e358cfafc56ab0",
+      "md5": "Hb4FHZGqg5y2Q60YxeSuEA==",
+      "type": "image/jpeg"
+    },
+    {
+      "name": "release-candidate/og-preview.png",
+      "size": 5633,
+      "sha256": "1a7d363ecb7b3598db9e9fecabd9e966a5d5bcbd57e7e9ffb925a713eb8ff7c3",
+      "md5": "g87Tpm3K1/n8VjHksy2qfQ==",
+      "type": "image/png"
+    },
+    {
+      "name": "release-candidate/player.js",
+      "size": 93739,
+      "sha256": "0e2245013331b3d159697acb6d8cfec4591828a1e75a3ec88d979f3e4125a9b5",
+      "md5": "xGhTln+I+l34uy3SB6zHcg==",
+      "type": "application/javascript"
+    },
+    {
+      "name": "release-candidate/privacy.html",
+      "size": 5522,
+      "sha256": "db263430f527f088dce4ed14fd01322259fc26bfd27c30bc863df317eb42b1df",
+      "md5": "m3wW0OaJ+HcjqOyIOtG/dg==",
+      "type": "text/html"
+    },
+    {
+      "name": "release-candidate/style.css",
+      "size": 101734,
+      "sha256": "07bca1b94da69b3faf8d20d1ab104078f3283b0e0d03cc77babca724f4e6d351",
+      "md5": "u7RRlizQM0xvBLTkGSdGfw==",
+      "type": "text/css"
+    },
+    {
+      "name": "release-candidate/sw.js",
+      "size": 7638,
+      "sha256": "2ec1580c8cd6280738052c0712f670f7fb8f0eec9ad2f810d1a047291f6eac08",
+      "md5": "YPcGm9LUZfIpJZelG7H7hw==",
+      "type": "application/javascript"
+    },
+    {
+      "name": "release-candidate/videos-data.js",
+      "size": 29299,
+      "sha256": "b336fbdc0582d3215577393f10a19d7eb7a5dd4102e16bf0090e90876a7ce3e6",
+      "md5": "Swmy739CTICqwnTCd1vBWg==",
+      "type": "application/javascript"
+    },
+    {
+      "name": "release-candidate/videos-pexels.js",
+      "size": 32696,
+      "sha256": "d51cd18b25151da84229e2e497de3d8dcaa7b7dc73b89360857934a0ed433b2b",
+      "md5": "DT/KYbHCnxo8muani4dWzg==",
+      "type": "application/javascript"
+    },
+    {
+      "name": "release-candidate/videos-unified.js",
+      "size": 39537,
+      "sha256": "4d78e60163406d05dbcd864a4190121ce1505baf8dd7ac20195703b4dd3e7f53",
+      "md5": "bRyaUpuTnmgIBrbFTBJh6g==",
+      "type": "application/javascript"
+    },
+    {
+      "name": "release-candidate/media/b-cave-1080.mp4",
+      "size": 7948978,
+      "sha256": "4560e1cdeae727cd8f1a84fa8e40ffb5a263e6b1f3c536887b0bdb2b05ad3ebe",
+      "md5": "OnRZVybw/w92CrNdgQAuUg==",
+      "type": "video/mp4"
+    },
+    {
+      "name": "release-candidate/media/b-cave-720.mp4",
+      "size": 2832976,
+      "sha256": "850ed682d89acaa0ead9adbbccf5920eb9fcf83bfd8631f7ca3591c91a811bcb",
+      "md5": "faWrg8td4FQ+ztlaBtkR6A==",
+      "type": "video/mp4"
+    },
+    {
+      "name": "release-candidate/media/b-church-1080.mp4",
+      "size": 6234854,
+      "sha256": "859a40f02384ecc0583346bdedfa75303c46bf88078669f8a279319d055d1683",
+      "md5": "J8QzVhW1Wv2T6hfk+hrc5w==",
+      "type": "video/mp4"
+    },
+    {
+      "name": "release-candidate/media/b-church-720.mp4",
+      "size": 1685937,
+      "sha256": "20a5915df4cd535638061e30747af58a89f9e9e86c7599464c53dc4503a0477a",
+      "md5": "hxvUPWzLevKApNbieC1FDg==",
+      "type": "video/mp4"
+    },
+    {
+      "name": "release-candidate/media/b-rail-1080.mp4",
+      "size": 7902035,
+      "sha256": "6f601acc2d9ef8414a0081adc58fe2820ee4f29675a9d4fb303abe4a046add1e",
+      "md5": "2zwSk9Iaa9IqlgK/7D31Qg==",
+      "type": "video/mp4"
+    },
+    {
+      "name": "release-candidate/media/b-rail-720.mp4",
+      "size": 2808135,
+      "sha256": "cc2d0ea97e979cef0806104893884554dc5b17a329a4a3ef6c5383c10922cc22",
+      "md5": "TtkntUYp1jtEG6FIgv5MgQ==",
+      "type": "video/mp4"
+    },
+    {
+      "name": "release-candidate/media/b-ruin-1080.mp4",
+      "size": 10400707,
+      "sha256": "ec567857760452589e4f00cbbe3fb3d26058d201f3348375f9e8d5b29da1fd9a",
+      "md5": "IWdVIOzxCkV/BZvFSwsXmg==",
+      "type": "video/mp4"
+    },
+    {
+      "name": "release-candidate/media/b-ruin-720.mp4",
+      "size": 3545706,
+      "sha256": "bf869ad9983e36258d97a6ed6ab707c66b0813b996e5a210fa300b3940bf992f",
+      "md5": "uMplWkuSnGNI9NqYXNfzUA==",
+      "type": "video/mp4"
+    },
+    {
+      "name": "release-candidate/media/b-snow-1080.mp4",
+      "size": 4984726,
+      "sha256": "8f4077c1c3e423a18c67cd204bb1f99dac3d0b8135575033ef8f7034552e7865",
+      "md5": "ZfBxPlK4eKJSm5EhLGggRw==",
+      "type": "video/mp4"
+    },
+    {
+      "name": "release-candidate/media/b-snow-720.mp4",
+      "size": 1111040,
+      "sha256": "8155c6b5c2090605725c0440a76a4f70f0657d9aa4364cbb49f1cdedafb92001",
+      "md5": "LQnPDJNroQj6eWAo6KG3uw==",
+      "type": "video/mp4"
+    },
+    {
+      "name": "release-candidate/media/b-tracks-1080.mp4",
+      "size": 8273414,
+      "sha256": "898dda6da75288f94a89ec3af680f6889ca4d83802066d9a65592433b10dd67a",
+      "md5": "sPLB9iKf4prtT5VDgr9yvQ==",
+      "type": "video/mp4"
+    },
+    {
+      "name": "release-candidate/media/b-tracks-720.mp4",
+      "size": 2508448,
+      "sha256": "20228431fb9a68135424486bbcb540bd2dddc378ba6ec43b4a2018ffa5032a4e",
+      "md5": "iPFSYoZ+t+x6uFOIzJQRNA==",
+      "type": "video/mp4"
+    },
+    {
+      "name": "release-candidate/media/b-tunnel-1080.mp4",
+      "size": 2069829,
+      "sha256": "7f3faadde17fcbaef6103adf1f60d7d984d657aed4c3988bb302b317bf7d0b0d",
+      "md5": "gdfzG28gdhn9enDdfuUV1w==",
+      "type": "video/mp4"
+    },
+    {
+      "name": "release-candidate/media/b-tunnel-720.mp4",
+      "size": 484789,
+      "sha256": "2083efcf84e623cab96ebd70039d7c45d129d43a355c16bfa25e42f0e9c2517a",
+      "md5": "Cyyty+JpNc1i0i602ExkRA==",
+      "type": "video/mp4"
+    },
+    {
+      "name": "release-candidate/media/c-coasttrain-1080.mp4",
+      "size": 7380549,
+      "sha256": "88fe84e4cb95fec97e9e11320da99e1019a846cbc62ecbf00355c270e85ecadc",
+      "md5": "XOicWDkdvBdu/amCm/5tpA==",
+      "type": "video/mp4"
+    },
+    {
+      "name": "release-candidate/media/c-coasttrain-720.mp4",
+      "size": 2267993,
+      "sha256": "4eec82aa5d6ff873a7e266bafcdd62804920a939dd3bdb6dd6c7dd90599da2d2",
+      "md5": "CffG7aVHPR2VYp83y2GAkw==",
+      "type": "video/mp4"
+    },
+    {
+      "name": "release-candidate/media/c-forestpath-1080.mp4",
+      "size": 6963715,
+      "sha256": "eac0df67e978e17899d809e1f95a6c0710c7446e296fb4e0fdd85370a7e762f4",
+      "md5": "5W7CXJ6q+HqYrxsXKuv4tw==",
+      "type": "video/mp4"
+    },
+    {
+      "name": "release-candidate/media/c-forestpath-720.mp4",
+      "size": 2499338,
+      "sha256": "3e5b5e405eb96070af255b136ecbe6f84026675f108d9849a59161de2c3918a1",
+      "md5": "b3fAGy2wodqdHUd/eQB3SA==",
+      "type": "video/mp4"
+    },
+    {
+      "name": "release-candidate/media/c-river-1080.mp4",
+      "size": 3554605,
+      "sha256": "8b7b74c9d4305c579d1b48224ca0c58980e5cc0e0873f6496c3b9353e1569b38",
+      "md5": "kHgUeE3dvXV6IHXvjh/DLg==",
+      "type": "video/mp4"
+    },
+    {
+      "name": "release-candidate/media/c-river-720.mp4",
+      "size": 896188,
+      "sha256": "69faa54a393cce56905b7a562238fd871a327d5989659a0707768564acac6b8d",
+      "md5": "C5Jb4/9stYPKqtswkxTjoQ==",
+      "type": "video/mp4"
+    },
+    {
+      "name": "release-candidate/media/c-sail-1080.mp4",
+      "size": 6838981,
+      "sha256": "b7c1062ad476ffa56f09d730ef7f16f73a7d6445c861395bafa28e7af46535a5",
+      "md5": "lQwLhRhtgztjdgZIUs8waA==",
+      "type": "video/mp4"
+    },
+    {
+      "name": "release-candidate/media/c-sail-720.mp4",
+      "size": 2522996,
+      "sha256": "5ba92bd3306302463c526b5c9133a87bf2abc35a330ad96233a76007cd405f6f",
+      "md5": "yrijadrMbTu6543kbSG/oA==",
+      "type": "video/mp4"
+    },
+    {
+      "name": "release-candidate/media/c-snowtrail-1080.mp4",
+      "size": 7061485,
+      "sha256": "0f2a63e8623228b5a4a4d279ea9d9cc6f83983486982c2153c0429ad3605b01c",
+      "md5": "QPPJsZ5IFueH9KKpmjRPSg==",
+      "type": "video/mp4"
+    },
+    {
+      "name": "release-candidate/media/c-snowtrail-720.mp4",
+      "size": 2782902,
+      "sha256": "8d03e1a8d9cd177c1292aed8402e1dae60996b6fd98c97579ae71ba4ba725b13",
+      "md5": "IKtpYPe1PsqxXkzI/WcvBg==",
+      "type": "video/mp4"
+    },
+    {
+      "name": "release-candidate/media/c-wave-1080.mp4",
+      "size": 7328346,
+      "sha256": "7a50c6c55e487e4db22b2aa2946d464beaea2a9100f82a2c76e13c3ba8c4a905",
+      "md5": "5HtmY0X0Au3yulLwPob9kQ==",
+      "type": "video/mp4"
+    },
+    {
+      "name": "release-candidate/media/c-wave-720.mp4",
+      "size": 2605907,
+      "sha256": "c7848e043ad3b1c08c4623b1a753b8279795ce3db49fb08d0ae61e2886bfa4b3",
+      "md5": "bHoSkdgywkC7DqgI1xc1zg==",
+      "type": "video/mp4"
+    }
+  ]
+}
