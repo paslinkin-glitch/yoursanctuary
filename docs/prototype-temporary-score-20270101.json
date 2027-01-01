@@ -1,0 +1,16 @@
+[
+  {
+    "name": "journey-prototype.m4a",
+    "size": 2079708,
+    "sha256": "1fd113fc46f4cdef83981eef99b7be2970d23c656688c2a47027fde8bc1c03b0",
+    "md5": "x9Psg9BkNfiwm9gaOJ+QoQ==",
+    "type": "audio/mp4"
+  },
+  {
+    "name": "stars-prototype.m4a",
+    "size": 3099892,
+    "sha256": "91ff1207eef39d0afba936162136a54bc37cf66799e1cf4ded27c1c45b5b4ad2",
+    "md5": "phTHvKlPbBsuqkutbRq+lQ==",
+    "type": "audio/mp4"
+  }
+]
