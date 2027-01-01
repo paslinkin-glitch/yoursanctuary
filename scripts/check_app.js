@@ -452,7 +452,11 @@ const landingCtaCheck = (source) => {
     watch.indexOf('data-app-href="' + LIVE_APP_URL + '?app=1&amp;route=journey"') !== -1 &&
     /data-entry-mode="(?:preview|live)"/.test(source) &&
     source.includes('id="entry-preview"') &&
-    /Войти в пространство/.test(watch) &&
+    (source === rootLandingSource
+      ? watch.includes('<span>Успокоиться</span>') && watch.includes('aria-label="Успокоиться — Путь"') &&
+        source.includes("watch.setAttribute('aria-label', item.emotion + ' — ' + item.label)") &&
+        source.includes("emotion: 'Вдохновиться'") && source.includes("emotion: 'Переключиться'")
+      : /Войти в пространство/.test(watch)) &&
     store.indexOf('href="' + RUSTORE_URL + '"') !== -1 &&
     /target="_blank"/.test(store) &&
     /rel="noopener"/.test(store) &&
@@ -948,19 +952,22 @@ check('background: internal entrance has CSS ambient light and no video',
    /#entry:not\(\[hidden\]\) \.entry-bg\s*\{[^}]*radial-gradient/.test(styleSource) && !/entry-portal-v23[45]\.webp/.test(styleSource));
 const landingHtml = fs.readFileSync(path.join(ROOT, 'landing', 'index.html'), 'utf8');
 const rootLandingHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-check('background: both landing mirrors use local slide photographs and no background video',
+const liveBackgrounds = Array.from(rootLandingHtml.matchAll(/image: 'assets\/(landing-[\w-]+)\.webp', video: 'assets\/\1\.mp4'/g), m => m[1]);
+check('background: live uses local motion with matching stills, preview keeps static photographs',
+  liveBackgrounds.length === 3 &&
+  ['journey','stars','freedom'].every((route, i) =>
+    liveBackgrounds[i].startsWith('landing-' + route + '-') &&
+    ['.webp','.mp4'].every(ext => fs.statSync(path.join(ROOT, 'assets', liveBackgrounds[i] + ext)).size > 0) &&
+    landingHtml.includes('assets/slide-' + route + '.webp')) &&
+  rootLandingHtml.includes('<img class="scene-image" src="assets/' + liveBackgrounds[0] + '.webp"') &&
+  rootLandingHtml.includes('<video class="scene-video" muted playsinline loop preload="none"') &&
+  rootLandingHtml.includes('!reduceMotion.matches') && rootLandingHtml.includes('connection.saveData') &&
+  rootLandingHtml.includes('photoVideo.src = next') &&
+  /\.scene img,\.scene video\{width:100%;height:100%;display:block;object-fit:cover/.test(rootLandingHtml) &&
   /<img class="scene-image" src="assets\/slide-journey\.webp"/.test(landingHtml) &&
-  /<img class="scene-image" src="assets\/slide-journey\.webp"/.test(rootLandingHtml) &&
-  /assets\/slide-journey\.webp/.test(landingHtml) &&
-  /assets\/slide-journey\.webp/.test(rootLandingHtml) &&
-  /assets\/slide-stars\.webp/.test(landingHtml) &&
-  /assets\/slide-stars\.webp/.test(rootLandingHtml) &&
   !/<video\b|background\.webm|scene-video/.test(landingHtml) &&
-  !/<video\b|background\.webm|scene-video/.test(rootLandingHtml) &&
-  !/images\.unsplash\.com|fonts\.(?:googleapis|gstatic)\.com/.test(landingHtml) &&
-  !/images\.unsplash\.com|fonts\.(?:googleapis|gstatic)\.com/.test(rootLandingHtml) &&
-  /\.scene img\{width:100%;height:100%;display:block;object-fit:cover/.test(landingHtml) &&
-  /\.scene img\{width:100%;height:100%;display:block;object-fit:cover/.test(rootLandingHtml));
+  !/images\.unsplash\.com|fonts\.(?:googleapis|gstatic)\.com/.test(landingHtml + rootLandingHtml) &&
+  /\.scene img\{width:100%;height:100%;display:block;object-fit:cover/.test(landingHtml));
 check('background: the entrance photograph is a web-sized WebP',
   ['app/assets/main-bg.webp', 'landing/main-bg.webp', 'main-bg.webp'].every((file) => {
     const bytes = fs.statSync(path.join(ROOT, file)).size;

@@ -434,6 +434,13 @@ function checkDirectEntry(result, width, label) {
     assert(item.display !== 'none', label + ': menu item hidden: ' + name + ' ' + JSON.stringify(item));
     assert(item.visibility === 'visible', label + ': menu item invisible: ' + name + ' ' + JSON.stringify(item));
     assert(Number(item.opacity) > 0.8, label + ': menu item transparent: ' + name + ' ' + JSON.stringify(item));
+    // The legacy counter container has no visible children. The controls
+    // are a separate row and must still have a real hit area.
+    if (name === 'bottom') {
+      assert(item.width > 0 && item.height === 0 && item.pointerEvents === 'none',
+        label + ': hidden counter reserved space or captured input');
+      continue;
+    }
     assert(item.width > 0 && item.height > 0, label + ': menu item has no box: ' + name + ' ' + JSON.stringify(item));
   }
 }
@@ -928,7 +935,7 @@ async function run() {
     assert.equal(controlSwipeState.clip, swipeStart.clip, width + ': control drags left the feed on the wrong scene');
 
     const panelPoint = await evaluate(`(() => {
-      const bar = document.querySelector('.stage-bottom-bar');
+      const bar = document.querySelector('.stage-controls');
       const rect = bar.getBoundingClientRect();
       const buttons = Array.from(bar.querySelectorAll('button')).map((button) => button.getBoundingClientRect());
       const y = rect.top + rect.height / 2;
@@ -940,7 +947,7 @@ async function run() {
     })()`);
     assert(panelPoint, width + ': no empty point on the bottom panel');
     const panelHit = await evaluate(`(() => {
-      const bar = document.querySelector('.stage-bottom-bar');
+      const bar = document.querySelector('.stage-controls');
       const rect = bar.getBoundingClientRect();
       const buttons = Array.from(bar.querySelectorAll('button')).map((button) => button.getBoundingClientRect());
       const y = rect.top + rect.height / 2;
@@ -950,7 +957,7 @@ async function run() {
         const hit = document.elementFromPoint(x, y);
         return {
           x, y, hitId: hit && hit.id, hitClass: hit && String(hit.className || ''),
-          inBar: Boolean(hit && hit.closest && hit.closest('.stage-bottom-bar')),
+          inBar: Boolean(hit && hit.closest && hit.closest('.stage-controls')),
           barPointerEvents: getComputedStyle(bar).pointerEvents,
           sharePointerEvents: getComputedStyle(document.getElementById('stageShareBtn')).pointerEvents
         };
