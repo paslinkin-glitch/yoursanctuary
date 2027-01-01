@@ -32,6 +32,12 @@ function isWebp(file) {
 }
 
 for (const [name, html] of Object.entries(copies)) {
+  const live = name === 'root';
+  const buttonText = live ? 'Успокоиться' : 'Войти в пространство';
+  const buttonLabel = live ? 'Успокоиться — Путь' : buttonText;
+  const cover = live ? '.scene img,.scene video' : '.scene img';
+  const photo = live ? '.photo img,.photo video' : '.photo img';
+  const photoStyle = (html.split(photo + '{')[1] || '').split('}')[0];
   check(name + ': cinematic movement is transform-only and reduced-motion aware',
     html.includes('@media (prefers-reduced-motion: no-preference)') &&
     html.includes('animation: ys-cinematic-drift 22s') &&
@@ -45,7 +51,9 @@ for (const [name, html] of Object.entries(copies)) {
     html.includes('aria-pressed="true"'));
 
   check(name + ': only the approved secondary hero copy is hidden',
-    /\.hero-content \.hero-desc,\s*\.hero-content \.plot-heading,\s*\.hero-content \.action-note\{display:none!important\}/.test(html) &&
+    /\.hero-content \.plot-heading,\s*\.hero-content \.action-note\{display:none!important\}/.test(html) &&
+    (live ? html.includes('class="hero-desc" id="desc"') && !html.includes('.hero-content .hero-desc,')
+          : html.includes('.hero-content .hero-desc,')) &&
     html.includes('id="headline"') && html.includes('class="slide-tabs"') && html.includes('id="watch-now"'));
 
   check(name + ': brand, title, description and canonical are intact',
@@ -55,9 +63,9 @@ for (const [name, html] of Object.entries(copies)) {
     html.includes('<span>Твое пространство</span>'));
 
   check(name + ': the scene uses a local slide photograph and no external image or font',
-    /<img class="scene-image" src="assets\/slide-journey\.webp"/.test(html) &&
-    html.includes('assets/slide-journey.webp') &&
-    html.includes('assets/slide-stars.webp') &&
+    ['journey', 'stars', 'freedom'].every(route =>
+      html.includes(live ? 'assets/landing-' + route + '-' : 'assets/slide-' + route + '.webp')) &&
+    html.includes('<img class="scene-image" src="assets/' + (live ? 'landing-journey-' : 'slide-journey.webp')) &&
     !/images\.unsplash\.com/.test(html) &&
     !/fonts\.(?:googleapis|gstatic)\.com/.test(html) &&
     !/<img[^>]+src="https?:/.test(html) &&
@@ -89,7 +97,7 @@ for (const [name, html] of Object.entries(copies)) {
       const actions = (html.match(/<div class="actions">([\s\S]*?)<\/div>/) || ['', ''])[1];
       return hero.includes('id="counter"') &&
         hero.includes('id="watch-now"') &&
-        hero.includes('Войти в пространство') &&
+        hero.includes('<span>' + buttonText + '</span>') &&
         hero.includes('class="slide-tabs"') &&
         (hero.match(/class="slide-tab[\s"]/g) || []).length === 3 &&
         ['Свобода', 'Путь', 'К звёздам'].every(label => hero.includes(label)) &&
@@ -101,15 +109,14 @@ for (const [name, html] of Object.entries(copies)) {
         !hero.includes('id="prev-slide"') &&
         !hero.includes('id="next-slide"') &&
         actions.includes('id="watch-now"') &&
-        actions.includes('Войти в пространство') &&
+        actions.includes('<span>' + buttonText + '</span>') &&
         !actions.includes('Установить приложение') &&
         !actions.includes('rustore.ru');
     })());
 
   check(name + ': the scene photograph keeps its cover styling',
-    /\.scene img\{width:100%;height:100%;display:block;object-fit:cover/.test(html) &&
-    /\.photo img\{[^}]*object-fit:cover/.test(html) &&
-    /\.photo img\{[^}]*mask-image:linear-gradient/.test(html));
+    html.includes(cover + '{width:100%;height:100%;display:block;object-fit:cover') &&
+    photoStyle.includes('object-fit:cover') && photoStyle.includes('mask-image:linear-gradient'));
 
   check(name + ': the primary CTA preserves the real app address and temporary safe placeholder',
     (() => {
@@ -122,7 +129,9 @@ for (const [name, html] of Object.entries(copies)) {
         html.includes('id="entry-preview"') &&
         html.includes("watch.addEventListener('click'") &&
         html.includes("getAttribute('data-entry-mode') === 'preview'") &&
-        /id="watch-now"[^>]*aria-label="Войти в пространство"/.test(actions);
+        actions.includes('aria-label="' + buttonLabel + '"') &&
+        (!live || (html.includes('ctaText.textContent = item.emotion') &&
+          html.includes("watch.setAttribute('aria-label', item.emotion + ' — ' + item.label)")));
     })());
 
   check(name + ': the footer is minimal and carries no duplicated links',
@@ -225,8 +234,13 @@ for (const [name, html] of Object.entries(copies)) {
     !html.includes('id="moment-copy"') &&
     !html.includes('id="moment-delete"'));
 
-  check(name + ': no static video or app-shell dependency is added to the landing',
-    !/<video\b/i.test(html) && !/background\.webm|scene-video/.test(html) &&
+  check(name + ': only the live page may load one muted, local background with motion controls',
+    (live ? (html.match(/<video\b/g) || []).length === 1 &&
+      html.includes('<video class="scene-video" muted playsinline loop preload="none" aria-hidden="true"') &&
+      html.includes('!reduceMotion.matches') && html.includes('connection.saveData') &&
+      html.includes('if (document.hidden) { photoVideo.pause(); return; }') &&
+      html.includes('photoVideo.src = next') && !/<video[^>]*\ssrc=/.test(html)
+      : !/<video\b/i.test(html) && !/background\.webm|scene-video/.test(html)) &&
     !/app\.yoursanctuary\.ru/.test(html));
 
   check(name + ': the landing uses no inline event handlers',
@@ -234,7 +248,7 @@ for (const [name, html] of Object.entries(copies)) {
 
   check(name + ': accessibility, touch targets and reduced motion are kept',
     html.includes('aria-live="polite"') &&
-    html.includes('aria-label="Войти в пространство"') &&
+    html.includes('aria-label="' + buttonLabel + '"') &&
     html.includes('min-height:44px') &&
     html.includes('width:44px;height:44px') &&
     html.includes('overflow-x:hidden') &&
@@ -252,7 +266,9 @@ for (const [name, html] of Object.entries(copies)) {
 
 for (const [name, assetRoot] of [['root', root], ['landing', path.join(root, 'landing')]]) {
   check(name + ': the three local slide photographs are present as WebP',
-    ['slide-freedom.webp', 'slide-journey.webp', 'slide-stars.webp'].every((file) =>
+    ['freedom','journey','stars'].map(route => (copies[name].match(
+      new RegExp("image: 'assets/((?:slide|landing)-" + route + "[^']*\\.webp)'")) || [])[1])
+      .every(file => file &&
       isWebp(path.join(assetRoot, 'assets', file))));
   check(name + ': the local Helvetica font and logo are present',
     fs.existsSync(path.join(assetRoot, 'assets', 'helvetica-regular.woff2')) &&

@@ -4825,7 +4825,8 @@ function makeAudioHarness(options) {
   };
 
   const sandbox = {
-    console, Promise, Map, Math, Number, String, Boolean, isFinite, JSON, Object, Array,
+    console, Promise, Map, Number, String, Boolean, isFinite, JSON, Object, Array,
+    Math: opts.random ? Object.assign(Object.create(Math), { random: opts.random }) : Math,
     Float32Array,
     document: doc,
     SanctuaryPlayer: { active: () => (videoAttached ? video : null) },
@@ -5159,7 +5160,10 @@ async function auditFateStream() {
 
   /* The manual Fate control: the prepared take enters with the same dissolve;
      a second press inside the dissolve waits for its end instead of stacking. */
-  const manual = makeAudioHarness();
+  // Exercise a distinct standby track. A random A-B-A choice can reuse
+  // the fading voice, leaving no separate metadata-only element to inspect.
+  const draws = [0.01, 0.25, 0.54, 0.91];
+  const manual = makeAudioHarness({ random: () => draws.shift() ?? 0.7 });
   manual.audio.unlock();
   check('fate next: the control refuses a stream that never started',
     manual.audio.nextFateTrack() === false);
