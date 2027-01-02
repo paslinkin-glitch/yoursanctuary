@@ -49,11 +49,13 @@ def encode(c,p,path,width,height, crop,start,dur):
  maxrate='1700k' if width==720 else '5500k'
  buf='2600k' if width==720 else '9000k'
  for crf in ([21,23,25] if width==720 else [19,21]):
-  cmd=['ffmpeg','-v','error','-nostdin','-y','-threads','2','-ss',str(start),'-i',str(p),'-t',str(dur),'-map','0:v:0','-an','-sn','-dn','-vf',filter_for(c,(width,height),crop,dur,width,height),'-c:v','libx264','-preset','fast','-crf',str(crf),'-maxrate',maxrate,'-bufsize',buf,'-pix_fmt','yuv420p','-movflags','+faststart','-g','60','-threads','2',str(path)]
+  cmd=['ffmpeg','-v','error','-nostdin','-y','-threads','2','-ss',str(start),'-i',str(p),'-t',str(dur),'-map','0:v:0','-an','-sn','-dn','-map_metadata','-1','-map_chapters','-1','-write_tmcd','0','-vf',filter_for(c,(width,height),crop,dur,width,height),'-c:v','libx264','-preset','fast','-crf',str(crf),'-maxrate',maxrate,'-bufsize',buf,'-pix_fmt','yuv420p','-movflags','+faststart','-g','60','-threads','2',str(path)]
   subprocess.run(cmd,check=True,timeout=540)
   if width!=720 or path.stat().st_size<=3_200_000:break
+ return verify_encoded(path,width,height,dur)
+def verify_encoded(path,width,height,dur):
  q=probe(path);v=q['streams'][0]
- req(len(q['streams'])==1 and v['codec_type']=='video' and v['codec_name']=='h264' and (v['width'],v['height'])==(width,height) and v['pix_fmt']=='yuv420p','Invalid codec/dimensions/audio')
+ req(len(q['streams'])==1 and v['codec_type']=='video' and v['codec_name']=='h264' and (v['width'],v['height'])==(width,height) and v['pix_fmt']=='yuv420p','Invalid codec/dimensions/audio: '+str([(x.get('codec_type'),x.get('codec_name'),x.get('width'),x.get('height'),x.get('pix_fmt')) for x in q['streams']]))
  req(abs(float(q['format']['duration'])-dur)<0.075,'Duration mismatch')
  req(width!=720 or path.stat().st_size<=3_200_000,'720p exceeds 3.2MB')
  header=path.open('rb').read(32768)
@@ -95,6 +97,20 @@ def frames(p,id,out,dur):
  for j,t in enumerate([0.25,dur/2,max(.3,dur-.45)]):
   sh(['ffmpeg','-v','error','-threads','2','-ss',str(t),'-i',str(p),'-frames:v','1','-vf','scale=360:640',str(out/f'{id}-{j}.jpg')],60)
   req((out/f'{id}-{j}.jpg').stat().st_size>1000,'Invalid quality frame')
+def recover(s3,p,width,height,dur):
+ # Existing immutable outputs from a previous interrupted run can be safely reused
+ # exclusively after retrieving and SHA-checking the bytes and verifying complete decode.
+ key=PREFIX+p.name
+ try: h=s3.head_object(Bucket=BUCKET,Key=key)
+ except ClientError as e:
+  if str(e.response.get('Error',{}).get('Code')) in ('404','NoSuchKey','NotFound'): return False
+  raise
+ with p.open('wb') as f: s3.download_fileobj(BUCKET,key,f)
+ req(p.stat().st_size==h['ContentLength'] and sha(p)==h.get('Metadata',{}).get('sha256'),'Existing immutable content unverified')
+ verify_encoded(p,width,height,dur)
+ rangecheck(BASE+key,p.stat().st_size)
+ print('Reused verified immutable object '+p.name,flush=True)
+ return True
 def build(c,folder,out,s3):
  id=c['id']; print(f'Processing {id} source {c["sourceId"]}',flush=True)
  src=folder/f'{id}.source.mp4';download(c,src);q=probe(src)
@@ -106,7 +122,9 @@ def build(c,folder,out,s3):
  # Durable named clip bytes: checksum verification before upload and after download.
  paths=[]
  for wi,he in [(720,1280),(1080,1920)]:
-  p=folder/f'{id}-{wi}.mp4';encode(c,src,p,wi,he,crop,start,dur);paths.append(p)
+  p=folder/f'{id}-{wi}.mp4'
+  if not recover(s3,p,wi,he,dur):encode(c,src,p,wi,he,crop,start,dur)
+  paths.append(p)
  frames(paths[1],id,out,dur)
  # No S3 media write occurs before both variants passed full decode and technical checks.
  hashes={p.name:put(s3,p,'video/mp4') for p in paths}
