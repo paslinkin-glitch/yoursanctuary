@@ -1,0 +1,35 @@
+name: Correct B3 walking-silhouette reframing
+on:
+  push:
+    branches: ['ys/b3-media-20270102']
+    paths:
+      - .github/workflows/correct-b3-29.yml
+      - scripts/fix_b3_29.py
+permissions:
+  contents: read
+concurrency:
+  group: stage-freedom-b3-immutable
+  cancel-in-progress: false
+jobs:
+  correct:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg)
+          python -m pip install boto3
+      - name: Reframe without replacing immutable media
+        env:
+          S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_KEY }}
+          S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY }}
+        run: python scripts/fix_b3_29.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: b3-correction
+          path: /tmp/b3fix/
+          retention-days: 3
