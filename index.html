@@ -119,6 +119,9 @@
     prototypeHref: function (href) {
       var next = new URL(href, location.href);
       if (next.hostname !== 'prototype.yoursanctuary.ru') return href;
+      ['utm_source','utm_medium','utm_campaign','utm_content','utm_term','utm_id'].forEach(function (name) {
+        if (params.has(name)) next.searchParams.set(name, params.get(name));
+      });
       if (verify) next.searchParams.set('verify', '1');
       if (internal) next.searchParams.set('internal', '1');
       else if (internalSetting === '0') next.searchParams.set('internal', '0');
