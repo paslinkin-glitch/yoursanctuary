@@ -100,10 +100,37 @@
   } catch (_) {}
 })();
 </script>
+<script id="ys-traffic-policy">
+(function () {
+  var params = new URLSearchParams(location.search);
+  var verify = params.has('verify');
+  var internalSetting = params.get('internal');
+  var internal = internalSetting === '1';
+  var key = 'ys_prototype_internal_v1';
+  if (/^(www\.)?yoursanctuary\.ru$/i.test(location.hostname)) {
+    try {
+      if (internal) localStorage.setItem(key, '1');
+      else if (internalSetting === '0') localStorage.removeItem(key);
+      internal = internal || (internalSetting !== '0' && localStorage.getItem(key) === '1');
+    } catch (_) {}
+  }
+  window.ysTrafficMode = {
+    excluded: verify || internal,
+    prototypeHref: function (href) {
+      var next = new URL(href, location.href);
+      if (next.hostname !== 'prototype.yoursanctuary.ru') return href;
+      if (verify) next.searchParams.set('verify', '1');
+      if (internal) next.searchParams.set('internal', '1');
+      else if (internalSetting === '0') next.searchParams.set('internal', '0');
+      return next.href;
+    }
+  };
+})();
+</script>
 <!-- Yandex Metrika: anonymous traffic and explicitly named goals -->
 <script>
 (function () {
-  if (new URLSearchParams(location.search).has('verify') ||
+  if (window.ysTrafficMode.excluded ||
       !/^(www\.)?yoursanctuary\.ru$/i.test(location.hostname) ||
       navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl === true) return;
   var enabled = true;
@@ -124,7 +151,7 @@
 <!-- Google Analytics 4: basic traffic -->
 <script>
 (function () {
-  if (new URLSearchParams(location.search).has('verify') ||
+  if (window.ysTrafficMode.excluded ||
       !/^(www\.)?yoursanctuary\.ru$/i.test(location.hostname) ||
       navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl === true) return;
   window.dataLayer = window.dataLayer || [];
@@ -411,6 +438,7 @@ dialog button:hover,.dialog-close:hover{border-color:rgba(245,242,235,.5);backgr
   var reduceMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
   var photoVideo = document.querySelector('.scene-video');
   var watch = document.getElementById('watch-now');
+  if (window.ysTrafficMode) watch.href = window.ysTrafficMode.prototypeHref(watch.href);
   var info = document.getElementById('info');
   var infoTitle = document.getElementById('info-title');
   var infoText = document.getElementById('info-text');
